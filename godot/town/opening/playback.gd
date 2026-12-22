@@ -4,7 +4,7 @@ extends Node
 
 const Bar := preload("res://town/opening/bar.gd")
 const Screen := preload("res://town/opening/screen.gd")
-const Morning := preload("res://town/opening/morning.gd")
+const Picker := preload("res://town/seasons/picker.gd")
 const DIM := 0.75          # seconds from the town to black
 const LIGHTS := 0.5        # and from black to the picture, or back
 const TILT := 0.30         # radians the desktop view lifts toward the clouds as it darkens
@@ -30,7 +30,10 @@ var _track: Media.Ahead
 var _mix := -1
 var _late := 0.0           # seconds from the mixer to your ears
 var _resuming := false
-var _morning: Morning
+var _picker := Picker.new()
+var _picking := false
+var _hidden := false
+var _look := preload("res://town/opening/look_around.gd").new()
 var _classic := false
 var _phase := Phase.REST
 var _age := 0.0            # seconds in this phase
@@ -52,7 +55,6 @@ func setup(town: Node, tour: Node) -> void:
 	process_priority = -15   # before RoomView, which shows the rooms this frame's camera sees
 	set_process(false)
 	cinema = get_viewport().use_xr
-	_morning = Morning.new(town)
 	add_child(_music)
 	_mix = AudioServer.bus_count
 	AudioServer.add_bus()
@@ -61,13 +63,19 @@ func setup(town: Node, tour: Node) -> void:
 	_music.volume_db = LOUD
 	add_child(_ambience)
 	_ambience.setup(town)
+	_ambience._bed.bus = _music.bus
+	_ambience._roll.bus = _music.bus
 	add_child(_over)
 	_over.layer = 32
 	_matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_matte.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_matte.color = Color(0, 0, 0, 0)   # Color.TRANSPARENT is a see-through white
 	_over.add_child(_matte)
-	_bar.setup({&"pause": "Space", &"replay": "R", &"skip": "Esc"})
+	_bar.setup({&"pause": "Space", &"seasons": "F10", &"explore": "F", &"replay": "R", &"skip": "Esc"})
+	_picker.setup(town.seasons, true, toggle_picker)
+	_picker.hide()
+	_over.add_child(_picker)
+	get_viewport().size_changed.connect(_fit)
 	_bar.chosen.connect(_choose)
 	_bar.hide()
 	_over.add_child(_bar)
@@ -102,7 +110,7 @@ func _exit_tree() -> void:
 func _build_screen() -> void:
 	_screen = Screen.new()
 	add_child(_screen)
-	_screen.setup(_town.player.head, preload("res://town/sky/suburbs.gdshader"))
+	_screen.setup(_town.player.head, preload("res://town/sky/suburbs.gdshader"), _town.seasons, toggle_picker)
 	_screen.bar.chosen.connect(_choose)
 
 
@@ -157,11 +165,81 @@ func start(classic := false) -> void:
 
 func pause(on: bool) -> void:
 	if _phase == Phase.RUN and paused != on:
+		if not on:
+			_reset_view()
 		paused = on
+		_hidden = false
 		_music.stream_paused = on
 		_resuming = not on and _music.playing
 		_ambience.pause(on)
 		_wake()
+
+
+func toggle_picker() -> void:
+	if _phase != Phase.RUN:
+		return
+	_hidden = false
+	_picking = not _picking
+	_look.dragging = false
+	if cinema:
+		_screen.show_picker(_picking)
+	else:
+		_fit()
+		_picker.visible = _picking
+	_wake()
+
+
+func refresh_picker(settings: Settings, id: String, holiday: String) -> void:
+	if cinema:
+		_screen.picker.refresh(settings, id, holiday)
+		_screen.draw_picker()
+	else:
+		_picker.refresh(settings, id, holiday)
+
+
+# The song and camera never restart on a change, even midway through a pan.
+func remix() -> void:
+	_classic = false
+	_start_bed()
+	_ambience.pause(paused)
+	_redraw()
+	_wake()
+
+
+func _start_bed() -> void:
+	var settings: Settings = _town.seasons._look
+	_ambience.start(_classic, _music.stream != null, settings.season(), settings.value("weather"))
+
+
+func explore() -> void:
+	if _phase != Phase.RUN:
+		return
+	if _picking:
+		toggle_picker()
+	if not paused:
+		pause(true)
+	elif _look.moved:
+		_reset_view()
+	_wake()
+
+
+func _reset_view() -> void:
+	_look.dragging = false
+	if _look.moved:
+		_look.reset(_tour.camera)
+		_tour._cards._fade.visible = seconds < 1.57
+		_town.house.view.settle()
+		_redraw()
+
+
+func _redraw() -> void:
+	if _look.moved:
+		_tour._cards._fade.hide()
+	_town.squalls.film_frame(_frame / _tour.RATE if cinema else seconds)
+	if cinema:
+		_screen.draw_frame()
+	if _look.moved and (_screen.bar if cinema else _bar).explore.disabled:
+		_second = -1
 
 
 func replay() -> void:
@@ -197,6 +275,8 @@ func recenter(moved := false) -> void:
 func _choose(what: StringName) -> void:
 	match what:
 		&"pause": pause(not paused)
+		&"seasons": toggle_picker()
+		&"explore": explore()
 		&"replay": replay()
 		&"recenter": recenter()
 		&"skip": skip()
@@ -215,15 +295,40 @@ func key(event: InputEvent) -> bool:
 	if not running():
 		return false
 	match event.keycode:
-		KEY_ESCAPE: skip()
+		KEY_ESCAPE:
+			if _picking:
+				toggle_picker()
+			elif _look.moved:
+				explore()
+			else:
+				skip()
+		KEY_F10: toggle_picker()
+		KEY_F: explore()
+		KEY_H:
+			if paused and not cinema and not _picking:
+				_hidden = not _hidden
+				_wake()
+		KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7:
+			if _phase == Phase.RUN:
+				_town._input(event)
 		KEY_SPACE: pause(not paused)
 		KEY_R: replay()
 	return true
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse and running() and not cinema:
-		_wake()
+	if not event is InputEventMouse or not running() or cinema:
+		return
+	_wake()
+	if not paused:
+		return
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		var over_bar := _bar.visible and _bar.get_global_rect().has_point(event.position)
+		var over_picker := _picking and _picker.get_global_rect().has_point(event.position)
+		_look.dragging = event.pressed and not over_bar and not over_picker
+	elif event is InputEventMouseMotion and _look.dragging:
+		_look.turn(_tour.camera, event.relative * Vector2(.003, -.003))
+		_redraw()
 
 
 func _right(button: String, down: bool) -> void:
@@ -235,7 +340,12 @@ func _right(button: String, down: bool) -> void:
 	elif down and button == "ax_button":
 		pause(not paused)
 	elif down and button == "by_button":
-		skip()
+		if _picking:
+			toggle_picker()
+		elif _look.moved:
+			explore()
+		else:
+			skip()
 
 
 func _left(button: String) -> void:
@@ -243,12 +353,16 @@ func _left(button: String) -> void:
 		return
 	if button == "ax_button":
 		recenter()
+	elif button == "by_button":
+		toggle_picker()
 	elif button == "menu_button":
 		skip()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not cinema:
+		_look.dragging = false
+		_hidden = false
 		pause(true)
 
 
@@ -313,6 +427,8 @@ func _advance(dt: float) -> void:
 # ---------- the running order ----------
 
 func _enter(phase: Phase) -> void:
+	if phase == Phase.LEAVE:
+		_clear_controls()
 	_phase = phase
 	_age = 0.0
 	_fresh = true
@@ -347,6 +463,8 @@ func _process(dt: float) -> void:
 					_enter(Phase.LEAVE)
 				else:
 					_show_frame()
+			elif _look.step(_tour.camera, _town.player, cinema, dt):
+				_redraw()
 			_step_bar(dt)
 		Phase.LEAVE:
 			var u := smoothstep(0.0, LIGHTS, _age)
@@ -368,8 +486,6 @@ func _process(dt: float) -> void:
 # Behind the black: the slow work of the change.
 func _raise_curtain() -> void:
 	_town.seasons.begin_film(_classic)
-	if _classic:
-		_morning.dress()
 	if cinema:
 		_screen.open(_tour.camera, [_tour.camera, _tour._cards._fade.get_parent()] as Array[Node])
 		_town.house.view.film = _tour.camera
@@ -389,7 +505,7 @@ func _roll() -> void:
 	seconds = 0.0
 	_frame = -1
 	_tour._previous = -1
-	_ambience.start(_classic, _music.stream != null)
+	_start_bed()
 	_show_frame()
 	_music.stop()
 	_music.stream_paused = false
@@ -397,6 +513,7 @@ func _roll() -> void:
 	if _music.stream:
 		_music.play()
 	_enter(Phase.RUN)
+	_fit()
 	_wake()
 
 
@@ -417,7 +534,19 @@ func _show_frame() -> void:
 
 
 # Still dark, or never darkened: everything back in its place.
+func _clear_controls() -> void:
+	_look.reset(_tour.camera)
+	_hidden = false
+	_picking = false
+	_picker.hide()
+	_bar.hide()
+	if cinema and _screen:
+		_screen.show_picker(false)
+		_screen.show_bar(false)
+
+
 func _give_back() -> void:
+	_clear_controls()
 	_ambience.stop()
 	_music.stop()
 	_music.stream_paused = false
@@ -431,7 +560,6 @@ func _give_back() -> void:
 	if _screen and _screen.visible:
 		_town.house.view.film = null
 		_screen.close()
-	_morning.undress()
 	_tour.close()
 	_bar.hide()
 	if Input.mouse_mode != _cursor:
@@ -467,28 +595,41 @@ func _wake() -> void:
 func _step_bar(dt: float) -> void:
 	if cinema and _screen.point(_town.player.pointer.get_node("RayCast").global_transform):
 		_shown = maxf(_shown, 0.8)
-	if not paused:
+	if not paused and not _picking:
 		_shown -= dt
-	var on := _shown > 0.0 or paused
+	var on := not _hidden and (_shown > 0.0 or paused or _picking)
 	var bar := _screen.bar if cinema else _bar
 	if cinema:
 		_screen.show_bar(on)
 	else:
-		_place(_bar, 0.5, 0.965)
 		_bar.visible = on
-		_bar.modulate.a = 1.0 if paused else clampf(_shown * 4.0, 0.0, 1.0)
+		_bar.modulate.a = 1.0 if paused or _picking else clampf(_shown * 4.0, 0.0, 1.0)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_HIDDEN
 	if on and _second != int(seconds * 4.0):
 		_second = int(seconds * 4.0)
 		bar.show_time(seconds, length(), paused)
+		bar.controls(paused, _look.moved, _picking, cinema)
 		if cinema:
 			_screen.draw_bar()
+
+
+func _fit() -> void:
+	if cinema:
+		return
+	_place(_bar, 0.58, 0.966)
+	var view := get_viewport().get_visible_rect().size
+	var extent := _picker.custom_minimum_size
+	var reserve := _bar.position.y - 32
+	var factor := minf(minf((view.x - 32) / extent.x, reserve / extent.y), maxf(.43, view.x / 2290))
+	_picker.scale = Vector2.ONE * maxf(factor, .01)
+	_picker.position = Vector2(view.x - extent.x * _picker.scale.x - 18, 16)
 
 
 # In the middle, standing on a line `foot` of the way down, in step with the window's size.
 func _place(item: Control, share: float, foot: float) -> void:
 	var window := item.get_viewport_rect().size
-	item.scale = Vector2.ONE * share * clampf(minf(window.y / 1080.0, window.x / 1280.0), 0.6, 2.0)
+	var scale := minf(share * minf(window.y / 900.0, window.x / 1440.0), 2.0)
+	item.scale = Vector2.ONE * minf((window.x - 32.0) / maxf(item.size.x, 1.0), maxf(scale, .42))
 	item.position = Vector2((window.x - item.size.x * item.scale.x) * 0.5, window.y * foot - item.size.y * item.scale.y)
 
 

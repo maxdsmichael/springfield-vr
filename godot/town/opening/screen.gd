@@ -7,11 +7,16 @@ const LAYER := 1 << 18
 const WIDTH := 4.4       # 60 degrees across from AWAY: close to the picture's own sharpness in the headset
 const AWAY := 3.8        # metres. Far enough for eyes to rest on
 const PICTURE := Vector2i(1600, 900)
-const BAR_WIDTH := 2.3
+const BAR_WIDTH := 3.2
 const Bar := preload("res://town/opening/bar.gd")
 const Drive := preload("res://town/opening/drive.gd")
 var picture := SubViewport.new()
 var bar := Bar.new()
+var picker := preload("res://town/seasons/picker.gd").new()
+var _choices := SubViewport.new()
+var _panel: MeshInstance3D
+var _surface: SubViewport
+var _pressed: SubViewport
 var _desk := SubViewport.new()
 var _desk_quad: MeshInstance3D
 var _night := Environment.new()
@@ -27,7 +32,7 @@ var _homes := {}                # what was lent to the picture -> where it belon
 var _at := Vector2(-1, -1)      # where on the bar the laser is
 
 
-func setup(eye: Camera3D, sky_shader: Shader) -> void:
+func setup(eye: Camera3D, sky_shader: Shader, calendar: Node, done: Callable) -> void:
 	hide()
 	_eye = eye
 	_fade = eye.get_node("Fade")
@@ -46,7 +51,22 @@ func setup(eye: Camera3D, sky_shader: Shader) -> void:
 	add_child(_desk)
 	bar.position = Vector2(10, 8)
 	_desk.add_child(bar)
-	bar.setup({&"pause": "A", &"replay": "Point", &"recenter": "X", &"skip": "B"})
+	bar.setup({&"pause": "A", &"seasons": "Y", &"explore": "Sticks", &"replay": "Point", &"recenter": "X", &"skip": "B"})
+	_choices.transparent_bg = true
+	_choices.disable_3d = true
+	_choices.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_choices)
+	picker.setup(calendar, false, done)
+	_choices.size = Vector2i(picker.custom_minimum_size) + Vector2i(24, 32)
+	_choices.add_child(picker)
+	picker.position = Vector2(12, 12)
+	var paint := _flat(Color.WHITE)
+	paint.albedo_texture = _choices.get_texture()
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_panel = _quad(self, Vector2(2.75, 2.75 * _choices.size.y / _choices.size.x), 0.0, paint)
+	_panel.position = Vector3(3.52, -.1, .84)
+	_panel.rotation.y = -.79
+	_panel.hide()
 	var high := WIDTH * PICTURE.y / PICTURE.x
 	_quad(self, Vector2(WIDTH + 0.17, high + 0.17), -0.02, _flat(Color("151b36")))
 	_quad(self, Vector2(WIDTH + 0.05, high + 0.05), -0.01, _flat(Color("d9a441")))
@@ -64,7 +84,7 @@ func setup(eye: Camera3D, sky_shader: Shader) -> void:
 	_beam = _quad(self, Vector2(0.006, 1.0), 0.0, _flat(Menu.YELLOW))
 	_beam.top_level = true
 	var spot := _flat(Menu.INK)
-	_dot = _quad(_desk_quad, Vector2(0.026, 0.026), 0.004, spot)
+	_dot = _quad(self, Vector2(0.026, 0.026), 0.004, spot)
 	_dot.mesh = SphereMesh.new()
 	_dot.mesh.radius = 0.011
 	_dot.mesh.height = 0.022
@@ -163,6 +183,11 @@ func open(film_camera: Camera3D, lend: Array[Node]) -> void:
 
 
 func close() -> void:
+	show_picker(false)
+	_dot.hide()
+	_surface = null
+	_pressed = null
+	_at = Vector2(-1, -1)
 	hide()
 	picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_eye.cull_mask = _mask
@@ -196,10 +221,21 @@ func show_bar(on: bool) -> void:
 	_desk_quad.visible = on
 	if not on:
 		_beam.hide()
+		_dot.hide()
 
 
 func draw_bar() -> void:
 	_desk.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func show_picker(on: bool) -> void:
+	_panel.visible = on
+	if on:
+		draw_picker()
+
+
+func draw_picker() -> void:
+	_choices.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 # The laser, worked out here: physics rests with the town. True while it is where the controls are, seen
@@ -207,16 +243,21 @@ func draw_bar() -> void:
 func point(ray: Transform3D) -> bool:
 	var from := ray.origin
 	var way := -ray.basis.z.normalized()
-	var over: Variant = _hit(_desk_quad, from, way)
+	var face := _desk_quad
+	var surface := _desk
+	if _panel.visible and _inside(_panel, from, way):
+		face = _panel
+		surface = _choices
+	var over: Variant = _hit(face, from, way)
 	var at := Vector2(-1, -1)
 	var stop := AWAY
 	if over != null:
-		var extent: Vector2 = (_desk_quad.mesh as QuadMesh).size
+		var extent: Vector2 = (face.mesh as QuadMesh).size
 		var share := Vector2(over.x / extent.x + 0.5, 0.5 - over.y / extent.y)
 		if Rect2(0, 0, 1, 1).has_point(share):
-			at = share * Vector2(_desk.size)
-			_dot.position = Vector3(over.x, over.y, 0.004)
-			stop = from.distance_to(_desk_quad.to_global(over))
+			at = share * Vector2(surface.size)
+			_dot.global_position = face.to_global(Vector3(over.x, over.y, 0.004))
+			stop = from.distance_to(face.to_global(over))
 	_dot.visible = at.x >= 0.0
 	var middle := from + way * stop * 0.5
 	var side := way.cross(_eye.global_position - middle)   # the ribbon turns its face to the eye
@@ -224,27 +265,47 @@ func point(ray: Transform3D) -> bool:
 	if _beam.visible:
 		side = side.normalized()
 		_beam.global_transform = Transform3D(Basis(side, way * stop, side.cross(way)), middle)
-	if at != _at:
+	if surface != _surface or at != _at:
+		if _surface and surface != _surface:
+			var leave := InputEventMouseMotion.new()
+			leave.position = Vector2(-1, -1)
+			leave.global_position = leave.position
+			_surface.push_input(leave, true)
+			_surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+		_surface = surface
 		var move := InputEventMouseMotion.new()
 		move.position = at
 		move.global_position = at
 		move.relative = at - _at
 		_at = at
-		_desk.push_input(move, true)
-		draw_bar()
+		surface.push_input(move, true)
+		surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 	return at.x >= 0.0
 
 
 func press(down: bool) -> void:
-	if _at.x < 0.0 or not _desk_quad.visible:
+	if down:
+		if _at.x < 0.0 or not _desk_quad.visible:
+			return
+		_pressed = _surface
+	if not _pressed:
 		return
+	var target := _pressed
+	if not down:
+		_pressed = null
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = down
-	click.position = _at
-	click.global_position = _at
-	_desk.push_input(click, true)
-	draw_bar()
+	click.position = _at if target == _surface else Vector2(-1, -1)
+	click.global_position = click.position
+	target.push_input(click, true)
+	target.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _inside(face: MeshInstance3D, from: Vector3, way: Vector3) -> bool:
+	var over: Variant = _hit(face, from, way)
+	var extent: Vector2 = (face.mesh as QuadMesh).size * .5
+	return over != null and absf(over.x) <= extent.x and absf(over.y) <= extent.y
 
 
 # Where a ray meets a node's own flat face, in that node's measure. Null when it points away.

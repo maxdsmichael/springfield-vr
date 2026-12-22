@@ -13,39 +13,56 @@ func _init(town: Node) -> void:
 	_town = town
 
 
-func dress() -> void:
+func dress(season := "summer", mode := "clear", hour := "day") -> void:
 	var house: House = _town.house
 	var weather: Node3D = _town.weather
 	var env: Environment = _town._env
-	if not _was.is_empty() or (house.overcast == 0.0 and House.time_weights(house.solar_hour).x > 0.99
-			and not weather.fall.visible and weather.season == "summer" and house._sky_flash == Color.BLACK):
-		return
+	if _was.is_empty():
+		_remember(house, weather, env)
+	weather.visible = mode in ["rain", "storm", "hurricane"] or mode in Settings.SNOW_LEVELS
+	_town.channels.hide()
+	weather.leaves.art.season(season)
+	var fall: Node3D = weather.fall
+	fall.set_picture(mode, mode == "hurricane")
+	fall._drip.hide()
+	# Paint the driveway without filling, melting or erasing the player's snow.
+	var drive: Node3D = fall.drive
+	drive.visible = fall.level > 0
+	if drive.visible:
+		var depth: float = drive.DEPTH[fall.level]
+		drive.paint.set_shader_parameter("ceiling", depth)
+		drive.paint.set_shader_parameter("fallen", depth * .56)
+		drive.paint.set_shader_parameter("snowed_in", fall.level == drive.DEEP)
+	for part in _snow:
+		part.visible = drive.visible
+	house._sky_flash = Color.BLACK
+	if weather._flash > 0.0:
+		weather.lightning_changed.emit(0.0, weather._bearing)
+	_sky(weather.OVERCAST[mode])
+	house.set_time_of_day(hour)
+
+
+func _remember(house: House, weather: Node3D, env: Environment) -> void:
+	var fall: Node3D = weather.fall
+	var drive: Node3D = fall.drive
 	_was = {"hour": house.solar_hour, "time": house.time_of_day, "step": house._cycle_accum, "cloud": house.overcast,
 			"light": env.ambient_light_energy, "tint": env.ambient_light_color, "lift": weather._lift, "cast": weather._cast,
 			"fog": env.fog_density, "mist": env.fog_light_color, "brightness": env.fog_light_energy,
 			"flash": house._sky_flash, "leaves": weather.leaves.art._season,
-			"weather": weather.visible, "gutters": _town.channels.visible}
-	weather.hide()   # paused rain would hang in the air
-	_town.channels.hide()
-	# The yard trees and their snow belong to the house itself. Keep the
-	# exact load on every branch, including ones the player shook bare.
-	weather.leaves.art.season("summer")
+			"weather": weather.visible, "gutters": _town.channels.visible,
+			"drops": fall.drops.multimesh.visible_instance_count, "drip": fall._drip.visible,
+			"frost": fall.frost, "drive": drive.visible, "ceiling": drive.paint.get_shader_parameter("ceiling"),
+			"fallen": drive.paint.get_shader_parameter("fallen"), "deep": drive.paint.get_shader_parameter("snowed_in")}
 	for tree in weather.snow_play.trees.trees:
 		for part: MeshInstance3D in tree.coat:
 			if part.visible:
 				_snow.append(part)
-				part.hide()
 	for paint: ShaderMaterial in house.crown_materials:
 		_crowns[paint] = paint.get_shader_parameter("wind")
 		paint.set_shader_parameter("wind", Vector2.ZERO)
 	for sky: ShaderMaterial in house.sky_materials:
 		_clouds[sky] = sky.get_shader_parameter("cyclone")
 		sky.set_shader_parameter("cyclone", Vector3.ZERO)
-	house._sky_flash = Color.BLACK
-	if weather._flash > 0.0:
-		weather.lightning_changed.emit(0.0, weather._bearing)
-	_sky(0.0)
-	house.set_time_of_day("day")
 
 
 func undress() -> void:
@@ -54,6 +71,16 @@ func undress() -> void:
 	var house: House = _town.house
 	var weather: Node3D = _town.weather
 	var env: Environment = _town._env
+	var fall: Node3D = weather.fall
+	fall.set_picture(weather.mode, weather.cover.driving)
+	fall.drops.multimesh.visible_instance_count = _was.drops
+	fall.frost = _was.frost
+	fall.glass.set_shader_parameter("frost", _was.frost)
+	fall._drip.visible = _was.drip
+	fall.drive.visible = _was.drive
+	fall.drive.paint.set_shader_parameter("ceiling", _was.ceiling)
+	fall.drive.paint.set_shader_parameter("fallen", _was.fallen)
+	fall.drive.paint.set_shader_parameter("snowed_in", _was.deep)
 	weather.visible = _was.weather
 	_town.channels.visible = _was.gutters
 	for part in _snow:

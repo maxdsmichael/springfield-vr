@@ -22,35 +22,34 @@ func setup(town: Node) -> void:
 		_roll.stream = takes[0]
 
 
-func start(classic: bool, music: bool) -> void:
+func start(classic: bool, music: bool, season: String, mode: String) -> void:
 	stop()
 	if classic:
 		return
-	var weather: Node = _town.weather
 	var cue := ""
-	_storm = weather.stormy()
+	_storm = mode in ["storm", "hurricane"]
 	if _storm:
 		cue = "rain_storm"
-	elif weather.mode == "rain":
+	elif mode == "rain":
 		cue = "rain_open"
-	elif weather.season == "winter":
+	elif season == "winter":
 		cue = "wind_winter"
-	elif weather.season == "autumn":
+	elif season == "autumn":
 		cue = "wind_leaves"
 	elif _town._night:
 		cue = "crickets"
-	elif weather.season == "spring":
+	elif season == "spring":
 		cue = "suburb_day"
 	if cue.is_empty():
 		return
 	# The outdoor mix has already warmed and looped these streams at boot.
-	_bed.stream = weather.sound.players[cue].stream
+	_bed.stream = _town.weather.sound.players[cue].stream
 	if not _bed.stream:
 		return
 	_last = 0.0
 	_thunder_at = INF
 	_gain = 0.125 if music else 0.38
-	if cue == "wind_winter" and weather.mode != "blizzard":
+	if cue == "wind_winter" and mode != "blizzard":
 		_gain *= 0.52
 	_outdoors = 1.0
 	_bed.volume_db = -80.0

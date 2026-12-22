@@ -379,9 +379,34 @@ func _cinema() -> void:
 	_check(hand.global_transform.is_equal_approx(aim), "the controller is still tracked")
 	await _frames(2)
 	await _shot("cinema-paused")
+	var lens: Transform3D = _pilot.camera.global_transform
+	var held_time: float = _play.seconds
+	left.set_input("primary", Vector2(.35, .85))
+	right.set_input("primary", Vector2(.65, .2))
+	await _frames(5)
+	left.set_input("primary", Vector2.ZERO)
+	right.set_input("primary", Vector2.ZERO)
+	_check(not lens.origin.is_equal_approx(_pilot.camera.global_position) and
+			not lens.basis.is_equal_approx(_pilot.camera.global_basis), "sticks fly and turn the paused film camera")
+	_check(_play.seconds == held_time and eye.global_transform.is_equal_approx(was.eye), "the frame and headset stay put")
+	left.set_input("by_button", true)
+	left.set_input("by_button", false)
+	await _frames(3)
+	var preset: Button = screen.picker._buttons.halloween
+	var share: Vector2 = preset.get_global_transform_with_canvas() * (preset.size * .5) / Vector2(screen._choices.size)
+	var width: Vector2 = screen._panel.mesh.size
+	var point: Vector3 = screen._panel.to_global(Vector3((share.x - .5) * width.x, (.5 - share.y) * width.y, 0))
+	_check(screen.point(ray_at(point)), "laser reaches the live panel")
+	right.set_input("trigger_click", true)
+	right.set_input("trigger_click", false)
+	_check(_app.festivals.holiday == "halloween" and _play.seconds == held_time, "laser changes the paused scene")
+	left.set_input("by_button", true)
+	left.set_input("by_button", false)
+	await _frames(3)
 	right.set_input("trigger_click", true)
 	right.set_input("trigger_click", false)
 	_check(not _play.paused, "the laser and trigger press Resume")
+	_check(lens.is_equal_approx(_pilot.camera.global_transform), "resume restores the exact shot after flying")
 	for on: bool in [true, false]:
 		right.set_input("ax_button", true)
 		right.set_input("ax_button", false)

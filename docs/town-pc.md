@@ -90,13 +90,13 @@ The frozen drink machine is on the customer side, on the island between the chec
 
 ## Seasons
 
-Click **Seasons** or press **F10** on desktop. You can also start with `python tools/play_town.py --seasons`. In the headset, open the settings panel and choose **Seasons**. Pick a scene and the streets change straight away. Choose **Explore** to walk or drive there. **Play remix** films that same town. **Classic intro** borrows a clear summer day for one showing. **Clear day** resets the town itself.
+Click **Seasons** or press **F10** on desktop. You can also start with `python tools/play_town.py --seasons`. In the headset, open the settings panel and choose **Seasons**. Pick a scene and the streets change straight away. Choose **Walk here** to explore it. **Play Intro** films that same town. **Classic intro** borrows a clear summer day for one showing. **Clear day** resets the town itself.
 
 Try these trips.
 
-- Take the sedan down a tree-lined street in **Fall**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
+- Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
 - Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
-- Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Holidays** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
+- Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Festive** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
 - Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. The holiday selection lasts for the session.
 
 ## Play Intro
@@ -106,21 +106,32 @@ Put down anything you’re holding and get out of the car. On desktop, press **F
 | | Desktop | Headset |
 | --- | --- | --- |
 | Pause or resume | Space | A |
+| Change the scene | F10 or Seasons | Y or point at Seasons |
+| Explore the shot | F or Explore | Point at Explore |
+| Fly while paused | WASD, Q down, E up, Shift for speed | Left stick |
+| Look around while paused | Drag the picture | Right stick |
+| Return to the shot | F or Reset view | Point at Reset view |
 | Start over | R | Point at the button and pull the trigger |
 | Leave | Esc or F9 | B |
 | Recentre the screen | | X |
 
 The controls hide after a few seconds. Move the mouse or point at the screen to see them again.
 
-Play Intro and F9 use the current season, hour, weather and holiday. The remix borrows the town's outdoor sounds. Both versions use the same screen and controls.
+Choose **Seasons** during the opening to change the season, weather, time or decorations while the music continues. The changes last for this showing, including replays. The first song keeps playing. **Done** closes the picker. The desktop weather shortcuts F1 through F7 also work.
+
+**Explore** pauses on the current shot. The props, weather and music wait while you fly the camera. Press **H** for a clear view on desktop and again to bring back the controls. **Resume** returns to the shot and carries on from the same moment. In a headset only the picture on the cinema screen moves. Esc or B closes the picker first, then returns a moved camera to the shot, then leaves the film.
+
+Play Intro and F9 start with the current season, hour, weather and holiday. The remix borrows the town's outdoor sounds. Both versions use the same screen and controls.
 
 ### Classic intro
 
 In the headset the opening plays on a flat cinema screen that stays in one place, so your head is always free to turn. The film's camera never moves your view. The screen is drawn once for each film frame and your own view draws only the cinema.
 
-The opening is silent unless you supply a recording. Put `intro.ogg`, `intro.mp3` or `intro.wav` (or the same with the name `soundtrack`) in a folder named `opening` in the `SpringfieldTownPC` user folder, or in the folder you pass with `--media`. It must start on the first frame. The film lasts about 78.6 seconds and follows the sound. Keep the recording out of the repository.
+For the matching soundtrack run `python tools/media.py intro` with your own S03E03 in the configured episode folder. You can also pass `--folder` and the folder containing the episode. The tool checks the opening and credits, then installs only the sound in the PC town's local user folder. It leaves an existing intro recording alone.
 
-Running from the project also supports the earlier `opening/soundtrack.wav` if its length matches the film within half a frame. A file named `intro` takes priority. Exported builds ignore the earlier filename.
+To use another recording, put `intro.ogg`, `intro.mp3` or `intro.wav` (or the same with the name `soundtrack`) in a folder named `opening` in the `SpringfieldTownPC` user folder, or in the folder you pass with `--media`. It must start on the first frame. The film lasts about 78.6 seconds and follows the sound. Keep the recording out of the repository.
+
+A file named `intro` takes priority. The older `opening/soundtrack.wav` must match the film within half a frame. Without a recording you can still watch the opening.
 
 The clouds are our own drawings. The town's sky, the opening and the cinema use the same picture. Change them in `tools/draw_clouds.py`, then run `python tools/draw_clouds.py`.
 
@@ -129,6 +140,8 @@ The clouds are our own drawings. The town's sky, the opening and the cinema use 
 For a different recording on a particular preset, put a file such as `halloween.ogg` beside the regular one. The names are `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `hanukkah`, `holidays`, `july4`, `night`, `blizzard` and `hurricane`. All three file types work. Custom combinations and presets without a recording use `intro`, then `soundtrack` if needed. Only one recording plays.
 
 ## Desktop
+
+Press **/** for the control guide. Press it again to tuck it away. Press **H** to hide or restore the entire display.
 
 - Look with the mouse and walk with WASD. Shift runs. H hides the hints. Esc frees the pointer. Click the window to take it back.
 - Hold Space or the right mouse button to aim. Release on a valid landing to travel. The number keys above the letters jump to the stops in the table.

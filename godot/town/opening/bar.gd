@@ -4,7 +4,11 @@ extends PanelContainer
 
 signal chosen(what: StringName)
 
-const SIZE := Vector2(1180, 176)
+const SIZE := Vector2(1490, 218)
+var seasons: Button
+var explore: Button
+var _hint: Label
+var _keys := {}
 var _pause: Button
 var _time: Label
 var _track := Track.new()
@@ -30,10 +34,19 @@ func setup(keys: Dictionary) -> void:
 	add_theme_stylebox_override("panel", Menu._box(Menu.CREAM, Menu.LINE, 34, 7, Vector2(26, 14)))
 	custom_minimum_size = SIZE
 	size = SIZE
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 6)
+	add_child(column)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
-	add_child(row)
-	for what: StringName in [&"pause", &"replay", &"recenter", &"skip"]:
+	row.add_theme_constant_override("separation", 16)
+	column.add_child(row)
+	_hint = Label.new()
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 29)
+	_hint.add_theme_color_override("font_color", Menu.SUBTEXT)
+	column.add_child(_hint)
+	for what: StringName in [&"pause", &"seasons", &"explore", &"replay", &"recenter", &"skip"]:
 		if not keys.has(what):
 			continue
 		var pile := VBoxContainer.new()
@@ -42,11 +55,13 @@ func setup(keys: Dictionary) -> void:
 		row.add_child(pile)
 		var button := Button.new()
 		button.text = String(what).capitalize()
-		button.custom_minimum_size = Vector2(196, 84)
+		button.custom_minimum_size = Vector2(184, 80)
+		button.add_theme_font_size_override("font_size", 32)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(func() -> void: chosen.emit(what))
 		pile.add_child(button)
 		var key := Label.new()
+		_keys[what] = key
 		key.text = keys[what]
 		key.add_theme_font_size_override("font_size", 25)
 		key.add_theme_color_override("font_color", Menu.SUBTEXT)
@@ -54,6 +69,13 @@ func setup(keys: Dictionary) -> void:
 		pile.add_child(key)
 		if what == &"pause":
 			_pause = button
+		elif what == &"seasons":
+			seasons = button
+			button.theme_type_variation = "TabButton"
+		elif what == &"explore":
+			explore = button
+			button.add_theme_color_override("font_disabled_color", Menu.SUBTEXT)
+			button.theme_type_variation = "TabButton"
 		elif what == &"skip":
 			button.theme_type_variation = "PinkButton"
 	var end := VBoxContainer.new()
@@ -65,8 +87,23 @@ func setup(keys: Dictionary) -> void:
 	_time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_time.add_theme_font_size_override("font_size", 32)
 	end.add_child(_time)
-	_track.custom_minimum_size.y = 26
+	_track.custom_minimum_size.y = 22
 	end.add_child(_track)
+
+
+func controls(paused: bool, moved: bool, picking: bool, cinema: bool) -> void:
+	seasons.theme_type_variation = "SelectedTab" if picking else "TabButton"
+	_keys.skip.text = ("Menu" if cinema else "F9") if picking or moved else ("B" if cinema else "Esc")
+	_keys.explore.text = "Point" if cinema else "F"
+	explore.text = "Reset view" if paused else "Explore"
+	explore.disabled = paused and not moved
+	if picking:
+		_hint.text = "These changes last for this showing. Your town stays as you left it."
+	elif paused:
+		_hint.text = "Left stick to fly     Right stick to look     A to resume" if cinema else \
+				"WASD to fly     Drag to look     Q / E down and up     Shift for speed     H to hide"
+	else:
+		_hint.text = "Choose Seasons to change the weather, or Explore to pause and fly around."
 
 
 func show_time(at: float, length: float, paused: bool) -> void:
