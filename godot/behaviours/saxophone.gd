@@ -1,5 +1,5 @@
 # Behaviour "saxophone": Lisa's saxophone, which plays when you blow it. The saxophone itself is a loose
-# thing from the spec (a grabbable prop drawn from shapes); this adds the playing.
+# thing from the spec (a grabbable prop); this adds the playing.
 #
 # How it feels: pick it up and lift it to your mouth, mouthpiece first. Pull the trigger and it plays from
 # its bell, with a small buzz in the hand. A hand that holds it by the trigger alone plays it as soon as it
@@ -19,9 +19,9 @@
 extends Node3D
 
 # Where the mouthpiece's tip and the middle of the bell are, in the prop's own frame (metres, Godot axes:
-# y up, z south). Measured from models/saxophone.glb placed on its stand at bottom z = 0.064 m.
-const MOUTHPIECE := Vector3(-0.005, 0.686, 0.178)
-const BELL := Vector3(-0.005, 0.376, -0.077)
+# y up, z south). Measured from models/saxophone.glb at the 0.715 m Lisa's room gives it.
+const MOUTHPIECE := Vector3(0, 0.686, 0.171)
+const BELL := Vector3(0, 0.376, -0.081)
 const MOUTH := Vector3(0.0, -0.09, -0.07)   # your mouth, from the middle of your head (forward is -z)
 const AT_MOUTH := 0.13                     # metres: the mouthpiece this near your mouth is in it
 const NOTE_TIME := 0.5                     # seconds each note of the line lasts while you keep blowing

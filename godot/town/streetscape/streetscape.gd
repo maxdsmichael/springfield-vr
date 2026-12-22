@@ -36,6 +36,23 @@ const ENTRY_HALF_CLEAR := 1.6
 const OUTLET_HALF_CLEAR := 0.7
 
 const KEEP_CLEAR_742 := Rect2(-11.0, -25.0, 32.0, 48.0)
+
+# KEEP_CLEAR_742 keeps poles and wires away from the house, and it left Evergreen Terrace without one
+# street tree. These are placed by eye. Crowns start above head height, so they close the sky over the
+# road and leave every door in view. By block: x, z, species, palette, size, seed.
+const TERRACE_TREES := {
+	Vector2i(3, 1): [
+		[-3.7, 9.7, 4, 1, 1.0, 17],     # inside the picket fence next door
+		[33.25, 9.98, 3, 0, 1.0, 40],
+	],
+	Vector2i(3, 2): [
+		[-10.9, 24.1, 4, 2, 0.95, 26],   # low, so the clock on Town Hall shows over it from 742
+		[-0.4, 23.8, 3, 1, 1.0, 95],
+		[11.6, 24.2, 1, 2, 1.06, 63],
+		[34.1, 24.2, 4, 5, 1.0, 8],
+		[51.5, 24.4, 1, 0, 0.92, 132],
+	],
+}
 const TOWER_A := Vector2(166.0, 105.0)
 const TOWER_B := Vector2(197.0, 105.0)
 const TOWER_RADIUS := 9.0
@@ -215,8 +232,10 @@ func _apply_lantern_state() -> void:
 func _clear_previous_build() -> void:
 	_keep_off_rects.clear()
 	# The greenway, tavern alley and loading aprons are used by pedestrians.
+	# The last two are the drives of the houses on either side of 742.
 	for bounds: Rect2 in [Rect2(-4.7,84.8,19.7,6.6), Rect2(92,4,16,7.3),
-			Rect2(4,21,4,53), Rect2(161,156,32,10.9)]:
+			Rect2(4,21,4,53), Rect2(161,156,32,10.9),
+			Rect2(-12.6,4,2.6,9.5), Rect2(44.2,4,2.6,9.5)]:
 		_keep_off_rects.append(bounds)
 	_building_rects.clear()
 	for child in get_children():
@@ -401,7 +420,7 @@ func _is_spot_clear(
 	own_road_coord: float, is_ew_edge: bool,
 	half_along: float, half_perp: float,
 	roadward_ground_r: float, outer_r: float,
-	placed: Array, corner_margin := CORNER_INSET
+	placed: Array, corner_margin := CORNER_INSET, beside_742 := false
 ) -> bool:
 	# 1. Prop center must sit strictly inside the 6.0..7.5 m setback strip off its own road center,
 	#    and its pedestrian-height geometry must stay completely off the 3.5..5.9 m sidewalk (>= 5.95 m).
@@ -431,8 +450,9 @@ func _is_spot_clear(
 				return false
 
 	# 3. Hard exclusion: 742 Evergreen Terrace (x -11..21, z -25..23) including full canopy overhang.
+	#    Only the hand-placed TERRACE_TREES may stand here.
 	var p2 := Vector2(px, pz)
-	if KEEP_CLEAR_742.grow(outer_r + 0.16).has_point(p2):
+	if not beside_742 and KEEP_CLEAR_742.grow(outer_r + 0.16).has_point(p2):
 		return false
 
 	# 4. Hard exclusion: Cooling towers at (166, 105) and (197, 105) with radius 9 m.
@@ -549,6 +569,9 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 	var park_gate_rects: Array[Rect2] = []
 	if ix == 1 and iz == 2:
 		park_gate_rects.append(Rect2(-132.71,21.0,9.4,24.0))
+	if ix == 1 and iz == 1:
+		# The manor gates show through here from the school playground.
+		park_gate_rects.append(Rect2(-126,-63,5,4))
 	if ix == 4 and iz == 2:
 		park_gate_rects.append(Rect2(90.5,22.8,10,9.6))
 	if is_park_block or is_open_square:
@@ -742,6 +765,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			float(db_edge["hi"]) - 9.2,
 			float(db_edge["lo"]) + 11.8,
 			float(db_edge["hi"]) - 11.8,
+			float(db_edge["lo"]) + 8.35,  # Evergreen Terrace: between the corner and the first drive
 		]
 		for db_along: float in db_spots:
 			var dx := db_along if db_ew else (db_road + db_sign * 6.28)
@@ -974,6 +998,18 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 				if spot_ok.call(hx, hz, t_dir, t_road, t_ew, h_len * 0.5, h_depth * 0.5, h_depth * 0.5, h_len * 0.5 + 0.12):
 					StreetProps.add_hedge(mb, _make_edge_xf(hx, hz, t_dir), h_len, h_height, h_depth, h_hash % 2, h_hash)
 					placed.append([Vector2(hx, hz), h_len * 0.5 + 0.45])
+
+	# Trunks obey every rule but the one for 742. Crowns may hang over a walk or a drain.
+	for tree: Array in TERRACE_TREES.get(Vector2i(ix, iz), []):
+		var tx: float = tree[0]
+		var tz: float = tree[1]
+		var road := _nearest_road(tz, _zs)
+		var t_dir := Vector3(0.0, 0.0, signf(road - tz))
+		if not _is_spot_clear(tx, tz, t_dir, road, true, 0.36, 0.36, 0.32, 0.36, placed, 9.2, true):
+			push_warning("No room for the street tree at %.1f, %.1f" % [tx, tz])
+			continue
+		var trunk_r := StreetProps.add_tree(mb, _make_edge_xf(tx, tz, t_dir), tree[2], tree[3], tree[4], tree[5])
+		_add_trunk_or_pole_collider(collider_body, tx, tz, _tree_wide_shape if trunk_r >= 0.215 else _tree_slim_shape)
 
 	# Commit the entire block's procedural geometry into ONE merged ArrayMesh!
 	if not mb.is_empty():

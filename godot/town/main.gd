@@ -1,6 +1,7 @@
 # The PC town shares the house player, physics, hand tools, clocks and weather.
 extends "res://main.gd"
 
+const Grammar := preload("res://town/exteriors/grammar.gd")
 var lots: Array = []
 var index := {}
 var roads := {}
@@ -49,12 +50,17 @@ func load_plan(plan: Dictionary) -> void:
 		for key in ["entry", "outlet", "grate"]:
 			var a: Array = lot[key]
 			lot[key] = Vector3(a[0], a[1], a[2])
+		if lot.kind in Grammar.HOMES:
+			facades.append_array(Grammar.shelters(lot))
 		if not lot.special:
 			facades.append(lot)
 			continue
 		_mark(markers, lot.id + " entrance", lot.entry)
-		if lot.id == "plant-office":
-			continue
+		if lot.id == "school-commons":
+			for z: float in [lot.rect.position.y - .92, lot.rect.end.y]:   # its canopies keep the rain off
+				facades.append({"rect": Rect2(lot.entry.x - 1.6, z, 3.2, .92), "floor": lot.floor, "height": 2.88})
+		if lot.id in ["plant-office", "school-commons"]:
+			continue   # part of the stop next door
 		var at: Vector3 = lot.entry + Vector3.BACK * 3.5
 		if lot.id == "home":
 			at = Vector3(6, -.34, 11)

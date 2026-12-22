@@ -1,6 +1,7 @@
 """Generates smooth, curved cartoon hero GLB models into models/ (CC0, listed in models/models.json):
-    - models/saxophone.glb   Lisa's alto saxophone (swept J-bow, conical body, flared bell, S-crook neck,
-                             ebonite mouthpiece, brass rods/brace and mother-of-pearl key cups)
+    - models/saxophone.glb   An alto saxophone (conical body and bow, flared bell with a rolled rim, curved neck,
+                             ebonite mouthpiece with reed and ligature, key cups on their tone holes with arms,
+                             rods and pearls, and a wire guard)
     - models/rubber_duck.glb Smooth sculpted cartoon rubber duck (plump body, upturned tail, wing reliefs,
                              contoured smiling orange bill and eyes)
     - models/mug.glb         Hollow ceramic mug with swept C-handle (Vessel-compatible)
@@ -18,6 +19,7 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import interpolate_bezier
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -57,8 +59,9 @@ def export_glb(filename: str) -> None:
 
 def sweep_tube(bm: bmesh.types.BMesh, points: list[Vector], radii: list[float],
                sides: int = 16, cap_start: bool = False, cap_end: bool = False,
-               mat_idx: int = 0, ref_normal: Vector = Vector((1, 0, 0))) -> None:
-    """Sweeps a smooth circular cross-section along `points` with per-point `radii`, with zero twisting."""
+               mat_idx: int = 0, ref_normal: Vector = Vector((1, 0, 0)), flat: list[float] | None = None) -> None:
+    """Sweeps a smooth circular cross-section along `points` with per-point `radii`, with zero twisting.
+    `flat` squashes each ring to that share of its radius, across `ref_normal` (a lever, a mouthpiece's beak)."""
     rings = []
     up_prev = ref_normal.normalized()
     n = len(points)
@@ -80,6 +83,8 @@ def sweep_tube(bm: bmesh.types.BMesh, points: list[Vector], radii: list[float],
         up_prev = side
         bino = tangent.cross(side).normalized()
         r = radii[i]
+        if flat:
+            bino = bino * flat[i]
         ring = []
         for s in range(sides):
             ang = 2.0 * math.pi * s / sides
@@ -108,239 +113,283 @@ def sweep_tube(bm: bmesh.types.BMesh, points: list[Vector], radii: list[float],
 
 
 def lathe(bm: bmesh.types.BMesh, profile: list[tuple[float, float]], center: Vector,
-          sides: int = 20, mat_idx: int = 0, scale_xy: tuple[float, float] = (1.0, 1.0)) -> None:
-    """Revolves an (r, z) profile around the Z axis through `center`."""
+          sides: int = 20, mat_idx: int | list[int] = 0, scale_xy: tuple[float, float] = (1.0, 1.0),
+          turn: Matrix | None = None) -> None:
+    """Revolves an (r, z) profile around the Z axis through `center`, or around the Z axis of `turn`.
+    A list of materials paints each band of the profile its own."""
     rings = []
+    def put(v: Vector) -> bmesh.types.BMVert:
+        return bm.verts.new(center + (turn @ v if turn else v))
     for r, z in profile:
         if r <= 1e-5:
-            rings.append([bm.verts.new(center + Vector((0.0, 0.0, z)))])
+            rings.append([put(Vector((0.0, 0.0, z)))])
         else:
             ring = []
             for s in range(sides):
                 a = 2.0 * math.pi * s / sides
-                ring.append(bm.verts.new(center + Vector((math.cos(a) * r * scale_xy[0],
-                                                          math.sin(a) * r * scale_xy[1], z))))
+                ring.append(put(Vector((math.cos(a) * r * scale_xy[0], math.sin(a) * r * scale_xy[1], z))))
             rings.append(ring)
+    paint = [mat_idx] * len(profile) if isinstance(mat_idx, int) else mat_idx
     for i in range(len(profile) - 1):
         r0, r1 = rings[i], rings[i + 1]
         if len(r0) == 1 and len(r1) > 1:
             for s in range(sides):
                 sn = (s + 1) % sides
                 f = bm.faces.new((r0[0], r1[s], r1[sn]))
-                f.material_index = mat_idx
+                f.material_index = paint[i]
         elif len(r1) == 1 and len(r0) > 1:
             for s in range(sides):
                 sn = (s + 1) % sides
                 f = bm.faces.new((r0[s], r1[0], r0[sn]))
-                f.material_index = mat_idx
+                f.material_index = paint[i]
         elif len(r0) > 1 and len(r1) > 1:
             for s in range(sides):
                 sn = (s + 1) % sides
                 f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
-                f.material_index = mat_idx
+                f.material_index = paint[i]
 
 
-# ---------- 1. Lisa's Alto Saxophone ----------
-# Built in Blender axes (X east, Y north, Z up) so bottom-centre sits at (0, 0, 0), overall height ~0.764 m,
-# mouthpiece tip at (0, -0.155, 0.750) -> Godot (0, 0.750, 0.155), matching behaviours/saxophone.gd exactly!
+# ---------- 1. Alto saxophone ----------
+# Laid out from real altos: the bore widens all the way from the mouthpiece to the bell, the tone holes grow with
+# it, and every cup has an arm to the rod it turns on. In Blender axes the mouthpiece points south, at the player,
+# the bell rises on the north side, and both hands' stacks face east, the player's right.
+#
+# Keep the box (0.184 x 0.363 x 0.759 m) and keep the keys close to the tube. The rooms scale and centre the horn by
+# its box, a hand closes on its convex hull, and behaviours/saxophone.gd holds its mouthpiece and bell as measured
+# points. Three rules keep the ink clean (tools/blender/bake_ink.py). Nothing round turns 30 degrees or more between
+# two faces, or it is shaded and inked as an edge: even a thin rod has 13 sides. Where one part runs into another,
+# its open end is buried 4 mm or tapers to a point, because the lines are drawn 3 mm nearer the eye than they are.
+# And corners of two parts keep more than 1 mm apart, or the ink welds them together.
 def build_saxophone() -> None:
     clear_scene()
+    BRASS, KEY, THROAT, EBONITE, PEARL = range(5)
     mats = [
-        make_mat('brass', '#E8B83A'),       # 0: warm golden brass body & neck
-        make_mat('dark_brass', '#C9952A'),  # 1: rolled bell rim, key rods, collar rings, ligature
-        make_mat('throat', '#5A3A10'),      # 2: deep shaded bell interior
-        make_mat('ebonite', '#1E1A1A'),     # 3: black mouthpiece
-        make_mat('pearl', '#F4F1E6'),       # 4: mother-of-pearl key touches & neck cork highlight
+        make_mat('brass', '#E8B83A'),       # body, neck and tone holes
+        make_mat('dark_brass', '#C9952A'),  # keys, rods, rings and the rolled bell rim
+        make_mat('throat', '#5A3A10'),      # deep in the bell
+        make_mat('ebonite', '#1E1A1A'),     # mouthpiece and thumb rest
+        make_mat('pearl', '#F4F1E6'),       # finger pearls, a roller, reed and cork
     ]
     bm = bmesh.new()
+    up, east, north = Vector((0, 0, 1)), Vector((1, 0, 0)), Vector((0, 1, 0))
 
-    # Main conical body + bottom J-bow + rising bell throat + flared bell, as one continuous seamless sweep!
-    # Body runs down along (0, 0, z) from z=0.690 to z=0.145, curves in a U-bend around (0, 0.052, 0.145)
-    # down to z=0.055 and up to (0, 0.104, 0.150), then rises and flares into the alto bell at (0, 0.112, 0.452).
-    spine_pts = []
-    spine_rad = []
+    def wall(z: float) -> float:   # the body's radius: a straight cone from the neck down to the bow
+        return 0.0145 + (0.690 - z) * 0.0355
 
-    # Top tenon down to bow entry (conical widening from 15 mm to 33 mm radius)
-    body_steps = [
-        (0.690, 0.0145),
-        (0.675, 0.0155),
-        (0.560, 0.0205),
-        (0.420, 0.0255),
-        (0.280, 0.0300),
-        (0.155, 0.0335),
-    ]
-    for z, r in body_steps:
-        spine_pts.append(Vector((0.0, 0.0, z)))
-        spine_rad.append(r)
+    def around(turn: float) -> Vector:   # `turn` degrees from the player's right, round towards the bell
+        return Vector((math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0.0))
 
-    # Smooth 180-degree U-bow in the Y-Z plane (center y=0.052, z=0.145, drop radius 0.090 so bottom of tube reaches z=0.02)
-    bow_cy, bow_cz, bow_ry, bow_rz = 0.052, 0.148, 0.052, 0.092
-    for k in range(1, 16):
-        t = k / 16.0
-        ang = math.pi * t   # 0 (south, y=0) -> pi (north, y=0.104)
-        y = bow_cy - math.cos(ang) * bow_ry
-        z = bow_cz - math.sin(ang) * bow_rz
-        r = 0.0335 + 0.0055 * math.sin(ang * 0.85)
-        spine_pts.append(Vector((0.0, y, z)))
-        spine_rad.append(r)
+    def spot(turn: float, z: float, proud: float = 0.0) -> Vector:   # on the body, or that far off it
+        return around(turn) * (wall(z) + proud) + up * z
 
-    # Rising bell stack & exponential horn flare (tilted slightly forward/north like a classic alto sax bell)
-    bell_steps = [
-        (0.104, 0.155, 0.039),
-        (0.106, 0.250, 0.042),
-        (0.108, 0.330, 0.047),
-        (0.110, 0.375, 0.055),
-        (0.112, 0.408, 0.066),
-        (0.114, 0.432, 0.079),
-        (0.115, 0.448, 0.088),
-    ]
-    for y, z, r in bell_steps:
-        spine_pts.append(Vector((0.0, y, z)))
-        spine_rad.append(r)
+    def facing(out: Vector, along: Vector = up) -> Matrix:   # a frame with its height on `out`, its length on `along`
+        out = out.normalized()
+        along = (along - out * along.dot(out)).normalized()
+        return Matrix((along, out.cross(along), out)).transposed()
 
-    sweep_tube(bm, spine_pts, spine_rad, sides=18, cap_start=True, cap_end=False, mat_idx=0)
+    def wire(points: list, r: float = 0.0026, mat: int = KEY, capped: bool = False) -> None:
+        sweep_tube(bm, points, [r] * len(points), 13, capped, capped, mat)
 
-    # Rolled dark-brass bell rim + deep recessed dark interior throat so looking into the bell has real depth!
-    lathe(bm, [
-        (0.085, 0.446),
-        (0.091, 0.449),
-        (0.092, 0.455),
-        (0.086, 0.457),
-        (0.082, 0.451),
-    ], Vector((0.0, 0.115, 0.0)), sides=20, mat_idx=1)
+    def post(at: Vector, foot: float, axis: Vector = Vector()) -> None:   # holds a rod off the tube on `axis`
+        out = Vector((at.x - axis.x, at.y - axis.y, 0.0))
+        tall = out.length + 0.0034
+        lathe(bm, [(0.0034, foot - 0.0045), (0.0034, tall), (0.0, tall + 0.0005)], axis + up * at.z, 13, KEY,
+              turn=facing(out))
 
-    lathe(bm, [
-        (0.082, 0.451),
-        (0.056, 0.395),
-        (0.040, 0.320),
-        (0.000, 0.310),
-    ], Vector((0.0, 0.112, 0.0)), sides=18, mat_idx=2)
+    def slab(at: Vector, out: Vector, along: Vector, half: float, wide: float, corner: float) -> None:
+        """A finger's touch, a thin plate with round corners: `half` its length and `wide` half its width."""
+        turn, rim = facing(out, along), []
+        for k in range(20):
+            q = k // 5   # a quarter turn in five points, then the straight to the next
+            a = (q + (k % 5) / 4) * math.pi / 2
+            p = ((half - corner) * (1, -1, -1, 1)[q] + math.cos(a) * corner,
+                 (wide - corner) * (1, 1, -1, -1)[q] + math.sin(a) * corner)
+            if not rim or math.dist(p, rim[-1]) > 1e-6 and math.dist(p, rim[0]) > 1e-6:
+                rim.append(p)
+        low, top = ([bm.verts.new(at + turn @ Vector((x * k, y * k, h))) for x, y in rim]
+                    for k, h in ((1.0, 0.0), (0.94, 0.0024)))
+        crown = bm.verts.new(at + turn @ Vector((0, 0, 0.0030)))
+        bm.faces.new(low[::-1]).material_index = KEY
+        for i in range(len(rim)):
+            j = (i + 1) % len(rim)
+            bm.faces.new((low[i], low[j], top[j], top[i])).material_index = KEY
+            bm.faces.new((top[i], top[j], crown)).material_index = KEY
 
-    # Decorative tenon receiver ring & bow guard rings (dark brass)
-    for ring_y, ring_z, ring_r, ring_h in [
-        (0.000, 0.684, 0.0175, 0.014),
-        (0.000, 0.160, 0.0355, 0.012),
-        (0.104, 0.165, 0.0410, 0.012),
-    ]:
-        lathe(bm, [
-            (ring_r * 0.92, ring_z - ring_h * 0.5),
-            (ring_r,        ring_z - ring_h * 0.35),
-            (ring_r,        ring_z + ring_h * 0.35),
-            (ring_r * 0.92, ring_z + ring_h * 0.5),
-        ], Vector((0.0, ring_y, 0.0)), sides=16, mat_idx=1)
+    def cup(foot: Vector, out: Vector, r: float, arm: list, sprung: bool = False, end: float = 0.0028) -> Vector:
+        """A key cup on the tone hole at `foot`, or sprung open over it. Its `arm` tapers to nothing over the
+        middle, and is `end` thick where it stops. Returns the crown of the cup."""
+        turn, sides, h = facing(out), round(10 + r * 600), 0.0028   # bigger cups get more sides
+        lathe(bm, [(r - 0.0018, -r), (r - 0.0018, h)], foot, 15, BRASS, turn=turn)
+        if sprung:
+            h += 0.0020
+        top = h + 0.0031 + (r - 0.0026) * 0.10   # a round shoulder and a low dome
+        lathe(bm, [(0.0, h), (r, h), (r - 0.0013, h + 0.0023), (r - 0.0026, h + 0.0031), (0.0, top)], foot, sides, KEY,
+              turn=turn)
+        crown = foot + out.normalized() * top
+        sweep_tube(bm, [crown, *arm], [0.0004] + [0.0028] * (len(arm) - 1) + [end], 13, mat_idx=KEY)
+        return crown
 
-    # Style C Hero Details:
-    # 1. Circular body-to-bell ring brace between body (y=0) and bell (y=0.107) at z=0.295
-    sweep_tube(bm, [Vector((0.0, 0.025, 0.295)), Vector((0.0, 0.041, 0.295))], [0.0042, 0.0042], sides=8, mat_idx=1)
-    lathe(bm, [
-        (0.011, -0.004),
-        (0.015, -0.004),
-        (0.015,  0.004),
-        (0.011,  0.004),
-    ], Vector((0.0, 0.054, 0.295)), sides=16, mat_idx=1, scale_xy=(0.35, 1.0))
-    sweep_tube(bm, [Vector((0.0, 0.067, 0.295)), Vector((0.0, 0.080, 0.295))], [0.0042, 0.0042], sides=8, mat_idx=1)
+    def pearl(at: Vector, out: Vector, r: float) -> None:   # a disc of shell in its brass dish
+        lathe(bm, [(r, -0.0026), (r, 0.0014), (0.0, 0.0022)], at, 18, [KEY, PEARL], turn=facing(out))
 
-    # 2. Protective J-bow guard plates on both flanks of the lower bend (y=0.052, z=0.092)
-    for sx in (-1.0, 1.0):
-        guard_pts = [Vector((sx * 0.032, 0.052, 0.095)), Vector((sx * 0.038, 0.052, 0.095))]
-        sweep_tube(bm, guard_pts, [0.026, 0.022], sides=14, cap_start=False, cap_end=True, mat_idx=1, ref_normal=Vector((0, 0, 1)))
+    # The body and the bow are one long cone. The bell is a second piece, with more sides, met under a ferrule. It
+    # flares ever faster towards the rim, and leans away from the body.
+    tube = [(0.0, 0.690, wall(0.690))]
+    for k in range(21):
+        a = math.pi * k / 20
+        tube.append((0.052 - math.cos(a) * 0.052, 0.1155 - math.sin(a) * 0.060, 0.0350 + 0.0025 * k / 20))
+    tube.append((0.104, 0.156, 0.0383))
+    sweep_tube(bm, [Vector((0, y, z)) for y, z, _ in tube], [r for _, _, r in tube], 24, mat_idx=BRASS)
 
-    # 3. Low B / Bb bell-side tone-hole pad cups & protective wire key guard on the right (+X) side of the bell
-    for kz, bell_r in ((0.220, 0.0405), (0.280, 0.0435)):
-        cup_p = [Vector((bell_r - 0.003, 0.106, kz)), Vector((bell_r + 0.007, 0.106, kz))]
-        sweep_tube(bm, cup_p, [0.0155, 0.0170], sides=12, cap_start=False, cap_end=True, mat_idx=1, ref_normal=Vector((0, 0, 1)))
-    # Protective wire guard hoop & mounting posts over the bell cups
-    guard_hoop = [
-        Vector((0.040, 0.106, 0.198)),
-        Vector((0.054, 0.106, 0.206)),
-        Vector((0.055, 0.106, 0.294)),
-        Vector((0.042, 0.106, 0.302)),
-    ]
-    sweep_tube(bm, guard_hoop, [0.0028, 0.0028, 0.0028, 0.0028], sides=8, cap_start=True, cap_end=True, mat_idx=1)
+    def bell(depth: float) -> Vector:   # the middle of the bell, that far below the rim
+        z = 0.452 - depth
+        return Vector((0, 0.104 + 0.4024 * max(z - 0.280, 0.0) ** 2, z))
+    depths = (0.296, 0.1396, 0.1023, 0.0798, 0.0638, 0.0515, 0.0414, 0.0326, 0.0247, 0.0174, 0.0102, 0.0032)   # even turns
+    flare = [0.0881 - 0.02 * (d - 0.0032) - 0.0439 * (1 - math.exp((0.0032 - d) / 0.0418)) for d in depths]
+    sweep_tube(bm, [bell(d) for d in depths], flare, 36, mat_idx=BRASS)
+    # The rim is rolled outwards into a bead. Inside, the flare darkens into the throat.
+    r, h = 0.0881, -0.0032
+    rim = [(r, h)]
+    for k in range(5):
+        a = math.radians(14 + 28 * k)
+        r, h = r + 0.00186 * math.cos(a), h + 0.00186 * math.sin(a)
+        rim.append((r, h))
+    rim += [(0.0720, -0.0140), (0.0555, -0.0460), (0.0300, -0.0850), (0.0, -0.1005)]
+    lean = math.radians(8.0)
+    lathe(bm, rim, bell(0.0), 36, [KEY] * 7 + [THROAT] * 2, turn=facing(Vector((0, math.sin(lean), math.cos(lean))), east))
 
-    # Smooth S-crook gooseneck curving up from (0, 0, 0.690) to crest ~0.764 and forward (-Y) to cork at (0, -0.102, 0.752)
-    neck_pts = []
-    neck_rad = []
-    p0 = Vector((0.0, 0.000, 0.688))
-    p1 = Vector((0.0, 0.004, 0.768))
-    p2 = Vector((0.0, -0.055, 0.774))
-    p3 = Vector((0.0, -0.100, 0.754))
-    for k in range(15):
-        t = k / 14.0
-        u = 1.0 - t
-        pt = (u ** 3) * p0 + 3 * (u ** 2) * t * p1 + 3 * u * (t ** 2) * p2 + (t ** 3) * p3
-        neck_pts.append(pt)
-        neck_rad.append(0.0138 - 0.0043 * t)
-    sweep_tube(bm, neck_pts, neck_rad, sides=14, cap_start=False, cap_end=False, mat_idx=0)
+    for y, z, r, half, sides in ((0.0, 0.151, wall(0.151), 0.0060, 24), (0.104, 0.157, 0.0383, 0.0060, 24),
+                                 (0.0, 0.683, 0.0147, 0.0110, 20)):   # the ferrules on the bow, and the neck's socket
+        lathe(bm, [(r - 0.0060, -half - 0.0010), (r + 0.0036, -half), (r + 0.0036, half), (r - 0.0060, half + 0.0010)],
+              Vector((0, y, z)), sides, KEY)
+    sole = [math.radians(a) for a in range(222, 319, 16)]   # a wear plate under the bow
+    sweep_tube(bm, [Vector((0, 0.052 + math.cos(a) * 0.0878, 0.1155 + math.sin(a) * 0.0958)) for a in sole],
+               [0.0060, 0.0122, 0.0140, 0.0140, 0.0140, 0.0122, 0.0060], 13, True, True, KEY, flat=[0.14] * 7)
+    brace = Vector((0, 0.0446, 0.318))   # keeps the bell off the body
+    lathe(bm, [(0.0092, -0.0030), (0.0130, -0.0030), (0.0130, 0.0030), (0.0092, 0.0030), (0.0092, -0.0030)], brace, 16, KEY,
+          turn=facing(east))
+    for end in (-0.0210, 0.0225):
+        wire([brace + north * end, brace + north * math.copysign(0.0110, end)], 0.0044)
 
-    # 4. Octave key collar ring & bridge lever hugging the S-crook gooseneck
-    lathe(bm, [
-        (0.013, 0.708),
-        (0.016, 0.710),
-        (0.016, 0.716),
-        (0.013, 0.718),
-    ], Vector((0.0, 0.001, 0.0)), sides=14, mat_idx=1)
-    octave_pts = [
-        Vector((0.013, 0.001, 0.713)),
-        Vector((0.013, -0.012, 0.758)),
-        Vector((0.000, -0.044, 0.774)),
-    ]
-    sweep_tube(bm, octave_pts, [0.0025, 0.0025, 0.0032], sides=8, cap_start=True, cap_end=True, mat_idx=1)
+    # The neck, its cork, and the octave key riding over it.
+    neck = interpolate_bezier(Vector((0, 0, 0.688)), Vector((0, 0.003, 0.7615)), Vector((0, -0.0471, 0.7623)),
+                              Vector((0, -0.084, 0.7591)), 12)
+    width = [0.0134 - 0.0036 * k / 11 for k in range(9)] + [0.0112, 0.0111, 0.0088]
+    sweep_tube(bm, neck, width, 18, mat_idx=BRASS)
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces[-3 * 18:]:   # the last three bands are the cork
+        f.material_index = PEARL
+    blow = (neck[-1] - neck[-2]).normalized()
+    lathe(bm, [(0.0088, 0.7040), (0.0178, 0.7050), (0.0178, 0.7096), (0.0088, 0.7106)], Vector(), 18, KEY)
 
-    # Cork sleeve + tapered black ebonite mouthpiece ending right at (0, -0.155, 0.750)!
-    cork_pts = [Vector((0.0, -0.098, 0.7545)), Vector((0.0, -0.112, 0.753))]
-    sweep_tube(bm, cork_pts, [0.0098, 0.0098], sides=12, mat_idx=4)
+    def crest(k: int, proud: float) -> Vector:   # over the outer side of the neck
+        t = (neck[k + 1] - neck[k - 1]).normalized()
+        return neck[k] + Vector((0, t.z, -t.y)) * (width[k] + proud)
+    arm = [Vector((0, 0.0148, 0.7060))] + [crest(k, 0.0040) for k in range(2, 8)] + [crest(8, 0.0036)]
+    sweep_tube(bm, arm, [0.0026] * len(arm), 15, mat_idx=KEY)
+    pip = facing(crest(8, 1.0) - neck[8])
+    lathe(bm, [(0.0046, -0.0040), (0.0046, 0.0012)], crest(8, 0.0), 13, BRASS, turn=pip)
+    lathe(bm, [(0.0064, 0.0010), (0.0064, 0.0030), (0.0057, 0.0043), (0.0044, 0.0052), (0.0, 0.0056)], crest(8, 0.0), 13, KEY,
+          turn=pip)
 
-    mp_pts = [
-        Vector((0.0, -0.110, 0.7532)),
-        Vector((0.0, -0.128, 0.7520)),
-        Vector((0.0, -0.144, 0.7510)),
-        Vector((0.0, -0.156, 0.7500)),
-    ]
-    mp_rad = [0.0122, 0.0120, 0.0085, 0.0042]
-    sweep_tube(bm, mp_pts, mp_rad, sides=12, cap_start=True, cap_end=True, mat_idx=3)
+    # The mouthpiece: a round shank, then a beak whose top slopes down to a thin tip. The reed lies along its underside.
+    shank, over = neck[-1] - blow * 0.0140, Vector((0, blow.z, -blow.y))
+    beak = [(0.0, 0.0104, 0.0104, -0.0104), (0.0006, 0.0126, 0.0126, -0.0126), (0.0045, 0.0134, 0.0134, -0.0134),
+            (0.046, 0.0134, 0.0134, -0.0130), (0.053, 0.0132, 0.0122, -0.0129), (0.069, 0.0116, 0.0040, -0.0124),
+            (0.082, 0.0097, -0.0042, -0.0119), (0.0867, 0.0080, -0.0082, -0.0114)]   # along, half width, top, underside
+    sweep_tube(bm, [shank + blow * d + over * (t + b) / 2 for d, _, t, b in beak], [w for _, w, _, _ in beak], 18, False, True,
+               EBONITE, flat=[(t - b) / 2 / w for _, w, t, b in beak])
+    sweep_tube(bm, [shank + blow * d - over * 0.0131 for d in (0.0260, 0.0560, 0.0850)], [0.0074, 0.0078, 0.0074], 13, True, True,
+               PEARL, flat=[0.24, 0.20, 0.10])
+    lathe(bm, [(0.0090, 0.0292), (0.0151, 0.0296), (0.0151, 0.0470), (0.0090, 0.0474)], shank - over * 0.0006, 18, KEY,
+          turn=facing(blow))
+    for d in (0.0340, 0.0428):   # the ligature's two screws
+        screw = shank + blow * d - over * 0.0170
+        wire([screw - east * 0.0080, screw + east * 0.0110], capped=True)
+        lathe(bm, [(0.0, 0.0), (0.0041, 0.0), (0.0041, 0.0030), (0.0, 0.0036)], screw + east * 0.0100, 13, KEY,
+              turn=facing(east))
 
-    # Brass ligature band on the mouthpiece
-    sweep_tube(bm, [Vector((0.0, -0.118, 0.7526)), Vector((0.0, -0.127, 0.7520))], [0.0130, 0.0128], sides=12, cap_start=True, cap_end=True, mat_idx=1)
+    # The two stacks. The cups stand open, and the pearls under the fingers sit on their edges.
+    def rail(z: float) -> Vector:
+        return Vector((wall(z) + 0.0072, 0.0140 + (0.655 - z) * 0.0275, z))
+    for z, r, shell, aside in ((0.606, 0.0092, 0, 0), (0.571, 0.0108, 0.0074, 0.0030), (0.536, 0.0108, 0.0048, 0.0010),
+                               (0.497, 0.0132, 0.0078, 0.0050), (0.452, 0.0150, 0.0078, 0.0060), (0.388, 0.0172, 0, 0),
+                               (0.341, 0.0188, 0.0082, 0.0120), (0.291, 0.0200, 0.0082, 0.0130), (0.238, 0.0212, 0.0082, 0.0140)):
+        crown = cup(Vector((wall(z), 0, z)), east, r, [rail(z)], True)
+        if shell:
+            pearl(crown - north * aside + east * 0.0012, east, shell)
+    for top, low in ((0.645, 0.424), (0.412, 0.206)):
+        wire([rail(top), rail(low)], capped=True)
+        for z in (top - 0.006, low + 0.006):
+            post(rail(z), wall(z))
 
-    # 5. Long key rod + mounting posts + rolled tone-hole chimneys + brass key cups + pearl touches + upper palm levers
-    sweep_tube(bm, [Vector((0.034, 0.011, 0.195)), Vector((0.020, 0.011, 0.640))], [0.0036, 0.0030], sides=8, cap_start=True, cap_end=True, mat_idx=1)
-    for post_z in (0.200, 0.420, 0.635):
-        pr = 0.0335 - (post_z - 0.155) / (0.690 - 0.155) * (0.0335 - 0.0145)
-        sweep_tube(bm, [Vector((pr - 0.002, 0.011, post_z)), Vector((pr + 0.008, 0.011, post_z))], [0.0032, 0.0032], sides=8, cap_end=True, mat_idx=1, ref_normal=Vector((0, 0, 1)))
+    # The right hand's side keys: three long rods up the back, from a row of touches to small cups by the neck.
+    for turn, low, top, at, z, r in ((-48, 0.456, 0.656, -30, 0.650, 0.0085), (-60, 0.418, 0.608, -96, 0.602, 0.0095),
+                                     (-72, 0.379, 0.551, -100, 0.545, 0.0100)):
+        wire([spot(turn, low, 0.0072), spot(turn, top, 0.0072)], capped=True)
+        cup(spot(at, z), around(at), r, [spot(turn, z, 0.0072)])
+        slab(spot(-58, low + 0.017, 0.0096), around(-58), up, 0.0170, 0.0052, 0.0052)
+        post(spot(turn, top - 0.018, 0.0072), wall(top - 0.018))
 
-    # Three upper palm keys (high D / Eb / F) on the upper flank
-    for i, pz in enumerate((0.545, 0.585, 0.625)):
-        pr = 0.0335 - (pz - 0.155) / (0.690 - 0.155) * (0.0335 - 0.0145)
-        palm_pts = [Vector((pr + 0.002, 0.016 + i * 0.003, pz - 0.014)), Vector((pr + 0.005, 0.016 + i * 0.003, pz + 0.014))]
-        sweep_tube(bm, palm_pts, [0.0030, 0.0050], sides=8, cap_start=True, cap_end=True, mat_idx=1)
+    # The left hand: palm keys up by the neck, the thumb's rest and octave lever, and the little finger's table.
+    for turn, z, r, to, low in ((95, 0.604, 0.0085, 150, 0.550), (112, 0.636, 0.0080, 173, 0.568),
+                                (165, 0.660, 0.0075, 197, 0.592)):   # a cup, and the touch its arm curves down to
+        arm = interpolate_bezier(spot(turn, z, 0.0055), spot(turn * 0.8 + to * 0.2, z - 0.012, 0.0125),
+                                 spot(turn * 0.3 + to * 0.7, low + 0.024, 0.0125), spot(to, low, 0.0095), 6)
+        cup(spot(turn, z), around(turn), r, arm[1:], end=0.0004)
+        slab(arm[-1] + around(to) * 0.0012, around(to) + up * 0.12, up - around(to + 90) * 0.24, 0.0150, 0.0062, 0.0062)
+    lathe(bm, [(0.0084, -0.0084), (0.0084, 0.0036), (0.0, 0.0046)], spot(-118, 0.508), 14, EBONITE, turn=facing(around(-118)))
+    slab(spot(-128, 0.527, 0.0062), around(-128) + up * 0.2, around(-38), 0.0100, 0.0058, 0.0058)
+    wire([spot(-138, 0.525, 0.0060), spot(-138, 0.700, 0.0052)], capped=True)
+    for z in (0.545, 0.660):
+        post(spot(-138, z, 0.0060), wall(z))
+    for z, half in ((0.4170, 0.0135), (0.4035, 0.0115), (0.3900, 0.0115), (0.3765, 0.0115)):
+        slab(spot(128, z, 0.0150), around(128), around(38), half, 0.0060, 0.0030)
+    for turn, high, low in ((108, 0.366, 0.222), (126, 0.352, 0.205)):
+        wire([spot(turn, 0.424, 0.0095), spot(turn, low, 0.0095)], capped=True)
+        for z in (high, low + 0.008):
+            post(spot(turn, z, 0.0095), wall(z))
+    cup(spot(100, 0.502), around(100), 0.0135, [rail(0.513)])   # G sharp, over the bell's rim
 
-    # Rear thumb hook & octave thumb rest on player-facing (-Y) side
-    sweep_tube(bm, [Vector((0.0, -0.026, 0.340)), Vector((0.0, -0.038, 0.336)), Vector((0.0, -0.036, 0.354))],
-               [0.0038, 0.0036, 0.0032], sides=8, cap_start=True, cap_end=True, mat_idx=1)
+    # The low notes. The little finger's two touches sit either side of a roller.
+    for z in (0.1955, 0.1785):
+        slab(spot(-10, z, 0.0098), around(-10), around(80), 0.0122, 0.0068, 0.0034)
+    wire([spot(-32, 0.187, 0.0104), spot(12, 0.187, 0.0104)], 0.0024, PEARL, True)
+    # E flat is on the body, C on the bow, C sharp on the bell's left, B and B flat on its right.
+    cup(spot(-66, 0.186), around(-66), 0.0178, [spot(-14, 0.194, 0.0072)])
+    cup(Vector((0.0354, 0.0180, 0.0770)), east, 0.0205, [Vector((0.0445, 0.0075, 0.126)), spot(-8, 0.177, 0.0072)])
+    cup(Vector((-0.0385, 0.104, 0.176)), -east, 0.0195, [Vector((-0.0400, 0.0640, 0.198)), spot(126, 0.210, 0.0095)])
+    hinge = Vector((0.0362, 0.0740, 0.0))
+    for z, wide, r in ((0.214, 0.0393, 0.0222), (0.274, 0.0406, 0.0232)):
+        cup(Vector((wide, 0.104, z)), east, r, [hinge + up * z], True)
+        wire([Vector((0.0545, 0.091, z)), Vector((0.0545, 0.117, z))], 0.0024)
+        lathe(bm, [(0.0056, -0.0016), (0.0056, 0.0030), (0.0, 0.0036)], Vector((0.0536, 0.104, z)), 13, KEY, turn=facing(east))
+    wire([hinge + up * 0.182, hinge + up * 0.306], capped=True)
+    for z in (0.188, 0.300):
+        post(hinge + up * z, 0.0395, Vector((0, 0.104, 0)))
+    # Their guard is a long loop of wire, with a stop over the middle of each cup.
+    loop = [Vector((0.0545, 0.104 + math.sin(a) * 0.0130, 0.244 + math.copysign(0.0510, math.cos(a)) + math.cos(a) * 0.0130))
+            for a in (math.pi * (k + 0.5) / 8 for k in range(16))]
+    wire(loop + loop[:1], 0.0024)
+    for z in (0.180, 0.308):
+        post(Vector((0.0545, 0.104, z)), 0.0395, Vector((0, 0.104, 0)))
 
-    key_zs = [0.225, 0.278, 0.332, 0.455, 0.508, 0.560, 0.612]
-    for i, kz in enumerate(key_zs):
-        body_r = 0.0335 - (kz - 0.155) / (0.690 - 0.155) * (0.0335 - 0.0145)
-        kx = body_r + 0.006
-        ky = -0.010
-        r_cup = 0.0115 - i * 0.0004
-        # Rolled brass tone-hole chimney emerging directly from the body wall
-        chim_pts = [Vector((body_r - 0.003, ky + 0.004, kz)), Vector((kx - 0.001, ky + 0.001, kz))]
-        sweep_tube(bm, chim_pts, [r_cup * 0.88, r_cup * 0.96], sides=10, cap_start=False, cap_end=False, mat_idx=0, ref_normal=Vector((0, 0, 1)))
-        # Brass key cup
-        cup_pts = [Vector((kx - 0.002, ky + 0.001, kz)), Vector((kx + 0.003, ky - 0.003, kz))]
-        sweep_tube(bm, cup_pts, [r_cup, r_cup * 1.03], sides=10, cap_start=True, cap_end=True, mat_idx=1, ref_normal=Vector((0, 0, 1)))
-        # Mother-of-pearl inlay pad
-        pad_pts = [Vector((kx + 0.002, ky - 0.002, kz)), Vector((kx + 0.005, ky - 0.004, kz))]
-        sweep_tube(bm, pad_pts, [r_cup * 0.80, r_cup * 0.75], sides=10, cap_start=False, cap_end=True, mat_idx=4, ref_normal=Vector((0, 0, 1)))
+    # At the back, the right thumb's hook and the ring for the neck strap.
+    hook = interpolate_bezier(spot(-90, 0.322, -0.0050), spot(-90, 0.324, 0.020), spot(-90, 0.340, 0.022),
+                              spot(-90, 0.352, 0.013), 7)
+    sweep_tube(bm, hook, [0.0055] * 7, 20, False, True, KEY, flat=[0.62] * 7)
+    lathe(bm, [(0.0062, -0.0022), (0.0100, -0.0022), (0.0100, 0.0022), (0.0062, 0.0022), (0.0062, -0.0022)],
+          spot(-90, 0.437, 0.0090), 16, KEY, turn=facing(east))
 
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)   # joins the guard's two ends
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('saxophone')
     for m in mats:
         me.materials.append(m)
     bm.to_mesh(me)
     bm.free()
+    me.shade_smooth()   # exported flat, every face would keep corners of its own and no room could smooth them again
+    me.set_sharp_from_angle(angle=math.radians(30))
     ob = bpy.data.objects.new('saxophone', me)
     bpy.context.scene.collection.objects.link(ob)
     export_glb('saxophone.glb')

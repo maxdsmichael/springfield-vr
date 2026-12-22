@@ -21,6 +21,9 @@ Each model in `models/` is listed in `models/models.json` with its creator, page
 | [Dining room furnishings](tools/blender/make_dining.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | ten models including the tea tray, high chair, plate rack, pie and flowers |
 | [Front hall furnishings](tools/blender/make_hall.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | eight models including the grandfather clock case, console, runner, landscape and shoes |
 | [Basement furnishings](tools/blender/make_basement.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | sixteen models for the laundry, storage, workbench, ceiling and bowling set |
+| [School furniture and kitchen](tools/blender/make_school.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 53 models for the school’s commons wing, including lunch tables, chairs, doors, a range, basins, coats and bags |
+| [School signs and paintings](tools/blender/make_school_art.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 28 models drawn for the same wing, including boat signs, notices, posters, the river mural and the stage set |
+| [Town office and manor props](tools/blender/make_town_props.py) | Springfield VR contributors | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 11 models that suit any building, including a coat stand, a water cooler, record boxes, library steps and fire irons |
 
 These candidates are outside the build. Check the source, creator and current licence before adding one.
 

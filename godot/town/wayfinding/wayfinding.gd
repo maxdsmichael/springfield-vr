@@ -11,6 +11,12 @@ const GREEN := Color("19534e")
 const RED := Color("88354a")
 const MINT := Color("9de5cf")
 const SOUTH := Vector3.BACK
+const CORK := Color("c68b53")
+const RIVER := Color("4fa6dc")
+# The children of the cubby corridor, from its east end, and the colours of
+# the bays from its west end, as in the school's spec.
+const CHILDREN: Array[String] = ["ADA", "BEA", "CORA", "DEV", "ELSIE", "FINN", "GUS", "HANA", "IVO", "KIT", "LUZ", "PIA"]
+const BAYS: Array[Color] = [Color("e06754"), Color("f2d45c"), Color("4fa35a"), Color("4fa6dc"), Color("8e63b8"), Color("94cab7")]
 
 var _paint := StandardMaterial3D.new()
 var _b: Batch
@@ -25,7 +31,7 @@ func setup(app: Node, lots: Array) -> void:
 	_paint.vertex_color_is_srgb = true
 	_paint.roughness = 0.86
 	for site: Dictionary in lots:
-		if site.id not in ["school", "plant", "plant-office"]:
+		if site.id not in ["school", "school-commons", "plant"]:
 			continue
 		var rect: Rect2 = site.rect
 		_origin = Vector3(rect.position.x, site.floor, rect.end.y)
@@ -43,10 +49,9 @@ func setup(app: Node, lots: Array) -> void:
 					_power(_district, grid.has_power(grid.index_of("plant")))
 				else:
 					_power(_district, false)
-			"plant-office":
-				_mount(6, 0, 2.55, Vector3.FORWARD)
-				_plate(1.82, 0.29, RED, GOLD)
-				_text("SECTOR 7G", 0, 0, 1.3, 0.155, IVORY)
+			"school-commons":
+				_mount(0.0, 5.65, 2.75, Vector3.RIGHT)
+				_room_sign("CUBBIES", 1.36, Color("5fb7bd"))
 		_b.bake(self, site.id + " signs", _paint, 56)
 	_b = null
 
@@ -86,8 +91,8 @@ func _hang(w: float, h: float, rise: float, face: Color) -> void:
 
 
 func _classroom_transoms(app: Node) -> void:
-	# Keep both solid panes and their collision meshes. The other three
-	# transoms face solid partitions behind closed doors and stay frosted.
+	# Keep the solid panes and their collision meshes. The stair door's and
+	# the corridor pair's transoms stay frosted.
 	var glass := app.house.get_node_or_null("school/classroom transoms") as MeshInstance3D
 	if glass == null:
 		return
@@ -100,10 +105,7 @@ func _classroom_transoms(app: Node) -> void:
 
 
 func _school() -> void:
-	_office_view()
-	_mount(8.848, 2.72, 1.55, Vector3.RIGHT)
-	_text("PRINCIPAL'S", 0.0, 0.058, 0.55, 0.088, INK, 0.006)
-	_text("OFFICE", 0.0, -0.066, 0.40, 0.075, RED, 0.006)
+	_front_block()
 	# Both entrances lead to the same class. Fix the signs above the
 	# transoms, clear of the hinged door and its small host at 3.08 m.
 	for north: float in [2.35, 9.71]:
@@ -130,42 +132,322 @@ func _school() -> void:
 	_classroom_details()
 
 
-# The closed office is visible through the west bank for the first time.
-# Furnish the real space up to its back partition, clear of the foyer.
-func _office_view() -> void:
-	_mount(4.3, 3.995, 0)
-	var walnut := Color("774137")
-	var oak := Color("b57043")
-	for side: float in [-1,1]:
-		var x := side*2.69
-		_b.box(Vector3(x,1.16,.198),Vector3(2.41,2.32,.39),walnut)
-		for row in 4:
-			var base := .43+row*.445
-			_b.box(Vector3(x,base,.226),Vector3(2.32,.053,.441),oak)
-			for j in 12:
-				var h := .255+.036*((j+row)%4)
-				var color: Color = [BLUE, GREEN, RED, GOLD, IVORY][(row*3+j)%5]
-				_b.box(Vector3(x+(j-5.5)*.18,base+.026+h*.5,.347),Vector3(.163,h,.159),color)
-	_b.box(Vector3(0,1.921,.036),Vector3(2.06,1.46,.072),walnut)
-	_b.panel(0,1.921,.078,1.876,1.291,IVORY)
-	_b.panel(0,2.194,.089,1.208,.099,BLUE)
+# The offices and the cubby corridor. A folded paper boat marks each of
+# their signs, in that room's own colour.
+func _front_block() -> void:
+	_finish(6.27, 2.0, 4.82, 4.0, Color("dca872"), Color("a66e3e"))
+	_finish(1.87, 2.0, 3.74, 4.0, Color("a5485c"), GOLD)
+	_mount(8.8, 2.72, 3.37, Vector3.RIGHT)
+	_room_sign("OFFICE", 1.18, GOLD)
+	_mount(3.86, 3.2, 3.12, Vector3.RIGHT)
+	_room_sign("PRINCIPAL", 1.02, Color("7f9fc0"))
+	_mount(13.2, 13.27, 3.1, Vector3.LEFT)
+	_room_sign("CUBBIES", 1.36, Color("5fb7bd"))
+	_mount(8.8, 14.23, 3.1, Vector3.RIGHT)
+	_room_sign("STAFF STAIRS", 0.96, Color("c9c4d6"))
+	_mount(13.328, 13.27, 3.1, Vector3.RIGHT)
+	_room_sign("HALL", 0.94, GOLD)
+	_mount(21.99, 13.25, 2.75, Vector3.LEFT)
+	_room_sign("COMMONS", 1.36, GOLD)
+	_office_notices()
+	_health_corner()
+	_principal_study()
+	_cubby_wall()
+	_window_side()
+
+
+# Laid flooring with a border strip. Like the classroom's, it lies on the
+# hall's own floor, so nothing on it sinks.
+func _finish(east: float, north: float, w: float, d: float, face: Color, line: Color) -> void:
+	_mount(east, north, 0.002)
+	_b.frame.basis = Basis(Vector3.RIGHT, -PI * 0.5)
+	_b.panel(0, 0, 0, w, d, face)
+	for side: float in [-1.0, 1.0]:
+		_b.panel(0, side * (d * 0.5 - 0.2), 0.001, w - 0.37, 0.03, line)
+		_b.panel(side * (w * 0.5 - 0.2), 0, 0.001, 0.03, d - 0.43, line)
+
+
+func _room_sign(words: String, w: float, tint: Color) -> void:
+	_plate(w, 0.29, BLUE)
+	_boat(0.2 - w * 0.5, -0.02, 0.23, tint)
+	_text(words, 0.125, 0.0, w - 0.45, 0.135, IVORY)
+
+
+func _boat(x: float, y: float, w: float, tint: Color, z := 0.033) -> void:
+	for ink: bool in [true, false]:
+		var s := w * (1.14 if ink else 1.0)
+		var at := func(u: float, v: float) -> Vector3:
+			return Vector3(x + u * s, y + (v - 0.08) * s, z if ink else z + 0.002)
+		var shade := func(by: float) -> Color:
+			return INK if ink else (tint.lightened(by) if by > 0.0 else tint.darkened(-by))
+		_b.face(at.call(-0.21, 0.08), at.call(0.0, 0.08), at.call(0.0, 0.47), shade.call(0.45))
+		_b.face(at.call(0.0, 0.08), at.call(0.21, 0.08), at.call(0.0, 0.47), shade.call(0.0))
+		_b.face(at.call(-0.5, 0.1), at.call(-0.29, -0.2), at.call(0.07, -0.2), shade.call(0.3), at.call(0.0, 0.08))
+		_b.face(at.call(0.0, 0.08), at.call(0.07, -0.2), at.call(0.29, -0.2), shade.call(-0.16), at.call(0.5, 0.1))
+
+
+# A paper notice, a little crooked, with a line of text to each row.
+func _card(x: float, y: float, turn: float, w: float, h: float, tint: Color, words: Array, pin := RED) -> void:
+	var saved := _b.frame
+	_b.frame = saved * Transform3D(Basis(Vector3.BACK, turn), Vector3(x, y, 0))
+	_b.panel(0, 0, 0.004, w, h, tint)
+	var step := (h - 0.05) / words.size()
+	for i in words.size():
+		_text(words[i], 0, h * 0.5 - 0.035 - step * (i + 0.5), w - 0.05, step * 0.62, INK, 0.006)
+	_oval(0, h * 0.5 - 0.018, 0.009, 0.009, pin, 0.008)
+	_b.frame = saved
+
+
+func _oval(x: float, y: float, rx: float, ry: float, tint: Color, z: float, from := 0.0, to := TAU, steps := 16) -> void:
+	for i in steps:
+		var a := lerpf(from, to, float(i) / steps)
+		var b := lerpf(from, to, float(i + 1) / steps)
+		_b.face(Vector3(x, y, z), Vector3(x + cos(a) * rx, y + sin(a) * ry, z), Vector3(x + cos(b) * rx, y + sin(b) * ry, z), tint)
+
+
+# A winding band of water, `bed` giving its lower and upper edge at each x.
+func _water(x0: float, x1: float, tint: Color, z: float, bed: Callable) -> void:
+	var steps := ceili((x1 - x0) / 0.12)
+	for i in steps:
+		var a := lerpf(x0, x1, float(i) / steps)
+		var b := lerpf(x0, x1, float(i + 1) / steps)
+		var at_a: Vector2 = bed.call(a)
+		var at_b: Vector2 = bed.call(b)
+		_b.face(Vector3(a, at_a.x, z), Vector3(b, at_b.x, z), Vector3(b, at_b.y, z), tint, Vector3(a, at_a.y, z))
+
+
+# Paper lying on a desk, turned a little.
+func _sheet(east: float, north: float, height: float, turn: float, w: float, d: float, tint := IVORY, thick := 0.001) -> void:
+	_mount(east, north, height)
+	_b.frame.basis = Basis(Vector3.UP, turn)
+	_b.box(Vector3(0, thick * 0.5, 0), Vector3(w, thick, d), tint)
 	for i in 4:
-		_b.panel(0,2.0-.124*i,.093,1.46-i*.169,.038,INK)
-	# Pull the desk and chair forward to leave a seat behind the desk
-	# now that the music room shares the back wall.
-	_mount(4.3, 5.59, 0)
-	_b.box(Vector3(0,.793,4.05),Vector3(3.18,.103,1.24),walnut)
-	_b.box(Vector3(0,.385,4.516),Vector3(2.909,.77,.196),oak)
-	for x: float in [-1.26,1.26]:
-		_b.box(Vector3(x,.38,3.937),Vector3(.469,.76,.97),walnut)
-	_b.box(Vector3(0,.895,2.974),Vector3(1.01,1.214,.237),GREEN)
-	_b.box(Vector3(0,.521,3.323),Vector3(1.01,.21,.811),GREEN)
-	_b.box(Vector3(0,.212,3.302),Vector3(.378,.424,.32),INK)
+		_b.box(Vector3(-0.02 if i == 3 else 0.0, thick + 0.0004, d * (0.17 * i - 0.24)), Vector3(w * (0.5 if i == 3 else 0.72), 0.0008, 0.006), Color("607b98"))
+
+
+func _office_notices() -> void:
+	_mount(6.8, 3.992, 1.94)
+	_plate(0.46, 0.1, BLUE)
+	_text("STAFF POST", 0, 0, 0.36, 0.045, IVORY)
+	for i in 12:   # post in the pigeonholes, and a few with none
+		for j in [2, 0, 1, 3, 1, 2, 0, 2, 1, 0, 3, 1][i]:
+			_mount(6.5 + 0.15 * (i % 4) + 0.03 + 0.032 * j, 3.88, 1.247 + 0.2 * int(i / 4.0) + 0.065)
+			_b.frame.basis = Basis(Vector3.BACK, -0.13)
+			_b.box(Vector3.ZERO, Vector3(0.007 + 0.004 * (j % 2), 0.12 - 0.012 * j, 0.15), [IVORY, GOLD, Color("b6d6e4")][(i + j) % 3])
+	_mount(7.42, 3.992, 1.7)
+	_card(0, 0, 0.035, 0.32, 0.21, GOLD, ["FILES, A TO Z", "BISCUITS ARE", "UNDER B"], BLUE)
+	_mount(7.12, 0.008, 1.66, Vector3.FORWARD)
+	_plate(0.46, 0.54, IVORY, Color("6e4726"))
+	_b.panel(0, 0.19, 0.029, 0.42, 0.12, BLUE)
+	_text("THIS TERM", 0, 0.19, 0.34, 0.06, IVORY)
+	for i in 20:
+		var x := 0.08 * (i % 5 - 2)
+		var y := 0.075 - 0.085 * int(i / 5.0)
+		_b.panel(x, y, 0.029, 0.066, 0.07, [Color("b6d6e4"), IVORY.darkened(0.1)][i % 2])
+		if i in [3, 9, 16]:
+			_oval(x, y, 0.024, 0.024, RED, 0.031)
+	_boat(0, -0.18, 0.062, GOLD, 0.033)
+	# The hatch's chime, the announcement set and the copier say what they are for.
+	_mount(8.945, 0.735, 1.1645, Vector3.RIGHT)
+	_text("PLEASE RING", 0, 0, 0.2, 0.016, IVORY, 0.001)
+	_mount(6.42, 0.323, 0.8225, Vector3.FORWARD)
+	_text("CHIME, THEN TALK", 0, 0, 0.21, 0.028, INK, 0.001)
+	_sheet(5.8, 0.24, 0.78, 0.12, 0.2, 0.28, IVORY, 0.03)
+	_sheet(5.81, 0.23, 0.81, -0.1, 0.2, 0.28, Color("8e63b8").lightened(0.65))
+	_sheet(7.98, 1.42, 0.76, 1.45, 0.2, 0.28)
+	_sheet(8.04, 1.17, 0.76, 1.75, 0.16, 0.22, IVORY.darkened(0.1))
+
+
+# A sight test for people who can't read yet, and a mast to be measured by.
+func _health_corner() -> void:
+	_mount(3.86, 1.08, 2.68, Vector3.RIGHT)
+	_room_sign("HEALTH", 1.02, MINT)
+	_mount(3.86, 1.56, 1.68, Vector3.RIGHT)
+	_plate(0.52, 0.86, IVORY, Color("6e4726"))
+	_text("WHICH WAY IS IT SAILING?", 0, 0.375, 0.43, 0.03, INK)
+	var y := 0.225
+	for row in 5:
+		var s := 0.2 * pow(0.72, row)
+		for i in row + 1:
+			var way := 1.0 if (i * 3 + row * 2) % 5 < 3 else -1.0
+			var at := func(u: float, v: float) -> Vector3: return Vector3((i - row * 0.5) * s * 1.3 + u * way * s, y + v * s, 0.029)
+			for shape: Array in [[Vector2(-0.4, -0.12), Vector2(-0.26, -0.36), Vector2(0.3, -0.36), Vector2(0.5, -0.08)],
+					[Vector2(-0.42, -0.04), Vector2(0.04, -0.04), Vector2(0.04, 0.5)], [Vector2(0.1, -0.04), Vector2(0.34, -0.04), Vector2(0.1, 0.34)]]:
+				var points: Array = shape.map(func(p: Vector2) -> Vector3: return at.call(p.x, p.y))
+				if way < 0.0:
+					points.reverse()
+				_b.face(points[0], points[1], points[2], INK, points[3] if points.size() > 3 else Vector3.INF)
+		y -= s * 0.94
+	# A few steps back, facing the chart.
+	_mount(6.2, 1.56, 0.004)
+	_b.frame.basis = Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, -PI * 0.5)
+	for side: float in [-1.0, 1.0]:
+		_oval(side * 0.1, 0.05, 0.05, 0.085, BLUE, 0.001)
+		_oval(side * 0.095, -0.095, 0.036, 0.045, BLUE, 0.001)
+	_text("STAND HERE", 0, -0.24, 0.42, 0.06, BLUE, 0.001)
+	for i in 2:   # inside the first aid cupboard
+		_mount(3.8805, 2.33, [1.66, 1.42][i], Vector3.RIGHT)
+		_b.panel(0, 0, 0.001, 0.26, 0.05, [GOLD, Color("b6d6e4")][i])
+		_text(["PLASTERS", "ICE PACK (MELTED)"][i], 0, 0, 0.22, 0.024, INK, 0.002)
+	_mount(3.86, 3.885, 1.42, Vector3.RIGHT)
+	_b.panel(0, 0, 0.004, 0.19, 1.36, IVORY)
+	_b.panel(0.045, 0, 0.006, 0.012, 1.3, Color("a66e3e"))
+	for i in 13:
+		var tall := 0.8 + 0.1 * i
+		_b.panel(0.02, tall - 1.42, 0.008, 0.06 if i % 2 == 0 else 0.035, 0.007, INK)
+		if i % 2 == 0:
+			_text("%.1f" % tall, -0.052, tall - 1.42, 0.06, 0.036, INK, 0.008)
+	_boat(0.03, -0.62, 0.12, GOLD, 0.01)
+
+
+# Books, a chart of the race the school is proud of, and the desk's labels.
+func _principal_study() -> void:
+	var spines: Array[Color] = [Color("bb3647"), Color("49759d"), Color("f2d45c"), Color("4fa35a"), IVORY, Color("e06754"), Color("4f8c94"), Color("8e63b8")]
+	var set_sizes := [6, 1, 2, 1, 1, 9, 1, 3, 1, 1, 4, 1, 1, 2]
+	var n := 0      # which set of matching volumes, and how many of it are left
+	var left := 6
+	for row: Array in [[0.12, 0.24, 1.33], [0.12, 1.37, 2.46], [0.5, 0.24, 1.1], [0.5, 1.37, 2.46], [0.88, 0.24, 1.33], [0.88, 1.37, 2.04],
+			[1.26, 0.56, 1.33], [1.26, 1.37, 2.1], [1.63, 0.24, 0.94], [1.63, 1.7, 2.46]]:
+		var x: float = row[1] + 0.006
+		while true:
+			var wide := 0.034 + 0.007 * ((n * 7) % 5)
+			if x + wide > row[2] - 0.004:
+				break
+			var tall := 0.205 + 0.013 * ((n * 5) % 7)
+			var tint := spines[(n * 5) % spines.size()]
+			_mount(x + wide * 0.5, 3.83 - 0.008 * ((n * 3) % 4), row[0])
+			_b.box(Vector3(0, tall * 0.5, 0), Vector3(wide - 0.003, tall, 0.2), tint)
+			_b.box(Vector3(0, tall * 0.78, 0.1005), Vector3(wide - 0.0025, 0.012, 0.001), GOLD if tint != spines[2] else INK)
+			x += wide
+			left -= 1
+			if left == 0:
+				n += 1
+				left = set_sizes[n % set_sizes.size()]
+	_mount(1.35, 3.992, 2.56)
+	_oval(0, 0, 0.28, 0.28, GOLD, 0.006, 0, TAU, 28)
+	_oval(0, 0, 0.256, 0.256, BLUE, 0.009, 0, TAU, 28)
+	_boat(0, 0.05, 0.33, IVORY, 0.013)
+	_water(-0.216, 0.216, MINT, 0.017, func(x: float) -> Vector2: return Vector2(-sqrt(0.0631 - x * x), -0.035 + 0.012 * sin(x * 42.0)))
+	_b.panel(0, -0.2, 0.02, 0.62, 0.11, IVORY)
+	_text("STAY AFLOAT", 0, -0.2, 0.52, 0.06, RED, 0.022)
+	# The course, from the pump to the pond.
+	_mount(0.008, 1.5, 1.86, Vector3.RIGHT)
+	_plate(1.62, 1.0, Color("f5efe0"), Color("6e4726"))
+	_text("THE GREAT PAPER BOAT RACE", 0, 0.4, 1.3, 0.085, RED)
+	for hill: Array in [[-0.55, 0.05, 0.2, 0.09], [0.16, 0.16, 0.24, 0.08], [0.3, -0.31, 0.26, 0.07], [-0.33, -0.33, 0.2, 0.06]]:
+		_oval(hill[0], hill[1], hill[2], hill[3], Color("94cab7"), 0.029)
+	var course := func(x: float) -> float: return -0.08 + 0.2 * sin(x * 5.2 + 0.4) * (1.0 - 0.35 * absf(x))
+	_water(-0.72, 0.62, RIVER, 0.031, func(x: float) -> Vector2: return Vector2(course.call(x) - 0.045, course.call(x) + 0.045))
+	_oval(0.65, course.call(0.62) - 0.01, 0.12, 0.1, RIVER, 0.032)
 	for i in 5:
-		_b.box(Vector3(.828,.874+i*.059,4.046),Vector3(.541,.057,.471),IVORY if i%2 else BLUE)
-	_b.box(Vector3(-.93,.872,4.03),Vector3(.398,.054,.342),INK)
-	_b.box(Vector3(-.93,1.181,4.03),Vector3(.048,.586,.048),GOLD)
-	_b.box(Vector3(-.93,1.436,4.03),Vector3(.735,.218,.371),GREEN)
+		var x: float = [-0.6, -0.3, -0.02, 0.21, 0.5][i]
+		_boat(x, course.call(x) + 0.035, 0.13, BAYS[i], 0.034)
+	_text("PUMP", -0.68, -0.25, 0.16, 0.045, INK)
+	_text("POND", 0.67, course.call(0.62) - 0.165, 0.16, 0.045, INK)
+	for i in 2:
+		_mount(3.74, [0.92, 1.72][i], [1.72, 1.84][i], Vector3.LEFT)
+		_plate(0.56, 0.42, IVORY, GOLD)
+		for row in 3:
+			_text([["BEST KEPT POND", "SECOND PLACE", "OF TWO"], ["QUIETEST CORRIDOR", "FIRST PLACE", "TUESDAYS ONLY"]][i][row],
+					0, 0.11 - 0.105 * row, [0.44, 0.3, 0.26][row], 0.05, RED if row == 1 else INK)
+	_mount(1.69, 1.63, 0.7935)
+	_text("PRINCIPAL", 0, 0, 0.32, 0.032, GOLD, 0.001)
+	_mount(2.26, 2.37, 0.7425, Vector3.FORWARD)
+	_b.panel(0, 0, 0.001, 0.38, 0.034, IVORY)
+	_text("CONFISCATED. ASK NICELY.", 0, 0, 0.34, 0.017, INK, 0.002)
+	_mount(1.7, 2.1, 0.765)
+	_b.box(Vector3(0, 0.002, 0), Vector3(0.6, 0.004, 0.4), Color("19534e"))
+	_sheet(1.62, 2.12, 0.769, 0.09, 0.2, 0.28)
+	_sheet(1.9, 2.06, 0.769, -0.16, 0.16, 0.22, Color("b6d6e4"))
+
+
+# Boats on the horn's cradle, and the cubbies: names over the pegs, the fleet on the wall above.
+func _cubby_wall() -> void:
+	for side: Array in [[18.7875, 0.195, Vector3.LEFT], [18.9125, 0.195, Vector3.RIGHT], [18.85, 0.295, Vector3.FORWARD]]:
+		_mount(side[0], side[1], 1.084, side[2])
+		_boat(0, 0, 0.088, IVORY, 0.001)
+	# Drawings in the bays with no coat: ovals of x, y, half width, half height, colour and how far round.
+	var art := {0: [[0.06, 0.035, 0.03, 0.03, GOLD, TAU], [-0.03, -0.075, 0.085, 0.075, GREEN, PI], [0.05, -0.075, 0.065, 0.05, MINT, PI]],
+		2: [[0, -0.05, 0.1, 0.12, RED, PI], [0, -0.05, 0.082, 0.1, GOLD, PI], [0, -0.05, 0.064, 0.08, GREEN, PI], [0, -0.05, 0.046, 0.06, RIVER, PI], [0, -0.05, 0.028, 0.04, IVORY, PI]],
+		5: [[-0.075, -0.03, 0.025, 0.025, GREEN, TAU], [-0.035, -0.012, 0.025, 0.025, GREEN, TAU], [0.005, -0.03, 0.025, 0.025, GREEN, TAU], [0.045, -0.012, 0.025, 0.025, GREEN, TAU], [0.082, 0.008, 0.03, 0.03, RED, TAU], [0.09, 0.014, 0.006, 0.006, INK, TAU]],
+		8: [[-0.062, 0, 0.032, 0.045, RED, TAU], [0.01, 0, 0.066, 0.042, GOLD, TAU], [0.045, 0.012, 0.007, 0.007, INK, TAU], [0.095, 0.045, 0.009, 0.009, RIVER, TAU]],
+		11: [[0, -0.075, 0.1, 0.03, RIVER, PI]]}
+	for i: int in art:
+		_mount(14.6 + (i + 0.5) * 6.4 / 12.0, 11.616, 0.93 + 0.02 * (i % 3), Vector3.FORWARD)
+		_b.frame.basis *= Basis(Vector3.BACK, 0.1 * sin(i * 2.0 + 1.0))
+		_b.panel(0, 0, 0.003, 0.26, 0.19, IVORY)
+		for k in art[i].size():
+			var o: Array = art[i][k]
+			_oval(o[0], o[1], o[2], o[3], o[4], 0.005 + 0.0015 * k, 0, o[5])
+		if i == 11:
+			_boat(0, -0.01, 0.14, RED, 0.009)
+	for i in 12:
+		_mount(14.6 + (i + 0.5) * 6.4 / 12.0, 11.952, 1.34, Vector3.FORWARD)
+		_text(CHILDREN[11 - i], 0, 0, 0.36, 0.048, INK, 0.002)
+	_mount(17.8, 11.608, 2.12, Vector3.FORWARD)
+	for hill: Array in [[-2.15, 0.95, 0.58], [-0.8, 1.2, 0.46], [0.75, 1.0, 0.62], [2.15, 0.9, 0.5]]:
+		_oval(hill[0], -0.2, hill[1], hill[2], Color("94cab7") if hill[2] > 0.5 else Color("94cab7").darkened(0.14), 0.003 if hill[2] > 0.5 else 0.005, 0, PI, 18)
+	_oval(3.0, 0.5, 0.19, 0.19, GOLD, 0.003, 0, TAU, 24)
+	var swell := func(x: float) -> float: return 0.06 * sin(x * 1.9 + 0.6)
+	# A height in the river, drawn in toward its middle where the ends round off.
+	var level := func(x: float, y: float) -> float: return lerpf(-0.34, y, sqrt(clampf((3.36 - absf(x)) / 0.5, 0.0, 1.0))) + swell.call(x)
+	_water(-3.36, 3.36, RIVER, 0.008, func(x: float) -> Vector2: return Vector2(level.call(x, -0.58), level.call(x, -0.1)))
+	for line: float in [-0.112, -0.27, -0.43]:
+		_water(-3.3, 3.3, Color("b6d6e4"), 0.01, func(x: float) -> Vector2:
+			var y: float = level.call(x, line + 0.025 * sin(x * 3.1 + line * 20.0) * (0.0 if line > -0.2 else 1.0))
+			return Vector2(y - 0.012, y + 0.012))
+	for i in 12:
+		var x := (5.5 - i) * 0.54
+		var saved := _b.frame
+		_b.frame = saved * Transform3D(Basis(Vector3.BACK, 0.09 * sin(i * 2.3)), Vector3(x, -0.02 - 0.16 * (i % 2) + swell.call(x), 0))
+		_boat(0, 0, 0.46, BAYS[i % 6], 0.013 + 0.004 * (i % 2))
+		_text(CHILDREN[11 - i].left(1), -0.1, -0.06, 0.07, 0.07, INK, 0.021)
+		_b.frame = saved
+	_text("OUR FLEET", -2.86, 0.53, 0.98, 0.15, BLUE, 0.007)
+	_mount(21.52, 11.608, 1.66, Vector3.FORWARD)
+	_plate(0.56, 0.62, RED, GOLD)
+	for row in 4:
+		_text(["FIRE BELL?", "WALK.", "DO NOT SAIL.", "MEET AT THE SLIDE."][row], 0, 0.205 - 0.135 * row, 0.46, 0.06, GOLD if row == 0 else IVORY)
+
+
+# The river on the floor leads east. Under the windows, lost things and beans.
+func _window_side() -> void:
+	_mount(17.66, 13.25, 0.003)
+	_b.frame.basis = Basis(Vector3.RIGHT, -PI * 0.5)
+	var bend := func(x: float) -> float: return 0.27 * sin(x * 1.05 + 0.3) + 0.07 * sin(x * 2.9)
+	_water(-3.95, 4.3, RIVER, 0.0, func(x: float) -> Vector2: return Vector2(bend.call(x) - 0.19, bend.call(x) + 0.19))
+	for side: float in [-0.1, 0.09]:
+		_water(-3.95, 4.3, Color("b6d6e4"), 0.001, func(x: float) -> Vector2:
+			var y: float = bend.call(x) + side + 0.02 * sin(x * 9.0 + side * 40.0)
+			return Vector2(y - 0.012, y + 0.012))
+	for i in 5:
+		var x: float = [-3.3, -1.7, 0.1, 1.9, 3.5][i]
+		_boat(x, bend.call(x), 0.36, BAYS[(i * 2 + 1) % 6], 0.002)
+	_mount(17.7, 14.992, 1.76)
+	_plate(1.08, 0.92, CORK, Color("6e4726"))
+	_b.frame = _b.frame.translated_local(Vector3(0, 0, 0.028))
+	_card(0.02, 0.25, -0.012, 0.92, 0.3, IVORY, ["LOST IT?", "TRY THE BLUE BOX."], BLUE)
+	_card(-0.35, -0.15, 0.06, 0.29, 0.27, GOLD, ["FOUND", "1 SHOE", "(LEFT)"])
+	_card(-0.01, -0.21, -0.05, 0.28, 0.27, Color("b6d6e4"), ["FOUND", "HALF OF", "A KITE"])
+	_card(0.345, -0.14, 0.03, 0.3, 0.29, Color("e5a2b4"), ["FOUND", "A VERY", "GOOD STICK"])
+	for i in 9:
+		var tall: float = [0.34, 0.52, 0.21, 0.44, 0.6, 0.3, 0.12, 0.48, 0.38][i]
+		_mount(18.82 + 0.195 * i, 14.785 + 0.03 * sin(i * 2.0), 0.44)
+		_b.box(Vector3(0, 0.35, -0.02), Vector3(0.012, 0.7, 0.012), Color("e7b474"))
+		_b.box(Vector3(0.006, tall * 0.5, 0), Vector3(0.012, tall, 0.012), Color("4fa35a"))
+		_b.box(Vector3(0.045, 0.045, 0.09), Vector3(0.075, 0.05, 0.005), IVORY)
+		_b.box(Vector3(0.045, 0.012, 0.088), Vector3(0.01, 0.06, 0.004), Color("e7b474"))
+		_text(CHILDREN[i].left(1), 0.045, 0.045, 0.05, 0.034, INK, 0.094)
+		for j in ceili(tall / 0.09):
+			var way := 1.0 if j % 2 == 0 else -1.0
+			var root := Vector3(0.006, minf(0.06 + 0.09 * j, tall), 0.004)
+			var tip := root + Vector3(0.1 * way, 0.045, 0.03)
+			var low := root + Vector3(0.05 * way, -0.012, 0.045)
+			var high := root + Vector3(0.05 * way, 0.055, -0.01)
+			_b.face(root, low, tip, Color("4fa35a").lightened(0.25), high)
+			_b.face(root, high, tip, Color("4fa35a"), low)
+	_mount(19.6, 14.592, 0.37)
+	_text("BEANS, WEEK FIVE. PLEASE DO NOT SING TO THEM.", 0, 0, 1.6, 0.05, IVORY, 0.001)
 
 
 func _classroom_details() -> void:

@@ -23,6 +23,8 @@ The first load builds the city and prepares the room materials. Start outside nu
 
 Press **4** for the school. Walk past the principal’s office and the west lockers. Turn left at the blue double doors and follow the concert posters into the music room. Both doors swing into the locker hall. Press **[** to arrive facing the conductor’s stand.
 
+The oak double doors opposite the music room open onto the cubby corridor. Walk along it to the commons, where the school eats, reads and puts on plays. The yard doors lead to the playground, and from there back to the hall. The kitchen, the reading room and the toilets open off the same route. The wing’s taps, sinks and toilets are on the school’s own water meter.
+
 The rehearsal and saxophone solo in the opening take place in this room.
 
 ## Behind the counter
@@ -65,7 +67,7 @@ The clouds are our own drawings. The town's sky, the opening and the cinema use 
 
 Use the house movement, turn and grip controls. With the right hand free, hold A to aim and release to travel. B cycles through the destinations and A confirms. At the sedan use left X to get in or out. Centre the left stick, then use it to drive. Right B resets the car while driving.
 
-The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. A desktop run cannot assess these.
+The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Measure the school from its hall, the playground and the commons stage, where it draws the most. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. A desktop run cannot assess these.
 
 ## What the town simulates
 
@@ -73,7 +75,7 @@ Every site has a supply meter, a sanitary connection, power and a route from roo
 
 At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
 
-Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has a classroom, a music room and a row of cypress on its church side. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
+Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
 ## Local checks
 

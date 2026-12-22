@@ -422,10 +422,20 @@ func _playground() -> void:
 			_beam(Vector3(x+s*.22,.46,-28),Vector3(x+s*.305,.55,-28),.065,.28,RUBBER)
 			_beam(Vector3(x+s*.305,.55,-28),Vector3(x+s*.42,2.82,-28),.027,.027,STEEL,true)
 			_box(x+s*.42,2.79,-28,.094,.23,.18,IRON)
-	# The church is six metres off. A row of cypress stands between, so that
-	# neither looks into the other's windows.
-	for i in 8:
+	# Three cypress stand between the classroom's windows and the front court.
+	for i in 3:
 		_cypress(-114+.28*sin(i*2.4),3.5-i*1.87,5.9+.62*cos(i*1.9))
+	# The kitchen's yard, behind its fence on Oak Avenue.
+	_box(-97.375,.009,-7.85,2.85,.018,8.9,Color("b7ada3"))
+	_box(-94.925,.009,-7.5,2.05,.018,3,Color("b7ada3"))
+	for i in 2:
+		var tint: Color = [Color("4c7a5c"),BLUE][i]
+		var z := -11.35+i*1.5
+		_box(-98.2,.60,z,.86,.98,1.18,tint,true)
+		_box(-98.17,1.12,z,.95,.07,1.27,tint.darkened(.3))
+		_box(-97.75,.93,z,.05,.05,.72,STEEL)
+		for s: int in [-1,1]:
+			_box(-97.94,.065,z+s*.46,.13,.13,.07,RUBBER)
 	# Hopscotch tiles, facing a child approaching from the school doors.
 	var count := 1
 	for row in 7:

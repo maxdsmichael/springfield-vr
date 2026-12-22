@@ -19,7 +19,7 @@ func _init() -> void:
 			return
 	var buildings := Exterior.new()
 	var lots := []
-	for kind: String in ["school", "moes", "plant", "plant-office", "mansion", "kwik",
+	for kind: String in ["school", "school-commons", "moes", "plant", "plant-office", "mansion", "kwik",
 			"milhouse", "flanders", "house", "office", "shop", "warehouse", "apartment"]:
 		var special := kind in Exterior.PAINT
 		var x := 50.0 * lots.size()
@@ -29,7 +29,8 @@ func _init() -> void:
 				"outlet": Vector3(x + 0.45, -0.34, 12.25)})
 	buildings.setup(root, lots)
 	var batches := buildings.find_children("*", "MeshInstance3D", false, false)
-	assert(batches.size() == 2 and buildings.lights.get_child_count() == 1)
+	# The block's two merged meshes, then the music room's prints and its instruments.
+	assert(batches.size() == 4 and buildings.lights.get_child_count() == 1)
 	var glasswork := buildings.get_node("Windows")
 	var sheet: MeshInstance3D = glasswork.get_node("Glass one")
 	assert(sheet.visible and sheet.mesh.surface_get_material(0) is ShaderMaterial)
@@ -79,6 +80,13 @@ func _init() -> void:
 							fronts[lot.kind] = true
 					assert(Geometry3D.segment_intersects_triangle(lot.entry + Vector3(0, 1.5, 1),
 							lot.entry + Vector3(0, 1.5, -1), a, b, c) == null)
+					# The neighbours' single doors open a full metre, and the porch posts leave it clear.
+					if lot.kind in Exterior.PITCH:
+						for side: float in [-.49, .49]:
+							for y: float in [.05, 2.05]:
+								var edge: Vector3 = lot.entry + Vector3(side, y, 0)
+								assert(Geometry3D.segment_intersects_triangle(edge + Vector3.BACK * 3,
+										edge + Vector3.FORWARD, a, b, c) == null)
 	for kind: String in Exterior.FRONTS:
 		if not fronts.has(kind):
 			push_error("No wall beside the entrance at " + kind)

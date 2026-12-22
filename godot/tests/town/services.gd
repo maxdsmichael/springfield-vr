@@ -177,11 +177,18 @@ func _services() -> void:
 	_check(room != null and room.get_meta("district_on", false) and lights._parts.has(bar_block) \
 			and lights._parts[bar_block].visible, "Moe's room and facade restored")
 	lights.set_night(night)
+	var lost := PackedStringArray()
+	for place: Node in _app.house.get_children():
+		for stream: Node in place.find_children("*", "Water", true, false):
+			if stream.from_main and stream.from_main != place.name:
+				lost.append("%s bills %s" % [place.name, stream.from_main])
+	_check(lost.is_empty() and _link.site_of("kitchen") == _home and _link.site_of("moes-men") == _bar
+			and _link.site_of("school-commons") == _app.index["school-commons"], "every tap is on its own building's meter %s" % [lost])
 	var bar_meter: Dictionary = _grid.meter(_bar)
 	var bar_drawn := WaterDrain.supply(1.6, "moes")
 	_grid.set_power("treatment", false)
 	WaterDrain.record_drain(&"test/home", drawn, Water.COLOUR, &"fixture")
-	WaterDrain.record_drain(&"test/bar", bar_drawn, Water.COLOUR, &"urinal")
+	WaterDrain.record_drain(&"moes-men/bar", bar_drawn, Water.COLOUR, &"urinal")
 	_check(absf(bar_drawn - 1.6) < EPS and absf(_link.unaccepted_litres - 0.4) < EPS,
 			"urinal lateral retains excess %.3f L for retry" % _link.unaccepted_litres)
 	await _wait(2.8)

@@ -231,7 +231,7 @@ func _music_prints(shells: Node3D) -> void:
 	var score := 0
 	for point in points:
 		var p: Vector3 = local * point
-		if absf(p.x) < .52 and absf(p.y) < .29 and absf(p.z-.032) < .0001:
+		if absf(p.x) < .52 and absf(p.y) < .29 and absf(p.z-.0045) < .0001:
 			score += 1
 	_check(score == 12, "two flat pages on the conductor's stand")
 	for wall: float in [-6.50, -8.60]:
@@ -285,6 +285,15 @@ func run(app: Node) -> void:
 	var body: CharacterBody3D = app.player.body
 	var footprint: Rect2 = app.lots[app.index.school].rect
 	_check(footprint.has_point(Vector2(places.music.x,places.music.z)), "music room is inside Elementary")
+	# Every instrument, chair and stand shares one draw, and this is its budget.
+	var band: ArrayMesh = (app.shells.get_node("School band") as MeshInstance3D).mesh
+	_check(band.get_surface_count() == 1 and band.surface_get_array_index_len(0) < 65000 * 3,
+		"the school band is one mesh within its triangle budget")
+	# An aisle parts the steps. A foot reaching over it would hang in the air.
+	var astray := 0
+	for p: Vector3 in band.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		astray += int(absf(p.x + 134.66) < .62 and p.z > -4.43)
+	_check(astray == 0, "no foot of the band stands past the edge of its step")
 	_check(not places.has("row-02"), "old street destination retired")
 	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"music"],
 			[KEY_BRACKETRIGHT,"E3-s2"],[KEY_5,"kwik"]]:
@@ -314,6 +323,17 @@ func run(app: Node) -> void:
 	capsule.height = 1.74
 	capsule.radius = .207
 	sweep.shape = capsule
+	# The oak pair to the cubby corridor starts shut. Open it for its walk.
+	var oak: Array[Hinge] = []
+	for side: String in ["south", "north"]:
+		for child in app.house.get_node("school/corridor doors/moving corridor door " + side).get_children():
+			if child is Hinge:
+				oak.append(child)
+	sweep.transform.origin = Vector3(-125.82,.593,-8.27)
+	_check(oak.size() == 2 and not space.intersect_shape(sweep,1).is_empty(), "shut corridor doors stop a walker")
+	for door in oak:
+		door.set_angle(door.high)
+	await _frames(2)
 	for path: PackedVector2Array in [
 			PackedVector2Array([Vector2(99,85),Vector2(99,82.4),Vector2(91.85,82.4),
 					Vector2(91.85,79.46),Vector2(99,79.46),Vector2(99,76.11),Vector2(102.42,76.11),
@@ -321,12 +341,15 @@ func run(app: Node) -> void:
 			PackedVector2Array([Vector2(-128,4.35),Vector2(-128,-8.07),Vector2(-134.91,-8.07),
 					Vector2(-134.91,-6.32),Vector2(-135.65,-6.32),Vector2(-135.65,-4.9),
 					Vector2(-134.66,-4.9),Vector2(-134.66,.25)]),
+			PackedVector2Array([Vector2(-128,2.34),Vector2(-131.7,2.34),Vector2(-134.5,2.0),
+					Vector2(-135.9,2.0),Vector2(-135.9,4.1)]),
+			PackedVector2Array([Vector2(-128,-8.27),Vector2(-117.55,-8.3)]),
 			# In past the till, then right round the drinks island.
 			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-.75),
 					Vector2(104.66,-.75),Vector2(105.12,-3),Vector2(104.66,-4.1),
 					Vector2(100,-4.1),Vector2(100,-.75)]),
-			PackedVector2Array([Vector2(-104.5,8.6),Vector2(-104.5,4.35)]),
-			PackedVector2Array([Vector2(-104.5,4.35),Vector2(-104.5,-5.9)]),
+			PackedVector2Array([Vector2(-72.0,8.6),Vector2(-72.0,4.35)]),
+			PackedVector2Array([Vector2(-72.0,4.35),Vector2(-72.0,-5.9)]),
 			PackedVector2Array([Vector2(-128,43),Vector2(-128,23.3)])]:
 		for j in range(1,path.size()):
 			var start := path[j-1]
@@ -334,17 +357,25 @@ func run(app: Node) -> void:
 			var n := ceili(start.distance_to(end)/.137)
 			for i in n+1:
 				var point := start.lerp(end,i/float(n))
-				var church := point.x == -104.5
+				var church := point.x == -72.0
 				sweep.transform.origin = Vector3(point.x,.681 if church else .593,point.y)
 				var obstacles := space.intersect_shape(sweep,1)
 				if not obstacles.is_empty():
 					_check(false,"obstructed at %s by %s" % [point,obstacles[0].collider.name])
 					break
 			_count += 1
-	app.player.spawn(Vector3(-104.5,-.34,6.36),0)
+	for door in oak:
+		door.set_angle(0.)
+	# The horn's solid shape is wider than its brass. Its cradle must hold it up when physics wakes it.
+	var horn: Carried = app.house.get_node("school/music saxophone").get_meta("carried")
+	horn.body.freeze = false
+	await _frames(72)
+	_check(horn.body.global_basis.y.angle_to(Vector3.UP) < .1, "music saxophone stands in its cradle")
+	horn.tidy()
+	app.player.spawn(Vector3(-72.0,-.34,6.36),0)
 	await _frames(42)
 	_check(app.get_node("Entrances").opened["row-03"],"church opens")
-	app.player.spawn(Vector3(-104.5,-.26,-4.5),0)
+	app.player.spawn(Vector3(-72.0,-.26,-4.5),0)
 	await _frames(100)
 	_check(not app.get_node("Entrances").opened["row-03"],"church closes behind player")
 	var start_position := body.global_position
@@ -373,18 +404,17 @@ func run(app: Node) -> void:
 	_press(pilot,KEY_F9)
 	_check(pilot.active and pilot.camera.is_current() and get_tree().paused,"F9 starts")
 	_check(pilot._cards._fade.is_visible_in_tree(),"desktop fade starts black")
-	for i in 240:
-		if play.seconds > .05:
-			break
+	# By the clock: a fast computer draws hundreds of frames before the lights are down.
+	var patience := Time.get_ticks_msec() + 5000
+	while play.seconds <= .05 and Time.get_ticks_msec() < patience:
 		await get_tree().process_frame
 	_check(play.seconds > 0. and play._music.playing == with_sound,
 		"real time uses the private track when present and advances without it")
 	if with_sound and not AudioServer.is_bus_mute(0):
 		_check(AudioServer.is_bus_solo(play._mix), "town sounds leave the opening mix clear")
 	_press(pilot,KEY_ESCAPE)
-	for i in 240:
-		if play._phase == play.Phase.REST:
-			break
+	patience = Time.get_ticks_msec() + 5000
+	while play._phase != play.Phase.REST and Time.get_ticks_msec() < patience:
 		await get_tree().process_frame
 	_check(not play._music.playing and not get_tree().paused, "escape stops the track and resumes the town")
 	_check(not pilot._cards._fade.is_visible_in_tree(),"abort during title clears matte")
@@ -424,6 +454,10 @@ func run(app: Node) -> void:
 	_press(app.travel, KEY_9)
 	await _frames(41)
 	_check(body.global_position.distance_to(places.square)<.2 and app.car.visible, "travel after tour")
+	for id: String in ["flanders","milhouse","row-02"]:
+		var door: Vector3 = app.lots[app.index[id]].entry
+		_check(app.weather.cover.under_roof(door+Vector3(0,1.7,1.)),"the porch keeps rain off at "+id)
+		_check(not app.weather.cover.under_roof(door+Vector3(0,1.7,3.)),"rain falls on the walk at "+id)
 	print("LANDMARK CHECKS ",_count," failures ",_errors)
 	if _errors:
 		get_tree().quit(1)

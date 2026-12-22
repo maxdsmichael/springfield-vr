@@ -48,6 +48,18 @@ class TownTest(unittest.TestCase):
         self.assertAlmostEqual(self.index['plant']['rect'][1]-door[2], .12)
         self.assertEqual(plant['offset'][2], door[1])
 
+    def test_commons_link(self):
+        # One doorway through two walls: the same place, width and height on both sides.
+        ways = {}
+        for room, wall in (('school', 'east'), ('school-commons', 'west')):
+            spec = json.loads((ROOMS/room/'spec.json').read_text(encoding='utf8'))
+            opening = next(op for op in spec['openings'] if op['wall'] == wall and op.get('open'))
+            south = spec['offset'][1] + opening['from']
+            ways[room] = [round(n, 6) for n in (south, opening['width'], opening['height'], spec['offset'][2])]
+        self.assertEqual(ways['school'], ways['school-commons'])
+        x, _, width, _ = self.index['school']['rect']
+        self.assertAlmostEqual(self.index['school-commons']['rect'][0] - (x+width), .12)
+
     def test_separate_destinations(self):
         house = json.loads((ROOT/'house.json').read_text(encoding='utf8'))
         self.assertFalse(set(house['rooms']) & set(town.PLACES))

@@ -8,6 +8,8 @@ const BARK := Color("#68402c")
 const PALE_BARK := Color("#b8ac99")
 const CEDAR := Color("#9c5a38")
 const REDWOOD := Color("#824432")
+const HONEY := Color("#c28750")
+const WEATHERED := Color("#b7977d")
 const IVORY := Color("#f9efd6")
 const CREAM := Color("#ffedbe")
 const STONE := Color("#b49a8c")
@@ -52,13 +54,84 @@ const MOWER_TINTS := [
 	Color("#d64436"), Color("#3b8e48"), Color("#e0722e"),
 ]
 
+# Jobs that show from the street. The first two are the variants of _yard_work.
+const JOBS := ["mowing", "raking", "firewood", "watering"]
+
 # Keep private yard geometry clear of the 6.0..7.5 m municipal streetscape strip,
 # entry walks, west roof-drain channels, neighbouring walls and special compounds.
 const ROAD_CLEAR := 7.72
 const TREE_ROAD_CLEAR := 8.85
-const WALK_HALF_CLEAR := 1.02
+const WALK_HALF_CLEAR := 1.3    # misses the porch posts, 1.08 m from the middle of the door
 const DRAIN_HALF_CLEAR := 0.76
 const NEIGHBOR_WALL_CLEAR := 1.14
+
+# Planting that belongs to a block and not to one house, in world x and z. _yard plants each house by
+# itself, which left 38 m of bare lawn through the middle of the block behind 742.
+const BACK_GARDENS := {
+	"D2": {
+		# Both ends, height, wood. The boards face right of the run. A side fence stops 2.5 m short of the
+		# back one, and the back one has a gap, so the way through stays open.
+		fences = [
+			[-14.0, -32.1, 2.0, -32.1, 1.8, HONEY],
+			[13.5, -32.3, 2.2, -32.3, 1.7, WEATHERED],
+			[16.0, -32.0, 36.9, -32.0, 1.76, CEDAR],
+			[54.0, -32.2, 37.1, -32.2, 1.82, HONEY],
+			[-11.5, -29.6, -11.5, -18.1, 1.8, HONEY],
+			[19.2, -17.6, 19.2, -29.2, 1.66, WEATHERED],
+			[32.4, -29.7, 32.4, -13.6, 1.74, HONEY],
+			[45.4, -14.8, 45.4, -29.4, 1.8, CEDAR],
+			[2.0, -44.0, 2.0, -34.6, 1.72, WEATHERED],
+			[37.0, -34.6, 37.0, -44.0, 1.8, HONEY],
+		],
+		# Crown radius, then species as in _tree.
+		trees = [
+			[-13.3, -30.9, 2.0, 2], [-7.5, -33.9, 2.5, 0], [0.4, -30.4, 2.1, 1], [8.0, -34.3, 2.7, 2],
+			[17.4, -30.4, 2.3, 0], [24.5, -33.8, 2.6, 3], [34.3, -30.2, 2.0, 1], [41.0, -34.1, 2.7, 0],
+			[49.5, -30.6, 2.3, 2], [-5.4, -23.6, 1.9, 1], [36.6, -20.4, 2.3, 0],
+		],
+		# Half width and height. They hide the ends of the fences and break up the long runs.
+		shrubs = [
+			[-12.2, -27.4, 0.5, 0.85], [-12.1, -26.3, 0.36, 0.6], [-12.2, -20.6, 0.46, 0.75],
+			[-11.4, -17.5, 0.42, 0.9], [-11.4, -30.1, 0.4, 0.8], [-3.3, -31.4, 0.5, 0.7],
+			[5.6, -31.6, 0.55, 0.95], [6.8, -31.5, 0.4, 0.6], [12.9, -31.5, 0.45, 0.85],
+			[16.6, -31.2, 0.5, 0.95], [19.3, -29.8, 0.45, 0.8], [19.1, -17.0, 0.4, 0.75],
+			[26.2, -31.3, 0.5, 0.8], [27.4, -31.4, 0.38, 0.55], [32.5, -13.0, 0.42, 0.85],
+			[31.7, -24.5, 0.5, 0.8], [39.6, -31.4, 0.55, 0.9], [45.3, -30.1, 0.42, 0.8],
+			[46.1, -20.2, 0.5, 0.75], [52.4, -31.5, 0.45, 0.8],
+		],
+		# Stepping stones from one street to the other, through the gap in the back fence.
+		path = [
+			Vector2(16.3, -61.3), Vector2(16.8, -46.0), Vector2(14.8, -32.2), Vector2(17.5, -17.6), Vector2(18.7, 10.5),
+		],
+		beds = [[-7.2, -19.5], [-3.9, -19.5]],
+		# The two houses beside 742, which _yard skips: helper, x, z, turn, its other arguments.
+		things = [
+			["_porch_chair", -6.87, 5.95, 0.16],
+			["_newspaper", -5.05, 8.9, 2.0],
+			["_yard_work", -3.9, 7.6, 0.5, 1],
+			["_boot_mat", 38.16, 5.48, 0.0],
+			["_scooter", 36.7, 7.9, 2.3, true],
+			["_woodpile", 34.0, 2.2, -PI * 0.5],
+		],
+	},
+	"B2": {
+		# These frame the manor gates from the school playground. A 12 m slot stays open in line with the gates.
+		trees = [
+			[-139.0, -55.0, 2.3, 0], [-134.4, -58.0, 2.1, 3], [-117.8, -55.5, 2.3, 0], [-113.6, -51.0, 2.1, 2],
+			# The front court, then the gap to the house on the west.
+			[-103.6, 2.2, 2.0, 0], [-98.2, 6.0, 2.2, 2], [-111.4, 7.2, 1.7, 3], [-142.1, -3.0, 1.8, 0],
+			# These keep Oak Avenue out of the playground.
+			[-104.0, -19.0, 2.2, 0], [-99.6, -25.5, 2.4, 2], [-109.7, -27.5, 2.0, 3],
+		],
+		# The kitchen's yard. Its gate opens on Oak Avenue, clear of the children's paths.
+		fences = [
+			[-98.8, -12.4, -95.9, -12.4, 1.8, CEDAR],
+			[-95.9, -3.3, -98.8, -3.3, 1.8, CEDAR],
+			[-95.9, -12.4, -95.9, -9.0, 1.8, CEDAR],
+			[-95.9, -6.0, -95.9, -3.3, 1.8, CEDAR],
+		],
+	},
+}
 
 const FAR_RANGE := 216.0
 const MID_RANGE := 128.0
@@ -84,6 +157,8 @@ var _cur_id := ""
 var _cur_half := 5.0
 var _cur_depth := 10.0
 var _cur_west_dir := -1.0
+var _jobs: Array[String] = []        # what people are busy with in this yard
+var _next_door: Array[String] = []   # and in the last one along the street
 
 
 func _init() -> void:
@@ -146,12 +221,14 @@ func setup(_app: Node, roads: Dictionary, lots: Array) -> void:
 			var last_fence := -99
 			var last_story := -99
 			var last_species := -99
+			_jobs = []
 			for idx in row_lots.size():
 				var state := _yard(row_lots[idx], idx, last_fence, last_story, last_species)
 				last_fence = state.x
 				last_story = state.y
 				last_species = state.z
 
+		_back_gardens(key, float(roads.floor))
 		_far.bake(_body, "Gardens", paint, FAR_RANGE)
 		_mid.bake(_body, "Yard props", paint, MID_RANGE)
 		_near.bake(_body, "Flowers and trim", paint, NEAR_RANGE)
@@ -161,6 +238,41 @@ func setup(_app: Node, roads: Dictionary, lots: Array) -> void:
 	_near = null
 	_body = null
 	_placed_local.clear()
+
+
+# Each piece has its own seed, so moving one leaves the others as they were.
+func _back_gardens(key: String, ground: float) -> void:
+	var plan: Dictionary = BACK_GARDENS.get(key, {})
+	for f: Array in plan.get("fences", []):
+		var from := Vector3(f[0], ground, f[1])
+		var run := Vector3(f[2], ground, f[3]) - from
+		_privacy_fence(Transform3D(Basis(Vector3.UP, atan2(-run.z, run.x)), from + run * 0.5), run.length(), f[4], f[5])
+	_set_frame(Transform3D(Basis.IDENTITY, Vector3.UP * ground))
+	for tree: Array in plan.get("trees", []):
+		_rng.seed = hash(tree)
+		_tree(Vector3(tree[0], 0.0, tree[1]), tree[2], tree[3], _district_of(key))
+	for s: Array in plan.get("shrubs", []):
+		_rng.seed = hash(s)
+		_leaf = SHRUB_GREENS[_rng.randi() % SHRUB_GREENS.size()]
+		_accent = PETALS[_rng.randi() % PETALS.size()]
+		_shrub(Vector3(s[0], 0.0, s[1]), Vector3(s[2], s[3], s[2]), _rng.randf() < 0.4)
+	var path: Array = plan.get("path", [])
+	_rng.seed = hash(path)
+	for i in path.size() - 1:
+		var from: Vector2 = path[i]
+		var run: Vector2 = path[i + 1] - from
+		var count := roundi(run.length() / 0.74)
+		for j in count:
+			var at := from + run * ((j + 0.5) / count) + run.orthogonal().normalized() * _rng.randf_range(-0.09, 0.09)
+			_tilted_box(_mid, Transform3D(Basis(Vector3.UP, run.angle_to(Vector2.DOWN) + _rng.randf_range(-0.3, 0.3)),
+					Vector3(at.x, 0.005, at.y)), Vector3(_rng.randf_range(0.46, 0.6), 0.05, 0.4),
+					LIMESTONE.darkened(_rng.randf_range(0.0, 0.12)))
+	for bed: Array in plan.get("beds", []):
+		_rng.seed = hash(bed)
+		_kitchen_garden(bed[0], bed[1])
+	for thing: Array in plan.get("things", []):
+		_rng.seed = hash(thing)
+		callv(thing[0], [Transform3D(Basis(Vector3.UP, thing[3]), Vector3(thing[1], ground, thing[2]))] + thing.slice(4))
 
 
 func _prepare_plan(roads: Dictionary, lots: Array) -> void:
@@ -184,9 +296,9 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 	# Special compounds, public greenways, parks, schoolyard and parking courts.
 	for zone: Rect2 in [
 		Rect2(-3.2, -19.2, 21.8, 34.5),     # 742 Evergreen Terrace yards and driveway
-		Rect2(-10.2, -4.5, 8.2, 16.0),      # Flanders house and front garden
-		Rect2(33.2, -8.0, 11.6, 19.5),      # Milhouse house and front garden
-		Rect2(-144.8, -36.8, 33.8, 42.8),   # Springfield Elementary and north playground
+		Rect2(-13.7, -4.5, 11.7, 16.0),     # Flanders house, front garden and garage on the west
+		Rect2(33.2, -13.6, 14.5, 25.1),     # Milhouse house, front garden and garage behind
+		Rect2(-144.8, -36.8, 51.0, 42.8),   # Springfield Elementary, its commons and north playground
 		Rect2(-130.0, -23.0, 4.5, 14.0),    # School playground connector path
 		Rect2(-154.5, -122.0, 56.0, 46.5),  # Burns Manor walled grounds
 		Rect2(90.5, -10.5, 19.0, 22.5),     # Kwik-E-Mart forecourt and parking
@@ -395,6 +507,8 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 	_cur_id = String(lot.get("id", ""))
 	_rng.seed = hash("garden/v2/" + _cur_id)
 	_placed_local.clear()
+	_next_door = _jobs
+	_jobs = []
 
 	var district := _district_of(String(lot.get("block", "D2")))
 	var is_flat := String(lot.get("kind", "house")) == "apartment"
@@ -444,7 +558,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 
 	# --- 1. FRONT GARDEN & FOUNDATION ---
 	if front_limit >= 1.85:
-		var walk_gap := _rng.randf_range(1.16, 1.42)
+		var walk_gap := maxf(_rng.randf_range(1.16, 1.42), WALK_HALF_CLEAR + 0.01)
 		# Optional white wood lattice trellis on a verified window-free front wall pier.
 		var front_trellis_x := INF
 		if not is_flat and (gardener or district in [0, 2] or story_id == 4) and _rng.randf() < 0.68:
@@ -528,7 +642,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 				if story_id == 1 and not is_flat and not is_west_side and front_limit >= 3.20 and span >= 1.65:
 					# Saturday mowing or wheelbarrow & raking project on the front lawn, visible from car & sidewalk.
 					var work_var := 1 if (district == 2 and (_rng.randi() % 2 == 0)) else 0
-					if _spot_ok(mid_x, lawn_z, 0.80, 0.74, 0.16):
+					if _is_new_job(JOBS[work_var]) and _spot_ok(mid_x, lawn_z, 0.80, 0.74, 0.16):
 						var m_xf := _cur_xf * Transform3D(Basis(Vector3.UP, 0.32 * float(side)),
 								Vector3(mid_x, 0.0, lawn_z))
 						_yard_work(m_xf, work_var)
@@ -538,7 +652,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 					var hose_pier_x := _find_wall_pier(_cur_half * 2.0, true, true, float(side), 0.96, drain_x)
 					var pier_ok := is_finite(hose_pier_x) and hose_pier_x * float(side) > 0.0 \
 							and (not is_finite(front_trellis_x) or absf(hose_pier_x - front_trellis_x) > 0.92)
-					if pier_ok and _spot_ok(hose_pier_x, 0.48, 0.48, 0.44, 0.12, 0.0, true):
+					if pier_ok and _is_new_job("watering") and _spot_ok(hose_pier_x, 0.48, 0.48, 0.44, 0.12, 0.0, true):
 						_hose_caddy(_cur_xf * Transform3D(Basis.IDENTITY, Vector3(hose_pier_x, 0.0, 0.0)), true)
 						_set_frame(_cur_xf)
 				elif (gardener or district in [0, 2]) and _rng.randf() < 0.58:
@@ -610,6 +724,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 				_set_frame(_cur_xf)
 
 	# --- 3. BACK YARD (BACKGROUND TREES, VARIED FENCES/HEDGES & DOMESTIC STORIES) ---
+	var busy := not _jobs.is_empty()   # with something in view of the street
 	var back_tree_side := -tree_side
 	var back_tree_x := float(back_tree_side) * _cur_half * 0.52
 	var back_tree_z := -_cur_depth - 3.15
@@ -650,7 +765,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 			var cb_xf := _cur_xf * Transform3D(Basis(Vector3.UP, PI), Vector3(story_x, 0.0, -_cur_depth - 1.85))
 			_courtyard_bench(cb_xf)
 			_set_frame(_cur_xf)
-	elif story_id == 3 or (district in [1, 3] and _rng.randf() < 0.42):
+	elif (story_id == 3 or (district in [1, 3] and _rng.randf() < 0.42)) and _is_new_job("laundry"):
 		var line_span := clampf(_cur_half * 0.66, 2.85, 3.55)
 		var peek_x := east_dir * (_cur_half - 0.60)
 		var use_x := peek_x if _spot_ok(peek_x, story_z, line_span * 0.5 + 0.20, 0.56, 0.20, 0.0, false, false) else story_x
@@ -659,14 +774,17 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 					Vector3(use_x, 0.0, story_z))
 			_clothesline(cl_xf, line_span)
 			_set_frame(_cur_xf)
-	elif story_id == 5 or gardener or (district == 2 and _rng.randf() < 0.55):
+	elif (story_id == 5 or gardener or (district == 2 and _rng.randf() < 0.55)) and _is_new_job("vegetables"):
 		if _spot_ok(story_x, story_z, 1.30, 0.84, 0.18):
 			_kitchen_garden(story_x, story_z)
 	elif story_id == 1 or _rng.randf() < 0.36:
-		if _spot_ok(story_x, story_z, 0.86, 0.78, 0.18):
+		var work := 1 if story_id == 1 else _rng.randi() % 2
+		if not _is_new_job(JOBS[work]):
+			work = 1 - work
+		if _is_new_job(JOBS[work]) and _spot_ok(story_x, story_z, 0.86, 0.78, 0.18):
 			var yw_xf := _cur_xf * Transform3D(Basis(Vector3.UP, -0.45 * float(tree_side)),
 					Vector3(story_x, 0.0, story_z))
-			_yard_work(yw_xf, 1 if (story_id == 1) else (_rng.randi() % 2))
+			_yard_work(yw_xf, work)
 			_set_frame(_cur_xf)
 	elif story_id == 0 and east_reach < 1.12:
 		var bz := -_cur_depth - 0.78
@@ -676,7 +794,62 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 			_garbage_setup(gp_xf, false, 2)
 			_set_frame(_cur_xf)
 
+	if not is_flat:
+		_signs_of_life(front_limit, east_dir, busy)
 	return Vector3i(fence_style, story_id, tree_species)
+
+
+func _is_new_job(job: String) -> bool:
+	return job not in _jobs and job not in _next_door
+
+
+# A free place on the front lawn, or INF if this yard has none.
+func _lawn_spot(front_limit: float, hw: float, hd: float) -> Vector3:
+	for i in 8:
+		var x := _rng.randf_range(WALK_HALF_CLEAR + hw, _cur_half - hw) * (1.0 if i % 2 == 0 else -1.0)
+		var z := _rng.randf_range(1.0 + hd, front_limit - hd)
+		if _spot_ok(x, z, hw, hd, 0.12):
+			return Vector3(x, 0.0, z)
+	return Vector3.INF
+
+
+# What each front needs to look lived in: one thing by the door, one job in view of the street and one trace
+# of a person. All of it stands beside the front walk and never on it. It comes last and has its own seed,
+# so the garden round it stays as it was.
+func _signs_of_life(front_limit: float, east_dir: float, busy: bool) -> void:
+	_rng.seed = hash("people/" + _cur_id)
+	var side := 1.0 if _rng.randf() < 0.5 else -1.0
+	if _rng.randf() < 0.5:
+		_porch_chair(_cur_xf * Transform3D(Basis(Vector3.UP, -side * 0.16), Vector3(side * 0.87, 0.0, 0.47)))
+	else:
+		_boot_mat(_cur_xf * Transform3D(Basis.IDENTITY, Vector3(side * 0.84, 0.0, 0.0)))
+
+	# The first job that fits and that nobody next door is doing.
+	var first := _rng.randi() % JOBS.size()
+	for i in JOBS.size():
+		var job := (first + i) % JOBS.size()
+		if busy or not _is_new_job(JOBS[job]):
+			continue
+		if job < 2:
+			var at := _lawn_spot(front_limit, 0.80, 0.74)
+			busy = at.is_finite()
+			if busy:
+				_yard_work(_cur_xf * Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.4, 0.4)), at), job)
+		elif _spot_ok(east_dir * (_cur_half + 0.52), -0.9, 0.5, 0.69, 0.08, 0.0, true):
+			busy = true
+			var wall := _cur_xf * Transform3D(Basis(Vector3.UP, east_dir * PI * 0.5), Vector3(east_dir * _cur_half, 0.0, -0.9))
+			if job == 2:
+				_woodpile(wall)
+			else:
+				_hose_caddy(wall, true)
+
+	var turn := Basis(Vector3.UP, _rng.randf_range(0.0, TAU))
+	var spot := _lawn_spot(front_limit, 0.42, 0.42) if _rng.randf() < 0.3 else Vector3.INF
+	if spot.is_finite():
+		_scooter(_cur_xf * Transform3D(turn, spot), _rng.randf() < 0.6)
+	else:
+		_newspaper(_cur_xf * Transform3D(turn, Vector3(side * _rng.randf_range(0.9, 1.02), 0.0,
+				_rng.randf_range(1.85, clampf(front_limit - 0.3, 1.9, 3.6)))))
 
 
 func _pick_fence_style(district: int, is_flat: bool, minimalist: bool, front_limit: float, prev: int) -> int:
@@ -1318,6 +1491,7 @@ func _lattice_trellis(pier_xf: Transform3D, width: float, height: float, bloom_c
 # Brass wall spigot with either a two-wheeled tubular hose reel cart + watering can
 # or a wall-mounted iron hose reel + concrete splash stone.
 func _hose_caddy(wall_xf: Transform3D, wheeled: bool) -> void:
+	_jobs.append("watering")
 	_set_frame(wall_xf)
 	_mid.box(Vector3(-0.22, 0.56, 0.036), Vector3(0.09, 0.09, 0.024), IRON)
 	_tube(_near, Vector3(-0.22, 0.56, 0.045), Vector3(-0.22, 0.56, 0.145), 0.022, 0.020, BRASS, 6, false, true)
@@ -1389,6 +1563,7 @@ func _hose_ring(center: Vector3, axis: Vector3, major_r: float, tube_r: float, t
 # Galvanized steel T-post clothesline with catenary cords, shaped 3D cloth garments
 # (sleeved shirts, separate-leg trousers, folded sheets) and a grounded laundry basket.
 func _clothesline(yard_xf: Transform3D, span: float) -> void:
+	_jobs.append("laundry")
 	_set_frame(yard_xf)
 	var half_s := span * 0.5
 	var top_y := 1.88
@@ -1494,6 +1669,7 @@ func _garment_sheet(hang: Vector3, sheet_col: Color, stripe_col: Color) -> void:
 # Saturday yard work in progress: either a rotary push mower + clippings basket
 # or a contractor wheelbarrow + raked 3D leaf mound + leaning fan rake.
 func _yard_work(work_xf: Transform3D, variant: int) -> void:
+	_jobs.append(JOBS[variant])
 	_set_frame(work_xf)
 	var paint_col: Color = MOWER_TINTS[_rng.randi() % MOWER_TINTS.size()]
 
@@ -1613,6 +1789,7 @@ func _garbage_setup(pad_xf: Transform3D, screened: bool, _count: int) -> void:
 
 # Raised cedar timber kitchen garden with cabbages, staked tomato bushes & red fruit, and carrot greens.
 func _kitchen_garden(x: float, z: float) -> void:
+	_jobs.append("vegetables")
 	var w := 2.44
 	var d := 1.52
 	var soil_y := _curbed_bed(x, z, w, d, 0.25, 0.095, CEDAR, SOIL)
@@ -1661,3 +1838,191 @@ func _courtyard_bench(bench_xf: Transform3D) -> void:
 		_mid.box(Vector3(0.0, 0.46, -0.14 + float(i) * 0.14), Vector3(1.52, 0.055, 0.115), CEDAR.lightened(0.06))
 		_mid.box(Vector3(0.0, 0.60 + float(i) * 0.13, -0.15), Vector3(1.52, 0.10, 0.048), CEDAR)
 	_solid_xf(bench_xf, Vector3(0.0, 0.44, 0.0), Vector3(1.56, 0.88, 0.56))
+
+
+# --- WHAT PEOPLE LEFT OUT ---
+# All of these stand at the origin of their frame and face +Z. Colours come from _rng.
+
+# A slatted porch chair with a cushion. It is narrow, to fit between the front walk and the porch post.
+func _porch_chair(xf: Transform3D) -> void:
+	_set_frame(xf)
+	var wood: Color = [IVORY, HONEY, CEDAR, HOSE_GREEN, RECYCLE_BLUE][_rng.randi() % 5]
+	var cloth: Color = CLOTH_TINTS[_rng.randi() % CLOTH_TINTS.size()]
+	var dark := wood.darkened(0.14)
+	for side: int in [-1, 1]:
+		var x := side * 0.222
+		_mid.box(Vector3(x, 0.300, 0.205), Vector3(0.046, 0.640, 0.056), dark)
+		_mid.box(Vector3(x, 0.200, -0.200), Vector3(0.046, 0.440, 0.056), dark)
+		_mid.box(Vector3(x, 0.365, 0.0), Vector3(0.028, 0.060, 0.360), dark)
+		_mid.box(Vector3(x, 0.634, -0.005), Vector3(0.082, 0.028, 0.540), wood)
+	_mid.box(Vector3(0.0, 0.365, 0.215), Vector3(0.400, 0.066, 0.026), dark)
+	var seat := Transform3D(Basis(Vector3.RIGHT, -0.07), Vector3(0.0, 0.408, 0.0))
+	for i in 4:
+		_tilted_box(_mid, seat.translated_local(Vector3(0.0, 0.0, (i - 1.5) * 0.114)), Vector3(0.450, 0.020, 0.100), wood)
+	_tilted_box(_mid, seat.translated_local(Vector3(0.0, 0.032, 0.02)), Vector3(0.390, 0.044, 0.370), cloth.darkened(0.10))
+	_tilted_box(_mid, seat.translated_local(Vector3(0.0, 0.062, 0.02)), Vector3(0.340, 0.022, 0.320), cloth)
+	var back := Transform3D(Basis(Vector3.RIGHT, -0.22), Vector3(0.0, 0.400, -0.205))
+	for i in 5:
+		var tall := 0.600 - 0.024 * (i - 2) * (i - 2)
+		_tilted_box(_mid, back.translated_local(Vector3((i - 2) * 0.086, tall * 0.5, 0.0)), Vector3(0.070, tall, 0.020), wood)
+	for y: float in [0.120, 0.420]:
+		_tilted_box(_mid, back.translated_local(Vector3(0.0, y, -0.021)), Vector3(0.410, 0.050, 0.022), dark)
+	_solid_xf(xf, Vector3(0.0, 0.22, 0.01), Vector3(0.52, 0.44, 0.50))
+	_solid_xf(xf * back, Vector3(0.0, 0.30, 0.0), Vector3(0.46, 0.60, 0.06))
+
+
+# A coir mat beside the door, with a grown-up's and a child's boots on it. One small boot fell over.
+func _boot_mat(xf: Transform3D) -> void:
+	_set_frame(xf)
+	_mid.box(Vector3(0.0, 0.014, 0.34), Vector3(0.620, 0.036, 0.400), MULCH)
+	_mid.box(Vector3(0.0, 0.017, 0.34), Vector3(0.550, 0.036, 0.330), WEATHERED.darkened(0.08))
+	var side := 1.0 if _rng.randf() < 0.5 else -1.0
+	var big: Color = [HOSE_GREEN.darkened(0.3), IRON, REDWOOD][_rng.randi() % 3]
+	var small: Color = [Color("#ffcc53"), Color("#df594e"), WATER_BLUE][_rng.randi() % 3]
+	for foot in 2:
+		_boot(xf * Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.12, 0.12)),
+				Vector3(side * (0.09 + 0.125 * foot), 0.035, 0.26)), 1.0, big)
+	_boot(xf * Transform3D(Basis(Vector3.UP, side * 0.1), Vector3(side * -0.05, 0.035, 0.25)), 0.72, small)
+	_boot(xf * Transform3D(Basis(Vector3.UP, side * 0.35) * Basis(Vector3.BACK, side * PI * 0.5),
+			Vector3(side * -0.11, 0.072, 0.31)), 0.72, small)
+
+
+# One rubber boot of a grown-up's size, toe to +Z.
+func _boot(xf: Transform3D, size: float, tint: Color) -> void:
+	_set_frame(xf.scaled_local(Vector3.ONE * size))
+	var rings: Array[PackedVector3Array] = []
+	# From heel to toe: how far along, half width, height.
+	for s: Vector3 in [Vector3(-0.056, 0.040, 0.060), Vector3(0.015, 0.042, 0.106), Vector3(0.095, 0.052, 0.086),
+			Vector3(0.160, 0.047, 0.064), Vector3(0.190, 0.028, 0.042)]:
+		var half := PackedVector3Array([Vector3(s.y, 0.0, s.x), Vector3(s.y, 0.016, s.x),
+				Vector3(s.y * 0.95, s.z * 0.62, s.x), Vector3(s.y * 0.52, s.z, s.x)])
+		var ring := PackedVector3Array()
+		for v: Vector3 in half:
+			ring.append(v * Vector3(-1.0, 1.0, 1.0))
+		half.reverse()
+		ring.append_array(half)
+		rings.append(ring)
+	for i in 4:
+		for j in 8:
+			var k := (j + 1) % 8
+			_near.face(rings[i][j], rings[i + 1][j], rings[i + 1][k],
+					RUBBER if j in [0, 6, 7] else tint.lightened(0.08 * (3 - absi(j - 3))), rings[i][k])
+	var heel := rings[0]
+	var toe := rings[4]
+	for j in 3:
+		var skin := RUBBER if j == 0 else tint
+		_near.face(heel[j], heel[j + 1], heel[6 - j], skin, heel[7 - j])
+		_near.face(toe[7 - j], toe[6 - j], toe[j + 1], skin, toe[j])
+	_tube(_near, Vector3(0.0, 0.050, -0.010), Vector3(0.0, 0.275, -0.016), 0.047, 0.056, tint, 7, false, false)
+	_tube(_near, Vector3(0.0, 0.275, -0.016), Vector3(0.0, 0.300, -0.016), 0.060, 0.060, RUBBER, 7)
+
+
+# The morning paper, folded once and dropped. The printing is only bars and a grey picture.
+func _newspaper(xf: Transform3D) -> void:
+	_set_frame(xf)
+	var paper := IVORY
+	var edge := IVORY.darkened(0.22)
+	# From the fold to the open edge: how far along and how high the upper half lies.
+	var page: Array[Vector2] = [Vector2(-0.140, 0.020), Vector2(-0.098, 0.056), Vector2(0.066, 0.044), Vector2(0.136, 0.022)]
+	_near.box(Vector3(0.0, 0.006, 0.0), Vector3(0.284, 0.026, 0.340), edge)
+	for i in 3:
+		var a := page[i]
+		var b := page[i + 1]
+		_near.face(Vector3(a.x, a.y, 0.17), Vector3(b.x, b.y, 0.17), Vector3(b.x, b.y, -0.17),
+				paper.darkened(0.10) if i == 0 else paper, Vector3(a.x, a.y, -0.17))
+		for z: float in [0.17, -0.17]:
+			var p := [Vector3(a.x, 0.018, z), Vector3(b.x, 0.018, z), Vector3(b.x, b.y, z), Vector3(a.x, a.y, z)]
+			if z > 0.0:
+				_near.face(p[0], p[1], p[2], edge, p[3])
+			else:
+				_near.face(p[1], p[0], p[3], edge, p[2])
+	# The page reads from the open edge down to the fold.
+	_print(page[2], page[3], 0.25, 0.80, -0.14, 0.14, IRON)
+	_print(page[1], page[2], 0.10, 0.74, -0.14, -0.01, STEEL)
+	for row in 5:
+		_print(page[1], page[2], 0.08 + row * 0.15, 0.15 + row * 0.15, 0.015, 0.14, STEEL.lightened(0.25))
+
+
+# One bar of printing on the sloping page between two of its edges, as shares of the way from a to b.
+func _print(a: Vector2, b: Vector2, from: float, to: float, z0: float, z1: float, ink: Color) -> void:
+	var p := a.lerp(b, from)
+	var q := a.lerp(b, to)
+	_near.face(Vector3(p.x, p.y + 0.002, z1), Vector3(q.x, q.y + 0.002, z1), Vector3(q.x, q.y + 0.002, z0),
+			ink, Vector3(p.x, p.y + 0.002, z0))
+
+
+# A child's kick scooter, either on its stand or dropped on its side.
+func _scooter(xf: Transform3D, dropped: bool) -> void:
+	# On its side it rests on the wheels and one end of the handlebar.
+	xf *= Transform3D(Basis(Vector3.BACK, 1.31), Vector3(0.33, 0.015, 0.0)) if dropped \
+			else Transform3D(Basis(Vector3.BACK, 0.12), Vector3.ZERO)
+	_set_frame(xf)
+	var tint: Color = [MOWER_TINTS[0], WATER_BLUE, Color("#ae8be1"), Color("#ffcc53"), HOSE_GREEN][_rng.randi() % 5]
+	var grip: Color = [IRON, Color("#ef688b"), RECYCLE_BLUE][_rng.randi() % 3]
+	for z: float in [-0.255, 0.275]:
+		_tube(_mid, Vector3(-0.016, 0.076, z), Vector3(0.016, 0.076, z), 0.076, 0.076, RUBBER, 9, true, true)
+		_tube(_near, Vector3(-0.020, 0.076, z), Vector3(0.020, 0.076, z), 0.040, 0.040, IVORY, 6, true, true)
+	_mid.box(Vector3(0.0, 0.086, -0.035), Vector3(0.106, 0.026, 0.370), tint)
+	_near.box(Vector3(0.0, 0.092, -0.045), Vector3(0.078, 0.020, 0.290), IRON)
+	_tilted_box(_mid, Transform3D(Basis(Vector3.RIGHT, 0.30), Vector3(0.0, 0.150, -0.262)), Vector3(0.056, 0.012, 0.130), tint)
+	_tube(_mid, Vector3(0.0, 0.088, 0.130), Vector3(0.0, 0.215, 0.236), 0.020, 0.020, tint, 5)
+	for side: int in [-1, 1]:
+		_tube(_mid, Vector3(side * 0.027, 0.076, 0.275), Vector3(side * 0.024, 0.190, 0.252), 0.009, 0.010, STEEL, 4)
+		_tube(_mid, Vector3(side * 0.090, 0.670, 0.156), Vector3(side * 0.170, 0.670, 0.150), 0.021, 0.021, grip, 6, true, true)
+	_mid.box(Vector3(0.0, 0.192, 0.252), Vector3(0.066, 0.022, 0.040), tint)
+	_tube(_mid, Vector3(0.0, 0.185, 0.253), Vector3(0.0, 0.440, 0.202), 0.020, 0.020, tint, 6)
+	_tube(_mid, Vector3(0.0, 0.440, 0.202), Vector3(0.0, 0.678, 0.154), 0.014, 0.014, GALVANIZED, 6)
+	_tube(_mid, Vector3(-0.095, 0.670, 0.156), Vector3(0.095, 0.670, 0.156), 0.013, 0.013, GALVANIZED, 5)
+	if not dropped:
+		_tube(_near, Vector3(0.030, 0.080, -0.060), Vector3(0.105, 0.004, -0.075), 0.007, 0.007, STEEL, 4)
+	_solid_xf(xf, Vector3(0.0, 0.090, 0.010), Vector3(0.11, 0.18, 0.66))
+	_solid_xf(xf, Vector3(0.0, 0.440, 0.200), Vector3(0.10, 0.52, 0.12))
+
+
+# Split logs stacked against a wall, with the block and the axe in front of them.
+func _woodpile(xf: Transform3D) -> void:
+	_jobs.append("firewood")
+	_set_frame(xf)
+	for z: float in [0.08, 0.32]:
+		_mid.box(Vector3(0.0, 0.020, z), Vector3(1.340, 0.080, 0.070), CEDAR.darkened(0.25))
+	for side: int in [-1, 1]:
+		_mid.box(Vector3(side * 0.645, 0.400, 0.200), Vector3(0.050, 0.840, 0.070), CEDAR)
+	# Keeps daylight out of the gaps between the logs.
+	_mid.box(Vector3(0.0, 0.360, 0.190), Vector3(1.160, 0.560, 0.260), BARK.darkened(0.45))
+	for row in 4:
+		var count := 6 - row % 2
+		for i in count:
+			var r := _rng.randf_range(0.088, 0.104)
+			var at := Vector3((i - (count - 1) * 0.5) * 0.204, 0.160 + row * 0.172, 0.400 + _rng.randf_range(-0.03, 0.03))
+			_log(at, r, 0.38, BARK.lerp(PALE_BARK, _rng.randf_range(0.0, 0.35)))
+	var stump := Vector3(0.36, 0.0, 0.80)
+	_tube(_mid, stump - Vector3.UP * 0.02, stump + Vector3.UP * 0.34, 0.205, 0.185, BARK, 8)
+	_tube(_mid, stump + Vector3.UP * 0.34, stump + Vector3.UP * 0.344, 0.155, 0.155, HONEY.lightened(0.25), 8)
+	# The axe stands with its edge in the block.
+	var axe := Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -0.55), stump + Vector3(0.0, 0.40, 0.0))
+	_mid.frame = xf * axe
+	_tube(_mid, Vector3(0.0, 0.0, -0.05), Vector3(0.0, 0.02, 0.56), 0.016, 0.019, HONEY, 5, true, true)
+	_mid.box(Vector3(0.0, -0.015, 0.0), Vector3(0.034, 0.150, 0.062), MOWER_TINTS[0])
+	_mid.box(Vector3(0.0, -0.075, 0.0), Vector3(0.018, 0.060, 0.090), GALVANIZED)
+	_solid_xf(xf, Vector3(0.0, 0.40, 0.21), Vector3(1.34, 0.80, 0.42))
+	_solid_xf(xf, stump + Vector3.UP * 0.17, Vector3(0.36, 0.34, 0.36))
+
+
+# A six-sided log that runs back from `at`: bark outside, pale wood inside.
+func _log(at: Vector3, r: float, long: float, bark: Color) -> void:
+	var turn := _rng.randf_range(0.0, TAU)
+	var rim := PackedVector3Array()
+	var wood := PackedVector3Array()
+	for i in 6:
+		var d := Vector3(cos(turn + TAU * i / 6.0), sin(turn + TAU * i / 6.0), 0.0)
+		rim.append(at + d * r)
+		wood.append(at + d * r * 0.80 + Vector3.BACK * 0.002)
+	for i in 6:
+		var a := rim[i]
+		var b := rim[(i + 1) % 6]
+		_mid.face(a, a - Vector3.BACK * long, b - Vector3.BACK * long, bark.lightened(0.10 * signf(a.y + b.y - at.y * 2.0)), b)
+	var pale := HONEY.lightened(_rng.randf_range(0.28, 0.48))
+	for ring: Array in [[rim, bark.darkened(0.15)], [wood, pale]]:
+		var p: PackedVector3Array = ring[0]
+		_mid.face(p[0], p[1], p[2], ring[1], p[3])
+		_mid.face(p[0], p[3], p[4], ring[1], p[5])

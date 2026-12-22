@@ -23,17 +23,23 @@ func _exit_tree() -> void:
 		WaterDrain.municipal = null
 
 
-func draw(site: String, litres: float) -> float:
-	return _grid.draw_water(_sites[site], litres)
+func draw(room: String, litres: float) -> float:
+	return _grid.draw_water(site_of(room), litres)
 
 
-func dry(site: String) -> bool:
-	return _grid.pressure(_sites[site]) <= .00001
+func dry(room: String) -> bool:
+	return _grid.pressure(site_of(room)) <= .00001
+
+
+# The meter of the building a room is in: its own name, or the first word of it (moes-men).
+# The rooms of 742 have no lot of their own.
+func site_of(room: String) -> int:
+	return _sites.get(room, _sites.get(room.get_slice("-", 0), _sites.home))
 
 
 func receive(id: StringName, kind: StringName, litres: float) -> void:
 	var storm := kind in [&"storm_runoff", &"roof_runoff", &"sump"] or id == &"basement/laundry sump"
-	var site: int = _sites.moes if kind == &"urinal" else _sites.home
+	var site := site_of(String(id).get_slice("/", 0))
 	var key := -site-1 if storm else site
 	var held := litres - _offer(key,litres)
 	if held > 0:

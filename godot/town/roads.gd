@@ -3,6 +3,7 @@
 extends Node3D
 
 const Batch = preload("res://town/exteriors/batch.gd")
+const Grammar = preload("res://town/exteriors/grammar.gd")
 const G: float = -0.34
 
 # Surface elevations above the common grade G, partitioned so horizontal
@@ -17,7 +18,7 @@ const PLAZA_RISE: float = 0.0132
 const ALLEY_RISE: float = 0.0135
 const CURB_RISE: float = 0.018
 
-const ASPHALT: Color = Color("#696b82")
+const ASPHALT: Color = Color("#63668b")   # looks the same as the street at 742, across the join
 const PATCH_DARK: Color = Color("#5a5c73")
 const PATCH_LIGHT: Color = Color("#73758d")
 const TAR_SEAM: Color = Color("#47485b")
@@ -49,6 +50,7 @@ var _material: StandardMaterial3D = StandardMaterial3D.new()
 var _solid: StaticBody3D = StaticBody3D.new()
 var _wet: ShaderMaterial = ShaderMaterial.new()
 var _drains: Array[Dictionary] = []
+var _drives: Array[Vector2] = []     # where a drive crosses the pavement: west and east edge
 var _forecourts: Array[Rect2] = []
 var _grass_holes: Array[Rect2] = []
 
@@ -79,6 +81,7 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		Rect2(91.35, 4.0, 17.15, 7.08),
 	]
 	_drains.clear()
+	_drives.clear()
 	_grass_holes.clear()
 	# Exclude 742 Evergreen Terrace's built front and back yard ground meshes,
 	# commercial forecourts, and thin parking/playground pads owned by sibling modules.
@@ -135,6 +138,21 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 				_block(lot.entry + Vector3((k-3.5)*17.96/7.,1.412,-.843),Vector3(.14,2.824,.14))
 		elif lot_id == "row-15":
 			_block(Vector3(-5.045,G+.85,84.77), Vector3(1.9,1.7,.16))
+		elif lot["kind"] in Grammar.HOMES:
+			# The porch posts that exteriors.gd and neighbors.gd draw.
+			var post: float = Grammar.POST
+			var ahead: float = 1.0 if lot["front"] == "south" else -1.0
+			for x: float in Grammar.porch_posts(lot["kind"]):
+				_block(lot.entry + Vector3(x, Grammar.PORCH_UNDER * 0.5, ahead * (_porch_edge(lot) - post * 0.5)),
+						Vector3(post, Grammar.PORCH_UNDER, post))
+		if Grammar.GARAGES.has(lot["kind"]):
+			var garage: Rect2 = Grammar.GARAGES[lot["kind"]]
+			var drive := Rect2(lot.entry.x + garage.get_center().x - Grammar.DRIVE * 0.5,
+					lot.entry.z + Grammar.FACE + garage.end.y, Grammar.DRIVE, 0.0)
+			drive.end.y = float(lot["street"]) - 5.90
+			_drives.append(Vector2(drive.position.x, drive.end.x))
+			_grass_holes.append(drive)
+			_entry_walk(drive.get_center().x, drive.position.y, drive.end.y, Grammar.DRIVE, [])
 		if lot_id != "home":
 			var outlet: Vector3 = lot["outlet"] as Vector3
 			var grate: Vector3 = lot["grate"] as Vector3
@@ -183,11 +201,12 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 			start_z = 23.08
 		if lot_id == "C3-s2":
 			start_z = 84.9 # The four park paths cover the rest of this walk.
-		var width: float = 2.80 if is_special else 1.35
+		var home: bool = lot["kind"] in Grammar.HOMES
+		var width: float = 2.80 if is_special and not home else Grammar.WALK
 		var mid_pt: Vector2 = Vector2(a.x, (start_z + end_z) * 0.5)
 		var in_plaza: bool = _forecourts[0].has_point(mid_pt) or _forecourts[1].has_point(mid_pt)
 		var cover_holes: Array[Rect2] = []
-		if is_special:
+		if is_special and not home:
 			var cx: float = a.x - 1.18
 			var cz: float = a.z + 1.20
 			var c_rect: Rect2 = Rect2(cx - 0.19, cz - 0.135, 0.38, 0.27)
@@ -200,6 +219,16 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 			else:
 				cover_holes.append(c_rect)
 				_service_cover(cx, cz, WALK_RISE)
+		if home:
+			# One slab under the porch, wide enough for the posts to stand on. The walk starts at its edge.
+			var edge_z: float = a.z + dir_to_street * (_porch_edge(lot) + 0.07)
+			var posts: Array = Grammar.porch_posts(lot["kind"])
+			var pad := Rect2(a.x + posts[0] - 0.10, minf(start_z, edge_z), posts[1] - posts[0] + 0.20,
+					absf(edge_z - start_z))
+			_grass_holes.append(pad)
+			_slab(_marks, pad.position.x, pad.position.y, pad.end.x, pad.end.y, SKIRT_LOW, WALK_RISE,
+					_concrete_tint(roundi(a.x), roundi(a.z), 71), CURB_SIDE, 14 if dir_to_street > 0.0 else 13)
+			start_z = edge_z
 		if not in_plaza and absf(end_z - start_z) > 0.08:
 			var wz0: float = minf(start_z, end_z)
 			var wz1: float = maxf(start_z, end_z)
@@ -211,6 +240,12 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	var school_walk: Rect2 = Rect2(-128.0 - 1.375, -22.0, 2.75, 11.94)
 	_grass_holes.append(school_walk)
 	_entry_walk(-128.0, -22.0, -10.06, 2.75, [])
+	# From the commons' yard doors to the corner of the nearer play pad.
+	_grass_holes.append(Rect2(-109.255, -21.4, 2.75, 7.14))
+	_entry_walk(-107.88, -21.4, -14.26, 2.75, [])
+	_grass_holes.append(Rect2(-112.0, -21.4, 2.745, 2.75))
+	_slab(_marks, -112.0, -21.4, -109.255, -18.65, SKIRT_LOW, WALK_RISE,
+			_concrete_tint(-111, -20, 71), CURB_SIDE, 3)
 
 	# Non-overlapping connectors between perimeter sidewalks and the three park path networks.
 	_park_connectors()
@@ -248,6 +283,7 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_marks = null
 	_prop = null
 	_drains.clear()
+	_drives.clear()
 	_grass_holes.clear()
 
 	var weather_node: Node = app.get("weather") as Node
@@ -575,14 +611,17 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 			walk_cuts.append(Vector2(-2.85, 18.80))
 			_home_north_sidewalk_transitions(line)
 
-		# Curb segments: drop to flush RAMP_CURB_RISE across mid-block pedestrian crossings.
+		# Curb segments: drop to flush RAMP_CURB_RISE across mid-block pedestrian crossings and drives.
 		var curb_lat0: float = minf(line + side * 3.50, line + side * 3.60)
 		var curb_lat1: float = maxf(line + side * 3.50, line + side * 3.60)
 		var ramp_cuts: Array[Vector2] = []
 		for cx: float in mid_crossings:
 			ramp_cuts.append(Vector2(cx - 0.95, cx + 0.95))
-			var ramp_spans: Array[Vector2] = _cut_1d(cx - 0.95, cx + 0.95, curb_cuts)
-			for rs: Vector2 in ramp_spans:
+		if is_home_ev and side < 0.0:
+			# The neighbours' drives cross the kerb too.
+			ramp_cuts.append_array(_drives)
+		for ramp: Vector2 in ramp_cuts:
+			for rs: Vector2 in _cut_1d(ramp.x, ramp.y, curb_cuts):
 				_marks_slab_oriented(hor, curb_lat0, curb_lat1, rs.x, rs.y,
 						ROAD_RISE, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
 
@@ -862,6 +901,11 @@ func _sidewalk_run(hor: bool, lat0: float, lat1: float, along0: float, along1: f
 			for jp: Rect2 in _cut_rects(j_rect, holes):
 				_slab(_marks, jp.position.x, jp.position.y, jp.end.x, jp.end.y,
 						SKIRT_LOW, WALK_RISE, WALK_JOINT, CURB_SIDE, outer_mask)
+
+
+# How far the front of a porch stands from its plot. Walls you can walk behind start a little further out.
+func _porch_edge(lot: Dictionary) -> float:
+	return Grammar.PORCH_REACH + Grammar.FACE if lot["special"] else Grammar.PORCH_SHORT
 
 
 func _entry_walk(cx: float, z0: float, z1: float, width: float, holes: Array[Rect2]) -> void:

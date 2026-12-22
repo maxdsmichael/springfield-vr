@@ -325,6 +325,9 @@ class FurnishedClearance(unittest.TestCase):
             # garage test sweeps both motions, including each section's rib.
             'garage': [('car liftgate', 'garage door section ' + section)
                        for section in ('2', '2 rib', '3', '3 rib', '4')],
+            'school-commons': [('oven door', 'oven rack 1'), ('oven door', 'oven rack 2'),
+                               ('dishwasher door', 'dishwasher rack upper'), ('dishwasher door', 'dishwasher rack lower'),
+                               ('toilet lid', 'toilet seat')],
             **{room: [('toilet lid', 'toilet seat')] for room in ('bathroom', 'half-bath', 'parents-bathroom')},
         }
         for path in built:
