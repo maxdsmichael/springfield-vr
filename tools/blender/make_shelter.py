@@ -112,6 +112,39 @@ def bench():
     save('shelter_bench', bm, ['#435663', '#C68547', '#D79A5E'])
 
 
+def cooler():
+    # The deep shelf takes a whole cup. Each push pad sits directly over its outlet.
+    from make_town_props import SIDEWAYS, panel, part
+    bm = bmesh.new()
+    shell, sea, ink, blue, red, white, glass = range(7)
+    part(bm, add_box, (-.173, -.165, 0), (.173, .17, .053), ink, soft=.009)
+    profile = [(-.19, .045), (.20, .045), (.20, 1.069), (-.157, 1.069),
+               (-.157, .949), (-.029, .949), (-.029, .681), (-.19, .681)]
+    part(bm, panel, profile, -.19, .19, shell, soft=.012, along=(0, 1, 0), place=SIDEWAYS)
+    part(bm, add_box, (-.148, -.196, .091), (.148, -.185, .624), sea, soft=.005)
+    for z in (.127, .153, .179):
+        add_box(bm, (-.107, -.198, z), (.107, -.193, z + .008), ink)
+    part(bm, add_box, (-.179, -.20, .679), (.179, -.032, .700), ink, soft=.005)
+    for x, colour in [(-.088, blue), (.088, red)]:
+        part(bm, add_box, (x - .062, -.164, .958), (x + .062, -.15, 1.06), ink,
+             soft=.008, along=(0, 1, 0))
+        part(bm, add_box, (x - .049, -.195, .971), (x + .049, -.162, 1.047), colour, soft=.008)
+        lathe(bm, [(0, .899), (.014, .899), (.014, .933), (.024, .938), (.024, .954),
+                   (0, .954)], Vector((x, -.134, 0)), 16, [ink, white, white, sea, sea])
+    lathe(bm, [(0, 1.06), (.121, 1.06), (.121, 1.076), (.101, 1.082), (.089, 1.103), (0, 1.103)],
+          Vector(), 24, [ink, ink, sea, sea, ink])
+    lathe(bm, [(0, 1.09), (.055, 1.09), (.055, 1.109), (.102, 1.128), (.143, 1.166),
+               (.143, 1.208), (.151, 1.215), (.151, 1.233), (.143, 1.24), (.143, 1.379),
+               (.151, 1.386), (.151, 1.404), (.143, 1.411), (.143, 1.472), (.124, 1.497),
+               (.10, 1.50), (0, 1.50)], Vector(), 32, glass)
+    save('shelter_cooler', bm, ['#F4E9CF', '#75ACB6', '#344558', '#328DE5', '#DE493F', PAPER, '#6EB7E6'])
+    bm = bmesh.new()
+    lathe(bm, [(0, 0), (.033, 0), (.036, .009), (.038, .03), (.039, .036), (.043, .095),
+               (.045, .098), (.045, .103), (.04, .103), (.04, .099), (.033, .009), (0, .009)],
+          Vector(), 24, [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0])
+    save('shelter_cup', bm, [PAPER, TEAL])
+
+
 def comet():
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
@@ -129,6 +162,7 @@ def comet():
 
 
 if __name__ == '__main__':
+    cooler()
     peace()
     sign()
     brickwork('shelter_bricks', 5.408)

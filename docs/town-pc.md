@@ -26,6 +26,8 @@ From the pavement, walk around the left side of the garage and turn right onto t
 
 Try the light switch and the little television. Reach down to either bench to sit. On desktop, stand close, aim at a seat and scroll up for extra reach. Look on the shelves for a souvenir of the comet.
 
+At the cooler, hold the blue pad until you hear a glug. On desktop, aim at the pad and hold **Q**. Take the cup and try the warm tap on the right.
+
 ## Change the signs
 
 Find the school sign left of the front walk and the church sign on the right. Try reading both during a hurricane.

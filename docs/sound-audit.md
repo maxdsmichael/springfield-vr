@@ -2,6 +2,10 @@
 
 This is a source and code inventory for the shipped sound effects. Keep means the sound fits its use on paper or has a suitable direct recording. Replace marks a synthesized or approximate sound where a better recording is wanted. Ear checks on Quest are still open. The [credits](../godot/sounds/CREDITS.md) link to the source of every newly edited take. The TV and record player also accept local media, so those files depend on the installation.
 
+## Shelter water cooler
+
+Keep `cooler_glug`. It is a recording of a bubble in a water cooler. The edited take has one distinct low glug. From a full jug, tap the blue button briefly. Only the pour should sound. Hold it until a large bubble leaves the neck. Listen for the glug there, separate from the stream hitting the cup. Release the button and watch the bubble finish rising. Check the balance in the headset.
+
 ## Town seasons
 
 The film uses the existing outdoor recordings, including rain, winter wind
@@ -67,6 +71,7 @@ Walk in from the street and stand still. Listen for one bell over the sliding do
 | `till_shut_2.ogg` | Keep. CC0. The same drawer pushed home. Heavier than a kitchen drawer. |
 | `slush_motor.ogg` | Keep. CC0. A frozen drink machine running in a gas station. A low steady note at the machine. No swell or dip at the join. |
 | `slush_pour.ogg` | Keep. CC0. A soda fountain pouring. Starts and stops with the paddle. The note rises as the cup fills. |
+| `cooler_glug.ogg` | Keep. CC BY 4.0. One bubble from a water cooler, heard at the neck of the shelter jug. |
 | `cooler_hum.ogg` | Keep. CC0. A grocery store fridge. Quiet enough to talk over. Three places start at different points. |
 | `vending_hum.ogg` | Keep. CC0. A vending machine. Only clear within a few steps of the machines. |
 
@@ -153,6 +158,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | PC windshield wash | Listen for a short recorded spray on a wet pass and silence from the jets on an empty pass. The washer cap shares the recorded knob click. The filler uses the cup recording. Dedicated cap, filler and jet recordings would be closer. The pump, blades on wet and dry glass and drips pattering on a paper towel still need recordings. Those layers are silent. |
 | PC toilets and washbasins | Close the blue valve and flush. Listen for the flush without the refill. Reopen it and lift the float to cut the hiss short. A blocked bowl gurgles when cleared. The stopper shares the bath lever and gurgle recordings. Separate takes for the pop-up cap, dry flush handle, long slow refill and overflow trickle are still wanted. |
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
+| Shelter cooler push pads | The stream and the jug are audible. The two pads stay silent until there is a recording of a spring-loaded dispenser button. |
 | Toaster lowering, release and ding | The timer bell comes from a recorded toaster oven. The lever and release use edited mechanical recordings. Listen for the shared knob click on the PC browning dial. A power cut should release the spring without a ding. A dedicated recording of the ratchet is still wanted. |
 | Garage door opener, relay and button | Listen for one switch click at the pressed button indoors or out, then the motor overhead. Source a dedicated garage button and relay recording. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |

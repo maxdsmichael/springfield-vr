@@ -203,6 +203,7 @@ The two pouring loops and six surface impacts below use the listed excerpts at 2
 | `drill_whir.wav` | [Electric drill](https://freesound.org/people/Throndronis/sounds/799512/) by Throndronis | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `fire_crackle.wav` | [Fireplace wood crackling](https://freesound.org/people/Sadiquecat/sounds/707262/) by Sadiquecat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `water_run.ogg` | [Running Water Into Metal Sink Basin](https://freesound.org/people/JakIsDead/sounds/171377/) by JakIsDead | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `cooler_glug.ogg` | [Glugjug_01.wav](https://freesound.org/people/Department64/sounds/607781/) by Department64. Water cooler bubble from 0.04 to 0.60 s of the HQ preview, mixed to mono, gain adjusted and ends faded. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `pour_neck.wav` | [Gallon Bottle Pouring into Sink](https://freesound.org/people/megashroom/sounds/391489/) by megashroom, 5.30–9.24 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `pour_wide.wav` | [Water Pouring Out of Bucket](https://freesound.org/people/Breviceps/sounds/508178/) by Breviceps, 7.89–9.80 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `water_cloth.wav` | [Water On cloth](https://freesound.org/people/BillyPalmer/sounds/431120/) by BillyPalmer, 0.11–0.94 s | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

@@ -14,6 +14,8 @@ Look for the dove and the word “Peace”. There’s room for both families on 
 
 Pull the door shut from the inside. Try the switch beside it. Sit on either bench and turn on the portable TV. Look on the shelves for the little piece of comet. Take a tin up to the lawn. Check that tidying returns it and shuts the door.
 
+The cooler faces the aisle by the door. A cup waits under the blue tap. Press and hold the blue pad with a fingertip, or aim and hold **Q** on desktop. The cup fills while you press. After about a second, look for the bubble at the neck and listen for the glug. Let go and watch it reach the surface. Move the cup to the red side for warm water. The jug holds 18 litres. Both taps work by gravity during a blackout, though the red side loses its heat. Tidy puts a fresh jug and an empty cup back.
+
 ## References
 
 The [family shelter](https://simpsons.fandom.com/wiki/Flanders_family%27s_bomb_shelter) and [episode notes](https://simpsonswiki.com/wiki/Flanders_family_bomb_shelter) inspired the layout. All the pictures and lettering are original.
