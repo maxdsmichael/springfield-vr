@@ -129,6 +129,10 @@ var _layers := PackedInt32Array()          # each one's own layers, to give back
 # in the renderer, even after the mesh is freed. Reserve layer 20 out of view.
 const PARKED := 1 << 19
 var hidden_layer := PARKED if Settings.pc_detail else 0
+# Yard batches draw on layer 1. Their second bit is only for the porch and
+# patio lights. Keep that bit even when the camera parks a batch, or the
+# renderer can lose the pairing before a lantern goes out.
+var camera_exclusions := (PARKED | House.YARD_SURFACE) if Settings.pc_detail else 0
 var _wants := PackedInt32Array()           # how many of the things being drawn now (rooms, doorways) want it
 var _shown := PackedByteArray()            # 1 while it is on its layers: it may still be, a little after nothing wants it
 var _to_hide := PackedInt32Array()         # what nothing wants any more, to put away a few hundred a frame
@@ -825,7 +829,7 @@ func _view_size(camera: Camera3D) -> Vector2:
 # From outside every room, everything is drawn.
 func look(camera: Camera3D) -> void:
 	if hidden_layer and camera.get_instance_id() != _looked_camera:
-		camera.cull_mask &= ~hidden_layer
+		camera.cull_mask &= ~camera_exclusions
 	var eye := camera.global_transform
 	_looked_from = eye
 	_looked_with = _view_size(camera)
@@ -1307,7 +1311,7 @@ func _put_away(most: int) -> void:
 		if _wants[n] == 0 and _shown[n] == 1:
 			_shown[n] = 0
 			if is_instance_valid(_nodes[n]):   # gone: a cloth made afresh when the room was tidied
-				_nodes[n].layers = hidden_layer
+				_nodes[n].layers = hidden_layer | (_layers[n] & House.YARD_SURFACE) if hidden_layer else 0
 	if _hide_at >= _to_hide.size():
 		_to_hide.clear()
 		_hide_at = 0

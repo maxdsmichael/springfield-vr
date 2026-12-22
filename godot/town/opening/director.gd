@@ -44,7 +44,7 @@ func setup(app: Node) -> void:
 	camera.far = 1700
 	camera.near = .035
 	# Match RoomView before the first fade, including when the first play is in a headset.
-	camera.cull_mask &= ~app.house.view.hidden_layer
+	camera.cull_mask &= ~app.house.view.camera_exclusions
 	add_child(camera)
 	add_child(_drive)
 	_drive.setup(app)

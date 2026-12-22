@@ -143,7 +143,7 @@ func _environment(env: Environment) -> void:
 		env.glow_bloom = 0.04
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	sun.shadow_enabled = true
-	sun.shadow_caster_mask &= ~house.view.hidden_layer
+	sun.shadow_caster_mask &= ~house.view.camera_exclusions
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 28.0
 	sun.directional_shadow_blend_splits = true
@@ -216,7 +216,7 @@ func _window(room: String, pane: MeshInstance3D) -> void:
 	light.light_specular = 0.6
 	light.shadow_blur = 2.5
 	light.shadow_enabled = room in ["tv-room", "kitchen"]
-	light.shadow_caster_mask &= ~house.view.hidden_layer
+	light.shadow_caster_mask &= ~house.view.camera_exclusions
 	_limit_range(light)
 	var inward := -pane.global_basis.z
 	pane.get_parent().add_child(light)
@@ -332,7 +332,7 @@ func _lamp(lamp: Node3D) -> void:
 		down.spot_attenuation = 1.22
 		down.spot_range = 4.1
 		down.shadow_enabled = lamp.room.name in [&"tv-room", &"kitchen", &"dining-room"]
-		down.shadow_caster_mask &= ~house.view.hidden_layer
+		down.shadow_caster_mask &= ~house.view.camera_exclusions
 		down.shadow_blur = 2.0
 		light = down
 	else:

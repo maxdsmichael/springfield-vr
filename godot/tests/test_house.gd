@@ -900,6 +900,14 @@ func _room_view() -> void:
 	view.settle()   # what went out of view is put away after half a second: now, for the count
 	if Settings.pc_detail:
 		check("the active camera excludes parked geometry", (camera.cull_mask & RoomView.PARKED) == 0)
+		check("the yard lighting layer alone never draws a batch", (camera.cull_mask & House.YARD_SURFACE) == 0)
+		var parked_yards := 0
+		for i in view._nodes.size():
+			if view._layers[i] & House.YARD_SURFACE and not view._shown[i]:
+				var mask: int = view._nodes[i].layers
+				check("hidden yard stays paired with its lantern", (mask & House.YARD_SURFACE) != 0 and (mask & camera.cull_mask) == 0)
+				parked_yards += 1
+		check("the upstairs view parks outdoor batches", parked_yards > 0)
 	check("from the upstairs hall the basement isn't drawn", not view.drawn.has("room basement") and drawn_in.call("basement") == 0)
 	check("nor the garage", not view.drawn.has("room garage") and drawn_in.call("garage") == 0)
 	check("nor Bart's room, behind its shut door", not view.drawn.has("room barts-room"))
