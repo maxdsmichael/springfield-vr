@@ -9,8 +9,9 @@ const SLAB_LIMIT := 5.0
 const STEP := 0.2
 const LINE_RATING := 40.0   # mm of rain per hour over the connected roofs
 const BRANCH_LPS := .95
-const MOTOR_DB := -3.0
-const MOTOR_PITCH := .84
+const MOTOR_DB := -9.0
+const MOTOR_PITCH := 1.0
+const MOTOR_START := .48   # seconds through the float click and start-up, before the steady loop
 const COAST_SECONDS := .32
 const WATER := preload("res://shaders/sump_water.gdshader")
 var stored_litres := 0.0
@@ -83,7 +84,10 @@ func setup(house: House, laundry: MeshInstance3D) -> void:
 	opening.body_exited.connect(_uncovered)
 	add_child(opening)
 
-	_motor.stream = Sounds.looping("dishwasher_run")
+	var motor := Sounds.looping("sump_motor") as AudioStreamWAV
+	if motor:
+		motor.loop_begin = roundi(MOTOR_START * motor.mix_rate)
+	_motor.stream = motor
 	_motor.unit_size = 1.35
 	add_child(_motor)
 	_tail.stream = Sounds.stream("sump_tail")

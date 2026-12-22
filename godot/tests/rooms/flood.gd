@@ -71,6 +71,10 @@ func run(t: Node) -> void:
 	await t._go(t.right, palm + Vector3.UP * .5, 24)
 	w._storm(9.0)
 	t.check("steady power restarts a submerged pump", pit.pumping and pit._motor.playing)
+	var motor := pit._motor.stream as AudioStreamWAV
+	t.check("the actual pump starts once and loops past the float click",
+			motor != null and motor == Sounds.looping("sump_motor") and motor.loop_begin > 0
+			and motor.loop_end > motor.loop_begin and motor.loop_mode == AudioStreamWAV.LOOP_FORWARD)
 	w.configure("clear", "summer")
 	# Follow the float. Different sized puddles finish at different times.
 	var limit := Engine.physics_ticks_per_second * 7
