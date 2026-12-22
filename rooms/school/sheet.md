@@ -38,6 +38,16 @@ The narrow door by the playground exit goes to the upper storey. It is for staff
 
 A folded paper boat marks the sign of each room in the new block, in a colour of its own.
 
+## What each new room is for
+
+**General office.** The clerk’s desk stands under the hatch, with the phone, the in-tray and a drawer for the keys. Files, staff post and the waiting bench share the north wall, clear of the door. Announcements and copying are done at the counter under the west window. The health corner has a cot, a curtain, a first aid cupboard, a sight test and a height chart. Painted feet show where to stand for the test.
+
+**Principal’s office.** The desk faces the visitors and has the window beyond them. The top drawer holds what was taken away in class. The rows of books are drawn round solid blocks. The red and the blue book at the end of the middle shelf are real ones.
+
+**Cubby corridor.** Twelve bays, one to a child, each with a peg, a seat and a shoe shelf. The names run from the east end. The boats on the wall and the drawings belong to the same twelve children. Under the windows are a bench for changing shoes, the lost property box and a trough of beans. The river on the floor leads east, to where the wing will be.
+
+The sign script `godot/town/wayfinding/wayfinding.gd` draws everything printed or painted: notices, charts, books, names, the river and the seedlings. The clay views do not show it.
+
 ## Props
 
 | Object | Size check in metres | Tag | Source |
@@ -48,10 +58,22 @@ A folded paper boat marks the sign of each room in the new block, in a colour of
 | hatch counter | x 0.58–0.62, y 1.55–1.65 | fixed | room geometry |
 | hall locker pair | y 1.15–1.25, z 1.78–1.86 | fixed | room geometry |
 | classroom cupboard | y 2.35–2.45, z 0.85–0.91 | fixed | room geometry |
+| office desk top | top z 0.74–0.78 | fixed | room geometry |
+| principal desk top | top z 0.74–0.79 | fixed | room geometry |
+| cubby seat | top z 0.38–0.42 | fixed | room geometry |
+
+The classroom saxophone stands on the reading shelf, in a wooden cradle of our own. The film sees its bell through the front window, so it keeps that place and size. Its solid shape is one rounded block. The cradle fits close round the bow and holds it up. A new horn model must keep its size and origin, or the cradle must change with it.
 
 ## Interactive
 
 Move the mail at the entrance. Try the chalk eraser, teacher’s ruler and locker doors. Try both handles of the blue doors and walk between the risers. Pull the hatch shutter down to its counter and push it up again. Open the oak doors with a hand on either side of the gap. Return through the playground.
+
+- **Hatch:** ring the two brass tubes with a finger. Pick up the visitor book.
+- **Office:** lift the handset for the dial tone. Open the desk and file drawers. Play the six chime bars, turn the dials on their box and crank the copier. Throw the paper ball in the bin.
+- **Health corner:** draw the curtain, sit on the cot and open the first aid cupboard by its knob.
+- **Principal:** sit on any of the three chairs, or drag them. Open the top drawer. Take the red or the blue book out.
+- **Corridor:** take a coat by its collar and hang it up again. Look through the lost property box. Sit on the bench. The switch by the doors turns the school’s lights.
+- **Classroom:** lift the saxophone out of its cradle and let go of it over the cradle to put it back.
 
 ## Checks
 
@@ -59,4 +81,4 @@ The room has 13 inspection views in [the spec](spec.json). Model sources and lic
 
 ## Headset walkthrough
 
-Cross the opening both ways and try the listed objects at arm’s length. Check the wall joins from a low angle and compare both eyes. Repeat in rain.
+Cross the opening both ways and try the listed objects at arm’s length. Sit at both desks and stand up again. Check the wall joins from a low angle and compare both eyes. Repeat in rain.
