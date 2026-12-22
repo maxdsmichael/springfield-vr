@@ -5,6 +5,11 @@ const STOPS := ["home", "flanders", "milhouse", "school", "kwik", "moes", "plant
 const XS := [-244, -166, -88, -22, 62, 136, 218, 304]
 const ZS := [-154, -68, 16.98, 95, 173, 253, 332]
 const GRADE := -0.34
+# Hall, playground, commons, cubby corridor, and out by the garden doors. The corridor's own
+# double doors start shut, so the walk turns round in front of them.
+const SCHOOL_LOOP := {"hall": Vector2(-128, -7.6), "playground": Vector2(-128, -13), "yard path": Vector2(-107.9, -17),
+	"commons": Vector2(-107.9, -8.3), "cubby corridor": Vector2(-124.4, -8.25), "commons again": Vector2(-107.9, -8.2),
+	"garden doors": Vector2(-107.9, -.6)}
 var travel
 var player
 var places: Dictionary
@@ -90,6 +95,14 @@ func run(app: Node) -> void:
 			print("ROUTE ", name_id, " traversal skipped after failed jump")
 		print("ROUTE STOP ", name_id, " ", "PASS" if failures == bad else "FAIL",
 				" elapsed_ms=", Time.get_ticks_msec() - before)
+	var loop := SCHOOL_LOOP.keys()
+	player.spawn(Vector3(SCHOOL_LOOP.hall.x, GRADE, SCHOOL_LOOP.hall.y), 0)
+	await _frames(12)
+	for key: String in loop.slice(1):
+		var walked := await _walk(Vector3(SCHOOL_LOOP[key].x, GRADE, SCHOOL_LOOP[key].y))
+		_record("school loop", key, walked, why)
+		if not walked:
+			break
 	travel.jumps_enabled = jumps
 	head.rotation = Vector3.ZERO
 	app.call("_spawn")
