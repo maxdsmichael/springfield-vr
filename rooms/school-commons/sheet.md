@@ -1,6 +1,6 @@
 # Room sheet: school commons wing
 
-**Status:** the shell is built. Models and furniture follow. Not joined to the town yet. Headset review is pending.
+**Status:** built and furnished. Not joined to the town yet. Headset review is pending.
 
 One storey added to the school's east side: somewhere to eat, meet, read, wash and put on a play.
 
@@ -58,40 +58,57 @@ The corridor is 2.5 m wide. Nothing on its walls stands out more than 0.3 m. Two
 
 The day runs in one direction. Collect a tray by the garden doors, pass the servery, sit down, drop the rubbish by the yard doors and go out to play. The stage closes the far end of the commons and is the first thing you see from the school's hall. The hoop is on the solid west wall, away from the windows. The way between the garden and yard doors, 8 to 10 m along, stays clear.
 
-- **Reading room:** a story corner with a round rug and beanbags under the west window. A table by the east window. The issue desk by the door, so nobody leaves without passing it. Low shelves where small children sit, tall ones on the wall with no window.
-- **Toilets:** two stalls for girls, one stall and two urinals for boys. Two basins and one mirror each. A screen stops the view from the corridor.
-- **Kitchen:** washing up and the range along the north wall, a preparation counter under the window, the servery counter to the west. The work table stands in the middle with 1 m or more on the sides people use.
-- **Stage:** curtains hang 0.9 m back, which leaves a front strip for one person and a microphone.
+- **Corridor:** two rows of pegs over slatted benches, with boots, bags and coats where children left them. One row for each class. The notice board hangs opposite, over a clear stretch of wall.
+- **Reading room:** a story corner with a round rug, three beanbags and a chair for whoever reads aloud. A table by the east window. The issue desk by the door, so nobody leaves without passing it. Low shelves where small children sit, tall ones on the wall with no window. Drawings dry on a line over the low shelves.
+- **Toilets:** two stalls for girls, one stall and two urinals for boys. Two basins, one mirror, paper towels, a notice on washing hands and a bin each. A screen stops the view from the corridor, and a poster on it asks whether the tap is off. A band of chequered tiles in the room's colour runs round the walls.
+- **Commons:** trays, spoons and today's menu stand by the garden doors, where a painted line on the floor starts the lunch queue. Two long tables with fixed benches. Paper bin, carton bin, folded gym mats and the ball rack by the yard doors. The lost property box stands by the garden doors, where parents wait.
+- **Kitchen:** dishwasher, two tubs and the range along the north wall. A preparation counter under the window, with cupboards below and a tall cold cupboard in the corner. The servery counter to the west. The work table stands in the middle with 1 m or more on the sides people use.
+- **Stage:** a painted river scene at the back: hills, waves and one big boat. Curtains hang on a rail 0.9 m back, which leaves a front strip for one person and a microphone. Spare chairs are stacked in the south wing, out of sight of the tables.
 
 ## Props
 
 | Prop | Real size | Tag | From |
 |---|---|---|---|
-| lunch table, 2 | 3.0 × 1.5 × 0.7 m with its benches | fixed | models/lunch_table |
-| school chair | 0.42 × 0.45 × 0.7 m, seat 0.38 m | grabbable | models/school_chair |
+| lunch table, 2 | 3.0 × 1.5 × 0.72 m with its benches | fixed | models/lunch_table |
+| school chair, 3 | 0.68 m high, seat 0.38 m | grabbable | models/school_chair |
+| reading table | 1.4 × 0.8 × 0.6 m | fixed | models/reading_table |
+| beanbag, 3 | 0.72 × 0.53 m | fixed | models/floor_beanbag |
 | low shelves | 0.95 m high | fixed | built from sizes |
-| tall shelves | 1.5 m high | fixed | built from sizes |
-| index drawers | 6 drawers | opens | built from sizes |
-| basins | rim 0.75 m | opens | models/vanity_sink |
-| range and hood | top 0.92 m | opens | models/school_range |
+| tall shelves | 1.53 m high | fixed | built from sizes |
+| index drawers | 6 drawers, 0.95 m high | opens | built from sizes |
+| boot bench, 2 | 1.6 × 0.25 × 0.33 m | fixed | built from sizes |
+| peg rail, 2 | 8 pegs each, 1.29 m up | fixed | models/peg_rail |
+| basin, 4 | rim 0.75 m | opens | models/school_basin |
+| range | top 0.92 m | opens | models/school_range |
+| work table, counters | top 0.90 m | fixed | built from sizes |
 | servery counter | top 0.96 m | fixed | built from sizes |
 | hoop | rim 2.44 m up, 0.45 m across | fixed | models/wall_hoop |
-| lectern | 1.12 m | fixed | built from sizes |
+| lectern | 1.10 m | fixed | models/lectern |
+| microphone stand | 1.26 m | fixed, loose microphone | models/microphone_stand |
+
+The rest are the project's own models too, made by `tools/blender/make_school.py` and `tools/blender/make_school_art.py`. Every notice, sign and mural is our own drawing.
 
 ## Interactive
 
 Nothing here has a script of its own. Everything uses what the house already has.
 
-- **Doors:** the reading room, kitchen and stall doors swing by the knob or the free edge.
-- **Taps, flushes and paper:** `tap`, `toilet`, `urinal` and `paper_roll`. All water goes down their drains. One `mirror` in each toilet room.
-- **Range and dishwasher:** `stove` and `dishwasher`. Two tubs by the dishwasher have taps.
+- **Doors:** the reading room, kitchen and near stall doors swing by the knob or the free edge.
+- **Water:** four basins and two kitchen tubs have taps, two urinals flush, and one toilet flushes. All of it goes down their drains.
+- **One toilet works, in the girls' near stall.** The toilet and paper scripts find their moving parts by one fixed name, so a room can have only one of each. The other two stalls stay shut and say why. The girls' far stall is in use: a red latch, and boots under the door. The boys' stall has a wet floor notice, a mop and a bucket.
+- **Mirrors:** one in each toilet room. The wall behind the washroom tiles is one sheet up to the height of the tiles. A mirror squeezes all it shows into a few millimetres, so a second wall close behind the tiles would flicker in it.
+- **Range, oven and dishwasher:** `stove`, `oven` and `dishwasher`. They stand against the north wall because those scripts expect to face south.
+- **Cupboards and drawers:** the prep and cold cupboards, the index drawers and both sides of the issue desk open. The kitchen ones have milk, pots and bowls inside.
 - **Stage curtains:** cloth. Take hold and draw them along.
-- **Lights:** four lamps, with switches by the school doorway and the garden doors.
-- **Carry and throw:** balls, trays, milk, lunch boxes, books, chairs and pans.
+- **Lights:** four lamps, with switches by the school doorway and the garden doors. One lamp in the corridor also lights the reading room and both toilet rooms.
+- **Clock:** over the servery. It shows the house's time. Turn its minute hand and every clock follows.
+- **Sit on:** the beanbags and the desk chair. The school chairs are carried, like the chairs in the house's kitchen.
+- **Carry and throw:** 40 loose things. Coats, bags, boots, trays, milk, lunch boxes, books, balls, chairs, pans, soap, a mop, an umbrella, two fire extinguishers and the microphone.
 
 ## Checks
 
-- Ceiling 3.75–3.85 m, stage 0.58–0.62 m, servery counter 0.94–0.98 m.
+- Ceiling 3.75–3.85 m, stage 0.58–0.62 m, servery counter 0.94–0.98 m, issue desk 0.72–0.76 m, prep counter 0.88–0.92 m.
+- Lunch table, school chair, range, hoop and lectern heights, in [the spec](spec.json).
+- The moving part check lists ten pairs that travel together: the oven and dishwasher doors with their racks, and the toilet lid with its seat. The house's kitchen and bathrooms have the same pairs.
 - Twelve camera spots in [the spec](spec.json). They stand at 1.6 m and sit at 1.2 m, and cover every space.
 
 ## Headset walkthrough
@@ -100,11 +117,13 @@ Not done yet. To do:
 
 - Walk the loop: corridor, commons, yard doors, and back through the garden doors.
 - Open every door both ways. Check that the body passes each one.
-- Turn on every tap, flush every toilet and tear off paper in both rooms.
+- Turn on every tap and look for drips on the floor. Flush the toilet and both urinals, and tear off paper.
+- Turn on a hot tap and see how soon the mirrors clear. Any hot tap in the wing fogs both.
 - Climb the steps, draw both curtains, and look back from the stage.
 - Shoot at the hoop from the painted line. Carry a tray with a carton on it from the servery to a table.
 - Read the frame time from the garden doors, the stage and the reading room.
 
 ## Open questions
 
-- The school's wing has no sound of its own yet. Which recordings should it have?
+- The wing adds no new sounds. The hoop, the net and the globe are silent until there are recordings. Which should it have?
+- Should all three toilets work? That needs a small change to the shared toilet and paper scripts.
