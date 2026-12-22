@@ -110,6 +110,93 @@ func _sit(x: float, side: float) -> void:
 	_check(not rig.seated, "stand up")
 
 
+func _press_pad(button: PushButton) -> void:
+	var at := button._out_at()
+	PushButton.fake_tips = [[at, at]]
+
+
+func _cooler(room: Node3D, cup: Carried) -> void:
+	var machine: Node = room.get_node("reserve water").get_meta("behaviour")
+	var vessel := cup.body.get_meta("portable_vessel") as Vessel
+	rig.spawn(Vector3(-5.5, FLOOR_Y, -12.89), 0.)
+	var cold: PushButton = machine.taps[0]
+	var warm: PushButton = machine.taps[1]
+	rig.head.look_at(cold.part.global_position)
+	await _frames(20)
+	print("COOLER at ", cold.part.global_position, " cup ", vessel.global_position, " holds ", vessel.holds)
+	_check(not machine.is_physics_processing(), "cooler sleeps at rest")
+	_check(not Sounds.takes("cooler_glug").is_empty(), "cooler bubble recording")
+	# A keyboard press follows the desktop ray. Tracked hands use the same pads.
+	if DisplayServer.get_name() == "headless":
+		var key := InputEventKey.new()
+		key.keycode = KEY_Q
+		key.pressed = true
+		town.travel._input(key)
+		await _frames(16)
+		_check(cold.down and not warm.down, "Q reaches the cold button")
+		key.pressed = false
+		town.travel._input(key)
+	else:
+		_press_pad(cold)
+		await _frames(16)
+		PushButton.fake_tips = []
+	await _frames(9)
+	var before := vessel.water
+	_check(before > .01 and machine.bubbles == 0, "a short press pours without a glug")
+	var full_level: float = machine.head
+	_press_pad(cold)
+	for i in 110:
+		await _frames(1)
+		if machine.bubbles > 0:
+			break
+	var pocket: Vector4 = machine.jug.get_instance_shader_parameter(&"pocket")
+	_check(machine.bubbles == 1 and pocket.w > .025, "bubble breaks free at the neck")
+	_check(machine.glug.playing, "recording sounds as the bubble detaches")
+	PushButton.fake_tips = []
+	await _frames(8)
+	var draw: float = machine.FULL - machine.remaining
+	print("COOLER draw ", draw, " caught ", vessel.water, " level ", machine.head, " bubbles ", machine.bubbles)
+	_check(absf(draw - vessel.water) < .005 and vessel.water > before, "cup catches what the jug lost")
+	_check(machine.head < full_level and machine.streams[0].flow == 0., "water line drops and flow stops")
+	await _frames(16)
+	var rising: Vector4 = machine.jug.get_instance_shader_parameter(&"pocket")
+	_check(rising.y > pocket.y + .06 and rising.w > .025, "bubble rises after release")
+	await _frames(67)
+	_check(not machine.is_physics_processing() and machine.jug.get_instance_shader_parameter(&"pocket") == Vector4.ZERO, "bubble reaches surface and cooler rests")
+	_check(is_equal_approx(draw, machine.FULL - machine.remaining), "no leak after release")
+	_press_pad(warm)
+	await _frames(10)
+	_check(warm.down and machine.streams[1].temperature > 0 and machine.streams[1].flow > 0, "warm tap runs")
+	# The final sip is smaller than one physics step, even with both taps held.
+	machine.remaining = .0008
+	PushButton.fake_tips = [[cold._out_at(), cold._out_at()], [warm._out_at(), warm._out_at()]]
+	await _frames(7)
+	_check(machine.remaining < .00001 and machine.streams[0].flow == 0 and machine.streams[1].flow == 0, "empty jug stops")
+	PushButton.fake_tips = []
+	await _frames(5)
+	town.tidy()
+	await _frames(12)
+	_check(machine.remaining == machine.FULL and vessel.water < .001, "clean cup and fresh jug after tidy")
+
+
+func _pour_view() -> void:
+	var machine: Node = town.house.get_node("flanders-shelter/reserve water").get_meta("behaviour")
+	town.travel._hud.hide()
+	var camera := Camera3D.new()
+	add_child(camera)
+	rig.spawn(Vector3(-5.8, FLOOR_Y, -13.4), 0.)
+	camera.fov = 61
+	camera.look_at_from_position(Vector3(-5.77, -1.54, -13.15), Vector3(-4.935, -1.76, -12.295))
+	camera.make_current()
+	town.house.view.look(camera)
+	town.house.view.settle()
+	await _frames(52)
+	_press_pad(machine.taps[0])
+	await _frames(107)
+	PushButton.fake_tips = []
+	await _frames(98)
+
+
 # Optional local review from the approach, the landing and both sides of the door.
 func _views(folder: String) -> void:
 	town.travel._hud.hide()
@@ -140,6 +227,9 @@ func run(app: Node) -> void:
 	app.seasons.choose("clear")
 	await _frames(14)
 	var args := OS.get_cmdline_user_args()
+	if "--pour-view" in args:
+		await _pour_view()
+		return
 	if "--views" in args and DisplayServer.get_name() != "headless":
 		await _views(args[args.find("--views") + 1])
 		return
@@ -220,6 +310,7 @@ func run(app: Node) -> void:
 		await _mouse(false)
 		await _sit(-8., -1.)
 		await _sit(-5.2, 1.)
+	await _cooler(room, goods["cooler cup"])
 	print("SHELTER ", "PASS" if not failures else "FAIL", " checks=", checks, " failures=", failures)
 	if failures:
 		get_tree().quit(1)

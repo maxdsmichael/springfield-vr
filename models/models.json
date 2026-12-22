@@ -1,4 +1,20 @@
 {
+  "shelter_cooler": {
+    "file": "shelter_cooler.glb",
+    "title": "Countertop jug and two push taps on a floor-standing cooler",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
+  "shelter_cup": {
+    "file": "shelter_cup.glb",
+    "title": "Reusable drinking cup with a teal rim",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_shelter.py",
+    "licence": "CC0-1.0",
+    "coloured": true
+  },
   "shelter_bench": {
     "file": "shelter_bench.glb",
     "title": "Slatted bench with tubular feet",

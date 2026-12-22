@@ -36,7 +36,16 @@
     {"name": "east bench", "tag": "fixed", "behaviour": "couch", "surface": "wood", "source": {"model": "shelter_bench"}, "fit": {"x": 2.12, "y": 0.496, "z": 0.846}, "rot": -90, "at": {"x": 4.11, "y": 2.2}},
     {"name": "ceiling lamp", "tag": "fixed", "surface": "metal", "behaviour": "lamp", "source": {"model": "ceiling_dome"}, "fit": {"x": 0.36}, "at": {"x": 2.2, "y": 2.02, "z": "ceiling"}},
     {"name": "light switch", "tag": "moves", "behaviour": "light_switch", "material": "plastic", "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 3.02, "flush": "south", "z": {"centre": 1.15}}},
-    {"name": "reserve water", "tag": "fixed", "surface": "plastic", "source": {"model": "water_cooler"}, "fit": {"z": 1.395}, "at": {"x": 3.97, "y": 0.39}},
+    {"name": "reserve water", "tag": "opens", "surface": "plastic", "behaviour": "water_cooler",
+     "source": {"model": "shelter_cooler"}, "fit": {"z": 1.50}, "rot": -135, "at": {"x": 3.94, "y": 0.46},
+     "split": [
+       {"name": "cooler jug", "pieces": true, "box": [[3.7, 0.24, 1.17], [4.16, 0.68, 1.51]]},
+       {"name": "cold nozzle", "pieces": true, "box": [[3.86, 0.57, 0.88], [3.95, 0.66, 0.944]]},
+       {"name": "warm nozzle", "pieces": true, "box": [[3.74, 0.45, 0.88], [3.83, 0.54, 0.944]]},
+       {"name": "moving cold button", "pieces": true, "box": [[3.862, 0.642, 0.97], [3.883, 0.661, 1.05]], "button": {"push": [1, -1, 0], "travel": 0.012}},
+       {"name": "moving warm button", "pieces": true, "box": [[3.738, 0.518, 0.97], [3.758, 0.537, 1.05]], "button": {"push": [1, -1, 0], "travel": 0.012}}
+     ]},
+    {"name": "cooler cup", "tag": "grabbable", "material": "plastic", "vessel": {}, "mass": 0.055, "source": {"model": "shelter_cup"}, "fit": {"z": 0.103}, "at": {"x": 3.907, "y": 0.617, "z": {"bottom": 0.701}}},
     {"name": "pantry", "tag": "fixed", "surface": "metal", "source": {"model": "storage_shelves"}, "fit": {"x": 1.26, "y": 0.458, "z": 1.84}, "at": {"x": 0.78, "y": 3.83}},
     {"name": "supply rack", "tag": "fixed", "surface": "metal", "source": {"model": "storage_shelves"}, "fit": {"x": 1.26, "y": 0.458, "z": 1.84}, "at": {"x": 3.62, "y": 3.83}},
 
@@ -86,11 +95,13 @@
   "cameras": [
     {"name": "1-two-families", "eye": [2.2, 0.12, 1.58], "look": [2.2, 3.72, 1.06]},
     {"name": "2-pantry", "eye": [2.48, 2.0, 1.54], "look": [0.89, 3.83, 1.12]},
-    {"name": "3-east-bench", "eye": [0.67, 3.3, 1.16], "look": [3.6, 1.4, 0.94]}
+    {"name": "3-east-bench", "eye": [0.67, 3.3, 1.16], "look": [3.6, 1.4, 0.94]},
+    {"name": "4-cooler", "eye": [3.14, 1.25, 1.33], "look": [3.90, 0.46, 0.93]}
   ],
   "checks": {
     "ceiling": [2.3, 2.34],
     "sizes": {
+      "reserve water": {"z": [1.49, 1.51]}, "cooler cup": {"z": [0.102, 0.104]},
       "west bench": {"x": [0.48, 0.52], "y": [2.54, 2.58]},
       "east bench": {"y": [2.10, 2.14]}, "comet fragment": {"x": [0.17, 0.19]},
       "pantry": {"z": [1.82, 1.86]}, "peace": {"x": [1.04, 1.08]}
