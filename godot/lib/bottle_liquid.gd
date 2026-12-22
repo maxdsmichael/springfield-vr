@@ -26,7 +26,7 @@ func _init() -> void:
 	if not _paint:
 		_paint = ShaderMaterial.new()
 		_paint.shader = preload("res://shaders/bottle_liquid.gdshader")
-		_measure()
+		_heights = measure(PROFILE, EXTENT)
 	material_override = _paint
 
 
@@ -34,7 +34,7 @@ func fill(up: Vector3, share: float, colour: Color, foam: float) -> void:
 	visible = share > 0.0
 	if not visible:
 		return
-	var plane := Vector4(up.x, up.y, up.z, height(up.y, share * FULL))
+	var plane := Vector4(up.x, up.y, up.z, height(up.y, share * FULL, _heights))
 	if not plane.is_equal_approx(_plane):
 		_plane = plane
 		set_instance_shader_parameter(&"surface", plane)
@@ -48,26 +48,27 @@ func fill(up: Vector3, share: float, colour: Color, foam: float) -> void:
 
 # A tipped bottle holds a different volume at the same height. Invert the
 # air pocket past horizontal, so a half-turn swaps the neck and the foot.
-static func height(cosine: float, fraction: float) -> float:
+static func height(cosine: float, fraction: float, table: Array[PackedFloat32Array]) -> float:
 	var angle := acos(minf(absf(cosine), 1.0)) * (ANGLES / (PI * 0.5))
 	var level := (1.0 - fraction if cosine < 0.0 else fraction) * LEVELS
 	var a := mini(floori(angle), ANGLES - 1)
 	var i := mini(floori(level), LEVELS - 1)
-	var lo := lerpf(_heights[a][i], _heights[a][i + 1], level - i)
-	var hi := lerpf(_heights[a + 1][i], _heights[a + 1][i + 1], level - i)
+	var lo := lerpf(table[a][i], table[a][i + 1], level - i)
+	var hi := lerpf(table[a + 1][i], table[a + 1][i + 1], level - i)
 	return lerpf(lo, hi, angle - a) * (-1.0 if cosine < 0.0 else 1.0)
 
 
 # Once at boot, project vertical slices of the inside onto each gravity
 # direction. A sample represents a chord through the round cross-section.
 # At play time only the four neighbouring table entries are needed.
-static func _measure() -> void:
+static func measure(profile: Array, extent: float) -> Array[PackedFloat32Array]:
+	var table: Array[PackedFloat32Array] = []
 	var samples := PackedVector3Array()
 	var total := 0.0
-	for i in range(1, PROFILE.size() - 2):
-		var start: Vector2 = PROFILE[i]
-		var end: Vector2 = PROFILE[i + 1]
-		var rows := ceili((end.y - start.y) / 0.002)
+	for i in range(1, profile.size() - 2):
+		var start: Vector2 = profile[i]
+		var end: Vector2 = profile[i + 1]
+		var rows := ceili((end.y - start.y) / (0.002 * extent / EXTENT))
 		var dy := (end.y - start.y) / rows
 		for row in rows:
 			var ring := start.lerp(end, (row + 0.5) / rows)
@@ -82,16 +83,16 @@ static func _measure() -> void:
 		var bins := PackedFloat32Array()
 		bins.resize(BINS + 1)
 		for point in samples:
-			var h := (point.x * up.x + point.y * up.y + EXTENT) * BINS / (2.0 * EXTENT)
+			var h := (point.x * up.x + point.y * up.y + extent) * BINS / (2.0 * extent)
 			var bin := floori(h)
 			bins[bin] += point.z * (1.0 - (h - bin))
 			bins[bin + 1] += point.z * (h - bin)
 		var heights := PackedFloat32Array()
 		# Use the actual walls at both ends. Rounding the sum of the
 		# bins mustn't send the last drop past the neck when inverted.
-		var low := EXTENT
-		var high := -EXTENT
-		for ring: Vector2 in PROFILE:
+		var low := extent
+		var high := -extent
+		for ring: Vector2 in profile:
 			low = minf(low, up.y * ring.y - up.x * ring.x)
 			high = maxf(high, up.dot(ring))
 		heights.append(low)
@@ -103,6 +104,7 @@ static func _measure() -> void:
 				below += bins[k]
 				k += 1
 			var offset := clampf((target - below) / maxf(bins[k], 1e-12), 0.0, 1.0)
-			heights.append((k + offset - 0.5) * (2.0 * EXTENT / BINS) - EXTENT)
+			heights.append((k + offset - 0.5) * (2.0 * extent / BINS) - extent)
 		heights.append(high)
-		_heights.append(heights)
+		table.append(heights)
+	return table

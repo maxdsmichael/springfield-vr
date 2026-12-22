@@ -137,6 +137,8 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `water_cloth`, `water_soil`, `water_stone`, `water_wood` | At the landing point, fabric and carpet, earth and lawn, tile and stone, wood | Freesound, CC0 |
 | `water_glass`, `water_pan` | Filling a cup or metal pot. A steel sink uses `water_run`. | Freesound, CC0 |
 | `cooler_glug` | Air enters the neck of the shelter cooler as the water runs out. | [Department64](https://freesound.org/people/Department64/sounds/607781/), CC BY 4.0 |
+| `jug_air_1`, `jug_air_2`, `jug_air_3` | Resonant knocks above the waterline of the cooler jug | [giddster](https://freesound.org/people/giddster/sounds/414459/), CC0 |
+| `jug_water_1`, `jug_water_2`, `jug_water_3` | Short plastic taps below the waterline, pitched down with the weight of the water | [JelloApocalypse](https://freesound.org/people/JelloApocalypse/sounds/802605/), CC0 |
 | `dishwasher_run`, `water_boil`, `garage_door_hum`, `drill_whir`, `fire_crackle` | Appliance, tool and hearth loops | Freesound, CC0 |
 | `fridge_door_open`, `fridge_door_close` | The opening seal and closing latch | Freesound, CC0 |
 | `picture_knock_1`, `picture_knock_2`, `picture_knock_3`, `land_glass_1`, `land_glass_2`, `land_glass_3` | Quiet frame taps and light glass clinks | Kenney Impact Sounds, CC0 |

@@ -48,6 +48,7 @@ var _returning := false
 var _grab := false
 var _use := false
 var _poke := false
+var _tap_pending := false
 var _distance := 0.65
 var _wrist := 0.0
 var _tip := [Vector3.ZERO, Vector3.ZERO, null]
@@ -296,6 +297,7 @@ func _cancel() -> void:
 		_wrist = 0.0
 		_use = false
 		_poke = false
+		_tap_pending = false
 		_rest()
 	set_physics_process(false)
 
@@ -342,6 +344,7 @@ func _input(event: InputEvent) -> void:
 			_use = event.pressed
 		if key == KEY_Q:
 			_poke = event.pressed
+			_tap_pending = event.pressed
 		set_physics_process(true)
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and DisplayServer.get_name() != "headless":
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -445,6 +448,12 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 			if not hit.normal.is_zero_approx():
 				into = -hit.normal
 			_distance = clampf(eye.origin.distance_to(stop), 0.22, 1.1)
+			# One knuckle tap at the crosshair. Holding Q still presses a button.
+			if _tap_pending and not _grab and hit.collider.has_meta(&"contact_voice"):
+				var cue := Matter.knock_on(hit.collider, hit.shape, "", stop)
+				if not cue.is_empty():
+					Matter.play_contact(cue, hit.collider, hand, stop, stop - into * .015, -9.0)
+	_tap_pending = false
 	var palm := eye.basis
 	var grip := _player.grabber.held(hand) as Knob
 	if grip:

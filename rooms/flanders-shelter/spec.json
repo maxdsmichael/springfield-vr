@@ -39,7 +39,7 @@
     {"name": "reserve water", "tag": "opens", "surface": "plastic", "behaviour": "water_cooler",
      "source": {"model": "shelter_cooler"}, "fit": {"z": 1.50}, "rot": -135, "at": {"x": 3.94, "y": 0.46},
      "split": [
-       {"name": "cooler jug", "pieces": true, "box": [[3.7, 0.24, 1.17], [4.16, 0.68, 1.51]]},
+       {"name": "cooler jug", "pieces": true, "loose": true, "material": "plastic", "mass": 0.8, "box": [[3.7, 0.24, 1.17], [4.16, 0.68, 1.51]]},
        {"name": "cold nozzle", "pieces": true, "box": [[3.86, 0.57, 0.88], [3.95, 0.66, 0.944]]},
        {"name": "warm nozzle", "pieces": true, "box": [[3.74, 0.45, 0.88], [3.83, 0.54, 0.944]]},
        {"name": "moving cold button", "pieces": true, "box": [[3.862, 0.642, 0.97], [3.883, 0.661, 1.05]], "button": {"push": [1, -1, 0], "travel": 0.012}},

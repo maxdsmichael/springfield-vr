@@ -115,6 +115,111 @@ func _press_pad(button: PushButton) -> void:
 	PushButton.fake_tips = [[at, at]]
 
 
+# Cross the actual hull with a tracked knuckle. Inspect what reached the
+# spatial mixer, including the pitch and position, before the take ends.
+func _rap(machine: Node, height: float, side := Vector3(-1, 0, -1).normalized()) -> Dictionary:
+	var knocks := SurfaceKnocks.new()
+	var at: Vector3 = machine.bottle.body.global_position + Vector3.UP * height
+	var space := rig.get_world_3d().direct_space_state
+	var scene := get_tree().current_scene
+	var start := scene.get_child_count()
+	knocks.step(space, Transform3D.IDENTITY, at + side * .18, 1. / 72.)
+	knocks.step(space, Transform3D.IDENTITY, at + side * .14, 1. / 72.)
+	var played := {}
+	for i in range(start, scene.get_child_count()):
+		var voice := scene.get_child(i) as AudioStreamPlayer3D
+		if not voice:
+			continue
+		var sound := voice.stream.resource_path.get_file().get_basename()
+		_check(absf(voice.global_position.y - at.y) < .01, "knock comes from the point of contact")
+		played[sound.left(sound.rfind("_"))] = voice.pitch_scale
+	return played
+
+
+func _jug(machine: Node, cup: Carried) -> void:
+	var bottle: Carried = machine.bottle
+	var body := bottle.body
+	var home := body.global_position
+	var hand := rig.right
+	_check(bottle.secured and is_equal_approx(body.mass, 18.8), "full jug locked in at 18.8 kg")
+	_check(Sounds.takes("jug_air").size() == 3 and Sounds.takes("jug_water").size() == 3, "six jug taps")
+	var full := _rap(machine, -.105)
+	machine.remaining = 9.0
+	machine._level()
+	_check(is_equal_approx(body.mass, 9.8), "half jug weighs 9.8 kg")
+	var top := _rap(machine, .10)
+	var bottom := _rap(machine, -.105)
+	var line := _rap(machine, machine.head)
+	_check(top.keys() == ["jug_air"] and bottom.keys() == ["jug_water"], "knuckle above and below water")
+	_check(line.has("jug_air") and line.has("jug_water"), "tap across the waterline blends both takes")
+	_check(full.get("jug_water", 1.) < bottom.get("jug_water", 0.), "more water deadens the same low strike")
+	var take: int = Sounds._last_take.get("jug_water", -1)
+	cup.sound_impact(body, home + Vector3(0, -.09, -.14), 1.7)
+	_check(Sounds._last_take.get("jug_water", -1) != take, "a cup can tap the jug too")
+	if DisplayServer.get_name() == "headless":
+		rig.head.look_at(home + Vector3.UP * .10)
+		var key := InputEventKey.new()
+		key.keycode = KEY_Q
+		key.pressed = true
+		take = Sounds._last_take.get("jug_air", -1)
+		town.travel._input(key)
+		await _frames(4)
+		var struck: int = Sounds._last_take.get("jug_air", -1)
+		await _frames(8)
+		_check(struck != take and Sounds._last_take.get("jug_air", -1) == struck, "one desktop tap per Q press")
+		key.pressed = false
+		town.travel._input(key)
+		await _frames(5)
+	machine.remaining = 0.
+	machine._level()
+	var empty := _rap(machine, .10)
+	_check(empty.get("jug_air", 2.) < top.get("jug_air", 0.), "a larger air space rings lower")
+	_check(_rap(machine, -.105).has("jug_air") and is_equal_approx(body.mass, .8), "empty shell rings even low down")
+	_check(bottle._heft() == 0., "empty jug keeps up with the hand")
+	machine.tidy()
+	var saved: Callable = town.grabber.squeeze
+	town.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return down.get(c, false)
+	var grip := home + Vector3(-.08, 0, -.07)
+	await _hold(hand, grip)
+	_check(bottle.holder == hand and not bottle.secured, "take jug from collar")
+	for i in 48:
+		hand.global_position = grip + Vector3.UP * .41 * smoothstep(0., 47., i)
+		await _frames(1)
+	await _frames(30)
+	_check(body.global_position.y - home.y > .26 and body.global_position.y - home.y < .36, "full jug lifts with weight lag")
+	_press_pad(machine.taps[0])
+	await _frames(10)
+	PushButton.fake_tips = []
+	_check(machine.remaining == machine.FULL and machine.streams[0].flow == 0., "dispenser shuts off with jug away")
+	var sag := bottle._sag()
+	await _hold(rig.left, body.global_position + Vector3(-.08, 0, .09))
+	_check(bottle.second_holder == rig.left and bottle._sag() < sag, "both hands share the load")
+	await _release(rig.left)
+	# Turn the sealed, half-full jug on its side. The high and low contacts
+	# now have the same height in the model's original frame.
+	machine.remaining = 9.
+	machine._level()
+	for i in 44:
+		hand.global_basis = Basis(Vector3.FORWARD, PI * .5 * smoothstep(0., 43., i))
+		await _frames(1)
+	await _frames(30)
+	var plane: Vector4 = machine.jug.get_instance_shader_parameter(&"plane")
+	_check(absf(plane.y) < .1 and absf(plane.w) < .055, "water stays horizontal in a tipped jug")
+	_check(_rap(machine, .065, Vector3.FORWARD).has("jug_air") and _rap(machine, -.065, Vector3.FORWARD).has("jug_water"), "tipped jug sounds like its waterline")
+	for i in 44:
+		hand.global_basis = Basis(Vector3.FORWARD, PI * .5 * (1. - smoothstep(0., 43., i)))
+		await _frames(1)
+	for i in 52:
+		hand.global_position = grip + Vector3.UP * .41 * (1. - smoothstep(0., 51., i))
+		await _frames(1)
+	await _release(hand)
+	_check(bottle.secured and body.freeze and body.global_position.distance_to(home) < .003, "reseat the jug")
+	_check(machine.remaining == 9. and is_equal_approx(body.mass, 9.8), "reseating preserves water and mass")
+	town.grabber.squeeze = saved
+	town.tidy()
+	await _frames(10)
+
+
 func _cooler(room: Node3D, cup: Carried) -> void:
 	var machine: Node = room.get_node("reserve water").get_meta("behaviour")
 	var vessel := cup.body.get_meta("portable_vessel") as Vessel
@@ -126,6 +231,8 @@ func _cooler(room: Node3D, cup: Carried) -> void:
 	print("COOLER at ", cold.part.global_position, " cup ", vessel.global_position, " holds ", vessel.holds)
 	_check(not machine.is_physics_processing(), "cooler sleeps at rest")
 	_check(not Sounds.takes("cooler_glug").is_empty(), "cooler bubble recording")
+	await _jug(machine, cup)
+	rig.head.look_at(cold.part.global_position)
 	# A keyboard press follows the desktop ray. Tracked hands use the same pads.
 	if DisplayServer.get_name() == "headless":
 		var key := InputEventKey.new()
@@ -164,6 +271,8 @@ func _cooler(room: Node3D, cup: Carried) -> void:
 	await _frames(67)
 	_check(not machine.is_physics_processing() and machine.jug.get_instance_shader_parameter(&"pocket") == Vector4.ZERO, "bubble reaches surface and cooler rests")
 	_check(is_equal_approx(draw, machine.FULL - machine.remaining), "no leak after release")
+	_check(absf(machine.bottle.body.mass - (18.8 - draw)) < .001, "the jug loses the weight dispensed")
+	_check(absf(cup.body.mass - (.055 + vessel.water)) < .025, "cup gains the weight of the water")
 	_press_pad(warm)
 	await _frames(10)
 	_check(warm.down and machine.streams[1].temperature > 0 and machine.streams[1].flow > 0, "warm tap runs")
@@ -172,6 +281,7 @@ func _cooler(room: Node3D, cup: Carried) -> void:
 	PushButton.fake_tips = [[cold._out_at(), cold._out_at()], [warm._out_at(), warm._out_at()]]
 	await _frames(7)
 	_check(machine.remaining < .00001 and machine.streams[0].flow == 0 and machine.streams[1].flow == 0, "empty jug stops")
+	_check(is_equal_approx(machine.bottle.body.mass, .8), "last drop leaves only the shell")
 	PushButton.fake_tips = []
 	await _frames(5)
 	town.tidy()
@@ -179,7 +289,7 @@ func _cooler(room: Node3D, cup: Carried) -> void:
 	_check(machine.remaining == machine.FULL and vessel.water < .001, "clean cup and fresh jug after tidy")
 
 
-func _pour_view() -> void:
+func _pour_view(tapping: bool) -> void:
 	var machine: Node = town.house.get_node("flanders-shelter/reserve water").get_meta("behaviour")
 	town.travel._hud.hide()
 	var camera := Camera3D.new()
@@ -187,10 +297,23 @@ func _pour_view() -> void:
 	rig.spawn(Vector3(-5.8, FLOOR_Y, -13.4), 0.)
 	camera.fov = 61
 	camera.look_at_from_position(Vector3(-5.77, -1.54, -13.15), Vector3(-4.935, -1.76, -12.295))
+	if tapping:
+		var centre: Vector3 = machine.bottle.body.global_position
+		camera.fov = 46
+		camera.look_at_from_position(centre + Vector3(-.79, .08, -.79), centre + Vector3.DOWN * .018)
 	camera.make_current()
 	town.house.view.look(camera)
 	town.house.view.settle()
 	await _frames(52)
+	if tapping:
+		for litres: float in [18., 9., 4.5, 0.]:
+			machine.remaining = litres
+			machine._level()
+			await _frames(18)
+			for y: float in [.15, -.116]:
+				print("JUG TAP ", Engine.get_process_frames(), " ", litres, " L ", y, " ", _rap(machine, y))
+				await _frames(49)
+		return
 	_press_pad(machine.taps[0])
 	await _frames(107)
 	PushButton.fake_tips = []
@@ -227,8 +350,8 @@ func run(app: Node) -> void:
 	app.seasons.choose("clear")
 	await _frames(14)
 	var args := OS.get_cmdline_user_args()
-	if "--pour-view" in args:
-		await _pour_view()
+	if "--pour-view" in args or "--tap-view" in args:
+		await _pour_view("--tap-view" in args)
 		return
 	if "--views" in args and DisplayServer.get_name() != "headless":
 		await _views(args[args.find("--views") + 1])

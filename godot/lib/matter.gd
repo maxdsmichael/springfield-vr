@@ -132,8 +132,11 @@ static func knock_on(body: Node, shape_index := -1, striker := "", at := Vector3
 # Sample the spill at the contact itself. The sound source can sit above it on the
 # listener's side of a thin floor. One impact owns the sound even when both objects ring.
 static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, source: Vector3, loud: float, material := "") -> void:
+	# A closed container can sound different at each point along its wall.
+	# Still use the usual impact strength, wet-hand damping and haptics.
+	var custom := target.has_meta(&"contact_voice") and not cushioned(cue)
 	var pitch := randf_range(0.97, 1.03)
-	if not Settings.pc_detail:
+	if not Settings.pc_detail and not custom:
 		Sounds.play(cue, source, loud, pitch)
 		return
 	var struck := Holdable.of(target)
@@ -182,7 +185,10 @@ static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, 
 		loud -= 6.0 if depth > 0.0 else 4.0
 	elif saturation > 0.0:
 		loud -= 4.0 * smoothstep(0.0, 0.75, saturation)
-	Sounds.play(cue, source, loud, pitch)
+	if custom:
+		target.get_meta(&"contact_voice").call(at, source, loud)
+	else:
+		Sounds.play(cue, source, loud, pitch)
 
 
 static func _shake(cup: Vessel, at: Vector3) -> float:

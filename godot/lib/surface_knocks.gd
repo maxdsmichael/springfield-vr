@@ -48,7 +48,8 @@ func step(space: PhysicsDirectSpaceState3D, tracking: Transform3D, knuckle: Vect
 		_contact = hit.position
 		_normal = normal
 		_quiet = Door.KNOCK_GAP
-		var part: Node = hit.collider.get_meta("prop", null)
+		# Loose props carry their mesh on the Holdable, without a "prop" entry.
+		var part: Node = hit.collider.get_meta("prop") if hit.collider.has_meta("prop") else null
 		if part and part.has_meta("knocked"):   # a part that sounds for itself (a door chime's tube) is told how hard
 			part.get_meta("knocked").call(hit.position, speed)
 		var cue := Matter.knock_on(hit.collider, hit.shape, "", hit.position)
