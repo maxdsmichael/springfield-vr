@@ -16,6 +16,7 @@ const CEILING_ENERGY := 1.7
 var house: House
 var sun: DirectionalLight3D
 var _windows: Array[SpotLight3D] = []
+var _lanterns: Array[SpotLight3D] = []
 var _day_share := 0.0
 var _day_colour: Color
 var _key_colour: Color
@@ -66,6 +67,13 @@ func setup(home: House, app: Node) -> void:
 		if paint == house.ink_material or paint == house.line_material or mesh.get_meta("window_pane", false) \
 				or House.extras(mesh).get("kind", "") == "sky" or House.extras(mesh).get("dome", false):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif mesh.mesh and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			# Contact shading is enough for small hardware and thin labels.
+			# Measure in metres, as some imports use a scaled local frame.
+			# Keep the silhouette of the door, the shade and larger props.
+			var size := (mesh.global_transform * mesh.get_aabb()).size
+			if size.length_squared() < .15 * .15 or (size.length_squared() < .38 * .38 and size[size.min_axis_index()] < .012):
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if paint is ShaderMaterial and paint.shader == house.window_glass_shader:
 			paint.set_shader_parameter("smoked_glass", true)
 	var rug := house.get_node_or_null("tv-room/rug") as MeshInstance3D
@@ -155,6 +163,14 @@ func _sunlight() -> void:
 	sun.light_energy = 1.13 * day * (1.0 - 0.96 * house.overcast)
 	sun.visible = sun.light_energy > 0.02
 	_day_share = day * (1.0 - 0.86 * house.overcast)
+	# The pendant is still the only key light over a table at night.
+	# Reuse its cone for the warm falloff as daylight leaves the room.
+	for room: Node3D in _ceiling:
+		_dim(room, true)
+	for lantern in _lanterns:
+		# Let the porch and patio pools emerge as direct sun fades.
+		lantern.light_energy = 2.8 * (1.0 - smoothstep(0.08, 0.76, _day_share))
+		lantern.visible = lantern.light_energy > 0.02
 	var warmth := smoothstep(0.0, 0.6, el)
 	_day_colour = Color("#ffa062").lerp(Color("#fff5e2"), warmth)
 	_key_colour = Color("#ffa062").lerp(Color("#ffdfaa"), warmth)
@@ -200,6 +216,7 @@ func _window(sash: Holdable) -> void:
 	light.shadow_blur = 2.5
 	light.shadow_enabled = sash.room in ["tv-room", "kitchen"]
 	light.shadow_caster_mask &= ~house.view.hidden_layer
+	_limit_range(light)
 	var inward := -pane.global_basis.z
 	pane.get_parent().add_child(light)
 	light.global_position = pane.global_position + inward * 0.13 + Vector3.UP * 0.28
@@ -263,17 +280,47 @@ func _window_shape() -> Texture2D:
 	for y in 64:
 		for x in 64:
 			var p := (Vector2(x, y) - Vector2(31.5, 31.5)).abs() / 32.0
-			var value := (1.0 - smoothstep(0.34, 0.86, p.x)) * (1.0 - smoothstep(0.21, 0.56, p.y))
+			# A broad penumbra around the opening, with softer shadows
+			# from the meeting rail and central window bar.
+			var value := (1.0 - smoothstep(0.38, 0.82, p.x)) * (1.0 - smoothstep(0.24, 0.56, p.y))
+			value *= lerpf(0.58, 1.0, smoothstep(0.01, 0.075, minf(p.x, p.y)))
 			image.set_pixel(x, y, Color(value, value, value))
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+# Keep the light through the window after its shadows are too small to
+# see. The renderer fades these in both eyes without a script tick.
+func _limit_range(light: Light3D) -> void:
+	light.distance_fade_enabled = true
+	light.distance_fade_shadow = 5.5
+	light.distance_fade_begin = 14.0
+	light.distance_fade_length = 3.5
 
 
 # Use the lamp's own halo as the parent. The light moves and goes out with
 # the bulb, including when the plug is pulled or a shade swings.
 func _lamp(lamp: Node3D) -> void:
 	var halo := lamp.prop.find_child("LampHalo", true, false) as MeshInstance3D
-	if not halo or house._yards.has(String(lamp.room.name)):
+	if not halo:
+		return
+	if house._yards.has(String(lamp.room.name)):
+		# A downward cone at the shade, outside the wall. Parenting to
+		# the existing halo follows both the switch and a power cut.
+		var lantern := SpotLight3D.new()
+		lantern.name = "LanternLight"
+		lantern.light_color = Color("#ffbe72")
+		lantern.light_cull_mask = House.YARD_SURFACE
+		lantern.light_specular = 0.38
+		lantern.spot_range = 3.75
+		lantern.spot_angle = 72.0
+		lantern.spot_angle_attenuation = 0.85
+		lantern.spot_attenuation = 1.35
+		_limit_range(lantern)
+		halo.add_child(lantern)
+		lantern.global_position.y -= 0.095
+		lantern.global_rotation = Vector3(-PI / 2.0, 0, 0)
+		_lanterns.append(lantern)
 		return
 	var light: Light3D
 	if lamp.lights_room:
@@ -293,6 +340,7 @@ func _lamp(lamp: Node3D) -> void:
 		bulb.omni_attenuation = 1.22
 		light = bulb
 	light.name = "BulbLight"
+	_limit_range(light)
 	light.light_color = Color("#ffdbac")
 	light.light_specular = 0.55
 	light.light_energy = CEILING_ENERGY if lamp.lights_room else 0.64
@@ -311,7 +359,8 @@ func _lamp(lamp: Node3D) -> void:
 func _dim(room: Node3D, _on: bool) -> void:
 	if _ceiling.has(room):
 		for light: SpotLight3D in _ceiling[room]:
-			light.light_energy = CEILING_ENERGY * float(house._room_levels.get(room, 1.0))
+			var bounce := 1.0 + 0.54 * (1.0 - _day_share)
+			light.light_energy = CEILING_ENERGY * bounce * float(house._room_levels.get(room, 1.0))
 
 
 func _screen(tv: Node3D) -> void:

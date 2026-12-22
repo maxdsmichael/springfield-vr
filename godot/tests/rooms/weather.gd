@@ -166,6 +166,30 @@ func _sky(t: Node, house: House) -> void:
 func _through_windows(t: Node, camera: Camera3D) -> void:
 	var view: RoomView = t.app.house.view
 	var fall: Node = t.app.weather.fall
+	var missing := 0
+	for i in view.windows.size():
+		var n: int = fall.panes[i].get_meta("room_view", -1)
+		if not view._groups[view._key_of[view.windows[i].room]].has(n):
+			missing += 1
+		for yard: String in view._windows_into:
+			if view._windows_into[yard].has(i) and not view._groups[view._key_of[yard]].has(n):
+				missing += 1
+	t.check("wet panes follow both the indoor view and the yard outside", not view.windows.is_empty() and missing == 0)
+	for yard: String in ["front-porch", "back-yard"]:
+		var halo := t.app.house.get_node(yard).find_child("LampHalo", true, false) as MeshInstance3D
+		t.check(yard + " has a bulb to reflect", halo != null)
+		if not halo:
+			continue
+		var was_on := halo.visible
+		for on in [false, true]:
+			halo.visible = on
+			var bulb: Vector4 = fall.paving.get_shader_parameter("porch" if yard == "front-porch" else "patio")
+			t.check(yard + " reflection follows the bulb", bulb.w == float(on) and Vector3(bulb.x, bulb.y, bulb.z).is_equal_approx(halo.global_position))
+		halo.visible = was_on
+		var lamp := halo.get_node_or_null("LanternLight") as Light3D
+		t.check(yard + " light reaches only yard surfaces and fades with distance",
+			lamp != null and not lamp.shadow_enabled and lamp.distance_fade_enabled and lamp.light_cull_mask == House.YARD_SURFACE
+			and (lamp is SpotLight3D if Settings.pc_detail else lamp is OmniLight3D))
 	var home := camera.transform
 	var street: MeshInstance3D
 	var patio: MeshInstance3D

@@ -37,6 +37,7 @@ func setup(town: Node) -> void:
 		axes[i] = Vector2(xs[mini(i, xs.size() - 1)], zs[mini(i, zs.size() - 1)])
 	asphalt.set_shader_parameter("streets", axes)
 	asphalt.set_shader_parameter("street_count", count)
+	_bake_lamps(town.streets.lamp_globes)
 
 	# Share the house's mipmapped drift pattern. Its shovel grid extends
 	# to the horizon in house mode, but here other blocks own that ground.
@@ -56,6 +57,47 @@ func setup(town: Node) -> void:
 	understory.name = "Under the trees"
 	add_child(understory)
 	understory.setup()
+
+
+# A metre per texel. The two post heights get separate channels because
+# their reflections fall in different places. The same map lights the
+# road and both sidewalks without adding a draw or a light per post.
+func _bake_lamps(globes: PackedVector3Array) -> void:
+	if globes.is_empty():
+		return
+	var bounds := Rect2(Vector2(globes[0].x, globes[0].z), Vector2.ZERO)
+	for at in globes:
+		bounds = bounds.expand(Vector2(at.x, at.z))
+	bounds = bounds.grow(9.0)
+	var size := Vector2i(bounds.size.ceil())
+	var field := Image.create_empty(size.x, size.y, false, Image.FORMAT_RG8)
+	for at in globes:
+		var centre := Vector2(at.x, at.z) - bounds.position - Vector2(.5, .5)
+		var mid := Vector2i(centre.round())
+		for y in range(mid.y - 6, mid.y + 7):
+			for x in range(mid.x - 6, mid.x + 7):
+				var d := centre.distance_squared_to(Vector2(x, y))
+				if d >= 36.0:
+					continue
+				var power := 1.0 - d / 36.0
+				power *= power * power
+				var pair := field.get_pixel(x, y)
+				if at.y > 3.4:
+					pair.r = maxf(pair.r, power)
+				else:
+					pair.g = maxf(pair.g, power)
+				field.set_pixel(x, y, pair)
+	field.generate_mipmaps()
+	var map := ImageTexture.create_from_image(field)
+	var uv := Vector4(bounds.position.x, bounds.position.y, 1.0 / size.x, 1.0 / size.y)
+	for paint: ShaderMaterial in [outdoors, asphalt]:
+		paint.set_shader_parameter("lamps", map)
+		paint.set_shader_parameter("lamp_uv", uv)
+
+
+func set_night(on: bool) -> void:
+	outdoors.set_shader_parameter("lamps_on", on)
+	asphalt.set_shader_parameter("lamps_on", on)
 
 
 func set_climate(season: String, mode: String) -> void:

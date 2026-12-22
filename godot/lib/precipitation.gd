@@ -46,6 +46,16 @@ func setup(house: House, shelter: Cover) -> void:
 	glass.set_shader_parameter("detailed", Settings.pc_detail)
 	glass.render_priority = 3
 	paving.shader = preload("res://shaders/rain_paving.gdshader")
+	# Read the two fixed outdoor bulbs once. The same switches that
+	# control their halos control the reflections, including power cuts.
+	for lamp in house.behaviours:
+		if lamp.get_script() != preload("res://behaviours/lamp.gd") or not house._yards.has(String(lamp.room.name)):
+			continue
+		var halo := lamp.prop.find_child("LampHalo", true, false) as MeshInstance3D
+		if halo:
+			var key := &"porch" if lamp.room.name == &"front-porch" else &"patio"
+			halo.visibility_changed.connect(_bulb_changed.bind(halo, key))
+			_bulb_changed(halo, key)
 	# A small fixed patch of noise, shared by all the paving. Sampling it
 	# is cheaper than calculating overlapping pools in each eye.
 	var noise := FastNoiseLite.new()
@@ -75,13 +85,15 @@ func setup(house: House, shelter: Cover) -> void:
 	drops.material_override = air
 	drops.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(drops)
-	for w: Dictionary in _view.windows:
+	for i in _view.windows.size():
+		var w: Dictionary = _view.windows[i]
 		var b: AABB = w.box
 		var n := Vector3.ZERO
 		n[w.axis] = w.out
 		var pane := _surface(Vector2(b.size[2 - w.axis], b.size.y), glass)
 		pane.transform = Transform3D(Basis.looking_at(-n, Vector3.UP), b.get_center() + n * 0.01)
 		panes.append(pane)
+		_view.add_window_effect(i, pane)
 		for sash in house.sashes:
 			if sash.room == w.room and sash.panes[0].global_position.distance_to(b.get_center()) < .1:
 				var yard := ""
@@ -116,6 +128,11 @@ func setup(house: House, shelter: Cover) -> void:
 	_drip.hide()
 	add_child(_drip)
 	hide()
+
+
+func _bulb_changed(halo: MeshInstance3D, key: StringName) -> void:
+	var pos := halo.global_position
+	paving.set_shader_parameter(key, Vector4(pos.x, pos.y, pos.z, float(halo.is_visible_in_tree())))
 
 
 func _surface(size: Vector2, paint: ShaderMaterial) -> MeshInstance3D:
@@ -161,6 +178,9 @@ func sunlight(hour: float) -> void:
 	air.set_shader_parameter("light", light)
 	glass.set_shader_parameter("light", light)
 	paving.set_shader_parameter("light", light)
+	# A low sun colours the sky in the puddles before the street goes dark.
+	var twilight := 1.0 - smoothstep(0.15, 1.85, minf(absf(hour - 6.0), absf(hour - 18.6)))
+	paving.set_shader_parameter("twilight", twilight)
 	drive.paint.set_shader_parameter("light", light * light)
 
 

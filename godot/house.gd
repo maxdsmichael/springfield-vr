@@ -10,6 +10,7 @@ const RoomOccluder := preload("res://lib/room_occluder.gd")
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
 const YARD_LAMP := 0.6   # how much darker a yard is with its lamp off, times how dark the sky makes it (none by day, a third at night)
+const YARD_SURFACE := 1 << 16   # keep clear of the cinema screen and the hidden room layer
 const TIME_PALETTES := {
 	"day":      {"lit": Color.WHITE,               "off": LIGHTS_OFF,                "yard": Color.WHITE,               "sky": Color("#8FC9F0")},
 	"twilight": {"lit": Color(1.00, 0.94, 0.86),   "off": Color(0.35, 0.33, 0.52),   "yard": Color(1.00, 0.79, 0.65),   "sky": Color("#E88D67")},
@@ -1664,6 +1665,8 @@ func _batch_static_rooms() -> void:
 			continue
 		var batch_mi := MeshInstance3D.new()
 		batch_mi.name = "StaticBatch"
+		if _yards.has(String(room_node.name)):
+			batch_mi.layers |= YARD_SURFACE
 		batch_mi.set_meta("no_ink", true)
 		# Thin, one-sided walls must block the sun from outside as well as inside.
 		batch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if Settings.pc_detail else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

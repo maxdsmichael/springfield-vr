@@ -277,6 +277,7 @@ func _daylight(hour: float) -> void:
 	accents.set_night(_night)
 	if streets:
 		streets.set_night(_night)
+		landscape.set_night(_night)
 	var day := smoothstep(5.8,7.4,hour) * (1.0-smoothstep(17.3,19.4,hour))
 	shells.lights.set_daylight(day * (1.0 - house.overcast * .48))
 	_env.ambient_light_energy = lerpf(.24,.36,day) - house.overcast * .05

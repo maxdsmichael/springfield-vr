@@ -280,6 +280,30 @@ func _add_halo(target: MeshInstance3D, box: AABB) -> void:
 	halo.visible = false
 	target.add_child(halo)
 	_halos.append(halo)
+	if not Settings.pc_detail and room and app.house._yards.has(String(room.name)):
+		# Only the outdoor static batch catches this light. A short,
+		# shadowless bulb can then sit against the wall without spilling
+		# through it onto the hall or the TV room.
+		var pool := OmniLight3D.new()
+		pool.name = "LanternLight"
+		pool.light_color = Color("#ffb15d")
+		pool.light_cull_mask = House.YARD_SURFACE
+		pool.light_specular = 0.0
+		pool.omni_range = 3.4
+		pool.omni_attenuation = 1.15
+		pool.distance_fade_enabled = true
+		pool.distance_fade_begin = 11.0
+		pool.distance_fade_length = 3.0
+		halo.add_child(pool)
+		pool.global_position.y -= 0.12
+		app.house.daylight_changed.connect(_lantern.bind(pool))
+		_lantern(app.house.solar_hour, pool)
+
+
+func _lantern(hour: float, pool: OmniLight3D) -> void:
+	var day := smoothstep(5.4, 7.2, hour) * (1.0 - smoothstep(17.3, 19.0, hour))
+	pool.light_energy = 1.85 * (1.0 - day)
+	pool.visible = pool.light_energy > 0.02
 
 
 # The desk lamp stays put. Its foot sits on the worktop and its reflector points
