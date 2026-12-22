@@ -17,6 +17,7 @@ follows at night:
 
     python tools/media.py glow [S03E02 ...] [--pc]           glow tracks for the episodes already on the headset (or PC)
 
+    python tools/media.py intro [--folder DIR]              install the PC town opening from your own S03E03
     python tools/media.py starts [S03E02 ...]                find and log every episode's opening
     python tools/media.py opening <name> S03E09 71.99 78.58 [66.23]
                                                             print a new opening template for tools/openings.json
@@ -27,6 +28,7 @@ Show clips (for easter eggs like the phone) are cut from your own episodes, so t
     python tools/media.py cue S02E08 4:31.5 20 ["Note"]     print & self-verify a new cue fingerprint
     python tools/media.py verify [room]                     verify rooms/*/clips.json against local episodes
 """
+from array import array
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -38,6 +40,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import OUT, ROOMS, ROOT, adb, load_local  # noqa: E402
@@ -326,6 +330,60 @@ def write_starts(sources: dict[str, Path]) -> Path:
     log.write_text(json.dumps(starts, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     print(f'{sum(1 for v in starts.values() if v)} of {len(starts)} openings found, logged in {log}')
     return log
+
+
+def intro(args: list[str]) -> None:
+    """Install the recording that matches the PC town's 1,885 frames, without the episode."""
+    folder_name, args = pop_option(args, '--folder')
+    if args:
+        sys.exit('Use python tools/media.py intro [--folder DIR]')
+    source = episode_files(folder_name).get('S03E03')
+    if not source:
+        sys.exit('The town opening needs S03E03. Use --folder to select your episode folder.')
+    dest = pc_userdata_dir() / 'opening'
+    if dest.resolve().is_relative_to(ROOT.resolve()):
+        sys.exit('Keep opening recordings outside the project.')
+    if any((dest / ('intro' + ext)).exists() for ext in AUDIO_TYPES):
+        sys.exit('An intro recording already exists. Move it aside first to keep your copy.')
+    # Check the long opening before cutting. A cold open, a shorter edit or a
+    # PAL transfer would put the music out of step with the town camera.
+    # S03E03 still uses the earlier arrangement of the long opening.
+    full = next(o for o in load_openings() if o['name'] == 'season-2')
+    heard = fingerprint(source, seconds=85)
+    lag, matched = align(full['_opening'], heard)
+    credits, difference = find_start(full['_credits'], heard)
+    if (lag != 0 or matched < full['couch'] * .65 or difference > CREDITS_MATCH
+            or abs(credits - full['credits']) > STEP):
+        sys.exit('This edition does not match the full opening at film speed. Supply your own aligned recording.')
+    samples = 1885 * 2002  # 48 kHz at 24000 / 1001 frames per second
+    dest.mkdir(parents=True, exist_ok=True)
+    target = dest / 'intro.wav'
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        track = Path(tmp) / target.name
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(source), '-map', '0:a:0',
+                        '-vn', '-ac', '2', '-ar', '48000', '-af',
+                        f'aresample=48000,atrim=end_sample={samples},asetpts=PTS-STARTPTS',
+                        '-c:a', 'pcm_s16le', '-map_metadata', '-1', '-bitexact', str(track)], check=True)
+        with wave.open(str(track), 'rb') as audio:
+            if (audio.getnframes(), audio.getframerate(), audio.getnchannels()) != (samples, 48000, 2):
+                sys.exit('The opening recording is incomplete. Nothing was installed.')
+            pcm = array('h', audio.readframes(samples))
+        if sys.byteorder != 'little':
+            pcm.byteswap()
+        # The surround downmix is quiet. Match the auditioned mix, leaving
+        # headroom for the weather even with a louder stereo source.
+        peak = max(max(pcm), -min(pcm))
+        if not peak:
+            sys.exit('The opening is silent. Nothing was installed.')
+        gain = min(10 ** (9.8 / 20), 21000 / peak)
+        output = array('h', (round(x * gain) for x in pcm))
+        if sys.byteorder != 'little':
+            output.byteswap()
+        with wave.open(str(track), 'wb') as audio:
+            audio.setparams((2, 2, 48000, samples, 'NONE', 'not compressed'))
+            audio.writeframes(output.tobytes())
+        track.replace(target)
+    print(f'Opening installed for the PC town in {target}')
 
 
 def starts_command(args: list[str]) -> None:
@@ -744,7 +802,7 @@ def clips(args: list[str]) -> None:
 
 if __name__ == '__main__':
     commands = {'episodes': episodes, 'pictures': pictures, 'music': music, 'vhs': vhs, 'cue': cue, 'clips': clips, 'verify': verify,
-                'starts': starts_command, 'opening': opening_command, 'glow': glow_command}
+                'intro': intro, 'starts': starts_command, 'opening': opening_command, 'glow': glow_command}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]](sys.argv[2:])

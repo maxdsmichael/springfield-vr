@@ -1,5 +1,7 @@
 """Offline checks for the PC entry point and the generated street plan."""
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +17,22 @@ class TownTest(unittest.TestCase):
         cls.plan = town.street_plan(ROOMS)
         cls.lots = cls.plan['lots']
         cls.index = {parcel['id']: parcel for parcel in cls.lots}
+
+    def test_intro_guards(self):
+        with TemporaryDirectory() as folder:
+            dest = Path(folder)
+            with patch.object(media, 'pc_userdata_dir', return_value=dest), \
+                    patch.object(media, 'episode_files', return_value={'S03E03': Path('example.mkv')}), \
+                    patch.object(media, 'fingerprint', return_value=[]):
+                with self.assertRaisesRegex(SystemExit, 'film speed'):
+                    media.intro([])
+                self.assertFalse((dest / 'opening').exists())
+                old = dest / 'opening' / 'intro.ogg'
+                old.parent.mkdir()
+                old.write_bytes(b'personal recording')
+                with self.assertRaisesRegex(SystemExit, 'already exists'):
+                    media.intro([])
+                self.assertEqual(old.read_bytes(), b'personal recording')
 
     def test_footprints(self):
         self.assertEqual(len(self.index), len(self.lots))
