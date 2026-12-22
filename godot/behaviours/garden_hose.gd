@@ -910,6 +910,7 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	water.set_liquid(runoff_colour)
 	water.arc_points = jet
 	var impact_vel := v0 + Vector3.DOWN * (JET_GRAVITY * flight)
+	water.incoming_speed = impact_vel.length()
 	water.incoming_dir = impact_vel.normalized() if impact_vel.length_squared() > 1e-4 else Vector3.DOWN
 	water.global_position = lands + off * 0.01 + (Vector3(0.0, 0.014, 0.0) if struck_hand else Vector3.ZERO)
 	water.flow = flow if is_instance_valid(WaterDrain.municipal) else clampf(flow, 0.2, 1.85)

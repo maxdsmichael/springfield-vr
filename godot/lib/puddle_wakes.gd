@@ -35,6 +35,7 @@ var _volume := 0.0
 var _target := 0.0
 var _wash_at := Vector3.ZERO
 var _shots: Array[AudioStreamPlayer3D] = []
+var _last_drop: AudioStream
 var _take := 0
 var _phase := 0.0
 
@@ -60,7 +61,9 @@ func _ready() -> void:
 	_wash.unit_size = 1.2
 	_wash.stream = Water._loops.water_stone
 	add_child(_wash)
-	for i in 3:
+	for cue in ["drip_pool", "drip_stone", "rain_drip", "puddle_splash_1", "puddle_splash_2", "puddle_splash_3"]:
+		Sounds.takes(cue)
+	for i in 6:
 		var voice := AudioStreamPlayer3D.new()
 		voice.unit_size = 1.3
 		_shots.append(voice)
@@ -94,9 +97,11 @@ func _remove(i: int) -> void:
 	_drops[_count] = retired
 
 
-func splash(spill: Node3D, at: Vector3, strength: float, along := Vector2.ZERO, cup: Vessel = null) -> void:
+func splash(spill: Node3D, at: Vector3, strength: float, along := Vector2.ZERO, cup: Vessel = null, beads := -1, lift := -1.0) -> void:
 	var crown := along.is_zero_approx()
-	var count := ceili(strength * 16.0) + 3 if crown else ceili(strength * 5.0)
+	var count := beads
+	if count < 0:
+		count = ceili(strength * 16.0) + 3 if crown else ceili(strength * 5.0)
 	var side := along.orthogonal()
 	# The wave starts at the contact, but spray escapes around the bowl.
 	# Measure it in the vessel's frame so a long handle never shifts the fan.
@@ -122,9 +127,14 @@ func splash(spill: Node3D, at: Vector3, strength: float, along := Vector2.ZERO, 
 		drop.outside = outside
 		drop.spill = spill.get_instance_id()
 		drop.start = start
-		var rise := (0.39 + strength * 1.42) * (0.79 + scatter.x * 0.21)
-		drop.velocity = fan * (0.23 + strength * 0.84) + Vector3.UP * rise * (1.0 if crown else 0.63)
-		drop.size = 0.003 + strength * (0.0042 + scatter.y * 0.002)
+		if lift >= 0.0:
+			var rise := lift * (0.78 + 0.22 * sin(_phase * 5.0))
+			drop.velocity = fan * lift * (0.52 + 0.23 * cos(_phase * 7.0)) + Vector3.UP * rise
+			drop.size = 0.0016 + strength * (0.003 + scatter.y * 0.0012)
+		else:
+			var rise := (0.39 + strength * 1.42) * (0.79 + scatter.x * 0.21)
+			drop.velocity = fan * (0.23 + strength * 0.84) + Vector3.UP * rise * (1.0 if crown else 0.63)
+			drop.size = 0.003 + strength * (0.0042 + scatter.y * 0.002)
 		drop.age = 0.0
 	set_physics_process(true)
 
@@ -173,6 +183,23 @@ func _physics_process(dt: float) -> void:
 	multimesh.visible_instance_count = _count
 	if _count == 0 and _follow <= 0.0 and _volume <= 0.0:
 		set_physics_process(false)
+
+
+func play_hit(cue: String, at: Vector3, db: float, pitch: float) -> void:
+	var voice := _shots[_take]
+	_take = (_take + 1) % _shots.size()
+	var takes := Sounds.takes(cue)
+	if takes.is_empty():
+		return
+	var take := randi_range(0, takes.size() - 1)
+	if takes.size() > 1 and Sounds.decoded(takes[take]) == _last_drop:
+		take = (take + 1) % takes.size()
+	voice.stream = Sounds.decoded(takes[take])
+	_last_drop = voice.stream
+	voice.global_position = at + Vector3.UP * 0.02
+	voice.pitch_scale = pitch
+	voice.volume_db = db
+	_play(voice)
 
 
 func _play(voice: AudioStreamPlayer3D) -> void:
@@ -347,14 +374,8 @@ func _move(touch: Touch, source: Node, at: Vector3, radius: float, dt: float, fr
 			touch.last_hit = _now
 			if not landing:
 				spill.disturb(first, strength, cup)
-			var voice := _shots[_take]
-			_take = (_take + 1) % _shots.size()
 			var cue := "puddle_splash_1" if strength < .52 else ("puddle_splash_2" if strength < .83 else "puddle_splash_3")
-			voice.stream = Sounds.decoded(Sounds.stream(cue))
-			voice.global_position = first + Vector3.UP * 0.02
-			voice.pitch_scale = 1.16 - strength * 0.24
-			voice.volume_db = -10.0 + strength * 5.0
-			_play(voice)
+			play_hit(cue, first, -10.0 + strength * 5.0, 1.16 - strength * 0.24)
 			if hand:
 				Haptics.pulse(hand, 0.14 + strength * 0.26, 0.042, 152.0)
 		if speed >= 0.06 and first.distance_squared_to(last) > 0.000004:

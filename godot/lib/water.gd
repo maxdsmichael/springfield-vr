@@ -11,6 +11,7 @@
 class_name Water
 extends Node3D
 
+const Impact := preload("res://lib/water_impact.gd")
 const COLOUR := Color("#bfe8fb")   # paler than the kitchen counter, so a pool reads as water
 const AMBER := Color("#e6a124")    # golden malt beverage
 const COFFEE := Color("#1e1008")   # dark roast coffee
@@ -99,6 +100,7 @@ class RunoffPool extends Timer:
 	var sleeping: Array[Puddle] = []
 	var rippling: Array[Puddle] = []
 	var wakes: MultiMeshInstance3D
+	var burst := Impact.new()
 	# Keep a blank floor grid ready. Allocating the full grid while four
 	# streams first hit the floor can cost most of a Quest physics tick.
 	var blank: WaterSheet
@@ -553,6 +555,9 @@ var runoff := false
 var windblown := false  # batched window spray shares the sound of rain at the glass
 var arc_points := PackedVector3Array() # optional upstream ballistic jet path (e.g. garden hose) for systemic flame dousing
 var incoming_dir := Vector3.DOWN       # arrival direction of Stage 0 (Vector3.DOWN for taps/pours; jet tangent for hose)
+var incoming_speed := 0.0
+var _landing := Impact.new()
+var _sill := Vector3.INF
 var diverted := false                  # true while any VR hand or solid object is intercepting and diverting this stream
 var diverted_to := Vector3.ZERO        # world landing point after all chained deflections
 var deflection_count := 0              # number of active hand/object bounces this frame (0..MAX_DEFLECTIONS)
@@ -759,11 +764,27 @@ static func _splash_onto(world: World3D, scene_root: Node, at: Vector3, litres: 
 			var floor_ray := PhysicsRayQueryParameters3D.create(drip_pt + Vector3(0, 0.06, 0), drip_pt + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, ignore)
 			var fhit := world.direct_space_state.intersect_ray(floor_ray)
 			if not fhit.is_empty() and fhit.normal.y > 0.65:
-				return place_puddle(scene_root, fhit.position, litres, colour, fhit.get("collider"))
+				return land_spill(scene_root, drip_pt, fhit, litres, colour)
 		return null
 	if hit.normal.y <= 0.65:
 		return null
-	return place_puddle(scene_root, hit.position, litres, colour, col_obj)
+	return land_spill(scene_root, at, hit, litres, colour)
+
+
+# Finite spills have no open tap to give us a rate. Let a larger slug
+# arrive over a longer interval, independent of this frame's duration.
+static func land_spill(root: Node, start: Vector3, hit: Dictionary, litres: float, colour: Color, check_fire := true, audible := true) -> Puddle:
+	if litres <= 0.0:
+		return null
+	prepare_runoff(root.get_tree().current_scene if root.get_tree().current_scene else root)
+	var impact := _pool.burst
+	var amount := sqrt(litres)
+	impact.measure(start, hit, litres / (0.05 + 0.18 * amount / (0.36 + amount)))
+	var spill := place_puddle(root, hit.position, litres, colour, hit.get("collider"), check_fire, impact)
+	if _pool.wakes:
+		impact.cue = impact_cue(Matter.surface(hit.collider, hit.get("shape", -1), hit.position))
+		impact.present(_pool.wakes, spill, litres, 0.0, audible, 0.0)
+	return spill
 
 
 static func _surface_span_xz(collider: Object, at: Vector3) -> Vector2:
@@ -812,7 +833,7 @@ static func floor_sheet_at(at: Vector3) -> WaterSheet:
 	return null
 
 
-static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour := COLOUR, collider: Object = null, check_fire := true) -> Puddle:
+static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour := COLOUR, collider: Object = null, check_fire := true, impact: Impact = null) -> Puddle:
 	if litres <= 0.0 or scene_root == null:
 		return null
 	var tree := scene_root.get_tree()
@@ -821,16 +842,19 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 	if check_fire and tree and _fire_near(tree, at, 0.16):
 		Fire.douse(tree, at, 0.16, litres)
 	if _use_floor_sheet(at, collider):
+		var scatter := impact.scatter if impact else 0.48
 		if tree:
 			var existing := floor_sheet_at(at)
 			if existing:
-				existing.add_water(at, litres, colour)
+				if impact:
+					impact.depth_mm = existing.millimetres(at)
+				existing.add_water(at, litres, colour, scatter)
 				return existing
 		var sheet := _pool.take_sheet()
 		sheet.add_to_group(PUDDLES)
 		scene_root.add_child(sheet)
 		sheet.setup_sheet(at, colour, tree)
-		sheet.add_water(at, litres, colour)
+		sheet.add_water(at, litres, colour, scatter)
 		return sheet
 	if tree:
 		for node in _puddles:
@@ -839,6 +863,8 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 			var puddle := node as Puddle
 			var away := puddle.global_position - at
 			if absf(away.y) < 0.035 and Vector2(away.x, away.z).length() < clampf(puddle.scale.x, 0.09, 0.29):
+				if impact:
+					impact.depth_mm = puddle.millimetres(at)
 				var total := maxf(puddle.water + litres, 0.0001)
 				puddle.set_colour(puddle.colour.lerp(colour, clampf(litres / total, 0.0, 1.0)))
 				puddle.water += litres
@@ -975,6 +1001,8 @@ func _update_running() -> void:
 		arc_points.clear()
 		split_active = false
 		incoming_dir = Vector3.DOWN
+		incoming_speed = 0.0
+		_landing.reset()
 		for fc: MeshInstance3D in _fall_columns:
 			fc.hide()
 		for sc: MeshInstance3D in _sheet_columns:
@@ -1609,13 +1637,26 @@ func _pulse_water_patter(hand: XRController3D, dt: float, strength_scale := 1.0)
 	_patter_cds[key] = rem
 
 
-func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, into: Vessel, dt: float, share := 1.0, stage_past: Array[RID] = []) -> Vector3:
+func _land(start: Vector3, hit: Dictionary, litres: float, dt: float, direction := Vector3.DOWN, speed := 0.0) -> void:
+	_landing.measure(start, hit, litres / dt, direction, speed)
+	_landing.cue = _sound.impact_at(hit)
+	var spill := place_puddle(get_tree().current_scene, hit.position, litres, liquid, hit.collider, true, _landing)
+	if _pool.wakes:
+		var trim := (-7.0 if runoff else 0.0) - (6.0 if not deflectors.is_empty() else 0.0)
+		_landing.present(_pool.wakes, spill, litres, dt, not windblown, trim)
+
+
+func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, into: Vessel, dt: float, share: float, stage_past: Array[RID], direction: Vector3, elapsed: float) -> Vector3:
 	var end: Vector3 = hit["position"] if not hit.is_empty() else seg_end
+	_sill = Vector3.INF
+	_landing.point = Vector3.INF
 	var litres := flow * FULL * share * dt
 	if not held_towels.is_empty():
 		var floor_y := into.surface().y if into else end.y
 		for towel in held_towels:
 			litres -= towel.intercept(seg_start, seg_end, floor_y, litres)
+	if litres <= 0.0:
+		return end
 	var tree := get_tree()
 	if tree and litres > 0.0 and _fire_near_segment(tree, seg_start, end, 0.12):
 		Fire.douse_segment(tree, seg_start, end, 0.12, litres)
@@ -1641,12 +1682,13 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 				var floor_ray := PhysicsRayQueryParameters3D.create(drip_pt + Vector3(0, 0.05, 0), drip_pt + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, stage_past)
 				var fhit := get_world_3d().direct_space_state.intersect_ray(floor_ray)
 				if not fhit.is_empty() and (fhit["normal"] as Vector3).y > 0.65:
-					place_puddle(tree.current_scene, fhit["position"], litres, liquid, fhit.get("collider"))
+					_sill = drip_pt
+					_land(drip_pt, fhit, litres, elapsed)
 					shed = true
 			if not shed:
 				WaterDrain.record_evaporation(litres)   # no floor under the car to shed it on: written down as dried
 		elif (hit["normal"] as Vector3).y > 0.7:
-			place_puddle(tree.current_scene, end, litres, liquid, hit_col)
+			_land(seg_start, hit, litres, elapsed, direction, incoming_speed if deflectors.is_empty() else 0.0)
 		else:
 			if tree and litres > 0.0 and _fire_near(tree, end, 0.16):
 				Fire.douse(tree, end, 0.16, litres)
@@ -1659,7 +1701,7 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 				if below.is_empty():
 					break
 				if below.normal.y > 0.7:
-					place_puddle(tree.current_scene, below.position, litres, liquid, below.collider)
+					_land(start, below, litres, elapsed)
 					return end
 			WaterDrain.record_drain(&"yard/storm_runoff", litres, liquid, &"storm_runoff")
 	else:
@@ -1727,12 +1769,21 @@ func _sound_at(point: Vector3, cue: String, first_point: Vector3, first_cue: Str
 	if spray and spray._index != 0 and _sound.playing:
 		return
 	var gain_db := linear_to_db(clampf(sqrt(flow), 0.09, 1.18))
-	var landing_db := gain_db - (7.0 if runoff else 0.0)
+	var ground := _landing.point.is_finite()
+	var landing_db := (_landing.gain_db if ground else gain_db) - (7.0 if runoff else 0.0)
+	_sound.pitch_scale = _landing.pitch if ground else 1.0
+	if ground:
+		point = _landing.point
+		cue = _landing.cue
+		if _pool.wakes and _landing.rate < Impact.DRIBBLE and not _landing.drip_cue().is_empty():
+			cue = ""   # individual drops carry this trickle
 	if _deflection_sound:
 		# Keep the first surface distinct from the quieter runoff. Never double
 		# the same loop at both points when the materials match.
 		if first_cue == cue and not cue.is_empty():
 			point = first_point
+			landing_db = gain_db
+			_sound.pitch_scale = 1.0
 			first_cue = ""
 		elif diverted:
 			landing_db -= 6.0
@@ -1818,13 +1869,15 @@ func _physics_process(dt: float) -> void:
 
 
 func advance(dt: float) -> void:
-	if flow <= 0.0 or not is_visible_in_tree():
+	if dt <= 0.0 or flow <= 0.0 or not is_visible_in_tree():
 		return
+	var elapsed := dt
 	if from_main and is_instance_valid(WaterDrain.municipal):
 		# Meter the single feed before it splits on hands or the shower head.
 		var delivered := WaterDrain.supply(flow * FULL * dt, from_main)
 		if delivered <= 0.0:
 			_hide_unused_pool(0,0,0)
+			_landing.reset()
 			if _sound.playing:
 				_sound.stop()
 			return
@@ -2006,54 +2059,43 @@ func advance(dt: float) -> void:
 				diverted = deflection_count > 0
 				diverted_to = saddle_pt
 				_hide_unused_pool(used_falls, used_sheets, used_splashes)
+				_landing.reset()
 				_sound_at(saddle_pt, va.impact, first_point, first_cue)
 				return
 
-		var land_end := _deliver_terminal(seg_start, seg_end, probe_hit, catching, dt, cur_share, stage_past)
-		var struck_car := false
-		var car_sill_pt := Vector3.ZERO
-		var car_floor_hit := {}
-		if not probe_hit.is_empty() and catching == null:
-			var p_col: Object = probe_hit.get("collider")
-			if p_col != null and p_col.has_meta(&"car_wash"):
-				struck_car = true
-				var cw = p_col.get_meta(&"car_wash")
-				if cw != null and cw.has_method("shed_point"):
-					car_sill_pt = cw.shed_point(land_end, probe_hit["normal"])
-					var fray := PhysicsRayQueryParameters3D.create(car_sill_pt + Vector3(0, 0.05, 0), car_sill_pt + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD, stage_past)
-					car_floor_hit = get_world_3d().direct_space_state.intersect_ray(fray)
-
-		if struck_car and seg_start.distance_to(land_end) < 0.08:
+		var land_end := _deliver_terminal(seg_start, seg_end, probe_hit, catching, dt, cur_share, stage_past, in_dir, elapsed)
+		var ground := _landing.point.is_finite()
+		if not ground:
+			_landing.reset()
+		if _sill.is_finite() and seg_start.distance_to(land_end) < 0.08:
 			_fall_columns[used_falls].visible = false
 		else:
 			_place_segment(_fall_columns[used_falls], seg_start, land_end, cur_thick)
 		used_falls += 1
 
-		var sp_end := _splashes[mini(used_splashes, _splashes.size() - 1)]
-		sp_end.direction = Vector3.UP
-		sp_end.spread = 65.0
-		sp_end.global_position = land_end
-		sp_end.emitting = true
-		used_splashes = mini(used_splashes + 1, _splashes.size())
-
-		if not car_floor_hit.is_empty() and used_falls < _fall_columns.size():
-			var f_pos: Vector3 = car_floor_hit["position"]
-			_place_segment(_fall_columns[used_falls], car_sill_pt, f_pos, cur_thick * 0.72)
+		if _sill.is_finite() and used_falls < _fall_columns.size():
+			_place_segment(_fall_columns[used_falls], _sill, _landing.point, cur_thick * 0.72)
 			used_falls += 1
-			if used_splashes < _splashes.size():
-				var sp_car := _splashes[used_splashes]
-				sp_car.direction = Vector3.UP
-				sp_car.spread = 65.0
-				sp_car.global_position = f_pos
-				sp_car.emitting = true
-				used_splashes += 1
+		# PC floor spray already travels in the shared ballistic bead pool.
+		# Do not add a second emitter, or spray into a miss or return grate.
+		var caught := catching != null or bool(probe_hit.get("shower_curtain", false))
+		if caught or (ground and not _pool.wakes):
+			var sp_end := _splashes[mini(used_splashes, _splashes.size() - 1)]
+			sp_end.direction = Vector3.UP
+			sp_end.spread = 65.0
+			sp_end.global_position = _landing.point if ground else land_end
+			sp_end.initial_velocity_max = _landing.lift if ground else 0.85
+			sp_end.initial_velocity_min = _landing.lift * 0.55 if ground else 0.4
+			sp_end.emitting = true
+			used_splashes = mini(used_splashes + 1, _splashes.size())
 
 		deflection_count = deflectors.size()
 		diverted = deflection_count > 0
 		diverted_to = land_end
 		_hide_unused_pool(used_falls, used_sheets, used_splashes)
 		if not windblown:
-			_sound_at(land_end, catching.impact if catching else _sound.impact_at(probe_hit), first_point, first_cue)
+			var cue := catching.impact if catching else (_sound.impact_at(probe_hit) if caught else "")
+			_sound_at(land_end, cue, first_point, first_cue)
 		return
 
 
@@ -2175,13 +2217,14 @@ class Puddle extends MeshInstance3D:
 
 	# Keep the previous ring when a second hand or prop lands. Ignore
 	# contact chatter at the same point while a stronger crest is forming.
-	func disturb(at: Vector3, strength: float, cup: Vessel = null) -> void:
+	func disturb(at: Vector3, strength: float, cup: Vessel = null, with_spray := true) -> void:
 		if _wave.z < 0.09 and _wave.w >= strength and Vector2(at.x - _wave.x, at.z - _wave.y).length_squared() < 0.01:
 			return
 		if _wave.w > 0.0:
 			_echo = _wave
 		_wave = Vector4(at.x, at.z, 0.0, strength)
-		Water._pool.wakes.splash(self, at, strength, Vector2.ZERO, cup)
+		if with_spray:
+			Water._pool.wakes.splash(self, at, strength, Vector2.ZERO, cup)
 		_animate()
 		advance_wave(0.0)
 
@@ -2744,26 +2787,25 @@ class WaterSheet extends Puddle:
 		var idx := c.y * grid_n + c.x
 		return Color(_col_r[idx], _col_g[idx], _col_b[idx], 1.0)
 
-	func add_water(at: Vector3, litres: float, add_colour: Color) -> void:
+	func add_water(at: Vector3, litres: float, add_colour: Color, scatter := 0.48) -> void:
 		if litres <= 0.0:
 			return
 		colour = colour.lerp(add_colour, clampf(litres / maxf(water + litres, 0.0001), 0.0, 1.0))
 		var c := _world_to_cell(at)
 		var added_units := litres / cell_full_l
-		# Distribute across a tight 5-cell cross so streams immediately seed crisp neighbor flow without clipping corners:
-		const KERNEL := [
-			[0, 0, 0.52], [1, 0, 0.12], [-1, 0, 0.12], [0, 1, 0.12], [0, -1, 0.12]
-		]
+		# Strong impacts send more of the same dose sideways. A blocked
+		# neighbour returns its share to the centre, even on a busy tick.
+		const KERNEL := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
 		var space := get_world_3d().direct_space_state if is_inside_tree() and get_world_3d() != null else null
 		var in_flight := _phase != 0
-		for k in KERNEL:
-			var nx: int = clampi(c.x + int(k[0]), 0, grid_n - 1)
-			var nz: int = clampi(c.y + int(k[1]), 0, grid_n - 1)
-			if space != null and (int(k[0]) != 0 or int(k[1]) != 0):
+		for k: Vector2i in KERNEL:
+			var nx := clampi(c.x + k.x, 0, grid_n - 1)
+			var nz := clampi(c.y + k.y, 0, grid_n - 1)
+			if space != null and k != Vector2i.ZERO:
 				if _cell_state(space, nx, nz) != 1:
 					nx = c.x
 					nz = c.y
-			var share := added_units * float(k[2])
+			var share := added_units * (1.0 - scatter if k == Vector2i.ZERO else scatter * 0.25)
 			var idx := nz * grid_n + nx
 			var prev := _depth[idx]
 			var after := prev + share   # no cap: water poured in is never lost

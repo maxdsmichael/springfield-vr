@@ -95,10 +95,15 @@ func _deposit(at: Vector3, litres: float, hit: Dictionary, into: Vessel, fell: b
 			into.stir_ripples_at(at)
 	elif hit and hit.normal.y > .65:
 		# The sweep above already tested for a flame and intervening lids.
-		Water.place_puddle(get_tree().current_scene, hit.position, litres, tint, hit.collider, false)
-		if fell and _sound_in <= 0.0 and Matter.surface(hit.collider) == "wood":
-			Sounds.play("rain_drip", hit.position, -14.0, randf_range(.96, 1.04))
-			_sound_in = .38
+		if fell and Settings.pc_detail:
+			Water.land_spill(get_tree().current_scene, at, hit, litres, tint, false, _sound_in <= 0.0)
+			if _sound_in <= 0.0:
+				_sound_in = .12
+		else:
+			Water.place_puddle(get_tree().current_scene, hit.position, litres, tint, hit.collider, false)
+			if fell and _sound_in <= 0.0 and Matter.surface(hit.collider) == "wood":
+				Sounds.play("rain_drip", hit.position, -14.0, randf_range(.96, 1.04))
+				_sound_in = .38
 	else:
 		WaterDrain.record_evaporation(litres)
 

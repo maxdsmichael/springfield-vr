@@ -135,6 +135,8 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `blender_run`, `stove_burn`, `hood_fan`, `skateboard_roll`, `water_run` | Blender motor, gas flame, kitchen extractor, rolling wheels and running water | Freesound, CC0 |
 | `pour_neck`, `pour_wide` | At the vessel mouth, a bottle glug or an open pour | Freesound, CC0 |
 | `water_cloth`, `water_soil`, `water_stone`, `water_wood` | At the landing point, fabric and carpet, earth and lawn, tile and stone, wood | Freesound, CC0 |
+| `drip_stone_1`, `drip_stone_2`, `drip_stone_3` | Individual drops on concrete, stone and tile. Wood uses `rain_drip`. | Elements-Library on Freesound, CC0 |
+| `drip_pool_1`, `drip_pool_2`, `drip_pool_3` | Individual drops landing in standing water. | bajko on Freesound, CC0 |
 | `water_glass`, `water_pan` | Filling a cup or metal pot. A steel sink uses `water_run`. | Freesound, CC0 |
 | `cooler_glug` | Air enters the neck of the shelter cooler as the water runs out. | [Department64](https://freesound.org/people/Department64/sounds/607781/), CC BY 4.0 |
 | `jug_air_1`, `jug_air_2`, `jug_air_3` | Resonant knocks above the waterline of the cooler jug | [giddster](https://freesound.org/people/giddster/sounds/414459/), CC0 |
@@ -154,7 +156,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `duck_plop_1`, `duck_plop_2`, `drain_gurgle` | The rubber duck dropped into the bath and the bath draining | danhelbling, kgatto and swiftoid on Freesound, CC0 and CC BY 4.0 |
 | `sump_inflow` | Water rising under the basement grate and spilling through its slots on PC | soundofsong on Freesound, CC0 |
 | `sump_tail` | Last water and drips in the pipe when the pump empties the well on PC | ProductionNow on Freesound, CC0 |
-| `puddle_splash_1`, `puddle_splash_2`, `puddle_splash_3` | PC hands and props entering water. Movement across the surface fades in a continuous wash from `water_stone`. | morganveilleux on Freesound, CC0 |
+| `puddle_splash_1`, `puddle_splash_2`, `puddle_splash_3` | PC hands and props entering water, spills and the first surge of a pour. Movement across the surface fades in a continuous wash from `water_stone`. | morganveilleux on Freesound, CC0 |
 | `stove_tick_1`, `stove_tick_2`, `stove_tick_3`, `stove_ignite_1`, `stove_ignite_2`, `hand_sizzle_1`, `hand_sizzle_2` | A gas stove's spark, its burner catching, and a sizzle on a hot pan | iainmccurdy, AppleCorey, Mirors_ and bottles on Freesound, CC0 and CC BY |
 | `fireball_boom_1`, `fireball_boom_2` | Gas and alcohol vapour catching with a whoomph, behind `fluid_ignite` ([behaviours/barbecue.gd](../behaviours/barbecue.gd)) | themfish and RedVulpus on Freesound, CC BY 4.0 and CC0 |
 | `fireball_surge_1`, `fireball_surge_2` | Large barbecue fireball only. Gas catches behind `fluid_ignite`, rolls into a low rush and trails off in crackles as the smoke lifts. | themfish, RedVulpus, sethlind and Sadiquecat on Freesound, CC BY 4.0 and CC0 |
