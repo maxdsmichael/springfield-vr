@@ -579,6 +579,7 @@ var _streaks: ShaderMaterial
 var _drop_paint: StandardMaterial3D
 var _patter_cds := {}                  # per-hand XRController3D instance id -> cooldown seconds for simultaneous dual-hand haptics
 var _stage_past: Array[RID] = []       # what this tick's stages fall past: `past`, and the props they bounced off
+var _used_hands: Array[XRController3D] = []
 # A roof outlet is fed by a finite batch. Water landing in its own grate
 # stays in that batch. Only the amount caught or spilled is taken from it.
 var return_grate := AABB()
@@ -1031,7 +1032,9 @@ func _place_segment(mi: MeshInstance3D, a: Vector3, b: Vector3, radius: float) -
 	mi.visible = true
 	var dir := seg / len_m
 	var basis := Basis(Quaternion(Vector3.UP, dir)).scaled_local(Vector3(radius, len_m, radius))
-	mi.global_transform = Transform3D(basis, (a + b) * 0.5)
+	var placement := Transform3D(basis, (a + b) * 0.5)
+	if mi.global_transform != placement:
+		mi.global_transform = placement
 
 
 static func _true_palm_plane_normal(c: XRController3D, frame: Node3D) -> Vector3:
@@ -1422,6 +1425,7 @@ static func catching_vessel(seg_start: Vector3, seg_end: Vector3, hit: Dictionar
 	var into: Vessel = null
 	var a2 := Vector2(seg_start.x, seg_start.z)
 	var b2 := Vector2(seg_end.x, seg_end.z)
+	var vertical := a2 == b2
 	for vessel in vessels:
 		if vessel == origin or vessel.sealed:
 			continue
@@ -1431,7 +1435,10 @@ static func catching_vessel(seg_start: Vector3, seg_end: Vector3, hit: Dictionar
 		var o2 := Vector2(xf.origin.x, xf.origin.z)
 		var scale_max := xf.basis.get_scale().abs()
 		var reach := (vessel.deep + vessel.mouth.length()) * maxf(scale_max.x, maxf(scale_max.y, scale_max.z)) + 0.01
-		if o2.distance_squared_to(Geometry2D.get_closest_point_to_segment(o2, a2, b2)) > reach * reach:
+		# A straight tap projects to a single point. Only an angled spray
+		# or a deflection needs the closest point along a line.
+		var nearest := a2 if vertical else Geometry2D.get_closest_point_to_segment(o2, a2, b2)
+		if o2.distance_squared_to(nearest) > reach * reach:
 			continue
 		var brim_y := (xf * Vector3(0.0, vessel.deep, 0.0)).y
 		var probe_y := clampf(maxf(brim_y + 0.02, end_y + 0.02), seg_end.y, seg_start.y)
@@ -1837,7 +1844,7 @@ func advance(dt: float) -> void:
 	if spray and spray.backing.is_valid():
 		_stage_past.append(spray.backing)
 	var stage_past := _stage_past
-	var used_hands: Array[XRController3D] = []
+	_used_hands.clear()
 	deflectors.clear()
 	split_active = false
 	_divider_pool.visible = false
@@ -1856,7 +1863,7 @@ func advance(dt: float) -> void:
 
 		# 1. Check whether either VR hand (not already visited upstream) intercepts this falling segment:
 		if stage_idx < MAX_DEFLECTIONS:
-			var hand_hit := _check_hand_interception(seg_start, seg_end, raw_floor_y, cur_thick, used_hands, in_dir)
+			var hand_hit := _check_hand_interception(seg_start, seg_end, raw_floor_y, cur_thick, _used_hands, in_dir)
 			if not hand_hit.is_empty():
 				var hand: XRController3D = hand_hit["hand"]
 				var player_node: Node = hand_hit["player"]
@@ -1885,7 +1892,7 @@ func advance(dt: float) -> void:
 					sp.emitting = true
 					used_splashes += 1
 
-				used_hands.append(hand)
+				_used_hands.append(hand)
 				deflectors.append(hand)
 				seg_start = spill_from
 				slope_xz = Vector2(out_dir.x, out_dir.z) * throw_slope
@@ -2471,6 +2478,7 @@ class WaterSheet extends Puddle:
 	const UNSEEN_INTERVAL := STEP_INTERVAL * 4.0   # out of sight and out of reach: a step every 0.2 s
 	const MIN_SPREAD := 0.036                # finite surface-tension spread threshold on flat floors
 	const MAX_PROBES_PER_STEP := 160
+	const MOBILE_BUDGET := 420   # up to 105 flowing cells per physics tick
 	const CALM_SECS := 1.0                   # nothing moved and nothing added for this long: it sleeps
 	const SLEEP_DRY := 0.5                   # seconds between a sleeping sheet's drying passes
 	const NEAR_EYE := 3.0                    # metres: an eye this near its wet box sees it, whatever room it is in
@@ -2527,6 +2535,7 @@ class WaterSheet extends Puddle:
 	var _seen_check := 0.0
 	var _neighbours := PackedInt32Array()
 	var _flux := PackedFloat32Array()
+	var _offsets := PackedInt32Array()
 	const DX := [1, -1, 0, 0, 1, -1, 1, -1]
 	const DZ := [0, 0, 1, -1, 1, 1, -1, -1]
 	const WEIGHT := [1.0, 1.0, 1.0, 1.0, 0.58, 0.58, 0.58, 0.58]
@@ -2585,6 +2594,7 @@ class WaterSheet extends Puddle:
 		colour = c
 
 	func _write_texel(cx: int, cz: int, r: float, g: float, b: float, d: float) -> void:
+		_dirty_tex = true
 		if d <= 0.0005:
 			_image.set_pixel(cx, cz, Color(0.0, 0.0, 0.0, 0.0))
 		else:
@@ -2621,6 +2631,9 @@ class WaterSheet extends Puddle:
 	func prepare_grid(stage: int) -> void:
 		var total := grid_n * grid_n
 		if stage == 0:
+			_offsets.resize(8)
+			for k in 8:
+				_offsets[k] = DZ[k] * grid_n + DX[k]
 			_edge_slot.resize(8)
 			_edge_flux.resize(8)
 			_edge_cell.resize(8)
@@ -3221,7 +3234,29 @@ class WaterSheet extends Puddle:
 		# Flowing a cell costs about four times keeping one; spread both over the ticks until the next step.
 		var ticks := maxi(ceili(interval * float(Engine.physics_ticks_per_second)), 1)
 		_budget = ceili(float(_wet.size()) * 6.0 / float(ticks)) + 24
+		# A bucket can wet hundreds of cells. Keep the cursor and finish
+		# large steps over more ticks instead of growing a tick without limit.
+		if OS.has_feature("android"):
+			_budget = mini(_budget, MOBILE_BUDGET)
 		return true
+
+	# On a known level patch with no drains the height of the floor
+	# cancels. Visit the same neighbours, in the same order and with the
+	# same transfer limits, without checking eight borders and slopes.
+	func _level_flux(idx: int, depth: PackedFloat32Array, film_flux: float, threshold: float) -> int:
+		var count := 0
+		var d := depth[idx]
+		for k in 8:
+			var other := idx + _offsets[k]
+			var dh := d - depth[other]
+			if dh <= threshold:
+				continue
+			var flux := dh * film_flux * (1.0 if k < 4 else 0.58)
+			if flux > 0.00025:
+				_neighbours[count] = other
+				_flux[count] = flux
+				count += 1
+		return count
 
 	# Flows the next wet cells, up to `budget`. Reads only _depth and the colours; writes only the _next_
 	# copies, so it can stop between any two cells and go on next tick. Returns what is left of the budget.
@@ -3260,7 +3295,8 @@ class WaterSheet extends Puddle:
 				continue
 			# A thin film in the middle of a flat floor, with no drain open, cannot move: on level ground
 			# water only spreads above MIN_SPREAD. Most of a spill is such cells once it has spread.
-			if not has_open and d <= spread_limit and (_flat[idx] == 1 or (_flat[idx] == 0 and _flat_check(idx) == 1)):
+			var level := not has_open and (_flat[idx] == 1 or (_flat[idx] == 0 and _flat_check(idx) == 1))
+			if level and d <= spread_limit:
 				budget -= 1
 				continue
 			budget -= 4
@@ -3281,7 +3317,11 @@ class WaterSheet extends Puddle:
 			var b_start := _bound_l.size()
 			var b_out := 0.0
 
-			for k in 8:
+			if level:
+				nb_count = _level_flux(idx, depth, film_flux, 0.017 if lasting else 0.0025)
+				for k in nb_count:
+					raw_sum += _flux[k]
+			for k in (0 if level else 8):
 				var nx: int = cx + DX[k]
 				var nz: int = cz + DZ[k]
 				var w: float = WEIGHT[k]
@@ -3361,7 +3401,9 @@ class WaterSheet extends Puddle:
 					_touched.append(t_idx)
 				var after_nb := _next_depth[t_idx] + f_k
 				_next_depth[t_idx] = after_nb
-				if after_nb > 0.0001:
+				# Most exchanges are between cells of the same liquid. Keep
+				# the weighted blend wherever a different colour flows in.
+				if after_nb > 0.0001 and (_next_r[t_idx] != col_r[idx] or _next_g[t_idx] != col_g[idx] or _next_b[t_idx] != col_b[idx]):
 					var adv := clampf(f_k / after_nb, 0.0, 1.0)
 					_next_r[t_idx] = lerpf(_next_r[t_idx], col_r[idx], adv)
 					_next_g[t_idx] = lerpf(_next_g[t_idx], col_g[idx], adv)
@@ -3402,7 +3444,8 @@ class WaterSheet extends Puddle:
 			_flat[idx] = 2
 			return 2
 		var e := _elev[idx]
-		for n_idx: int in [idx + 1, idx - 1, idx + grid_n, idx - grid_n, idx + grid_n + 1, idx + grid_n - 1, idx - grid_n + 1, idx - grid_n - 1]:
+		for offset in _offsets:
+			var n_idx := idx + offset
 			var st := _state[n_idx]
 			if st == 0:
 				return 0
@@ -3497,6 +3540,7 @@ class WaterSheet extends Puddle:
 		var tree := get_tree()
 		var has_wipers := not _wipers.is_empty()
 		var fire := _check_fire and (_fire_all or not _fire_pts.is_empty())
+		var preserve := not Water.auto_dry and not has_wipers and not fire
 		var dry_open := 0.004 * _step_dt
 		var evap_l := 0.0
 		var wiped_l := 0.0
@@ -3507,10 +3551,18 @@ class WaterSheet extends Puddle:
 			var idx := _touched[i]
 			i += 1
 			budget -= 1
+			var nd: float = next_depth[idx]
+			# A still patch in a spreading puddle already has the right
+			# pixels. Keep it in the next step, including its full depth.
+			if preserve and nd > 0.0 and nd == _depth[idx] and next_r[idx] == _col_r[idx] \
+					and next_g[idx] == _col_g[idx] and next_b[idx] == _col_b[idx]:
+				_kept.append(idx)
+				_mark[idx] = _list_id + 1
+				_deepest = maxf(_deepest, nd)
+				continue
 			@warning_ignore("integer_division")
 			var cz := idx / grid_n
 			var cx := idx - cz * grid_n
-			var nd: float = next_depth[idx]
 			if nd <= 0.0 or (Water.auto_dry and nd <= 0.0005):
 				if nd > 0.0:
 					evap_l += nd * cell_full_l   # what is left is written down as dried
@@ -3568,8 +3620,8 @@ class WaterSheet extends Puddle:
 			WaterDrain.record_wiped(wiped_l)
 		water -= evap_l + wiped_l + into_cloth
 		_wiped_l += wiped_l + into_cloth
-		_dirty_tex = true
-		set_process(true)
+		if _dirty_tex:
+			set_process(true)
 		if i >= n:
 			_phase = 3
 
@@ -3583,8 +3635,9 @@ class WaterSheet extends Puddle:
 				_mark[idx] = new_id
 				_kept.append(idx)
 		_list_id = new_id
+		var previous := _wet
 		_wet = _kept
-		_kept = PackedInt32Array()
+		_kept = previous
 		var new_min_x := grid_n
 		var new_max_x := -1
 		var new_min_z := grid_n

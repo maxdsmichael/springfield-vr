@@ -9,12 +9,12 @@ func run(t: Node) -> void:
 	var wakes := Water._pool.wakes
 	if not Settings.pc_detail:
 		t.check("the standard house has no wake tracker or spray batch", wakes == null)
-		return
 	var pan := t._holdable("Loose saucepan", "kitchen") as Carried
 	var ball := t._holdable("Loose bowling ball", "basement") as Carried
-	t.check("PC has a spray batch, saucepan and rolling ball", wakes and pan and ball)
-	if not wakes or not pan or not ball:
-		return
+	if Settings.pc_detail:
+		t.check("PC has a spray batch, saucepan and rolling ball", wakes and pan and ball)
+		if not wakes or not pan or not ball:
+			return
 	var slab := StaticBody3D.new()
 	slab.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	var shape := CollisionShape3D.new()
@@ -27,11 +27,30 @@ func run(t: Node) -> void:
 	var drying := Water.auto_dry
 	Water.set_auto_dry(false)
 	await t._frames(3)
-	var sheet := Water.place_puddle(t, CENTRE, 0.72) as Water.WaterSheet
+	var poured := 0.72 if Settings.pc_detail else 1.5
+	var sheet := Water.place_puddle(t, CENTRE, poured) as Water.WaterSheet
+	var sliced := false
 	for i in 260:
 		if sheet._asleep:
 			break
-		sheet._simulate_step(sheet.step_interval)
+		# Stop and resume in both the flow and the colour pass. Every cell
+		# must survive a change of buffers even when a step spans ticks.
+		if not sheet._begin_step(sheet.step_interval, sheet.step_interval):
+			break
+		sheet._work(Water.WaterSheet.MOBILE_BUDGET)
+		if sheet._phase != 0:
+			sliced = true
+			sheet._simulate_step(sheet.step_interval)
+	var total := 0.0
+	for d in sheet._depth:
+		total += d
+	t.check("a level spill spreads across ticks and retains every litre",
+		sliced and sheet._flat.has(1) and sheet._asleep and absf(poured - sheet.water) < .0001 and absf(poured - total * sheet.cell_full_l) < .0001)
+	if not Settings.pc_detail:
+		t.app.house.tidy()
+		slab.queue_free()
+		Water.set_auto_dry(drying)
+		return
 	await t._frames(14)
 	var litres := sheet.water
 	var cells := sheet._depth.duplicate()
