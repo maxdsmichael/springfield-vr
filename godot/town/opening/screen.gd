@@ -9,6 +9,7 @@ const AWAY := 3.8        # metres. Far enough for eyes to rest on
 const PICTURE := Vector2i(1600, 900)
 const BAR_WIDTH := 2.3
 const Bar := preload("res://town/opening/bar.gd")
+const Drive := preload("res://town/opening/drive.gd")
 var picture := SubViewport.new()
 var bar := Bar.new()
 var _desk := SubViewport.new()
@@ -37,6 +38,7 @@ func setup(eye: Camera3D, sky_shader: Shader) -> void:
 	picture.gui_disable_input = true
 	picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(picture)
+	_prime_picture()
 	_desk.size = Vector2i(Bar.SIZE) + Vector2i(20, 24)   # room for the ink shadow and the swell of a button
 	_desk.transparent_bg = true
 	_desk.disable_3d = true
@@ -125,6 +127,23 @@ func _ground(sky_shader: Shader) -> void:
 	lawn.size = Vector2(560, 560)
 	lawn.material = grass
 	_mesh(_place, lawn, Vector3.ZERO)
+
+
+# The 2x MSAA film target needs its own shadow and material pipelines.
+# Draw once while hidden at load, before the driveway cut needs them.
+# Include parked geometry here only. Never move the player or the shutter.
+func _prime_picture() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var lens := Camera3D.new()
+	lens.near = .035
+	lens.far = 1700.
+	lens.fov = Drive.DRIVEWAY_FOV
+	lens.cull_mask = (lens.cull_mask | RoomView.PARKED) & ~LAYER
+	picture.add_child(lens)
+	lens.look_at_from_position(Drive.DRIVEWAY_EYE, Drive.DRIVEWAY_AIM)
+	picture.render_target_update_mode = SubViewport.UPDATE_ONCE
+	RenderingServer.frame_post_draw.connect(lens.queue_free, CONNECT_ONE_SHOT)
 
 
 # lend: the film's camera and the black that lies over its title.

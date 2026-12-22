@@ -405,6 +405,9 @@ func _cinema() -> void:
 	was.eye = eye.global_transform
 	was.feet = _app.player.body.global_position
 	_same(was, "after the picture house")
+	_check(screen.picture.get_camera_3d() == null and
+			screen.picture.render_target_update_mode == SubViewport.UPDATE_DISABLED,
+			"the hidden cinema keeps no camera and stops drawing")
 	_play.start()
 	await _frames(3)
 	_play.skip()

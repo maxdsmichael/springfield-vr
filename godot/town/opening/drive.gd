@@ -205,6 +205,9 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 			axle.basis = Basis(Vector3.UP,steer)*Basis(Vector3.RIGHT,-distance/.322)
 
 
+const DRIVEWAY_EYE := Vector3(7.786,3.166,20.47)
+const DRIVEWAY_AIM := Vector3(9.681,1.927,3.451)
+const DRIVEWAY_FOV := 47.0
 var _saloon := PictureCar.new()
 var _wagon := PictureCar.new()
 var _puffs: Array[MeshInstance3D] = []
@@ -392,12 +395,12 @@ func _home(camera: Camera3D, t: float) -> void:
 		_drive(_wagon,13.288-.54*align,stop,.13*sin(PI*align))
 	if t < 66.274532:
 		var settle := smoothstep(60.643907,62.066,t)
-		var eye := Vector3(7.786,3.166,20.47).lerp(Vector3(9.65,3.312,13.774),settle)
-		var aim := Vector3(9.681,1.927,3.451).lerp(Vector3(14.124,1.095,5.268),settle)
+		var eye := DRIVEWAY_EYE.lerp(Vector3(9.65,3.312,13.774),settle)
+		var aim := DRIVEWAY_AIM.lerp(Vector3(14.124,1.095,5.268),settle)
 		# Follow the bicycle through the foreground without losing its wheels.
 		var dip := smoothstep(63.04,64.09,t)-smoothstep(64.96,66.17,t)
 		aim += Vector3(-.64,-.83,.94)*dip
-		_view(camera,eye,aim,lerpf(47,37,settle)+6.3*dip)
+		_view(camera,eye,aim,lerpf(DRIVEWAY_FOV,37,settle)+6.3*dip)
 	else:
 		# The kitchen entrance is on the west wall in this house.
 		var pan := smoothstep(66.274532,67.507,t)
