@@ -18,6 +18,55 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 6 | Moe’s Tavern | Take a shot at the existing pool table. |
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
+| 0 | First Church | Read the sign to the right of the front walk. Press O to play the organ. |
+
+## Change the signs
+
+Find the school sign left of the front walk and the church sign on the right. Try reading both during a hurricane.
+
+Stand within arm's reach. On desktop, hold the left mouse button over the middle of the glass and look up until it stays open. In VR, grab the lower rail and lift it. The glass swings out towards you. Give it room.
+
+Take a letter and let go against a slot. If the slot is full, the letters swap places. Miss and the letter goes back. The little bins along the bottom have spare letters and numbers. Put a letter back in the bins to remove it. On desktop, scroll to adjust your reach.
+
+Pull the cover down to close it. Each sign remembers your changes for each message, even when the weather changes or you play the intro. Tidy or leaving the game restores the original words.
+
+## First Church
+
+Walk under the porch and the oak doors swing open. Go down the centre aisle and grab the top of a pew armrest to sit. In VR you can also reach down to a red cushion. Move the stick or press a movement key to stand in the aisle again.
+
+Try a night visit. The sign, porch and hanging lamps go dark together when the district loses power. Press F8 again to bring them back.
+
+### Play the pipe organ
+
+Run `python tools/play_town.py --organ` to start seated. Add `--vr` to start beside the bench in PC VR.
+
+The bench is on the right of the raised platform. Grip the cushion to sit. On desktop press **0**, wait for the church to appear, then press **O**. Start with the lower keyboard. Hold a chord while you pull out **II - I** on the right. It adds the upper keyboard's stops to the same keys. Try closing the shutters while you hold that chord.
+
+| Action | VR | Desktop |
+|---|---|---|
+| Play | Press with the same pointing fingers as the piano. Slide or lift to release. | Click or drag across the keys. Drag with the right button to look around. |
+| Great, lower keyboard | 61 keys from C2 to C7 | `Z S X D C V G B H N J M ,` from C to C, including sharps |
+| Swell, upper keyboard | 61 keys from C2 to C7 | `Q 2 W 3 E R 5 T 6 Y 7 U I` from C to C. Left and right arrows shift both rows by an octave. |
+| Pedals | Nudge the left stick sideways to move the green mark, then hold forward to sound the pedal. You can also touch the pedals. | Choose with `[` and `]` and hold Space, or click individual pedals. |
+| Expression | Move the right stick up or down, or grip the striped shoe and lift or lower your hand. | Up and down arrows or click the shoe. |
+| Change stops | Pull out to add, push in to remove. A short grip toggles. | Click a knob. |
+| Leave | Right B | **O** or **Esc**. Backspace releases all notes without standing. |
+
+The four numbered buttons below the manuals recall combinations from quiet to full. Press **SET** and then a number to store the current stops for this visit. **GC** pushes all the stops in. Press **1** to get a sound again. You can also use number pad 1–4 and 0. **WIND** controls the blower. Watch the gauge as the reservoir empties. The motor and desk lights also need district power.
+
+* The left jamb carries Great and Swell stops. The right has the pedals, couplers and a tremulant for the Swell. **I - P** and **II - P** bring the respective keyboards onto the pedals. Two routes to the same pipe share one attack.
+* Connect a MIDI keyboard or pedalboard before pressing **MIDI**. Channels 1, 2 and 3 play Great, Swell and pedals. Pedal notes run from 36 to 67. Controller 11 moves the expression shoe, 120 and 123 release all notes. Program numbers 0–3 recall the combinations. Press MIDI again to disconnect.
+* The seven [recorded registrations](../godot/sounds/CREDITS.md#church-organ) cover 145 sampled notes on two instruments. Nearby notes share a recording at a different speed. Octaves, the quint and the sub bass borrow pipes. Each sample keeps its own attack, sustaining loop and key release. Key speed does not change the volume.
+
+### Let the organ play
+
+Put a Standard MIDI File named `recital.mid` in the `organ` folder of your private media library. On Windows the default is `%APPDATA%\SpringfieldTownPC\organ\recital.mid`. Restart the town to load a new file. The book shows the title when a playable score is present. You can always play the organ by hand.
+
+Run `python tools/play_town.py --organ-play` for an automatic performance. Add `--vr` for PC VR. On an ordinary visit, sit at the console and press **Enter** or the right controller's **A** button to start, pause or resume. You can also click or grip the left page. The right page stops the music. **Backspace** stops it and releases your own notes too.
+
+Play along or stand up to listen from the pews. The music pauses in the settings panel and during the intro. At the end, or when you stop or leave the church, the stops and expression return to their previous settings.
+
+For your own arrangements, use format 0 or 1 with ticks per quarter note. Keep the file under 1 MB. Channels 1 and 2 play notes 36–96 on the Great and Swell. Channel 3 plays notes 36–67 on the pedals. Use program changes 0–3 to recall the four combinations and controller 11 to move the expression shoe. The player follows tempo changes across tracks and ignores other instruments on channels 4–16.
 
 ## Inside Springfield Elementary
 
@@ -33,6 +82,17 @@ From the front doors, turn right and walk around the yellow end of the counter. 
 
 The frozen drink machine is on the customer side, on the island between the checkout and the coolers. Hold one of the two mugs beside it, or the one on the checkout, upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
 
+## Seasons
+
+Click **Seasons** or press **F10** on desktop. You can also start with `python tools/play_town.py --seasons`. In the headset, open the settings panel and choose **Seasons**. Pick a scene and the streets change straight away. Choose **Explore** to walk or drive there. **Play remix** films that same town. **Classic intro** borrows a clear summer day for one showing. **Clear day** resets the town itself.
+
+Try these trips.
+
+- Take the sedan down a tree-lined street in **Fall**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
+- Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
+- Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Holidays** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
+- Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. The holiday selection lasts for the session.
+
 ## Play Intro
 
 Put down anything you’re holding and get out of the car. On desktop, press **F9** or free the mouse with **Esc** and click **Play Intro**. In the headset, choose **Play Intro** in the settings panel. The town fades to black, the opening plays, and you return to where you stood. The weather, the clock and anything you left moving wait for you.
@@ -46,13 +106,21 @@ Put down anything you’re holding and get out of the car. On desktop, press **F
 
 The controls hide after a few seconds. Move the mouse or point at the screen to see them again.
 
+Play Intro and F9 use the current season, hour, weather and holiday. The remix borrows the town's outdoor sounds. Both versions use the same screen and controls.
+
+### Classic intro
+
 In the headset the opening plays on a flat cinema screen that stays in one place, so your head is always free to turn. The film's camera never moves your view. The screen is drawn once for each film frame and your own view draws only the cinema.
 
-The opening is silent unless you supply a recording. Put `intro.ogg`, `intro.mp3` or `intro.wav` in a folder named `opening` in the `SpringfieldTownPC` user folder, or in the folder you pass with `--media`. It must start on the first frame. The film lasts about 78.6 seconds and follows the sound. Keep the recording out of the repository.
+The opening is silent unless you supply a recording. Put `intro.ogg`, `intro.mp3` or `intro.wav` (or the same with the name `soundtrack`) in a folder named `opening` in the `SpringfieldTownPC` user folder, or in the folder you pass with `--media`. It must start on the first frame. The film lasts about 78.6 seconds and follows the sound. Keep the recording out of the repository.
 
 Running from the project also supports the earlier `opening/soundtrack.wav` if its length matches the film within half a frame. A file named `intro` takes priority. Exported builds ignore the earlier filename.
 
 The clouds are our own drawings. The town's sky, the opening and the cinema use the same picture. Change them in `tools/draw_clouds.py`, then run `python tools/draw_clouds.py`.
+
+### Music for a remix
+
+For a different recording on a particular preset, put a file such as `halloween.ogg` beside the regular one. The names are `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `hanukkah`, `holidays`, `july4`, `night`, `blizzard` and `hurricane`. All three file types work. Custom combinations and presets without a recording use `intro`, then `soundtrack` if needed. Only one recording plays.
 
 ## Desktop
 
@@ -90,6 +158,13 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
+| `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
+| `recital.gd` | | MIDI timing, damaged files and a quiet startup. Add `--organ-play --media "<private folder>"` with a score in `organ/recital.mid` to test both pages, playing along, the pews and the final release. |
+| `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
+| `season_landscape.gd` | | Trees, roofs, streets and ground cover |
+| `festivals.gd` | | Decorations, mounting points, lights and power |
+| `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `shop.gd` | | Door bell and doors, till sounds, machine hum and power loss |

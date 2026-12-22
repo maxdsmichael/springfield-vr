@@ -1,5 +1,15 @@
 # Where the recorded sounds came from
 
+## Church organ
+
+The [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Edge-blown%20Aerophones) is released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Thanks to Sam Gossner and Versilian Studios LLC.
+
+* Simon Dalzell of Ivy Audio recorded Pipe Organ in winter 2015–16. The quiet and loud manuals became `organ_diapason.wav` and `organ_chorus.wav`. The two pedal registrations became `organ_bass.wav` and `organ_bombarde.wav`. The motor is from Rode_Blower in the same set, `organ_blower.wav`.
+* Versilian Studios' Renaissance Organ 8-foot, 4-foot and Full became `organ_wood.wav`, `organ_flute.wav` and `organ_plenum.wav`.
+* `organ_stops.wav` contains four switch actions from [Church Organ Stops, Multi, A.wav](https://freesound.org/people/InspectorJ/sounds/330621/) by InspectorJ ([www.jshaw.co.uk](https://www.jshaw.co.uk)) of Freesound.org, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cut from the [high-quality Ogg preview](https://cdn.freesound.org/previews/330/330621_5121236-hq.ogg), trimmed, filtered, faded and levelled.
+
+`tools/organ_notes.py` mixes the recordings down to mono, removes rumble, resamples to 32 kHz and balances the levels. It packs the 145 recorded attacks, matched loops and corresponding key releases into seven banks. The blower has its own loop. The filenames are internal names for registrations. Several recordings contain more than one rank.
+
 ## Pool at Moe's
 
 Each cue is a cut from a Freesound recording. The [editing script](../../tools/sounds/recordings/pool.py) sets the in and out points, mono conversion, 55 Hz high-pass filter, fades and peak levels. The sound ID names the local HQ preview. The roll uses MP3 with a 1150 Hz low-pass filter and a crossfade for looping. The other cuts use Ogg. The sources use [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) except for the roll and the return.

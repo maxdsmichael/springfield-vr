@@ -28,9 +28,19 @@ def run():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--vr', action='store_true', help='Use the active PC OpenXR runtime')
     mode.add_argument('--desktop', action='store_true', help='Start with mouse and keyboard (default)')
+    start = parser.add_mutually_exclusive_group()
+    start.add_argument('--seasons', action='store_true', help='Open the desktop season picker on arrival')
+    start.add_argument('--organ', action='store_true', help='Start at the organ bench in First Church')
+    start.add_argument('--organ-play', action='store_true', help='Start at First Church and play the local MIDI recital')
     parser.add_argument('--check', action='store_true', help='Check local files without starting the runtime')
     args = parser.parse_args()
     cmd = command(args.vr)
+    if args.seasons and not args.vr:
+        cmd.append('--seasons')
+    if args.organ:
+        cmd.append('--organ')
+    if args.organ_play:
+        cmd.append('--organ-play')
     if not Path(cmd[0]).is_file():
         parser.error('Configure the desktop engine with tools/setup.py.')
     for name in ('main.tscn', 'start.gd', 'city.tscn', 'main.gd'):

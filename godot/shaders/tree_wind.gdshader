@@ -2,6 +2,7 @@
 // swatches change with the season. The stroke scale is in colour alpha.
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
+#include "res://shaders/film_clock.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.);
 uniform vec2 wind = vec2(0.);
@@ -19,7 +20,7 @@ void vertex() {
 	if (dot(wind, wind) > .25) {
 		// Flex the tips and keep the base still at the level of the lawn.
 		float bend = shrub ? .15 * smoothstep(-.27, .54, world.y) : smoothstep(1.85, 6.45, world.y);
-		float phase = TIME * 2.7 - world.y * .63 + world.x * .42 + world.z * .35;
+		float phase = film_seconds() * 2.7 - world.y * .63 + world.x * .42 + world.z * .35;
 		vec2 flex = wind * (.014 + .0065 * sin(phase) + .0024 * sin(phase * 2.7));
 		flex += vec2(-wind.y, wind.x) * (.0038 * sin(phase * 1.57));
 		VERTEX.xz += bend * flex;

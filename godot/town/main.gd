@@ -9,13 +9,19 @@ var destinations := {}
 var grid: Node
 var channels: Node3D
 var streets: Node3D
+var storefronts := preload("res://town/lots/lots.gd").new()
 var accents := preload("res://town/lights/fixtures.gd").new()
 var shells := preload("res://town/exteriors/exteriors.gd").new()
 var _cells := {}
 var travel := preload("res://town/travel/travel.gd").new()
+var organ := preload("res://town/organ/organ.gd").new()
 var car := preload("res://town/vehicle/car.gd").new()
 var console := preload("res://town/console/console.gd").new()
 var opening := preload("res://town/opening/director.gd").new()
+var landscape := preload("res://town/seasons/landscape.gd").new()
+var festivals := preload("res://town/seasons/festivals.gd").new()
+var squalls := preload("res://town/seasons/squalls.gd").new()
+var seasons := preload("res://town/seasons/calendar.gd").new()
 var _weather_step := Timer.new()
 var _night := false
 
@@ -117,15 +123,15 @@ func _build_city() -> void:
 	var ground := preload("res://town/grounds/grounds.gd").new()
 	_attach(ground, "Grounds")
 	ground.setup(self, lots)
-	var landscape := preload("res://town/landscape/landscape.gd").new()
-	_attach(landscape, "Gardens")
-	landscape.setup(self, roads, lots)
+	var gardens := preload("res://town/landscape/landscape.gd").new()
+	_attach(gardens, "Gardens")
+	gardens.setup(self, roads, lots)
 	var parked := preload("res://town/parked/parked.gd").new()
 	_attach(parked,"Parking")
 	parked.setup(self, roads, lots)
-	var details: Node = preload("res://town/lots/lots.gd").new()
-	_attach(details, "Storefronts")
-	details.setup(shells.lights,lots)
+	_attach(storefronts, "Storefronts")
+	storefronts.setup(shells.lights, lots)
+	preload("res://town/lots/marquee.gd").install(self)
 	streets = preload("res://town/streetscape/streetscape.gd").new()
 	_attach(streets, "Street furniture")
 	streets.setup(self, roads, lots)
@@ -182,6 +188,16 @@ func _build_city() -> void:
 		meter.setup(self, lots, grid)
 	_attach(opening, "Opening")
 	opening.setup(self)
+	_attach(landscape, "Seasonal landscape")
+	landscape.setup(self)
+	_attach(festivals, "Holiday lights and decorations")
+	festivals.setup(self)
+	_attach(squalls, "Town weather")
+	squalls.setup(self)
+	_attach(seasons, "Seasons")
+	seasons.setup(self)
+	_attach(organ, "Pipe organ")
+	organ.setup(self)
 	house.daylight_changed.connect(_daylight)
 	weather.climate_changed.connect(_climate)
 	_climate()
@@ -200,9 +216,9 @@ func _horizon() -> void:
 	var sky := ShaderMaterial.new()
 	sky.shader = preload("res://town/sky/suburbs.gdshader")
 	sky.set_shader_parameter("cloud_atlas", preload("res://textures/clouds.png"))
-	sky.set_shader_parameter("hour", house.solar_hour)
 	sky.set_shader_parameter("overcast",house.overcast)
 	house.sky_materials.append(sky)
+	house._push_sky_uniforms()
 	house.set_moon_date(Time.get_date_dict_from_system())
 	var dome := SphereMesh.new()
 	dome.radius = 1050
@@ -265,9 +281,13 @@ func _daylight(hour: float) -> void:
 	_env.fog_sky_affect = .23
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.05
+	festivals.set_hour(hour)
+	seasons.motoring.set_night(_night)
+	squalls.set_hour(hour)
 
 
 func _climate() -> void:
+	seasons.dress(weather.season, weather.mode, seasons.holiday)
 	_daylight(house.solar_hour)
 	if grid:
 		_rain()
@@ -287,13 +307,13 @@ func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.keycode:
-		KEY_F1: weather.configure("clear", "summer")
-		KEY_F2: weather.configure("rain", "summer")
-		KEY_F3: weather.configure("storm", "summer")
-		KEY_F4: weather.configure("snow", "winter")
-		KEY_F5: _env.background_color = house.set_time_of_day("day" if _night else "night")
-		KEY_F6: _env.background_color = house.set_time_of_day("twilight")
-		KEY_F7: weather.configure("hurricane", "summer")
+		KEY_F1: seasons.forecast("summer", "clear")
+		KEY_F2: seasons.forecast("summer", "rain")
+		KEY_F3: seasons.forecast("summer", "storm")
+		KEY_F4: seasons.forecast("winter", "snow")
+		KEY_F5: seasons.time_of_day("day" if _night else "night")
+		KEY_F6: seasons.time_of_day("twilight")
+		KEY_F7: seasons.forecast("summer", "hurricane")
 		KEY_F8:
 			if grid:
 				var site := nearest_site(head.global_position)
@@ -321,6 +341,7 @@ func nearest_site(at: Vector3) -> int:
 
 func _district(block: String, powered: bool) -> void:
 	shells.lights.set_power(block,powered)
+	festivals.set_power(block, powered)
 	if block == lots[index.home].block:
 		house.set_district(powered)
 	for room: String in house.layout.town_rooms:

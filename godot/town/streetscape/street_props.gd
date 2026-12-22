@@ -15,6 +15,7 @@
 extends RefCounted
 
 const MeshBuilder := preload("res://town/streetscape/mesh_builder.gd")
+const Seasons := preload("res://town/seasons/landscape.gd")
 
 # Six three-stop cartoon foliage palettes: [sunlit_crown, mid_leaf, under_canopy_shade].
 const TREE_PALETTES := [
@@ -46,6 +47,10 @@ static func add_tree(
 	var c_shd: Color = pal[2]
 	var s := clampf(scale_f, 0.85, 1.16)
 	var sp := posmod(species, 5)
+	var tag := .78 if sp == 2 else Seasons.crown(seed_val, sp == 1 or sp == 3, sp == 4)
+	c_top.a = tag
+	c_mid.a = tag
+	c_shd.a = tag
 	var lean_x := float((seed_val % 11) - 5) * 0.018 * s
 	var lean_z := float(((seed_val / 11) % 7) - 3) * 0.012 * s
 	var yaw_off := float(seed_val % 360) * 0.0174533
@@ -98,8 +103,8 @@ static func add_tree(
 
 	elif sp == 1:
 		# Species 1: Boulevard Linden / Elm (vase-forked limbs, symmetric layered crown).
-		var bark_lo := Color("#63422A")
-		var bark_hi := Color("#7C5538")
+		var bark_lo := Color("#63422Ad3")
+		var bark_hi := Color("#7C5538d3")
 		mb.add_tube(
 			PackedVector3Array([
 				xf * Vector3(0.0, -0.06, 0.0),
@@ -124,6 +129,8 @@ static func add_tree(
 				5, bark_hi, bark_lo, true, false, true
 			)
 			var puff_c := xf * (base_f + dir * (0.84 * s) + Vector3(0.0, 1.56 * s, 0.0))
+			_twigs(mb, xf * (base_f + (dir * .86 + Vector3.UP * 1.38) * s),
+					xf.basis * dir, 1.51 * s, bark_lo)
 			mb.add_organic_lobe(puff_c, Vector3(0.98, 0.94, 0.98) * s, ang, seed_val + k * 19, c_top, c_mid, c_shd)
 
 		mb.add_organic_lobe(
@@ -168,8 +175,8 @@ static func add_tree(
 
 	elif sp == 3:
 		# Species 3: Twin-Forked Pale Sycamore / Birch (forks parallel to street along +-X).
-		var bark_base := Color("#6E6254")
-		var bark_pale := Color("#C5B9A5")
+		var bark_base := Color("#6E6254d3")
+		var bark_pale := Color("#C5B9A5d3")
 		mb.add_tube(
 			PackedVector3Array([
 				xf * Vector3(0.0, -0.06, 0.0),
@@ -181,6 +188,10 @@ static func add_tree(
 		)
 		for side_i in [-1.0, 1.0]:
 			var sx: float = side_i
+			_twigs(mb, xf * (Vector3(sx * .82, 3.25, -sx * .10) * s),
+					xf.basis.x * sx, 1.35 * s, bark_pale)
+			_twigs(mb, xf * (Vector3(sx * .24, 3.10, sx * .46) * s),
+					xf.basis.z * sx, 1.16 * s, bark_pale)
 			mb.add_tube(
 				PackedVector3Array([
 					xf * Vector3(0.0, 1.30 * s, 0.0),
@@ -257,6 +268,21 @@ static func add_tree(
 		return 0.17 * s
 
 
+# Thin forks inside a summer lobe form the silhouette once the leaves fall.
+# The alpha tag on their bark lets them sway without changing colour.
+static func _twigs(mb: RefCounted, root: Vector3, out: Vector3, height: float, bark: Color) -> void:
+	var side := out.cross(Vector3.UP)
+	var fork := root + (out * .15 + Vector3.UP * .36) * height
+	var tip := fork + (side * .19 - out * .18 + Vector3.UP * .33) * height
+	mb.add_tube(PackedVector3Array([root, fork, tip, tip + (Vector3.UP * .39 - side * .13) * height]),
+			PackedFloat32Array([.054, .04, .024, 0]), 4, bark, bark.darkened(.21))
+	for s: float in [-1., 1.]:
+		var start := fork if s < 0. else tip
+		var bend := start + (out * .19 + side * s * .28 + Vector3.UP * .16) * height
+		mb.add_tube(PackedVector3Array([start, bend, bend + (side * s * .12 + Vector3.UP * .24) * height]),
+				PackedFloat32Array([.027, .019, 0]), 4, bark, bark.darkened(.17))
+
+
 # Builds a trimmed boxwood hedge run (style 0) or scalloped flowering garden shrub row (style 1).
 static func add_hedge(
 	mb: RefCounted, xf: Transform3D,
@@ -264,9 +290,9 @@ static func add_hedge(
 	style: int, seed_val: int
 ) -> void:
 	var stem_col := Color("#4A3523")
-	var shd_col := Color("#275A27")
-	var body_col := Color("#387C37")   # matches docs/style.md shrub green
-	var top_col := Color("#4FA247")
+	var shd_col := Color("#275A27c7")
+	var body_col := Color("#387C37c7")   # matches docs/style.md shrub green
+	var top_col := Color("#4FA247c7")
 
 	if posmod(style, 2) == 0:
 		# Style 0: Pillowed architectural boxwood hedge with recessed stem skirt.

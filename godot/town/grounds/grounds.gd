@@ -15,16 +15,12 @@ const STEEL := Color("96b2b9")
 const RUBBER := Color("46465a")
 const ORANGE := Color("ed8d36")
 
-var _paint := StandardMaterial3D.new()
 var _mesh: Batch
 var _glass: Batch
 var _solid: StaticBody3D
 
 
 func setup(app: Node, lots: Array) -> void:
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
-	_paint.roughness = .95
 	for lot: Dictionary in lots:
 		if lot.id not in ["school", "plant", "mansion"]:
 			continue
@@ -39,7 +35,7 @@ func setup(app: Node, lots: Array) -> void:
 			"school": _playground()
 			"plant": _works(lot.outlet.x)
 			"mansion": _estate(lot.outlet.x)
-		_mesh.bake(_solid, "Grounds", _paint, 150)
+		_mesh.bake(_solid, "Grounds", app.landscape.outdoors, 150)
 		_glass.bake(_solid, "Booth glass", app.shells.lights.glazing, 150)
 	_mesh = null
 	_glass = null
@@ -239,9 +235,9 @@ func _cypress(x: float, z: float, height: float) -> void:
 	var base := Vector3(x, 0, z)
 	var radius := height * .147
 	_post(x, z, 0, 1.51, .35, Color("68463e"), .72)
-	_crown(base + Vector3.UP * height * .41, radius, height * .286, Color("215849"), 9)
-	_crown(base + Vector3.UP * height * .634, radius * .81, height * .244, Color("367651"), 9)
-	_crown(base + Vector3.UP * height * .81, radius * .55, height * .19, Color("539354"), 8)
+	_crown(base + Vector3.UP * height * .41, radius, height * .286, Color("215849c7"), 9)
+	_crown(base + Vector3.UP * height * .634, radius * .81, height * .244, Color("367651c7"), 9)
+	_crown(base + Vector3.UP * height * .81, radius * .55, height * .19, Color("539354c7"), 8)
 	_block(base + Vector3.UP * height * .28, Vector3(radius, height * .56, radius))
 
 

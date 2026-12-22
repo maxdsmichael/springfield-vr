@@ -40,7 +40,11 @@ func _disc(x: float, y: float, r: float, colour: Color) -> void:
 
 func _draw() -> void:
 	draw_set_transform((size - Vector2(96, 96)) / 2)
-	match key:
+	_draw_icon(key)
+
+
+func _draw_icon(icon: String) -> void:
+	match icon:
 		"time":
 			for i in 12:
 				var ray := Vector2.RIGHT.rotated(i * TAU / 12.0)
@@ -99,10 +103,10 @@ func _draw() -> void:
 			_shape([48, 48, 81, 31, 81, 68, 48, 85], RED)
 			_line([24, 46, 40, 55], INK, 4)
 		"floor", "floor_fine":
-			_shape([13, 10, 43, 10, 43, 86, 13, 86], GOLD if key == "floor" else PINK)
+			_shape([13, 10, 43, 10, 43, 86, 13, 86], GOLD if icon == "floor" else PINK)
 			for i in 7:
 				_line([40, 18 + i * 10, 24 if i % 2 == 0 else 32, 18 + i * 10], INK, 4)
-			var offset := 0 if key == "floor" else 12
+			var offset := 0 if icon == "floor" else 12
 			_line([69, 14 + offset, 69, 82 - offset])
 			_line([54, 30 + offset, 69, 14 + offset, 84, 30 + offset])
 			_line([54, 66 - offset, 69, 82 - offset, 84, 66 - offset])

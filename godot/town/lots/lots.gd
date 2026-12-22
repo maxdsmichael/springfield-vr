@@ -1,7 +1,8 @@
 extends Node3D
-## Fixtures at the six front walks. Local zero is the centre of the threshold.
+## Fixtures along the front walks. Local zero is the centre of the threshold.
 const Batch = preload("res://town/exteriors/batch.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
+const Notices := preload("res://town/lots/notices.gd")
 const Layers = preload("res://lib/layers.gd")
 const INK := Color("#33263b")
 const BLUE := Color("#326d97")
@@ -20,6 +21,8 @@ var _mesh: Batch
 var _fine: Batch
 var _body: StaticBody3D
 var _paint := StandardMaterial3D.new()
+var boards: Dictionary[String, Node] = {}
+var notice := ""
 
 
 func setup(glass: Node, lots: Array) -> void:
@@ -27,7 +30,7 @@ func setup(glass: Node, lots: Array) -> void:
 	_paint.vertex_color_is_srgb = true
 	_paint.roughness = 0.93
 	for lot: Dictionary in lots:
-		if lot.id not in ["kwik", "moes", "school", "plant", "mansion", "flanders", "milhouse"]:
+		if lot.id not in ["kwik", "moes", "school", "row-03", "plant", "mansion", "flanders", "milhouse"]:
 			continue
 		_body = StaticBody3D.new()
 		_body.position = lot.entry
@@ -43,10 +46,12 @@ func setup(glass: Node, lots: Array) -> void:
 				preload("res://town/opening/garden.gd").new().build(self, glass)
 			"moes": _tavern()
 			"school": _school()
+			"row-03": _churchyard()
 			"plant": _plant()
 			"flanders", "milhouse": _garden(lot.id == "flanders")
 		_mesh.bake(_body, "Entrance", _paint, 112)
 		_fine.bake(_body, "Close detail", _paint, 62)
+	announce("summer", "clear", "none")
 	_mesh = null
 	_fine = null
 
@@ -207,6 +212,40 @@ func _tavern() -> void:
 		_solid(p + Vector3.UP * 0.42, Vector3(0.22, 0.84, 0.22))
 
 
+func announce(season: String, mode: String, holiday: String) -> void:
+	var next := holiday if Notices.SCHOOL.has(holiday) else season
+	if mode in ["blizzard", "snowed_in", "hurricane"]:
+		next = "hurricane" if mode == "hurricane" else "blizzard"
+	if notice == next or not Notices.SCHOOL.has(next):
+		return
+	notice = next
+	for board: Node in boards.values():
+		board.post(notice)
+
+
+func _churchyard() -> void:
+	# The hood faces the board. Keep the stem out of the work space under the lid.
+	var foot := Vector3(5.94, 0, 3.76)
+	var lamp := foot + Vector3.UP * .31
+	var aim := Vector3(-.62, .91, -.91).normalized()
+	_rod(foot, lamp, .041, INK)
+	_rod(lamp, lamp + aim * .209, .082, STEEL, 1.47)
+	_rod(lamp + aim * .207, lamp + aim * .256, .124, INK)
+	_rod(lamp + aim * .255, lamp + aim * .258, .107, CREAM)
+	_solid(foot + Vector3(-.06, .23, -.058), Vector3(.234, .46, .254))
+	for side: int in [-1, 1]:
+		var x := side * 4.092
+		_box(Vector3(x, .123, .81), Vector3(3.87, .246, .786), Color("a55340"))
+		_mesh.box(Vector3(x, .257, .81), Vector3(3.96, .074, .87), Color("d58556"))
+		for i in 8:
+			var plant := Vector3(x + (i - 3.5) * .454, .463 + .058 * cos(i * 2.4), .83)
+			_bud(plant, Vector3(.363, .36, .404), Color("428145") if i % 2 else Color("35734a"))
+			for j in 3:
+				var bud := plant + Vector3(.126 * (j - 1), .266 + .06 * sin(i + j), .226)
+				_bud(bud, Vector3(.083, .097, .08), [PINK, CREAM, GOLD][(i + j) % 3], 6)
+		_solid(Vector3(x, .54, .81), Vector3(3.67, .511, .71))
+
+
 func _school() -> void:
 	var pole := Vector3(8.5, 0, 3.5)
 	_rod(pole, pole + Vector3.UP * 7.8, 0.087, STEEL, 0.58)
@@ -220,15 +259,6 @@ func _school() -> void:
 		var tint: Color = [BLUE, GOLD, RED][i]
 		_mesh.face(p, q, r, tint)
 		_mesh.face(r, q, p, tint)
-	for x in [-7.15, -4.35]:
-		_box(Vector3(x, 1.1, 3.42), Vector3(0.15, 2.2, 0.15), WOOD)
-	_box(Vector3(-5.75, 1.53, 3.52), Vector3(3.26, 1.38, 0.14), INK)
-	_mesh.box(Vector3(-5.75, 2.29, 3.5), Vector3(3.56, 0.18, 0.53), RED)
-	_mesh.panel(-5.75, 1.52, 3.602, 3.09, 1.18, CREAM)
-	_mesh.panel(-5.75, 1.88, 3.613, 3.05, 0.42, BLUE)
-	_fine.lettering("THIS WEEK", Vector3(-5.75, 1.88, 3.63), 2.2, 0.31, CREAM)
-	_fine.lettering("SCIENCE FAIR", Vector3(-5.75, 1.48, 3.63), 2.62, 0.26, INK)
-	_fine.lettering("NO VOLCANOES", Vector3(-5.75, 1.15, 3.63), 2.39, 0.2, RED)
 	for i in 6:
 		var p := Vector3(2.52 + i * 0.71, 0, 2.36)
 		for side in [-1, 1]:

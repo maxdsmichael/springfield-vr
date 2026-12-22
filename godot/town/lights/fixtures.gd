@@ -62,6 +62,13 @@ func setup(app: Node, lots: Array) -> void:
 	_light(Vector3(-121.4,2.76,-4.73), Color("fff1ce"),4.85,1.73)
 	_light(Vector3(-128,2.65,1.52), WARM,4.15,1.18)
 	_light(Vector3(-128,2.9,7.11), WARM,6,1.45,true)
+	_light(lots[_site].entry + Vector3(-5.75, 2.24, 4.62), COOL, 3.05, 1.4, true)
+	_site = app.index["row-03"]
+	var porch: Vector3 = lots[_site].entry
+	_light(porch + Vector3(0, 3.04, 1.11), WARM, 4.2, 2.15, true)
+	_light(porch + Vector3(5.20, 1.04, 4.01), Color("ffecbd"), 3.35, 1.75, true)
+	for z: float in [-2.212, -8.131, -12.7]:
+		_light(porch + Vector3(0, 4.51, z), Color("ffdcad"), 7.1, 3.25)
 	_site = app.index["school-commons"]
 	_light(Vector3(-107.2,2.95,-8.4), Color("fff0cf"),6.4,1.85)
 	_light(Vector3(-100.7,2.9,-10.7), WARM,4.7,1.35)

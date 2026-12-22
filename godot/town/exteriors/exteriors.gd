@@ -60,7 +60,7 @@ var _style := 0     # which storefront construction that shop uses
 var _spout: float = INF   # downspout x in the current facade's frame, INF elsewhere
 
 
-func setup(_app: Node, lots: Array, windows: Array = []) -> void:
+func setup(app: Node, lots: Array, windows: Array = []) -> void:
 	for window: Dictionary in windows:
 		var a: Array = window.box[0]
 		var b: Array = window.box[1]
@@ -73,6 +73,8 @@ func setup(_app: Node, lots: Array, windows: Array = []) -> void:
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.roughness = 1
+	# Standalone mesh checks build a block without a whole town.
+	var finish: Material = app.landscape.roofs if app.get("landscape") else paint
 	var blocks := {}
 	for lot: Dictionary in lots:
 		if lot.id == "home":
@@ -86,8 +88,8 @@ func setup(_app: Node, lots: Array, windows: Array = []) -> void:
 		for lot: Dictionary in blocks[block]:
 			lights.lot(lot)
 			_build(lot)
-		_shell.bake(self, "Buildings " + str(block), paint, 0)
-		_detail.bake(self, "Trim " + str(block), paint, 128)
+		_shell.bake(self, "Buildings " + str(block), finish, 0)
+		_detail.bake(self, "Trim " + str(block), finish, 128)
 	_shell = null
 	_detail = null
 	_cuts.clear()
@@ -110,6 +112,8 @@ func _build(lot: Dictionary) -> void:
 	var h: float = lot.height
 	if _kind == "flanders":
 		h = 5.4
+	_shell.eave = lot.floor + h - .12
+	_detail.eave = _shell.eave
 	var w := rect.size.x
 	var d := rect.size.y
 	var house := _kind in Grammar.HOMES

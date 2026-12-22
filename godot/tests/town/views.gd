@@ -20,8 +20,12 @@ func run(app: Node) -> void:
 		# Optional key names mapped to capture frames for a repeatable moving drawer check.
 		var presses: Dictionary = shot.get("keys", {})
 		var till = app.get_node_or_null("Groceries/Register")
-		app.house.set_time_of_day(shot.get("time","day"))
-		app.weather.configure(shot.get("weather","clear"),"summer")
+		if shot.has("preset"):
+			app.seasons.choose(shot.preset)
+		else:
+			app.seasons.choose("clear")
+			app.house.set_time_of_day(shot.get("time","day"))
+			app.weather.configure(shot.get("weather","clear"),shot.get("season","summer"))
 		var eye := _v(shot.eye)
 		# A low inspection lens is independent of the player's standing eye
 		# height. Keep the actual body on the street for culling and weather.

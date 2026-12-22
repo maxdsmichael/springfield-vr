@@ -7,6 +7,7 @@ extends Node3D
 ## collision, the walks none, and nothing runs after setup.
 
 const Batch := preload("res://town/exteriors/batch.gd")
+const Seasons := preload("res://town/seasons/landscape.gd")
 
 # The square's block in absolute world metres: X -64.7..-45.3, Z 56..85,
 # flat ground at -0.34. The batch frame carries the offset, so every
@@ -29,17 +30,15 @@ const PATINA := Color("6d7f52")
 const HEDGE := Color("3f7a44")
 const HEDGE_LIGHT := Color("55924f")
 
-var _paint := StandardMaterial3D.new()
+var _landscape: Seasons
 var _mesh: Batch
 var _body: StaticBody3D
 var _random := RandomNumberGenerator.new()
 
 
-func setup(_app: Node) -> void:
+func setup(app: Node) -> void:
 	_random.seed = 4651
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
-	_paint.roughness = 0.96
+	_landscape = app.landscape
 	_body = StaticBody3D.new()
 	_body.name = "Square fixtures"
 	_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
@@ -50,10 +49,10 @@ func setup(_app: Node) -> void:
 	_pedestal()
 	preload("res://town/opening/sculpture.gd").new().cast(_mesh, 2.65)
 	# The monument is the block's landmark, so it is never range-culled.
-	_mesh.bake(self, "Founder monument", _paint, 0)
+	_mesh.bake(self, "Founder monument", _landscape.outdoors, 0)
 	_start()
 	_greenery()
-	_mesh.bake(self, "Square gardens", _paint, 235)
+	_mesh.bake(self, "Square gardens", _landscape.outdoors, 235)
 	_mesh = null
 
 
@@ -235,6 +234,8 @@ func _flowers(x: float, z: float, width: float) -> void:
 func _tree(x: float, z: float, height: float) -> void:
 	var root := Vector3(x, 0, z)
 	var green := Color("34784d").lerp(Color("8db744"), _random.randf() * 0.79)
+	green.a = Seasons.crown(hash(root), false, z < 0)
+	_landscape.understory.plant(_mesh.frame * root, height * .59)
 	var trunk := height * 0.46
 	_block(root + Vector3.UP * (trunk * 0.5 - 0.02), Vector3(0.45, trunk + 0.04, 0.45), WOOD)
 	for i in 3:

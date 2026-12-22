@@ -10,6 +10,8 @@ uniform float ceiling;
 uniform bool snowed_in;
 uniform bool detailed = false;
 uniform float light = 1.0;
+uniform vec4 town_bounds = vec4(0.0);
+uniform float street = 0.0;
 varying float depth;
 varying vec2 ground;
 
@@ -18,6 +20,12 @@ void vertex() {
 	vec2 track = textureLod(scrapes, UV, 0.0).rg;
 	float exposure = snowed_in ? abs(UV2.x) : max(0.0, UV2.x);
 	depth = clamp(fallen - track.r, 0.0, ceiling) * exposure + track.g;
+	// The standalone yard stretches its horizon another 60 metres.
+	// In town the adjoining blocks own their own roads and lawns.
+	if (town_bounds.z > town_bounds.x) {
+		vec2 inside = min(ground - town_bounds.xy, town_bounds.zw - ground);
+		depth *= smoothstep(-.06, .48, min(inside.x, inside.y));
+	}
 	float wind = textureLod(drifts, ground * vec2(0.057, 0.081), 0.0).r;
 	VERTEX.y += 0.0025 + depth + min(depth, 0.15) * (wind - 0.5) * 0.24;
 }
@@ -40,5 +48,17 @@ void fragment() {
 		vec2 sunlight = (VIEW_MATRIX * vec4(0.82, 0.0, 0.57, 0.0)).xy;
 		float ridge = clamp(dot(camber, sunlight), -0.64, 0.64);
 		ALBEDO *= 0.97 + 0.07 * crystals + 0.18 * ridge;
+	}
+	if (town_bounds.z > town_bounds.x) {
+		// Continue the town's ploughed lanes over this unshaded blanket.
+		// Keep some brighter, undisturbed snow towards the house.
+		float across = abs(ground.y - street);
+		float road = 1. - smoothstep(3.23, 3.64, across);
+		vec2 inside = min(ground - town_bounds.xy, town_bounds.zw - ground);
+		float yard = smoothstep(.22, 3.4, min(inside.x, inside.y));
+		ALBEDO *= mix(vec3(.61, .62, .68) + .12 * yard, vec3(.51, .49, .58), road);
+		float track = abs(abs(across - 1.75) - .78);
+		float px = fwidth(ground.y);
+		ALBEDO *= 1. - .43 * (1. - smoothstep(.076, .21 + px, track)) * (1. - smoothstep(.13, .58, px));
 	}
 }

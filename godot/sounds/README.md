@@ -86,6 +86,9 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 
 | Sound | What it is | From |
 |---|---|---|
+| `organ_diapason`, `organ_chorus`, `organ_bass`, `organ_bombarde`, `organ_blower` | Great, pedals and wind motor | VCSL Pipe Organ, Simon Dalzell of Ivy Audio and Versilian Studios, CC0 |
+| `organ_wood`, `organ_flute`, `organ_plenum` | Swell, three registrations | VCSL Renaissance Organ, Versilian Studios, CC0 |
+| `organ_stops` | Drawknobs and pistons | InspectorJ, Church Organ Stops, Multi, A, CC BY 4.0 |
 | `door_latch`, `door_latch_take2`, `door_latch_take3` | Wood settling in the frame, louder with speed | sethlind and SarahAGGross, CC0 |
 | `door_unlatch`, `door_unlatch_take2` | The handle turns on the side you take | sethlind, CC0 |
 | `door_slam`, `door_slam_take2` | A hard slam and the frame's short resonance | sethlind and SarahAGGross, CC0 |

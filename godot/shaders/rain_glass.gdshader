@@ -6,6 +6,7 @@
 // speck of dirt), the dark yard seen from inside, or a bright daytime sky.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha;
+#include "res://shaders/film_clock.gdshaderinc"
 uniform vec2 wind;
 uniform float gust;
 uniform float light = 1.0;
@@ -54,7 +55,7 @@ void fragment() {
 		vec2 cell = metres * vec2(11.0, 4.4);
 		vec2 tile = floor(cell);
 		float h = fract(52.982 * fract(dot(tile, vec2(0.06711, 0.00584))));
-		float phase = fract(TIME * (0.29 + 0.22 * h) + 17.0 * h);
+		float phase = fract(film_seconds() * (0.29 + 0.22 * h) + 17.0 * h);
 		float run = smoothstep(0.23, 0.84, phase);
 		vec2 d = fract(cell) - vec2(0.19 + 0.62 * fract(h * 29.3), 0.78 - 0.59 * run);
 		d.x += d.y * across * 0.055;
@@ -72,7 +73,7 @@ void fragment() {
 			// A wet windward pane also gathers longer meandering streams.
 			vec2 fine = metres * vec2(36.0, 27.0);
 			float id = fract(31.87 * fract(dot(floor(fine), vec2(.1259, .0763))));
-			float age = fract(TIME * (.23 + .39 * id) + id * 17.0);
+			float age = fract(film_seconds() * (.23 + .39 * id) + id * 17.0);
 			vec2 pin = fract(fine) - vec2(.19 + .62 * fract(id * 41.2), .74 - .52 * smoothstep(.58, .94, age));
 			pin.x += pin.y * across * .085;
 			pin.y *= 1.26;
@@ -80,7 +81,7 @@ void fragment() {
 			float beadlet = (1.0 - smoothstep(.038, .092, length(pin))) * age_weight * smoothstep(id, id + .16, pressure);
 			float route = metres.x + .009 * sin(metres.y * 29.0 + 1.6 * sin(metres.x * 8.0));
 			float line = abs(fract(route * 5.7 + .35) - .5);
-			float head = fract(metres.y * 1.7 + TIME * .56 + fract(floor(route * 5.7 + .35) * .291));
+			float head = fract(metres.y * 1.7 + film_seconds() * .56 + fract(floor(route * 5.7 + .35) * .291));
 			float runnel = (1.0 - smoothstep(.006, .024, line)) * smoothstep(.0, .03, head)
 					* (1.0 - smoothstep(.05, .64, head)) * smoothstep(.45, .97, pressure);
 			if (beadlet > cover || runnel > cover) {

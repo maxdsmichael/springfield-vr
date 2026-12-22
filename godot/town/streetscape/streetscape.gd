@@ -61,6 +61,9 @@ const MAX_HERO_MAILBOXES := 8
 const MAX_HERO_DROPBOXES := 2
 const MAX_HERO_TRASH_CANS := 2
 
+# The pole can move around driveways. Keep the final mount for seasonal lights.
+var lamp_mounts: Array[Transform3D] = []
+
 var _app: Node
 var _is_night := false
 var _road_floor := DEFAULT_FLOOR
@@ -77,6 +80,7 @@ var _tree_slim_shape: CylinderShape3D
 var _tree_wide_shape: CylinderShape3D
 
 var _keep_off_rects: Array[Rect2] = []
+var _church_sign := Vector3.INF
 var _building_rects: Array[Rect2] = []
 var _hero_mailboxes := 0
 var _hero_dropboxes := 0
@@ -97,6 +101,16 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_app = app
 	_ensure_shared_resources()
 	_clear_previous_build()
+	# Reserve a place to stand under an open lid and read from the pavement.
+	# Moving a lot takes this clearance with its sign.
+	var fixtures: Node = app.get("storefronts")
+	_church_sign = Vector3.INF
+	if fixtures:
+		for board: Node3D in fixtures.boards.values():
+			var at := board.global_position
+			_keep_off_rects.append(Rect2(at.x - 1.76, at.z - .22, 3.52, 3.66))
+		if fixtures.boards.has("row-03"):
+			_church_sign = fixtures.boards["row-03"].global_position
 
 	var raw_xs: Variant = roads.get("xs", DEFAULT_XS) if roads != null else DEFAULT_XS
 	var raw_zs: Variant = roads.get("zs", DEFAULT_ZS) if roads != null else DEFAULT_ZS
@@ -117,6 +131,7 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_hero_dropboxes = 0
 	_hero_trash_cans = 0
 	_tactile_summary.clear()
+	lamp_mounts.clear()
 
 	# Build Evergreen-Terrace-adjacent blocks first in hero tactile allocation priority,
 	# while creating block nodes in deterministic (ix, iz) grid order.
@@ -825,6 +840,10 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			# Keep the crossing, school clock and cycle stands in view.
 			if p_ew and absf(p_road-16.98)<.01 and absf(base_t+128)<9:
 				base_t = -115.8
+			# The last pole on the church block can sit on the other
+			# side of the walk. Keep its wire and collider together.
+			if p_ew and absf(base_t - _church_sign.x) < 2.65 and absf(p_road + p_sign*6.38 - _church_sign.z) < 4.:
+				base_t = _church_sign.x - 8.32
 			var placed_pole := false
 			for nudge: float in [0.0, 1.8, -1.8, 3.4, -3.4]:
 				var t_val := clampf(base_t + nudge, p_start - 1.5, p_end + 1.5)
@@ -878,7 +897,9 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 				var lx := t_val if l_ew else (l_road + l_sign * 6.20)
 				var lz := (l_road + l_sign * 6.20) if l_ew else t_val
 				if spot_ok.call(lx, lz, l_dir, l_road, l_ew, 0.22, 0.22, 0.19, 0.78):
-					StreetProps.add_lamp_post(mb, _make_edge_xf(lx, lz, l_dir), lamp_style)
+					var mount := _make_edge_xf(lx, lz, l_dir)
+					StreetProps.add_lamp_post(mb, mount, lamp_style)
+					lamp_mounts.append(mount)
 					_add_trunk_or_pole_collider(collider_body, lx, lz, _lamp_shape)
 					placed.append([Vector2(lx, lz), 1.05])
 					break
@@ -979,6 +1000,9 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 						mb, _make_edge_xf(tx, tz, t_dir),
 						species, pal_idx, scale_f, t_hash
 					)
+					if species != 2:
+						_app.landscape.understory.plant(Vector3(tx, _road_floor, tz),
+								(2.98 if species == 4 else 3.67) * scale_f)
 					var t_shape := _tree_wide_shape if trunk_r >= 0.215 else _tree_slim_shape
 					_add_trunk_or_pole_collider(collider_body, tx, tz, t_shape)
 					placed.append([Vector2(tx, tz), maxf(crown_r * 0.82, 1.65)])
@@ -1015,7 +1039,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 	if not mb.is_empty():
 		var batch_mi := MeshInstance3D.new()
 		batch_mi.name = "StreetscapeBatch"
-		batch_mi.mesh = mb.commit(_opaque_material, _lantern_material, _glass_material)
+		batch_mi.mesh = mb.commit(_app.landscape.outdoors, _lantern_material, _glass_material)
 		batch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch_mi.extra_cull_margin = 0.5
 		block_root.add_child(batch_mi)

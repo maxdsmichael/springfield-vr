@@ -2,15 +2,14 @@ extends RefCounted
 ## One static surface. Local +Z points out of the current facade.
 
 var frame := Transform3D.IDENTITY
+var eave := INF    # Only building batches mark exposed roof faces.
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
 
 
-func bake(parent: Node, label: String, paint: Material, distance: float) -> void:
-	if _points.is_empty():
-		return
+func mesh_with(paint: Material) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
@@ -20,6 +19,13 @@ func bake(parent: Node, label: String, paint: Material, distance: float) -> void
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, paint)
+	return mesh
+
+
+func bake(parent: Node, label: String, paint: Material, distance: float) -> void:
+	if _points.is_empty():
+		return
+	var mesh := mesh_with(paint)
 	var instance := MeshInstance3D.new()
 	instance.name = label
 	instance.mesh = mesh
@@ -41,7 +47,10 @@ func bake(parent: Node, label: String, paint: Material, distance: float) -> void
 func face(a: Vector3, b: Vector3, c: Vector3, tint: Color, d := Vector3.INF) -> void:
 	var i := _points.size()
 	var normal := frame.basis * (b - a).cross(c - a).normalized()
-	_points.push_back(frame * a)
+	var start := frame * a
+	if start.y >= eave and normal.y > .1:
+		tint.a = .93
+	_points.push_back(start)
 	_points.push_back(frame * b)
 	_points.push_back(frame * c)
 	_normals.push_back(normal)

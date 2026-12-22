@@ -3,6 +3,8 @@
 shader_type spatial;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 clay : source_color = vec4(0.58, 0.31, 0.21, 1.0);
+uniform float snow = 0.0;
+uniform float rain = 0.0;
 varying vec3 world;
 varying vec3 up;
 
@@ -23,7 +25,11 @@ void fragment() {
 	float relief = 0.10 * accent + 0.14 * (0.5 - tile.y) - 0.35 * join.x - 0.58 * join.y;
 	relief += 0.24 * (1.0 - smoothstep(0.015, 0.075 + aa.y, abs(tile.y - 0.08)));
 	float fade = 1.0 - smoothstep(0.15, 0.55, max(aa.x, aa.y));
-	ALBEDO = clay.rgb * tint.rgb * (1.0 + step(0.25, up.y) * relief * fade);
-	ROUGHNESS = 0.79;
+	float exposed = smoothstep(.25, .68, up.y);
+	float cover = exposed * smoothstep(.04, .81, snow * (1. + .16 * accent * fade));
+	vec3 shingles = clay.rgb * (1.0 + step(0.25, up.y) * relief * fade - .25 * rain * exposed);
+	vec3 powder = vec3(.84, .91, .99) * (1. + relief * .17 * fade);
+	ALBEDO = mix(shingles, powder, cover) * tint.rgb;
+	ROUGHNESS = .79 - .41 * rain * exposed;
 	SPECULAR = 0.21;
 }

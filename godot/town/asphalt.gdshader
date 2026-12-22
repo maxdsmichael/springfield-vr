@@ -1,13 +1,17 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/film_clock.gdshaderinc"
 
 uniform float rain = 0.0;
 uniform float snow = 0.0;
+uniform vec2 streets[16];
+uniform int street_count = 0;
 
 varying vec3 world_pos;
 varying vec2 meters;
 varying vec3 base_tint;
 varying float paint_mask;
+varying flat vec2 crossing;
 
 vec3 srgb_to_linear(vec3 c) {
 	vec3 s = clamp(c, vec3(0.0), vec3(1.0));
@@ -53,6 +57,14 @@ void vertex() {
 	vec4 wp = MODEL_MATRIX * vec4(VERTEX, 1.0);
 	world_pos = wp.xyz;
 	meters = wp.xz;
+	crossing = vec2(10000.);
+	if (snow > 0.) {
+		for (int i = 0; i < street_count; i++) {
+			vec2 street = streets[i];
+			vec2 nearer = step(abs(meters - street), abs(meters - crossing));
+			crossing = mix(crossing, street, nearer);
+		}
+	}
 	paint_mask = COLOR.a < 0.75 ? 1.0 : 0.0;
 	vec3 lin = srgb_to_linear(COLOR.rgb);
 	// Calibrate default #696b82 vertex colour to match the town's linear lavender-slate asphalt.
@@ -86,17 +98,32 @@ void fragment() {
 	float ring = 0.0;
 	float ring_fade = 1.0 - smoothstep(6.0, 19.0, dist);
 	if (rain > 0.0 && ring_fade > 0.001) {
-		ring = rain_ring(meters * 1.45, rain, px * 1.45, TIME);
+		ring = rain_ring(meters * 1.45, rain, px * 1.45, film_seconds());
 		if (rain > 0.70) {
 			// F3 storm / F7 downpour adds a second staggered splash cadence.
-			ring = max(ring, 0.85 * rain_ring(meters * 2.10 + vec2(17.3, 8.9), rain, px * 2.10, TIME * 1.18 + 1.7));
+			ring = max(ring, 0.85 * rain_ring(meters * 2.10 + vec2(17.3, 8.9), rain, px * 2.10, film_seconds() * 1.18 + 1.7));
 		}
 		ring *= ring_fade;
 	}
 
 	float wet_darken = mix(0.28 + 0.12 * puddle, 0.15, paint_mask);
 	vec3 wet_col = dry_col * (1.0 - rain * wet_darken) + vec3(0.86, 0.92, 1.0) * (ring * rain * 0.20);
-	float snow_cover = snow * mix(clamp(0.95 + 0.10 * regional, 0.0, 1.0), 0.80, paint_mask);
+	float snow_cover = 0.;
+	if (snow > 0.) {
+		// Two tyre tracks in either lane. Both pairs continue across
+		// junctions and over the painted stripes, even on long streets.
+		vec2 offset = abs(meters - crossing);
+		vec2 lanes = abs(offset - 1.75);
+		vec2 tyres = abs(lanes - .78 + .075 * regional);
+		float track = min(tyres.x, tyres.y);
+		float rut = 1. - smoothstep(.076, .21 + px, track + .064 * binder * w_med);
+		float verge = smoothstep(2.66, 3.45, min(offset.x, offset.y));
+		float loose = .3 * regional + .21 * binder * w_med + .18 * (damp_field - .5);
+		float settled = smoothstep(.04, .99, snow + loose + .37 * verge);
+		snow_cover = settled * (1. - .24 * paint_mask);
+		snow_cover *= 1. - rut * (1. - smoothstep(.13, .58, px)) * (.84 - .32 * snow);
+		wet_col *= 1. - .18 * snow;
+	}
 
 	ALBEDO = mix(wet_col, vec3(0.79, 0.83, 0.97), snow_cover);
 	// Dry, it is as rough as the street at 742, so the join hardly shows.

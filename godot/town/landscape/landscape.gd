@@ -2,6 +2,7 @@ extends Node3D
 ## Residential front, side and back gardens in each building's entry frame (+Z faces the street).
 
 const Batch = preload("res://town/exteriors/batch.gd")
+const Seasons := preload("res://town/seasons/landscape.gd")
 const Layers = preload("res://lib/layers.gd")
 
 const BARK := Color("#68402c")
@@ -141,6 +142,7 @@ var _far: Batch
 var _mid: Batch
 var _near: Batch
 var _body: StaticBody3D
+var _landscape: Seasons
 var _rng := RandomNumberGenerator.new()
 var _accent: Color
 var _leaf: Color
@@ -166,16 +168,13 @@ func _init() -> void:
 	set_physics_process(false)
 
 
-func setup(_app: Node, roads: Dictionary, lots: Array) -> void:
+func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	set_process(false)
 	set_physics_process(false)
 	_prepare_plan(roads, lots)
 
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.vertex_color_is_srgb = true
-	paint.roughness = 1.0
-	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_landscape = app.landscape
+	var paint := _landscape.outdoors
 
 	var blocks := {}
 	for item in lots:
@@ -528,6 +527,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 
 	_accent = PETALS[_rng.randi() % PETALS.size()]
 	_leaf = SHRUB_GREENS[_rng.randi() % SHRUB_GREENS.size()]
+	_leaf.a = .78
 
 	var front_limit := absf(street_z - entry.z) - ROAD_CLEAR
 	var side_gaps := _measure_side_gaps(rect)
@@ -1078,6 +1078,9 @@ func _tree(base: Vector3, r: float, species: int, district: int) -> void:
 		base_leaf = ORCHARD_TINTS[_rng.randi() % ORCHARD_TINTS.size()]
 	elif district == 2 and _rng.randf() < 0.22:
 		base_leaf = ORCHARD_TINTS[1]
+	var at := _cur_xf * base
+	base_leaf.a = Seasons.crown(hash(at), false, sp == 1)
+	_landscape.understory.plant(at, 2.9)
 	var top_col := base_leaf.lightened(0.16)
 	var shd_col := base_leaf.darkened(0.24)
 
@@ -1138,6 +1141,7 @@ func _tree(base: Vector3, r: float, species: int, district: int) -> void:
 
 func _pine_tree(base: Vector3, r: float) -> void:
 	var green: Color = PINE_GREENS[_rng.randi() % PINE_GREENS.size()]
+	green.a = .78
 	var total_h := clampf(r * 2.25, 4.2, 5.6)
 	var trunk_top := base + Vector3.UP * (total_h * 0.72)
 	_tube(_far, base - Vector3.UP * 0.03, trunk_top, r * 0.14, r * 0.05, REDWOOD.darkened(0.12), 7, false, true)

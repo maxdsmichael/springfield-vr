@@ -1,0 +1,254 @@
+extends Node3D
+## On foot the town shares the house's real wind, shelter map and rain.
+## In the film only their picture moves. The weather clock, power, sound
+## and every litre of water stay paused in the town.
+
+const Weather := preload("res://lib/weather.gd")
+const Fall := preload("res://lib/precipitation.gd")
+const SNOW_HAZE := [0.0, 0.12, 0.44, 0.96, 0.77]
+var _town: Node
+var _weather: Weather
+var _fall: Fall
+var _env: Environment
+var _sky: ShaderMaterial
+var _steam: ShaderMaterial
+var _mode := ""
+var _wet := false
+var _wind := Vector2.INF
+var _cabins := 0
+var _sedan_pose := Transform3D.IDENTITY
+var _wagon_pose := Transform3D.IDENTITY
+
+var _camera: Camera3D
+var _path := preload("res://town/seasons/squalls/wind_path.gd").new()
+var _phase := 0.0
+var _saved := {}
+var _paints := {}
+var _panes := PackedByteArray()
+var _last_eye := Vector3.INF
+var _last_flash := -1.0
+
+
+func setup(town: Node) -> void:
+	_town = town
+	_weather = town.weather
+	_fall = _weather.fall
+	_env = town._env
+	_sky = town.get_node("Skyline").mesh.material
+	_steam = town.get_node("Cooling towers").steam
+	_fall.air.set_shader_parameter("cabins", 0)
+	process_priority = _weather.process_priority + 1
+	set_process(false)
+
+
+func set_climate(_season: String, mode: String) -> void:
+	_mode = mode
+	_wet = mode in Settings.SNOW_LEVELS or mode in ["rain", "storm", "hurricane"]
+	_sky.set_shader_parameter("snow_air", SNOW_HAZE[Settings.SNOW_LEVELS.get(mode, 0)])
+	_blow(_weather.wind if _wet else Vector2.ZERO)
+	set_process(_wet)
+
+
+# Called after the town has set the base light and fog for this hour.
+func set_hour(hour: float) -> void:
+	if _mode in Settings.SNOW_LEVELS:
+		var light := smoothstep(5.5, 7.5, hour) * (1.0 - smoothstep(17.5, 19.7, hour))
+		_env.fog_light_color = Color("8290b6").lerp(Color("d1e3f3"), light)
+		_env.fog_light_energy = lerpf(0.21, 0.82, light)
+	if _wet:
+		_env.fog_density = _density(_weather.gust) * _exposure(_fall.drops.global_position)
+
+
+func _density(gust: float) -> float:
+	match _mode:
+		"blizzard": return 0.012 + 0.014 * gust
+		"snowed_in": return 0.010 + 0.006 * gust
+		"snow": return 0.005 + 0.002 * gust
+		"flurries": return 0.0025
+		"hurricane": return 0.002 + 0.010 * gust
+		"storm": return 0.004 + 0.004 * gust
+		_: return 0.0036
+
+
+# Fade from a clear room to the mist outside over about two metres.
+# Interpolating the four corners keeps a doorway smooth on a seek as
+# well as on foot. These are lookups in the existing roof map.
+func _exposure(eye: Vector3) -> float:
+	var x := floorf(eye.x * 0.5) * 2.0
+	var z := floorf(eye.z * 0.5) * 2.0
+	var step_x := smoothstep(x, x + 2.0, eye.x)
+	var step_z := smoothstep(z, z + 2.0, eye.z)
+	var cover := _weather.cover
+	var nw := float(cover.under_roof(Vector3(x, eye.y, z)))
+	var ne := float(cover.under_roof(Vector3(x + 2.0, eye.y, z)))
+	var sw := float(cover.under_roof(Vector3(x, eye.y, z + 2.0)))
+	var se := float(cover.under_roof(Vector3(x + 2.0, eye.y, z + 2.0)))
+	var inside := lerpf(lerpf(nw, ne, step_x), lerpf(sw, se, step_x), step_z)
+	return 1.0 - 0.78 * inside
+
+
+func _process(_dt: float) -> void:
+	_blow(_weather.wind)
+	var eye := _fall.drops.global_position
+	_cars(eye, _town.car, null)
+	var density := _density(_weather.gust) * _exposure(eye)
+	if absf(density - _env.fog_density) > 0.00005:
+		_env.fog_density = density
+
+
+func _blow(wind: Vector2) -> void:
+	if _wind == wind:
+		return
+	_wind = wind
+	_steam.set_shader_parameter("wind", wind)
+	_town.landscape.set_wind(wind)
+
+
+# The rain batch extends 15 m either side of the camera. Only upload
+# cabin transforms when the cars are in reach and have actually moved.
+func _cars(eye: Vector3, sedan: Node3D, wagon: Node3D) -> void:
+	var mask := 0
+	if sedan and sedan.visible and sedan.global_position.distance_squared_to(eye) < 18.0 * 18.0:
+		mask |= 1
+		if (_cabins & 1) == 0 or _sedan_pose != sedan.global_transform:
+			_sedan_pose = sedan.global_transform
+			_fall.air.set_shader_parameter("to_sedan", _sedan_pose.affine_inverse())
+	if wagon and wagon.visible and wagon.global_position.distance_squared_to(eye) < 18.0 * 18.0:
+		mask |= 2
+		if (_cabins & 2) == 0 or _wagon_pose != wagon.global_transform:
+			_wagon_pose = wagon.global_transform
+			_fall.air.set_shader_parameter("to_wagon", _wagon_pose.affine_inverse())
+	if mask != _cabins:
+		_cabins = mask
+		_fall.air.set_shader_parameter("cabins", mask)
+
+
+func _keep(paint: ShaderMaterial, names: Array) -> void:
+	var values := {}
+	for key: String in names:
+		values[key] = paint.get_shader_parameter(key)
+	_paints[paint] = values
+
+
+func _exit_tree() -> void:
+	if _camera:
+		RenderingServer.global_shader_parameter_set(&"town_film_time", -1.0)
+
+
+func begin_film(camera: Camera3D) -> void:
+	if _camera:
+		return
+	_camera = camera
+	RenderingServer.global_shader_parameter_set(&"town_film_time", 0.0)
+	if not _wet:
+		return
+	_phase = _weather.hurricane.time if _mode == "hurricane" else 0.0
+	_last_eye = Vector3.INF
+	_last_flash = -1.0
+	_saved = {"position": _fall.drops.global_position, "count": _fall.drops.multimesh.visible_instance_count,
+			"visible": _fall.drops.visible, "fog": _env.fog_density, "light": _env.ambient_light_energy,
+			"wind": _wind, "cabins": _cabins, "sedan": _sedan_pose, "wagon": _wagon_pose}
+	_keep(_fall.air, ["gust", "upstream", "travel", "cabins", "to_sedan", "to_wagon"])
+	_keep(_fall.glass, ["wind", "gust"])
+	_keep(_fall.paving, ["upstream", "gust"])
+	_keep(_sky, ["sky_flash", "strike_dir", "overcast", "cyclone"])
+	for crown: ShaderMaterial in _town.house.crown_materials:
+		_keep(crown, ["wind"])
+	for pane in _fall.panes:
+		_panes.append(int(pane.visible))
+	if _weather._flash > 0.0:
+		_weather.lightning_changed.emit(0.0, _weather._bearing)
+
+
+func film_frame(seconds: float) -> void:
+	if not _camera:
+		return
+	RenderingServer.global_shader_parameter_set(&"town_film_time", seconds)
+	if not _wet:
+		return
+	var eye := _camera.global_position
+	# The flat titles and end card are on a separate stage above the sky.
+	var stage := eye.y > 200.0
+	_fall.drops.visible = not stage
+	if stage:
+		_env.fog_density = 0.0
+		return
+	_path.sample(_mode, _phase + seconds, _fall.wind_scale)
+	var wind := _path.wind
+	var gust := _path.gust
+	_blow(wind)
+	var drive: Node3D = _town.opening._drive
+	_cars(eye, drive._saloon.body if drive.visible else null, drive._wagon.body if drive.visible else null)
+	# Drop positions wrap in world space, even on a cut across town.
+	_fall.drops.global_position = eye
+	var upstream := Vector3(-wind.x / _fall.speed, 1.0, -wind.y / _fall.speed)
+	var travel := Vector3(_path.distance.x, -seconds * _fall.speed, _path.distance.y)
+	_fall.air.set_shader_parameter("travel", travel)
+	_fall.air.set_shader_parameter("upstream", upstream)
+	_fall.air.set_shader_parameter("gust", gust)
+	if _last_eye.distance_squared_to(eye) > 1.5 * 1.5:
+		_fall.show_panes(eye)
+		_last_eye = eye
+	if _fall.level == 0:
+		_fall.glass.set_shader_parameter("wind", wind)
+		_fall.glass.set_shader_parameter("gust", gust)
+		_fall.paving.set_shader_parameter("gust", gust)
+		_fall.paving.set_shader_parameter("upstream", upstream)
+	# The densest blown snow and spray hug the street below the rooftops.
+	_env.fog_density = _density(gust) * _exposure(eye) * (1.0 - 0.59 * smoothstep(7.0, 38.0, eye.y))
+	if _mode == "hurricane":
+		_fall.drops.multimesh.visible_instance_count = Fall.band_count(gust)
+		var clouds := _path.distance * 0.009
+		_sky.set_shader_parameter("cyclone", Vector3(clouds.x, clouds.y, _path.front.strength))
+		_sky.set_shader_parameter("overcast", _path.front.overcast)
+		for crown: ShaderMaterial in _town.house.crown_materials:
+			crown.set_shader_parameter("wind", wind)
+	if _mode == "hurricane" or _mode == "storm":
+		_lightning(seconds, eye)
+
+
+func _lightning(seconds: float, eye: Vector3) -> void:
+	# A distant fork and one short blue pulse. Never call strike() here:
+	# that would trip the player's mains and start a real thunder timer.
+	var interval := 13.65
+	var age := fposmod(seconds - 8.2, interval)
+	var flash := 0.0
+	if age < 0.75 and (_mode == "storm" or _path.front.overcast > 0.99):
+		var turn := floorf((seconds - 8.2) / interval)
+		_sky.set_shader_parameter("strike_dir", Vector2.from_angle(-1.42 + 2.6 * turn))
+		flash = 0.68 * smoothstep(0.0, 0.055, age) * exp(-7.5 * age)
+	if flash == 0.0 and _last_flash == 0.0:
+		return
+	_last_flash = flash
+	_sky.set_shader_parameter("sky_flash", Vector3(0.56, 0.65, 0.86) * flash)
+	# A live strike can still be lighting the room as playback begins.
+	var lift := maxf(0.0, _weather._lift + 0.12 * _town.house.overcast) if _weather._flash > 0.0 else 0.0
+	_env.ambient_light_energy = _saved.light - lift + (0.39 * flash if flash > 0.0 and not _weather.cover.under_roof(eye) else 0.0)
+
+
+func end_film() -> void:
+	if not _camera:
+		return
+	_camera = null
+	RenderingServer.global_shader_parameter_set(&"town_film_time", -1.0)
+	if _saved.is_empty():
+		return
+	_env.fog_density = _saved.fog
+	_env.ambient_light_energy = _saved.light
+	if _weather._flash > 0.0:
+		_weather.lightning_changed.emit(_weather._flash * _weather._flash_gain, _weather._bearing)
+	_fall.drops.global_position = _saved.position
+	_fall.drops.multimesh.visible_instance_count = _saved.count
+	_fall.drops.visible = _saved.visible
+	_cabins = _saved.cabins
+	_sedan_pose = _saved.sedan
+	_wagon_pose = _saved.wagon
+	_blow(_saved.wind)
+	for paint: ShaderMaterial in _paints:
+		for key: String in _paints[paint]:
+			paint.set_shader_parameter(key, _paints[paint][key])
+	for i in _panes.size():
+		_fall.panes[i].visible = bool(_panes[i])
+	_saved.clear()
+	_paints.clear()
+	_panes.clear()

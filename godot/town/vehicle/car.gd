@@ -1,5 +1,7 @@
 extends Node3D
 
+signal driving_changed(active: bool)
+
 const Coachwork := preload("res://town/vehicle/coachwork.gd")
 const EYE := Vector3(-.40, 1.17, 0)
 const SIZE := Vector3(1.89, 1.34, 4.53)
@@ -127,6 +129,7 @@ func _axis(value: float) -> float:
 
 
 func _notify_travel() -> void:
+	driving_changed.emit(driving)
 	_app.set_meta("town_driving", driving)
 	if _app.has_meta("town_travel"):
 		_app.get_meta("town_travel").driving_changed(driving)
