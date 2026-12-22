@@ -602,7 +602,11 @@ func _bays(t: Node, camera: Camera3D, hand: XRController3D, play: Node) -> void:
 			t.check(label + " swings outside and stays reachable", leaf.angle() > deg_to_rad(35)
 					and (opened - pull).dot(rest.basis.z) > .2 and absf(opened.y - pull.y) < .005
 					and space.intersect_ray(ray).is_empty() and app.house.walls._vents.has(leaf))
-			t.check(label + " lets a draft past its own curtain", curtain and curtain._draft)
+			# Only PC weather couples the cloth simulation to open windows.
+			if Settings.pc_detail:
+				t.check(label + " lets a draft past its own curtain", curtain and curtain._draft)
+			else:
+				t.check(label + " vents without waking curtain physics", not curtain and leaf.vent_fraction() > 0.0)
 			var start := pull.lerp(inside, .25)
 			start.y = opened.y
 			start -= front * ((start - inside).dot(front) + .15)
@@ -638,8 +642,10 @@ func _bays(t: Node, camera: Camera3D, hand: XRController3D, play: Node) -> void:
 			await t._swing(hand, leaf, pull, 0, leaf.THROW)
 			app.grabber.release(hand)
 			await t._frames(12)
-			t.check(label + " latches and stops the draft", leaf.body.freeze and leaf.vent_fraction() == 0.0
-					and curtain and not curtain._draft and space.intersect_ray(ray).get("collider") == leaf.body)
+			t.check(label + " latches and seals the glass", leaf.body.freeze and leaf.vent_fraction() == 0.0
+					and space.intersect_ray(ray).get("collider") == leaf.body)
+			if Settings.pc_detail:
+				t.check(label + " stops the draft when shut", curtain and not curtain._draft)
 			leaf.tidy()
 	hand.global_transform = home
 	t.check("the living and dining rooms both have projecting bays",
