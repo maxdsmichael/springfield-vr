@@ -333,8 +333,12 @@ func _slingshot_and_batting(t: Node) -> void:
 		await t._go(t.left, s_at)
 		await t._grip(t.left, true)
 		var hold_at := at(1.6, 2.2, 1.15)
+		# The dropped fork can land beside the toy box. Lift clear of its lid
+		# before moving across the room, just as when taking the toys out.
+		await t._go(t.left, Vector3(s_at.x, hold_at.y, s_at.z), 28)
 		await t._go(t.left, hold_at, 16)
 		await t._frames(6)
+		t.check("the hand still holds the slingshot before loading", sling_c.holder == t.left)
 		t.thumbing[t.left] = true
 		await t._frames(3)
 		t.thumbing[t.left] = false
