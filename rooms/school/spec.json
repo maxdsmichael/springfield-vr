@@ -1463,10 +1463,7 @@
       "source": {"model": "saxophone"},
       "fit": {"z": 0.68},
       "rot": 180,
-      "at": {"x": 18.85, "y": 0.22, "z": {"bottom": 1.041}},
-      "add": [
-        {"name": "octave key screw", "surface": "metal", "shape": "box", "box": [[18.826, 0.224, 1.592], [18.837, 0.235, 1.604]], "colour": "#ECB340"}
-      ]
+      "at": {"x": 18.85, "y": 0.22, "z": {"bottom": 1.041}}
     }
   ],
   "cameras": [
