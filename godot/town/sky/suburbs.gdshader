@@ -14,6 +14,9 @@ uniform vec3 sky_flash = vec3(0.0);
 uniform float moon_phase = -0.48;
 uniform float moon_waning = 0.0;
 uniform vec2 strike_dir = vec2(0.0, 1.0);
+uniform float showers = 0.0;    // how much rain falls: shafts of it hang under the clouds far off
+uniform float rainbow = 0.0;
+uniform float closed = 0.0;     // a wet or snowy sky has no blue left in it, however light the cloud
 
 varying flat vec3 sun_axis;
 varying flat vec3 moon_axis;
@@ -35,7 +38,7 @@ void vertex() {
 	float ma = mix(0.28, 2.86, m);
 	float me = sin(m * PI) * 0.80 + 0.04;
 	moon_axis = normalize(vec3(cos(ma) * cos(me), me, sin(ma) * cos(me) * 0.82 + 0.36));
-	float rain = smoothstep(0.35, 1.0, overcast);
+	float rain = max(closed, smoothstep(0.35, 1.0, overcast));
 	vec3 top;
 	vec3 low;
 	vec3 ink;
@@ -108,7 +111,7 @@ void fragment() {
 	float day = weights.x;
 	float dusk = weights.y;
 	float night = weights.z;
-	float rain = smoothstep(0.35, 1.0, overcast);
+	float rain = max(closed, smoothstep(0.35, 1.0, overcast));
 	float clear = 1.0 - smoothstep(0.42, 0.78, overcast);
 	float rise = y * (2.0 - y);
 	vec3 noon = mix(vec3(0.175, 0.53, 0.92), vec3(0.016, 0.164, 0.57), rise);
@@ -188,12 +191,45 @@ void fragment() {
 		}
 	}
 
+	if (showers > 0.01 && y < 0.34 && d.y > -0.02) {
+		// Distant showers: slanting flat shafts from the cloud base to the hills, one denser than the next.
+		float turn = atan(d.z, abs(d.x) < 0.000001 ? 0.000001 : d.x) / TAU + 0.5;
+		float hours = film_seconds() / 3600.0;
+		float shafts = 0.0;
+		for (int i = 0; i < 2; i++) {
+			float cells = i == 0 ? 9.0 : 17.0;
+			float column = (turn + float(i + 1) * hours + y * (0.05 + 0.03 * float(i))) * cells;
+			float n = seed(vec3(mod(floor(column), cells), cells, 4.7));
+			float across = abs(fract(column) - 0.5);
+			float half_width = (0.16 + 0.26 * n) * step(0.35, n);
+			// Torn at the edges, where single veils of rain hang apart.
+			float veil = 0.05 * sin(fract(column) * 71.0) * sin(fract(column) * 29.0 + n * 9.0);
+			float w = fwidth(column);
+			if (w < 0.5) {
+				shafts = max(shafts, (1.0 - smoothstep(-w, w + 0.012, across - half_width - veil)) * (i == 0 ? 1.0 : 0.6));
+			}
+		}
+		float drop = 1.0 - smoothstep(0.18, 0.34, y);
+		sky = mix(sky, cloud_bottom * 0.62, shafts * drop * showers * 0.55);
+	}
+	if (rainbow > 0.01 && y < 0.62) {
+		// Seven flat bands opposite the sun. Its middle stays just under the hills however high the sun is.
+		vec3 heart = normalize(vec3(-sun_axis.x, -0.08, -sun_axis.z + 0.0001));
+		float band = (acos(clamp(dot(d, heart), -1.0, 1.0)) - 0.565) / 0.105;
+		if (band > 0.0 && band < 1.0) {
+			float n = floor(band * 6.0);
+			vec3 hue = n < 1.0 ? vec3(0.36, 0.13, 0.60) : n < 2.0 ? vec3(0.08, 0.26, 0.80) : n < 3.0 ? vec3(0.07, 0.62, 0.32)
+					: n < 4.0 ? vec3(1.0, 0.80, 0.10) : n < 5.0 ? vec3(1.0, 0.36, 0.06) : vec3(0.84, 0.05, 0.09);
+			float edge = smoothstep(0.0, 0.05, band) * (1.0 - smoothstep(0.95, 1.0, band));
+			sky = mix(sky, hue, 0.62 * edge * rainbow * smoothstep(0.0, 0.05, d.y) * (1.0 - 0.35 * smoothstep(0.25, 0.6, y)));
+		}
+	}
 	if (snow_air > 0.0) {
 		// Snow throws light back up into the cloud bank. Let the
 		// daylight or a deep blue night show through at the zenith.
 		vec3 haze = mix(vec3(0.48, 0.60, 0.76), vec3(0.20, 0.30, 0.48), rise);
 		haze *= 1.0 - 0.90 * night - 0.25 * dusk;
-		sky = mix(sky, haze, snow_air * (0.95 - 0.54 * rise));
+		sky = mix(sky, haze, min(1.0, snow_air * (1.35 - 0.40 * rise)));
 	}
 	if (overcast > 0.99 && sky_flash.b > max(0.17, sky_flash.r) && dot(d.xz, strike_dir) > 0.58 && y < 0.78) {
 		float lateral = dot(d.xz, vec2(strike_dir.y, -strike_dir.x));

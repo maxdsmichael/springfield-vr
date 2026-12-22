@@ -37,7 +37,8 @@ func run(town: Node) -> void:
 		var missed := 0
 		for at: Vector3 in town.streets.lamp_globes:
 			var pair := field.get_pixel(floori(at.x - transform.x), floori(at.z - transform.y))
-			if (pair.r if at.y > 3.4 else pair.g) < .9:
+			var high: bool = at.y - town.terrain.height(at.x, at.z) > 3.4
+			if (pair.r if high else pair.g) < .9:
 				missed += 1
 		_check(town.streets.lamp_globes.size() == town.streets.lamp_mounts.size() and missed == 0, "light under each placed globe")
 		for night in [true, false]:

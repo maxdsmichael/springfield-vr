@@ -5,6 +5,7 @@ const Grammar := preload("res://town/exteriors/grammar.gd")
 var lots: Array = []
 var index := {}
 var roads := {}
+var terrain := preload("res://town/terrain/terrain.gd").new()
 var destinations := {}
 var grid: Node
 var channels: Node3D
@@ -65,6 +66,17 @@ func load_plan(plan: Dictionary) -> void:
 		for key in ["entry", "outlet", "grate"]:
 			var a: Array = lot[key]
 			lot[key] = Vector3(a[0], a[1], a[2])
+	var now := Time.get_ticks_msec()
+	terrain.build(roads, lots)
+	terrain.publish()
+	print("TERRAIN READY | ", Time.get_ticks_msec() - now, " ms")
+	landscape.understory.land = terrain
+	for lot: Dictionary in lots:
+		# The house stands on its own slab. Every other building goes up with its pad.
+		lot.floor += lot.pad
+		lot.entry.y += lot.pad
+		lot.outlet.y += lot.pad
+		lot.grate.y = terrain.G + terrain.ground(lot.grate.x, lot.grate.z)
 		if lot.kind in Grammar.HOMES:
 			facades.append_array(Grammar.shelters(lot))
 		if not lot.special:
@@ -76,7 +88,7 @@ func load_plan(plan: Dictionary) -> void:
 				facades.append({"rect": Rect2(lot.entry.x - 1.6, z, 3.2, .92), "floor": lot.floor, "height": 2.88})
 		if lot.id in ["plant-office", "school-commons"]:
 			continue   # part of the stop next door
-		var at: Vector3 = lot.entry + Vector3.BACK * 3.5
+		var at := _on_ground(lot.entry + Vector3.BACK * 3.5)
 		if lot.id == "home":
 			at = Vector3(6, -.34, 11)
 		destinations[lot.id] = at
@@ -86,8 +98,13 @@ func load_plan(plan: Dictionary) -> void:
 	destinations.square = Vector3(-55, -.34, 82.4)
 	destinations.music = preload("res://town/opening/music.gd").ROOM * Vector3(.25,0,-2.2)
 	for id: String in ["row-03", "E3-s2"]:
-		destinations[id] = lots[index[id]].entry + Vector3.BACK * 3.6
+		destinations[id] = _on_ground(lots[index[id]].entry + Vector3.BACK * 3.6)
 	plan.layout.facades = facades
+	plan.layout.erase("paving")   # the town's own paint gets wet. A second film would end at the lot line
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, terrain.G + terrain.ground(at.x, at.z), at.z)
 
 
 func _mark(group: Node3D, place: String, point: Vector3) -> void:
@@ -192,6 +209,9 @@ func _build_city() -> void:
 	_weather_step.timeout.connect(_rain)
 	_attach(travel, "Travel")
 	travel.setup(self, destinations)
+	var net := preload("res://town/terrain/net.gd").new()
+	_attach(net, "Safety net")
+	net.setup(self, destinations)
 	_attach(car, "Family sedan")
 	car.setup(self, Vector3(7,-.34,15))
 	if not get_viewport().use_xr:
@@ -202,6 +222,8 @@ func _build_city() -> void:
 	opening.setup(self)
 	_attach(landscape, "Seasonal landscape")
 	landscape.setup(self)
+	preload("res://town/home/home.gd").snow(self, weather.fall.drive)
+	preload("res://town/home/home.gd").sump(weather.runoff)
 	_attach(festivals, "Holiday lights and decorations")
 	festivals.setup(self)
 	_attach(squalls, "Town weather")
@@ -213,7 +235,7 @@ func _build_city() -> void:
 	house.daylight_changed.connect(_daylight)
 	weather.climate_changed.connect(_climate)
 	_climate()
-	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms")
+	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms, hills ",terrain.spent," ms")
 
 
 # Recentring the headset during the film moves the screen. You are put back where you stood afterwards.
