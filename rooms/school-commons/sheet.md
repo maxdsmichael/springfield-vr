@@ -1,6 +1,6 @@
 # Room sheet: school commons wing
 
-**Status:** built and furnished. Not joined to the town yet. Headset review is pending.
+**Status:** built, furnished and joined to the school. Headset review is pending.
 
 One storey added to the school's east side: somewhere to eat, meet, read, wash and put on a play.
 

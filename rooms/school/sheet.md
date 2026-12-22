@@ -23,7 +23,7 @@ Follow the lockers to the rear playground. The classroom to the east has a long 
 
 The general office is just inside the front doors on the west side. A hatch with a wooden shutter faces the entrance, so whoever sits there sees who comes in. The office door is beside it. The principal’s office is behind the general office. Visitors pass the first room to reach the second.
 
-The oak double doors opposite the music room lead to the cubby corridor. It runs along the north side of the classroom, with two windows onto the playground. The doors start shut. The east end is a plain wall for now. The commons wing will join there, at y 12.25 to 14.25.
+The oak double doors opposite the music room lead to the cubby corridor. It runs along the north side of the classroom, with two windows onto the playground. The doors start shut. An open doorway at the east end, at y 12.25 to 14.25, leads into [the commons wing](../school-commons/sheet.md).
 
 The narrow door by the playground exit goes to the upper storey. It is for staff and stays shut.
 

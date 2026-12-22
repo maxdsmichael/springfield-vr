@@ -31,7 +31,7 @@ func setup(app: Node, lots: Array) -> void:
 	_paint.vertex_color_is_srgb = true
 	_paint.roughness = 0.86
 	for site: Dictionary in lots:
-		if site.id not in ["school", "plant", "plant-office"]:
+		if site.id not in ["school", "school-commons", "plant"]:
 			continue
 		var rect: Rect2 = site.rect
 		_origin = Vector3(rect.position.x, site.floor, rect.end.y)
@@ -49,10 +49,9 @@ func setup(app: Node, lots: Array) -> void:
 					_power(_district, grid.has_power(grid.index_of("plant")))
 				else:
 					_power(_district, false)
-			"plant-office":
-				_mount(6, 0, 2.55, Vector3.FORWARD)
-				_plate(1.82, 0.29, RED, GOLD)
-				_text("SECTOR 7G", 0, 0, 1.3, 0.155, IVORY)
+			"school-commons":
+				_mount(0.0, 5.65, 2.75, Vector3.RIGHT)
+				_room_sign("CUBBIES", 1.36, Color("5fb7bd"))
 		_b.bake(self, site.id + " signs", _paint, 56)
 	_b = null
 
@@ -148,6 +147,8 @@ func _front_block() -> void:
 	_room_sign("STAFF STAIRS", 0.96, Color("c9c4d6"))
 	_mount(13.328, 13.27, 3.1, Vector3.RIGHT)
 	_room_sign("HALL", 0.94, GOLD)
+	_mount(21.99, 13.25, 2.75, Vector3.LEFT)
+	_room_sign("COMMONS", 1.36, GOLD)
 	_office_notices()
 	_health_corner()
 	_principal_study()

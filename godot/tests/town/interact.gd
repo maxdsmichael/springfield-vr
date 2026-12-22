@@ -8,6 +8,7 @@ const TARGETS := {
 	"flanders": ["morning mail", "cocoa mug south", "kitchen counter mug"],
 	"milhouse": ["mudroom mail", "lounge remote", "squeaky duck", "bowling pin 1"],
 	"school": ["foyer mail", "chalk eraser", "teacher ruler"],
+	"school-commons": ["corridor lunch box", "milk carton one", "play ball"],
 	"kwik": ["counter snack box", "coffee station mug 1", "cooler soda can 1"],
 	"plant": ["console mug", "lunch pail", "counter mug"],
 	"plant-office": ["inbox letters", "coffee mug", "memo folder"],

@@ -400,7 +400,8 @@ func _entry(x: float, opening: bool, span := 0.0) -> void:
 		_shell.pierced(x, 1.15, .045, half * 2, 2.3, INK, [cut])
 		_shell.pierced(x, 1.13, .054, half * 2 - .08, 2.24, _roof.lightened(.19), [cut])
 		_detail.pierced(x, 1.69, .07, .76, .68, CREAM, [cut])
-		lights.recess(_shell.frame, x, 1.69, .66, .58, .063, .76)
+		# A painted room would stand in the wing's real kitchen.
+		lights.recess(_shell.frame, x, 1.69, .66, .58, .063, .04 if _kind == "school-commons" else .76)
 		_detail.panel(x, 0.64, 0.07, 0.76, 0.92, _roof)
 		_detail.box(Vector3(x + 0.43, 1.05, 0.1), Vector3(0.085, 0.085, 0.12), GOLD)
 	_detail.box(Vector3(x - half - 0.32, 1.98, 0.08), Vector3(0.18, 0.32, 0.18), INK)
