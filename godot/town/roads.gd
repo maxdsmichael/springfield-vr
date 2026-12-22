@@ -6,6 +6,7 @@ const Batch = preload("res://town/exteriors/batch.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
 const Drains = preload("res://town/runoff/drains.gd")
 const Ironwork = preload("res://town/runoff/ironwork.gd")
+const Terrain = preload("res://town/terrain/terrain.gd")
 const Home = preload("res://town/home/home.gd")
 const G: float = -0.34
 
@@ -21,13 +22,18 @@ const CURB_RISE: float = 0.018
 const KERB_FOOT: float = -0.010   # below the gutter, so no daylight shows where the two meet
 # The asphalt stops here on each side. The rest of the way to the kerb is the concrete gutter.
 const LANE: float = 3.05
+const EDGE: float = Terrain.BAND       # corners are drawn as one piece, out to here from both centre lines
+# Paint at a crossing, from its centre line: the zebra lines up with the dropped kerbs.
+const ZEBRA := Vector2(4.70, 6.70)
+const STOP := Vector2(7.30, 7.62)
 const PAN: Color = Color("#9d99a5")
 const PAN_JOINT: Color = Color("#75717e")
 
 const ASPHALT: Color = Color("#63668b")
-const PATCH_DARK: Color = Color("#5a5c73")
-const PATCH_LIGHT: Color = Color("#73758d")
-const TAR_SEAM: Color = Color("#47485b")
+# Repairs are the same asphalt, newer or older, with a thin line of tar round them.
+const PATCH_DARK: Color = Color("#606389")
+const PATCH_LIGHT: Color = Color("#6b6e92")
+const TAR_SEAM: Color = Color("#54567a")
 # Alpha < 0.75 flags thermoplastic road paint in asphalt.gdshader while remaining opaque.
 const ROAD_YELLOW: Color = Color(1.0, 0.7922, 0.3490, 0.5)
 const ROAD_WHITE: Color = Color(1.0, 0.9490, 0.7843, 0.5)
@@ -35,6 +41,7 @@ const ROAD_WHITE: Color = Color(1.0, 0.9490, 0.7843, 0.5)
 const PATH: Color = Color("#b1a49e")
 const WALK_JOINT: Color = Color("#8f8481")
 const RAMP_TINT: Color = Color("#c2b4a4")
+const DOMES: Color = Color("#c2a063")
 const CURB: Color = Color("#bcb8bc")
 const CURB_SIDE: Color = Color("#908c94")
 const GRASS: Color = Color("#6bad5bd9")  # opaque turf tag in outdoors.gdshader
@@ -48,9 +55,15 @@ const IRON_HI: Color = Color("#686c80")
 const BRASS_MID: Color = Color("#dca43d")
 const BRASS_DARK: Color = Color("#8d6522")
 
+var manholes: Array[Vector2] = []
 var _road: Batch = Batch.new()
 var _marks: Batch = Batch.new()
 var _prop: Batch = Batch.new()
+var _turn_road: Batch = Batch.new()  # corners know how deep they lie, so nothing lays these over the land
+var _turn_walk: Batch = Batch.new()
+var _land: RefCounted
+var _panels := {}                    # by square of town: where the dimpled panels lie, and the weeds
+var _weeds := {}
 var _solid: StaticBody3D = StaticBody3D.new()
 var _plan: RefCounted                # where the gutters run and the storm inlets stand
 var _inlets: Dictionary = {}         # by kerb: how far along it
@@ -68,6 +81,7 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 	_road.streets = true
 	_marks.streets = true
 	_plan = Drains.of(app.terrain, plan)
+	_land = app.terrain
 	for inlet in _plan.inlets:
 		var level: bool = inlet.along.y == 0.0
 		var at: Vector2 = inlet.at if level else Vector2(inlet.at.y, inlet.at.x)
@@ -190,6 +204,11 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 			if i > 0 and j > 0 and i < xs.size() - 1 and j < zs.size() - 1:
 				_street_sign(x + 5.5, z + 5.5, String(streets_raw[i]), String(avenues_raw[j]))
 
+	for turn: RefCounted in _land.turns:
+		_corner(turn)
+	_copies("Dimpled panels", _dimples(), _panels, app.landscape.outdoors, 60.0)
+	_copies("Joint weeds", _weed(), _weeds, app.landscape.outdoors, 38.0)
+
 	for lot_val: Variant in lots:
 		var lot: Dictionary = lot_val as Dictionary
 		var lot_id: String = String(lot["id"])
@@ -283,11 +302,17 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 	# drawing the entire street grid into every indoor light's shadow map.
 	_road.bake(self, "Street surface", app.landscape.asphalt, 0.0, false)
 	_marks.bake(self, "Walking paths", app.landscape.outdoors, 0.0, false)
+	_turn_road.bake(self, "Street corners", app.landscape.asphalt, 0.0, false)
+	_turn_walk.bake(self, "Walk corners", app.landscape.outdoors, 0.0, false)
 	_prop.bake(self, "Street signs", app.landscape.outdoors, 0.0)
 	Ironwork.new().build(self, _plan, app.landscape.outdoors)
 	_road = null
 	_marks = null
 	_prop = null
+	_turn_road = null
+	_turn_walk = null
+	_panels.clear()
+	_weeds.clear()
 	_drives.clear()
 	_grass_holes.clear()
 
@@ -413,128 +438,223 @@ func _intersection(i: int, j: int, xs: PackedFloat32Array, zs: PackedFloat32Arra
 
 	# Interior 4-way intersections occasionally host a flush octagonal storm manhole at centre.
 	var holes: Array[Rect2] = []
-	var pans: Array[Rect2] = []
 	if has_w and has_e and has_n and has_s and ((i + j) % 3 == 1):
 		var box_r: float = 0.39
 		holes.append(Rect2(x - box_r, z - box_r, box_r * 2.0, box_r * 2.0))
 		_manhole_cover(x, z)
-	# The gutter turns every corner, and runs straight on where there is no side street.
-	var wide: float = 3.50 - LANE
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			pans.append(Rect2(x + sx * (LANE + wide * 0.5) - wide * 0.5, z + sz * (LANE + wide * 0.5) - wide * 0.5, wide, wide))
-	if not has_w:
-		pans.append(Rect2(x - 3.50, z - LANE, wide, LANE * 2.0))
-	if not has_e:
-		pans.append(Rect2(x + LANE, z - LANE, wide, LANE * 2.0))
-	if not has_n:
-		pans.append(Rect2(x - LANE, z - 3.50, LANE * 2.0, wide))
-	if not has_s:
-		pans.append(Rect2(x - LANE, z + LANE, LANE * 2.0, wide))
-	for p: Rect2 in _cut_rects(Rect2(x - 3.50, z - 3.50, 7.00, 7.00), holes + pans):
+	# The four corners of the town have a square of their own. Elsewhere only the middle is left to fill.
+	for turn: RefCounted in _land.turns:
+		if not turn.block and turn.centre.is_equal_approx(Vector2(x, z)):
+			holes.append(Rect2(x, z, LANE, LANE) if turn.way == Vector2.ONE else
+					Rect2(x + minf(turn.way.x, 0.0) * LANE, z + minf(turn.way.y, 0.0) * LANE, LANE, LANE))
+	for p: Rect2 in _cut_rects(Rect2(x - LANE, z - LANE, LANE * 2.0, LANE * 2.0), holes):
 		_quad_up(_road, p.position.x, p.position.y, p.end.x, p.end.y, ROAD_RISE, ASPHALT)
-	for p: Rect2 in pans:
-		_quad_up(_road, p.position.x, p.position.y, p.end.x, p.end.y, ROAD_RISE, PAN)
 
-	# Close perimeter T-heads so outer sidewalks and curbs stay continuous past dead-end intersections.
+	# On the edge of town the far kerb and its walk go straight past the side street.
+	var n: float = EDGE if has_n else 0.0
+	var s: float = EDGE if has_s else 0.0
+	var w: float = EDGE if has_w else 0.0
+	var e: float = EDGE if has_e else 0.0
 	if not has_w:
-		_slab(_marks, x - 3.60, z - 3.50, x - 3.50, z + 3.50, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 12)
-		_sidewalk_run(false, x - 5.90, x - 3.60, z - 3.50, z + 3.50, -1.0, [])
+		_far_side(false, x, -1.0, z, n, s)
 	if not has_e:
-		_slab(_marks, x + 3.50, z - 3.50, x + 3.60, z + 3.50, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 12)
-		_sidewalk_run(false, x + 3.60, x + 5.90, z - 3.50, z + 3.50, 1.0, [])
+		_far_side(false, x, 1.0, z, n, s)
 	if not has_n:
-		_slab(_marks, x - 3.50, z - 3.60, x + 3.50, z - 3.50, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 3)
-		_sidewalk_run(true, z - 5.90, z - 3.60, x - 3.50, x + 3.50, -1.0, [])
+		_far_side(true, z, -1.0, x, w, e)
 	if not has_s:
-		_slab(_marks, x - 3.50, z + 3.50, x + 3.50, z + 3.60, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 3)
-		_sidewalk_run(true, z + 3.60, z + 5.90, x - 3.50, x + 3.50, 1.0, [])
-
-	# Build each 2.40 x 2.40 m corner apron once, eliminating curb-over-sidewalk and corner stacking.
-	for sx: float in [-1.0, 1.0]:
-		var arm_x: bool = (sx < 0.0 and has_w) or (sx > 0.0 and has_e)
-		for sz: float in [-1.0, 1.0]:
-			var arm_z: bool = (sz < 0.0 and has_n) or (sz > 0.0 and has_s)
-			_corner_apron(x, z, sx, sz, arm_x, arm_z, i, j)
+		_far_side(true, z, 1.0, x, w, e)
 
 
-func _corner_apron(x: float, z: float, sx: float, sz: float,
-		arm_x: bool, arm_z: bool, i: int, j: int) -> void:
-	var x_in: float = minf(x + sx * 3.50, x + sx * 3.60)
-	var x_in1: float = maxf(x + sx * 3.50, x + sx * 3.60)
-	var z_in: float = minf(z + sz * 3.50, z + sz * 3.60)
-	var z_in1: float = maxf(z + sz * 3.50, z + sz * 3.60)
-	var x_w0: float = minf(x + sx * 3.60, x + sx * 5.90)
-	var x_w1: float = maxf(x + sx * 3.60, x + sx * 5.90)
-	var z_w0: float = minf(z + sz * 3.60, z + sz * 5.90)
-	var z_w1: float = maxf(z + sz * 3.60, z + sz * 5.90)
-
-	if arm_x and arm_z:
-		# Active street corner: full-height nose block, dropped crosswalk curb sills, and full outer wings.
-		_slab(_marks, x_in, z_in, x_in1, z_in1, KERB_FOOT, CURB_RISE, CURB.lightened(0.03), CURB_SIDE, 15)
-		var xr_lo: float = minf(x + sx * 3.60, x + sx * 5.45)
-		var xr_hi: float = maxf(x + sx * 3.60, x + sx * 5.45)
-		var xw_lo: float = minf(x + sx * 5.45, x + sx * 5.90)
-		var xw_hi: float = maxf(x + sx * 5.45, x + sx * 5.90)
-		_slab(_marks, xr_lo, z_in, xr_hi, z_in1, KERB_FOOT, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
-		_slab(_marks, xw_lo, z_in, xw_hi, z_in1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
-
-		var zr_lo: float = minf(z + sz * 3.60, z + sz * 5.45)
-		var zr_hi: float = maxf(z + sz * 3.60, z + sz * 5.45)
-		var zw_lo: float = minf(z + sz * 5.45, z + sz * 5.90)
-		var zw_hi: float = maxf(z + sz * 5.45, z + sz * 5.90)
-		_slab(_marks, x_in, zr_lo, x_in1, zr_hi, KERB_FOOT, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
-		_slab(_marks, x_in, zw_lo, x_in1, zw_hi, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
-
-		_corner_four_squares(x_w0, z_w0, x_w1, z_w1, sx, sz, true, i * 4 + int(sx + 1.0), j * 4 + int(sz + 1.0))
-	elif arm_x and not arm_z:
-		# Outer sidewalk along an E-W perimeter avenue continues straight through the T-junction shoulder.
-		var x_all0: float = minf(x + sx * 3.50, x + sx * 5.90)
-		var x_all1: float = maxf(x + sx * 3.50, x + sx * 5.90)
-		_slab(_marks, x_all0, z_in, x_all1, z_in1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 3)
-		_sidewalk_run(true, z_w0, z_w1, x_all0, x_all1, sz, [])
-	elif not arm_x and arm_z:
-		# Outer sidewalk along a N-S perimeter street continues straight through the T-junction shoulder.
-		var z_all0: float = minf(z + sz * 3.50, z + sz * 5.90)
-		var z_all1: float = maxf(z + sz * 3.50, z + sz * 5.90)
-		_slab(_marks, x_in, z_all0, x_in1, z_all1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 12)
-		_sidewalk_run(false, x_w0, x_w1, z_all0, z_all1, sx, [])
-	else:
-		# Outer corner of the four map corner intersections: wrap the boulevard sidewalk around the corner.
-		_slab(_marks, x_in, z_in, x_in1, z_in1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
-		_slab(_marks, x_w0, z_in, x_w1, z_in1, SKIRT_LOW, WALK_RISE, _concrete_tint(i * 9, j * 9, 11), CURB_SIDE, 3)
-		_slab(_marks, x_in, z_w0, x_in1, z_w1, SKIRT_LOW, WALK_RISE, _concrete_tint(i * 9 + 1, j * 9, 13), CURB_SIDE, 12)
-		_corner_four_squares(x_w0, z_w0, x_w1, z_w1, sx, sz, false, i * 4, j * 4)
+func _far_side(hor: bool, line: float, side: float, middle: float, before: float, after: float) -> void:
+	var from: float = middle - before
+	var to: float = middle + after
+	_gutter(hor, line + side * LANE, line + side * 3.50, from, to, [])
+	var ramps: Array[Vector2] = []
+	for way: float in [-1.0, 1.0]:
+		if (before if way < 0.0 else after) > 0.0:
+			var a: float = middle + way * Terrain.DROPPED[0]
+			var b: float = middle + way * EDGE
+			ramps.append(Vector2(minf(a, b), maxf(a, b)))
+			_panel(hor, line, side, middle + way * (Terrain.DROPPED[1] + EDGE) * 0.5)
+	_kerb(hor, line, side, from, to, ramps, [])
+	_sidewalk_run(hor, minf(line + side * 3.60, line + side * 5.90), maxf(line + side * 3.60, line + side * 5.90),
+			from, to, side, [])
 
 
-func _corner_four_squares(x0: float, z0: float, x1: float, z1: float,
-		sx: float, sz: float, active_ramps: bool, seed_x: int, seed_z: int) -> void:
-	var xm: float = (x0 + x1) * 0.5
-	var zm: float = (z0 + z1) * 0.5
-	var g: float = 0.011
-	var xs_p: Array[Vector2] = [Vector2(x0, xm - g), Vector2(xm + g, x1)]
-	var zs_p: Array[Vector2] = [Vector2(z0, zm - g), Vector2(zm + g, z1)]
-	var outer_mask_x: int = 8 if sx > 0.0 else 4
-	var outer_mask_z: int = 2 if sz > 0.0 else 1
+# One straight kerb, flush with the walk along `ramps` and open at `gaps`.
+func _kerb(hor: bool, line: float, side: float, from: float, to: float, ramps: Array[Vector2], gaps: Array[Vector2]) -> void:
+	var lat0: float = minf(line + side * 3.50, line + side * 3.60)
+	var lat1: float = maxf(line + side * 3.50, line + side * 3.60)
+	for ramp: Vector2 in ramps:
+		for part: Vector2 in _cut_1d(ramp.x, ramp.y, gaps):
+			_marks_slab_oriented(hor, lat0, lat1, part.x, part.y, KERB_FOOT, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
+	for part: Vector2 in _cut_1d(from, to, gaps + ramps):
+		_marks_slab_oriented(hor, lat0, lat1, part.x, part.y, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
 
-	for xi: int in range(2):
-		var near_x_road: bool = (xi == 0 and sx > 0.0) or (xi == 1 and sx < 0.0)
-		for zi: int in range(2):
-			var near_z_road: bool = (zi == 0 and sz > 0.0) or (zi == 1 and sz < 0.0)
-			var base_c: Color = RAMP_TINT if (active_ramps and (near_x_road or near_z_road)) else PATH
-			var tint: Color = _concrete_tint(seed_x + xi, seed_z + zi, 29, base_c)
-			var mask: int = 0
-			if not near_x_road:
-				mask |= outer_mask_x
-			if not near_z_road:
-				mask |= outer_mask_z
-			_slab(_marks, xs_p[xi].x, zs_p[zi].x, xs_p[xi].y, zs_p[zi].y,
-					SKIRT_LOW, WALK_RISE, tint, CURB_SIDE, mask)
 
-	# Non-overlapping cross of 22 mm mortar joints in the same WALK_RISE plane.
-	_quad_up(_marks, xm - g, z0, xm + g, zm - g, WALK_RISE, WALK_JOINT)
-	_quad_up(_marks, xm - g, zm + g, xm + g, z1, WALK_RISE, WALK_JOINT)
-	_quad_up(_marks, x0, zm - g, x1, zm + g, WALK_RISE, WALK_JOINT)
+# A corner of a crossing: road, gutter, kerb and walk in rings about the middle of the kerb's arc.
+func _corner(turn: RefCounted) -> void:
+	const JOINT: float = 0.012     # radians, so a joint is widest at the kerb
+	var stand: float = Terrain.DROPPED_ROUND[1] / Terrain.TURN
+	var stops: PackedFloat32Array = turn.angles()
+	var joints: Array = [stand, PI * 0.5 - stand] if turn.block else [PI * 0.25]
+	var cuts: Array = Array(stops)
+	for at: float in joints:
+		cuts.append(at + JOINT)
+	cuts.append(PI * 0.25 + JOINT * 0.5)      # a joint in the gutter
+	cuts.sort()
+	var seed_at: Vector2 = turn.centre + turn.way
+	var walk: int = turn.FACE + 1
+	for k: int in cuts.size() - 1:
+		var a: float = cuts[k]
+		var b: float = cuts[k + 1]
+		if b - a < 0.0001:
+			continue
+		var mid: float = (a + b) * 0.5
+		var out: Vector2 = turn.way * Vector2(cos(mid), sin(mid))      # away from the road
+		var flat: bool = turn.block and minf(mid, PI * 0.5 - mid) < stand
+		var pan_joint: bool = mid > PI * 0.25 and mid < PI * 0.25 + JOINT * 0.5
+		_ring(_turn_road, turn, 0, a, b, ROAD_RISE, ROAD_RISE, true, ASPHALT)
+		_ring(_turn_road, turn, 1, a, b, ROAD_RISE, ROAD_RISE, true,
+				PAN_JOINT if pan_joint else _concrete_tint(roundi(seed_at.x), roundi(seed_at.y) + int(mid > PI * 0.25), 31, PAN))
+		# The kerb: its face, its top and the hair of it that shows above the walk.
+		var top: float = RAMP_CURB_RISE if flat else CURB_RISE
+		var f0: Vector3 = _land.turn_point(turn, turn.FACE, a, true) + Vector3.UP * KERB_FOOT
+		var f1: Vector3 = _land.turn_point(turn, turn.FACE, b, true) + Vector3.UP * KERB_FOOT
+		var g0: Vector3 = _land.turn_point(turn, turn.FACE, a, false) + Vector3.UP * top
+		var g1: Vector3 = _land.turn_point(turn, turn.FACE, b, false) + Vector3.UP * top
+		_facing(_turn_walk, f0, f1, g1, g0, CURB_SIDE, -out)
+		_ring(_turn_walk, turn, turn.FACE, a, b, top, top, false, CURB.darkened(0.04) if flat else CURB)
+		if not flat:
+			var h0: Vector3 = _land.turn_point(turn, walk, a, false)
+			var h1: Vector3 = _land.turn_point(turn, walk, b, false)
+			_facing(_turn_walk, h0 + Vector3.UP * WALK_RISE, h1 + Vector3.UP * WALK_RISE, h1 + Vector3.UP * top, h0 + Vector3.UP * top,
+					CURB_SIDE, out)
+		var joint: bool = joints.any(func(at: float) -> bool: return mid > at and mid < at + JOINT)
+		var tint: Color = _concrete_tint(roundi(seed_at.x) + int(mid > PI * 0.25), roundi(seed_at.y) + int(flat), 29,
+				RAMP_TINT if flat else PATH)
+		if turn.block:
+			_ring(_turn_walk, turn, walk, a, b, WALK_RISE, WALK_RISE, false, WALK_JOINT if joint else tint)
+			# The slab they all fan out from, with a joint round it.
+			var low: Vector3 = _land.turn_point(turn, walk + 2, a, false) + Vector3.UP * WALK_RISE
+			var rim: Array = [Terrain.TURN - Terrain.SLOPE, Terrain.TURN - Terrain.SLOPE - 0.022].map(func(r: float) -> Array:
+				return [a, b].map(func(angle: float) -> Vector3: return _land._sunken(turn.spot(r, angle), false) + Vector3.UP * WALK_RISE))
+			_facing(_turn_walk, rim[0][0], rim[0][1], rim[1][1], rim[1][0], WALK_JOINT)
+			_facing(_turn_walk, rim[1][0], rim[1][1], _land.turn_point(turn, walk + 2, b, false) + Vector3.UP * WALK_RISE, low,
+					_concrete_tint(roundi(seed_at.x), roundi(seed_at.y), 47))
+		else:
+			_ring(_turn_walk, turn, walk, a, b, WALK_RISE, WALK_RISE, false, WALK_JOINT if joint else tint)
+		# The edge of the last slab, down to the lawn.
+		var last: int = 5 if turn.block else 4
+		var e0: Vector3 = _land.turn_point(turn, last, a, false)
+		var e1: Vector3 = _land.turn_point(turn, last, b, false)
+		_facing(_turn_walk, e0 + Vector3.UP * SKIRT_LOW, e1 + Vector3.UP * SKIRT_LOW, e1 + Vector3.UP * WALK_RISE, e0 + Vector3.UP * WALK_RISE,
+				CURB_SIDE, out)
+	if turn.block:
+		for angle: float in [Terrain.DROPPED_ROUND[0] * 0.5 / Terrain.TURN, PI * 0.5 - Terrain.DROPPED_ROUND[0] * 0.5 / Terrain.TURN]:
+			var at: Vector2 = turn.spot(Terrain.TURN - 0.45, angle)
+			_panel_at(at, (turn.centre - at).normalized())
+
+
+# The band between one ring and the next.
+func _ring(batch: Batch, turn: RefCounted, ring: int, a: float, b: float, rise0: float, rise1: float, road: bool, tint: Color) -> void:
+	_facing(batch, _land.turn_point(turn, ring, a, road) + Vector3.UP * rise0, _land.turn_point(turn, ring, b, road) + Vector3.UP * rise0,
+			_land.turn_point(turn, ring + 1, b, road) + Vector3.UP * rise1, _land.turn_point(turn, ring + 1, a, road) + Vector3.UP * rise1, tint)
+	if not road:
+		# Lit as one flat slab. The light would pick out every fold of the twisted ramps.
+		for k: int in range(maxi(0, batch._normals.size() - 6), batch._normals.size()):
+			if batch._normals[k].y > 0.9:
+				batch._normals[k] = Vector3.UP
+
+
+# A four-sided face turned up, or out along `out` in plan if it stands. Two of its corners may be one.
+func _facing(batch: Batch, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, out := Vector2.ZERO) -> void:
+	var to := Vector3(out.x, 0.0, out.y) if out else Vector3.UP
+	for part: Array in [[a, b, c], [a, c, d]]:
+		var normal: Vector3 = (part[1] - part[0]).cross(part[2] - part[0])
+		if normal.length_squared() < 1e-12:
+			continue
+		if normal.dot(to) > 0.0:
+			batch.face(part[0], part[1], part[2], tint)
+		else:
+			batch.face(part[0], part[2], part[1], tint)
+
+
+# --- dimpled panels -------------------------------------------------------------------------------
+
+# At the foot of a dropped kerb on a straight street, in line with a zebra.
+func _panel(hor: bool, line: float, side: float, along: float) -> void:
+	var at := Vector2(along, line + side * 3.95) if hor else Vector2(line + side * 3.95, along)
+	_panel_at(at, Vector2(0.0, side) if hor else Vector2(side, 0.0))
+
+
+func _panel_at(at: Vector2, inward: Vector2) -> void:
+	var key := Vector2i((at / Ironwork.AREA).floor())
+	if not _panels.has(key):
+		_panels[key] = [] as Array[Transform3D]
+	var side := inward.orthogonal() * 0.4
+	var middle: Vector3 = _land._sunken(at, false)
+	var x: Vector3 = ((_land._sunken(at + side, false) - _land._sunken(at - side, false)) as Vector3).normalized()
+	var z: Vector3 = ((_land._sunken(at + inward * 0.25, false) - _land._sunken(at - inward * 0.25, false)) as Vector3).normalized()
+	_panels[key].append(Transform3D(x, z.cross(x), z, middle + Vector3.UP * WALK_RISE))
+
+
+func _dimples() -> Batch:
+	var b := Batch.new()
+	const WIDE := 0.98
+	const DEEP := 0.56
+	const THICK := 0.008
+	const SIDES := 10
+	b.box(Vector3(0, THICK * 0.5 - 0.005, 0), Vector3(WIDE, THICK + 0.01, DEEP), DOMES)
+	for i: int in 7:
+		for j: int in 4:
+			var at := Vector3((i - 3.0) * 0.14, THICK, (j - 1.5) * 0.14)
+			for k: int in SIDES:
+				var p := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / SIDES)
+				var q := Vector3.RIGHT.rotated(Vector3.UP, TAU * (k + 1) / SIDES)
+				var up := Vector3.UP * 0.012
+				b.face(at + p * 0.044, at + q * 0.044, at + q * 0.030 + up, DOMES.darkened(0.12), at + p * 0.030 + up)
+				b.face(at + up, at + p * 0.030 + up, at + q * 0.030 + up, DOMES.lightened(0.16))
+	return b
+
+
+# A tuft of narrow blades that lean apart.
+func _weed() -> Batch:
+	const BLADES := 7
+	var b := Batch.new()
+	for k: int in BLADES:
+		var turn := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / BLADES + 0.4 * sin(k * 5.0))
+		var side := turn.cross(Vector3.UP) * 0.007
+		var tall: float = 0.07 + 0.05 * absf(sin(k * 2.3))
+		var root := turn * 0.012
+		var bend := root + turn * tall * 0.30 + Vector3.UP * tall * 0.72
+		var tip := root + turn * tall * 0.75 + Vector3.UP * tall
+		var tint: Color = Color(GRASS.darkened(0.10 + 0.06 * (k % 3)), GRASS.a)
+		for way: float in [1.0, -1.0]:      # both sides
+			b.face(root - side * way, root + side * way, bend + side * way * 0.8, tint, bend - side * way * 0.8)
+			b.face(bend - side * way * 0.8, bend + side * way * 0.8, tip, tint)
+	# Lit from above like the lawn beside it.
+	b._normals.fill(Vector3.UP)
+	return b
+
+
+func _copies(label: String, what: Batch, places: Dictionary, paint: Material, reach: float) -> void:
+	var mesh := what.mesh_with(paint)
+	for key: Vector2i in places:
+		var spots: Array[Transform3D] = places[key]
+		var copies := MultiMesh.new()
+		copies.transform_format = MultiMesh.TRANSFORM_3D
+		copies.mesh = mesh
+		copies.instance_count = spots.size()
+		for i: int in spots.size():
+			copies.set_instance_transform(i, spots[i])
+		var part := MultiMeshInstance3D.new()
+		part.name = "%s %d %d" % [label, key.x, key.y]
+		part.multimesh = copies
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.visibility_range_end = reach + copies.get_aabb().size.length() * 0.5
+		part.set_meta(&"no_ink", true)
+		add_child(part)
 
 
 func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj: int) -> void:
@@ -542,9 +662,9 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 	var mid_crossings: PackedFloat32Array = \
 			Drains.crossings(line, start, start + length_m, _lots) if hor else PackedFloat32Array()
 
-	# 1. Intersection crosswalk & stop-line zones at both ends of the stretch (3.50..9.60 m from centres).
-	_intersection_approach(hor, line, start + 3.50, 1.0)
-	_intersection_approach(hor, line, start + length_m - 3.50, -1.0)
+	# 1. Zebra and stop-line zones at both ends of the stretch, up to 9.60 m from the centres.
+	_intersection_approach(hor, line, start, 1.0)
+	_intersection_approach(hor, line, start + length_m, -1.0)
 
 	# 2. Mid-block carriageway zones [start + 9.60 .. start + length_m - 9.60].
 	var mid_a: float = start + 9.60
@@ -559,9 +679,9 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 		var seg: Vector2 = mid_spans[span_idx]
 		_midblock_road_segment(hor, line, seg.x, seg.y, gi * 11 + span_idx, gj * 13 + (1 if hor else 0), is_home_ev)
 
-	# 3. Straight curbs & concrete-square sidewalks [start + 5.90 .. start + length_m - 5.90].
-	var walk_a: float = start + 5.90
-	var walk_b: float = start + length_m - 5.90
+	# 3. Straight curbs & concrete-square sidewalks, between the corners.
+	var walk_a: float = start + EDGE
+	var walk_b: float = start + length_m - EDGE
 	for side: float in [-1.0, 1.0]:
 		# Roof water passes under the walk in a buried pipe, so nothing cuts the paving.
 		var curb_cuts: Array[Vector2] = []
@@ -571,29 +691,16 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 				# The kerb runs on a little way under the ends of the casting.
 				curb_cuts.append(Vector2(at - Ironwork.HOOD + 0.01, at + Ironwork.HOOD - 0.01))
 				pan_cuts.append(Vector2(at - Drains.APRON, at + Drains.APRON))
-		_gutter(hor, line + side * LANE, line + side * 3.50, start + 3.50, start + length_m - 3.50, pan_cuts)
-		var walk_cuts: Array[Vector2] = []
-
-		# Curb segments: drop to flush RAMP_CURB_RISE across mid-block pedestrian crossings and drives.
-		var curb_lat0: float = minf(line + side * 3.50, line + side * 3.60)
-		var curb_lat1: float = maxf(line + side * 3.50, line + side * 3.60)
-		var ramp_cuts: Array[Vector2] = []
+		_gutter(hor, line + side * LANE, line + side * 3.50, walk_a, walk_b, pan_cuts)
+		# The kerb is level with the walk at the corners, at the crossings between them and at the drives.
+		var ramp_cuts: Array[Vector2] = [Vector2(walk_a, start + Terrain.DROPPED[3]), Vector2(start + length_m - Terrain.DROPPED[3], walk_b)]
 		for cx: float in mid_crossings:
-			ramp_cuts.append(Vector2(cx - 0.95, cx + 0.95))
+			ramp_cuts.append(Vector2(cx - 3.1, cx + 3.1))
+			_panel(hor, line, side, cx - 0.5)
+			_panel(hor, line, side, cx + 0.5)
 		if is_home_ev and side < 0.0:
-			# The drives cross the kerb.
 			ramp_cuts.append_array(_drives)
-		for ramp: Vector2 in ramp_cuts:
-			for rs: Vector2 in _cut_1d(ramp.x, ramp.y, curb_cuts):
-				_marks_slab_oriented(hor, curb_lat0, curb_lat1, rs.x, rs.y,
-						KERB_FOOT, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
-
-		var full_curb_cuts: Array[Vector2] = curb_cuts.duplicate()
-		for rc: Vector2 in ramp_cuts:
-			full_curb_cuts.append(rc)
-		for cs: Vector2 in _cut_1d(walk_a, walk_b, full_curb_cuts):
-			_marks_slab_oriented(hor, curb_lat0, curb_lat1, cs.x, cs.y,
-					KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
+		_kerb(hor, line, side, walk_a, walk_b, ramp_cuts, curb_cuts)
 
 		# Sidewalk concrete squares, trimmed around Market Square's north entry path at x in [4..8], z >= 22.0.
 		var walk_lat0: float = minf(line + side * 3.60, line + side * 5.90)
@@ -601,8 +708,7 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 		var extra_holes: Array[Rect2] = []
 		if is_home_ev and side > 0.0:
 			extra_holes.append(Rect2(4.0, 22.0, 4.0, 0.95))
-		for ws: Vector2 in _cut_1d(walk_a, walk_b, walk_cuts):
-			_sidewalk_run(hor, walk_lat0, walk_lat1, ws.x, ws.y, side, extra_holes)
+		_sidewalk_run(hor, walk_lat0, walk_lat1, walk_a, walk_b, side, extra_holes)
 
 
 
@@ -633,29 +739,37 @@ func _pan(hor: bool, lat0: float, lat1: float, from: float, to: float, tint: Col
 
 # In-plane intersection crosswalk, buffer, right-hand stop line, and solid yellow approach divider.
 # dir = +1.0 steps away from the start intersection; dir = -1.0 steps back from the end intersection.
-func _intersection_approach(hor: bool, line: float, edge_s: float, dir: float) -> void:
-	var s_buf0: float = minf(edge_s, edge_s + dir * 0.25)
-	var s_buf1: float = maxf(edge_s, edge_s + dir * 0.25)
-	_road_rect(hor, line - LANE, line + LANE, s_buf0, s_buf1, ASPHALT)
-
-	var s_cw0: float = minf(edge_s + dir * 0.25, edge_s + dir * 2.25)
-	var s_cw1: float = maxf(edge_s + dir * 0.25, edge_s + dir * 2.25)
-	_zebra_band(hor, line, s_cw0, s_cw1)
-
-	var s_gap0: float = minf(edge_s + dir * 2.25, edge_s + dir * 2.90)
-	var s_gap1: float = maxf(edge_s + dir * 2.25, edge_s + dir * 2.90)
-	_road_rect(hor, line - LANE, line + LANE, s_gap0, s_gap1, ASPHALT)
+func _intersection_approach(hor: bool, line: float, centre: float, dir: float) -> void:
+	var band := func(from: float, to: float) -> Vector2:
+		return Vector2(minf(centre + dir * from, centre + dir * to), maxf(centre + dir * from, centre + dir * to))
+	var before: Vector2 = band.call(LANE, ZEBRA.x)
+	var zebra: Vector2 = band.call(ZEBRA.x, ZEBRA.y)
+	var gap: Vector2 = band.call(ZEBRA.y, STOP.x)
+	_road_rect(hor, line - LANE, line + LANE, before.x, before.y, ASPHALT)
+	_zebra_band(hor, line, zebra.x, zebra.y)
+	_road_rect(hor, line - LANE, line + LANE, gap.x, gap.y, ASPHALT)
 
 	# Approaching traffic drives along -dir toward the intersection.
 	# Right-hand lane side in Godot (X east, +Z south):
 	# E-W road: westbound (-X, dir=+1) -> north (-Z); eastbound (+X, dir=-1) -> south (+Z) => -dir.
 	# N-S road: northbound (-Z, dir=+1) -> east (+X); southbound (+Z, dir=-1) -> west (-X) => +dir.
 	var right_lane_sign: float = -dir if hor else dir
-	var s_stop0: float = minf(edge_s + dir * 2.90, edge_s + dir * 3.22)
-	var s_stop1: float = maxf(edge_s + dir * 2.90, edge_s + dir * 3.22)
-	var s_app0: float = minf(edge_s + dir * 3.22, edge_s + dir * 6.10)
-	var s_app1: float = maxf(edge_s + dir * 3.22, edge_s + dir * 6.10)
-	_stop_and_divider_band(hor, line, s_stop0, s_stop1, s_app0, s_app1, right_lane_sign)
+	var stop: Vector2 = band.call(STOP.x, STOP.y)
+	var app: Vector2 = band.call(STOP.y, 9.60)
+	_stop_and_divider_band(hor, line, stop.x, stop.y, app.x, app.y, right_lane_sign)
+	_oil(hor, line + right_lane_sign * 1.55, centre + dir * (STOP.y + 2.0))
+
+
+# Where engines wait. The colour's alpha says how much has dripped there, and the paint draws the spots.
+func _oil(hor: bool, lat: float, along: float) -> void:
+	const RIM := 12
+	var middle := Vector2(along, lat) if hor else Vector2(lat, along)
+	for k: int in RIM:
+		var p: Vector2 = Vector2.RIGHT.rotated(TAU * k / RIM) * (Vector2(1.9, 0.75) if hor else Vector2(0.75, 1.9))
+		var q: Vector2 = Vector2.RIGHT.rotated(TAU * (k + 1) / RIM) * (Vector2(1.9, 0.75) if hor else Vector2(0.75, 1.9))
+		_facing(_road, _low(middle, ROAD_RISE + 0.0005), _low(middle + p, ROAD_RISE + 0.0005),
+				_low(middle + q, ROAD_RISE + 0.0005), _low(middle + q, ROAD_RISE + 0.0005), ASPHALT)
+		_road._colors[_road._colors.size() - 3].a = 0.77
 
 
 func _zebra_band(hor: bool, line: float, along0: float, along1: float) -> void:
@@ -736,9 +850,9 @@ func _midblock_road_segment(hor: bool, line: float, seg_a: float, seg_b: float,
 		if seg_b > cursor + 0.0005:
 			_road_rect(hor, line - dash_half, line + dash_half, cursor, seg_b, ASPHALT)
 
-	# Left and right lanes: place restrained saw-cut asphalt repair patches in one lane
-	# and dimensional cast-iron manhole / water-valve hardware in the opposite lane.
+	# Cast-iron manholes and water-valve lids sit in one lane and the repairs in the other.
 	var h: int = _hash_u32(seed_a, seed_b, 97)
+	_wear(hor, line, seg_a, seg_b, h)
 	var patch_lane: float = -1.0 if (h % 2 == 0) else 1.0
 	for lane_s: float in [-1.0, 1.0]:
 		var l0: float = minf(line + lane_s * dash_half, line + lane_s * LANE)
@@ -746,38 +860,7 @@ func _midblock_road_segment(hor: bool, line: float, seg_a: float, seg_b: float,
 		var lane_rect: Rect2 = Rect2(seg_a, l0, seg_len, l1 - l0) if hor else Rect2(l0, seg_a, l1 - l0, seg_len)
 		var cutouts: Array[Rect2] = []
 
-		if is_equal_approx(lane_s, patch_lane) and seg_len >= 16.0 and (h % 3 != 0):
-			var frac: float = 0.24 + 0.52 * float((h >> 3) % 100) / 100.0
-			var p_along: float = lerpf(seg_a + 4.2, seg_b - 4.2, frac)
-			if not (is_home_ev and p_along > -4.5 and p_along < 22.5):
-				var p_len: float = 2.10 + 2.30 * float((h >> 7) % 100) / 100.0
-				var p_wid: float = 1.05 + 0.80 * float((h >> 11) % 100) / 100.0
-				var p_lat_c: float = line + lane_s * (0.95 + 0.90 * float((h >> 15) % 100) / 100.0)
-				var seam: float = 0.045
-				var p_col: Color = PATCH_DARK if ((h >> 5) % 2 == 0) else PATCH_LIGHT
-				var pr: Rect2 = _oriented_rect(hor, p_lat_c - p_wid * 0.5, p_lat_c + p_wid * 0.5,
-						p_along - p_len * 0.5, p_along + p_len * 0.5)
-				var inner_r: Rect2 = pr.grow(-seam)
-				cutouts.append(pr)
-				for border_p: Rect2 in _cut_rects(pr, [inner_r]):
-					_quad_up(_road, border_p.position.x, border_p.position.y,
-							border_p.end.x, border_p.end.y, ROAD_RISE, TAR_SEAM)
-				_quad_up(_road, inner_r.position.x, inner_r.position.y,
-						inner_r.end.x, inner_r.end.y, ROAD_RISE, p_col)
-
-				if seg_len >= 46.0 and ((h >> 9) % 2 == 0):
-					var p2_along: float = seg_b - 6.5 if frac < 0.5 else seg_a + 6.5
-					if absf(p2_along - p_along) > 8.0 and not (is_home_ev and p2_along > -4.5 and p2_along < 22.5):
-						var p2_lat: float = line + lane_s * 2.15
-						var pr2: Rect2 = _oriented_rect(hor, p2_lat - 0.58, p2_lat + 0.58, p2_along - 0.95, p2_along + 0.95)
-						var in2: Rect2 = pr2.grow(-0.04)
-						cutouts.append(pr2)
-						for bp2: Rect2 in _cut_rects(pr2, [in2]):
-							_quad_up(_road, bp2.position.x, bp2.position.y, bp2.end.x, bp2.end.y, ROAD_RISE, TAR_SEAM)
-						var p2_col: Color = PATCH_LIGHT if p_col == PATCH_DARK else PATCH_DARK
-						_quad_up(_road, in2.position.x, in2.position.y, in2.end.x, in2.end.y, ROAD_RISE, p2_col)
-
-		elif not is_equal_approx(lane_s, patch_lane) and seg_len >= 19.0:
+		if not is_equal_approx(lane_s, patch_lane) and seg_len >= 19.0:
 			var mh_along: float = lerpf(seg_a + 5.8, seg_b - 5.8, 0.30 + 0.40 * float((h >> 6) % 100) / 100.0)
 			if not (is_home_ev and mh_along > -4.5 and mh_along < 22.5):
 				if (h % 2) == 0:
@@ -801,6 +884,84 @@ func _midblock_road_segment(hor: bool, line: float, seg_a: float, seg_b: float,
 
 		for piece: Rect2 in _cut_rects(lane_rect, cutouts):
 			_quad_up(_road, piece.position.x, piece.position.y, piece.end.x, piece.end.y, ROAD_RISE, ASPHALT)
+
+
+# What the years have done to a street: a patch or two, the trench of a house's new pipe, and lines of
+# tar run into its cracks. All of it lies a hair above the asphalt. Where the opening is filmed the
+# stretch outside 742 stays clean.
+func _wear(hor: bool, line: float, from: float, to: float, h: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = h
+	var long: float = to - from
+	if long < 12.0:
+		return
+	var lane: float = -1.0 if h % 2 == 0 else 1.0
+	var clean: bool = hor and is_equal_approx(line, 16.98)
+	var spot := func(lat: float, along: float) -> Vector2:
+		return Vector2(along, line + lat) if hor else Vector2(line + lat, along)
+	var fine := func(along: float, reach: float) -> bool:
+		return along - reach > from and along + reach < to and not (clean and along > -9.0 and along < 27.0)
+	for n: int in 1 + int(long > 45.0):
+		var half := Vector2(rng.randf_range(0.40, 0.75), rng.randf_range(0.7, 1.7))
+		var at := Vector2(lane * rng.randf_range(1.15, 1.75), rng.randf_range(from + 3.0, to - 3.0))
+		if rng.randf() < 0.75 and fine.call(at.y, 2.5):
+			_patch(spot, at, half, 0.10, rng)
+	if rng.randf() < 0.45:
+		# From the kerb out to the main under the crown of the road.
+		var along: float = rng.randf_range(from + 4.0, to - 4.0)
+		var side: float = -lane
+		if fine.call(along, 1.0):
+			_patch(spot, Vector2(side * 1.62, along), Vector2(1.42, 0.36), 0.05, rng)
+	for n: int in rng.randi_range(1, 2 + int(long > 45.0)):
+		var at := Vector2(rng.randf_range(-2.4, 2.4), rng.randf_range(from + 4.0, to - 4.0))
+		if not fine.call(at.y, 4.0):
+			continue
+		var way := Vector2(rng.randf_range(-0.25, 0.25), 1.0) if rng.randf() < 0.7 else Vector2(1.0, rng.randf_range(-0.3, 0.3))
+		var points: Array[Vector2] = []
+		for k: int in rng.randi_range(6, 11):
+			if absf(at.x) > LANE - 0.2:
+				break
+			points.append(spot.call(at.x, at.y))
+			at += way.normalized() * 0.55 + way.orthogonal() * rng.randf_range(-0.16, 0.16)
+		_streak(_road, points, 0.022, ROAD_RISE + 0.0008, TAR_SEAM.lightened(0.04))
+
+
+# A repair with soft corners, a little out of true.
+func _patch(spot: Callable, at: Vector2, half: Vector2, soft: float, rng: RandomNumberGenerator) -> void:
+	var tint: Color = PATCH_DARK if rng.randf() < 0.65 else PATCH_LIGHT
+	var skew: float = rng.randf_range(-0.04, 0.04)
+	for ring: Array in [[0.016, 0.0010, TAR_SEAM], [0.0, 0.0020, tint]]:
+		var rim := PackedVector2Array()
+		for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+			var middle: Vector2 = corner * (half - Vector2.ONE * soft)
+			for k: int in 4:
+				var arm: Vector2 = Vector2.RIGHT.rotated((k / 3.0) * PI * 0.5) * (soft + ring[0])
+				if corner.x * corner.y < 0.0:
+					arm = Vector2(arm.y, arm.x)
+				var p: Vector2 = middle + arm * corner
+				rim.append(spot.call(at.x + p.x + p.y * skew, at.y + p.y))
+		_flat_shape(_road, rim, ROAD_RISE + ring[1], ring[2])
+
+
+# A flat shape with no hollows in its outline.
+func _flat_shape(batch: Batch, rim: PackedVector2Array, rise: float, tint: Color) -> void:
+	for k: int in range(1, rim.size() - 1):
+		_facing(batch, _low(rim[0], rise), _low(rim[k], rise), _low(rim[k + 1], rise), _low(rim[k + 1], rise), tint)
+
+
+static func _low(p: Vector2, rise: float) -> Vector3:
+	return Vector3(p.x, G + rise, p.y)
+
+
+# A thin line that runs out to a point at both ends.
+func _streak(batch: Batch, points: Array[Vector2], half: float, rise: float, tint: Color) -> void:
+	for k: int in points.size() - 1:
+		var sides: Array[Vector2] = []
+		for n: int in [k, k + 1]:
+			var way: Vector2 = (points[mini(n + 1, points.size() - 1)] - points[maxi(n - 1, 0)]).normalized().orthogonal()
+			sides.append(way * half * (0.0 if n == 0 or n == points.size() - 1 else 1.0))
+		_facing(batch, _low(points[k] - sides[0], rise), _low(points[k + 1] - sides[1], rise),
+				_low(points[k + 1] + sides[1], rise), _low(points[k] + sides[0], rise), tint)
 
 
 func _oriented_rect(hor: bool, lat0: float, lat1: float, along0: float, along1: float) -> Rect2:
@@ -842,6 +1003,8 @@ func _sidewalk_run(hor: bool, lat0: float, lat1: float, along0: float, along1: f
 		for p: Rect2 in _cut_rects(sq_rect, holes):
 			_slab(_marks, p.position.x, p.position.y, p.end.x, p.end.y,
 					SKIRT_LOW, WALK_RISE, tint, CURB_SIDE, mask)
+		if holes.is_empty():
+			_age(sq_rect, side, hor)
 
 		if k < count - 1:
 			var j0: float = along0 + float(k + 1) * step_m - joint_half
@@ -850,6 +1013,34 @@ func _sidewalk_run(hor: bool, lat0: float, lat1: float, along0: float, along1: f
 			for jp: Rect2 in _cut_rects(j_rect, holes):
 				_slab(_marks, jp.position.x, jp.position.y, jp.end.x, jp.end.y,
 						SKIRT_LOW, WALK_RISE, WALK_JOINT, CURB_SIDE, outer_mask)
+
+
+# One slab in a dozen has cracked, and weeds find a few of the joints.
+func _age(slab: Rect2, side: float, hor: bool) -> void:
+	var h: int = _hash_u32(roundi(slab.position.x * 4.0), roundi(slab.position.y * 4.0), 19)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = h
+	if h % 13 == 0 and slab.size.x > 1.5 and slab.size.y > 1.5:
+		# From one edge across to the next, with a branch.
+		var a := slab.position + slab.size * Vector2(rng.randf_range(0.2, 0.8), 0.0)
+		var b := slab.position + slab.size * Vector2(1.0 if h % 2 else 0.0, rng.randf_range(0.45, 0.95))
+		var points: Array[Vector2] = [a]
+		for k: int in range(1, 6):
+			points.append(a.lerp(b, k / 6.0) + (b - a).orthogonal().normalized() * rng.randf_range(-0.09, 0.09))
+		points.append(b)
+		_streak(_marks, points, 0.009, WALK_RISE + 0.0008, WALK_JOINT)
+		var fork: Array[Vector2] = [points[3], points[3] + (b - a).rotated(0.9) * 0.16, points[3] + (b - a).rotated(0.6) * 0.34]
+		_streak(_marks, fork, 0.007, WALK_RISE + 0.0008, WALK_JOINT)
+	if h % 9 == 1:
+		# At the back of the walk or in the joint across it, never where feet have worn it bare.
+		var lat: float = rng.randf_range(0.02, 0.30) if h % 2 else rng.randf_range(0.85, 0.99)
+		var at := Vector2(slab.position.x, slab.position.y + slab.size.y * (lat if side < 0.0 else 1.0 - lat)) if hor \
+				else Vector2(slab.position.x + slab.size.x * (lat if side < 0.0 else 1.0 - lat), slab.position.y)
+		var key := Vector2i((at / Ironwork.AREA).floor())
+		if not _weeds.has(key):
+			_weeds[key] = [] as Array[Transform3D]
+		_weeds[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.25)),
+				_land._sunken(at, false) + Vector3.UP * 0.006))
 
 
 # How far the front of a porch stands from its plot. Walls you can walk behind start a little further out.
@@ -1000,6 +1191,7 @@ func _service_cover(cx: float, cz: float, base_rise: float) -> void:
 
 # Dimensional 8-sided cast-iron municipal manhole cover & concrete collar filling a 0.78 x 0.78 m road cutout.
 func _manhole_cover(cx: float, cz: float) -> void:
+	manholes.append(Vector2(cx, cz))
 	var box_r: float = 0.39
 	var r_collar: float = 0.335
 	var r_inner: float = 0.278

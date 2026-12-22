@@ -5,20 +5,22 @@ extends RefCounted
 
 const Stock := preload("res://town/flora/stock.gd")
 
-var _plots := {}     # [cell, kind] -> list of [variant, transform, seed]
+var _plots := {}     # [cell, kind] -> list of [variant, transform, seed, planting]
 var count := 0
 
 
 # `stretch` widens a hedge or flattens a bush. A basis in `lean` replaces the plain turn, for a fence on a slope.
 func add(kind: StringName, position: Vector3, yaw: float, size: float, seed: int,
 		stretch := Vector3.ONE, lean := Basis.IDENTITY) -> void:
-	var variant := posmod(seed, Stock.VARIANTS[kind])
+	var variant := posmod(seed, Stock.VARIANTS.get(kind, 1))
 	var at := Transform3D(lean * Basis(Vector3.UP, yaw) * Basis.from_scale(stretch * size), position)
 	var key := [Vector2i((Vector2(position.x, position.z) / Stock.NEAR_CELL).floor()), kind]
 	if not _plots.has(key):
 		_plots[key] = []
-	_plots[key].append([variant, at, seed])
+	var planting := [position, size, seed, at.basis, variant]
+	_plots[key].append([variant, at, seed, planting])
 	count += 1
+	Stock.rooted.get_or_add(kind, []).append(planting)
 
 
 # `distance` is where even the plain copies stop. 0 keeps them to the horizon.
@@ -37,12 +39,12 @@ func finish(parent: Node, label: String, distance: float) -> void:
 			if key[1] in Stock.SMALL:
 				continue
 			for item: Array in shapes[variant]:
-				var cell := Vector2i((Vector2(item[1].origin.x, item[1].origin.z) / Stock.FAR_CELL).floor())
+				var cell := [Vector2i((Vector2(item[1].origin.x, item[1].origin.z) / Stock.FAR_CELL).floor()), key[1] in Stock.LOW]
 				if not far.has(cell):
 					far[cell] = []
 				far[cell].append([key[1], variant, item[1], item[2]])
-	for cell: Vector2i in far:
-		_merge(root, cell, far[cell], distance)
+	for cell: Array in far:
+		_merge(root, cell[0], far[cell], distance, cell[1])
 	_plots.clear()
 
 
@@ -57,6 +59,9 @@ static func _shapes(list: Array) -> Dictionary:
 	var order := shapes.keys()
 	order.sort_custom(func(a: int, b: int) -> bool: return shapes[a].size() > shapes[b].size())
 	for variant: int in order.slice(ceili(list.size() / 14.0)):
+		# Props on branches need the tree that will actually be drawn.
+		for item: Array in shapes[variant]:
+			item[3][4] = order[0]
 		shapes[order[0]].append_array(shapes[variant])
 		shapes.erase(variant)
 	return shapes
@@ -68,24 +73,27 @@ static func _group(root: Node3D, key: Array, list: Array) -> void:
 	copies.use_custom_data = true
 	copies.mesh = Stock.plant(key[1], key[2]).mesh
 	copies.instance_count = list.size()
+	var small: bool = key[1] in Stock.SMALL
+	var early: bool = key[1] in Stock.EARLY
 	for i in list.size():
 		copies.set_instance_transform(i, list[i][1])
-		copies.set_instance_custom_data(i, _traits(list[i][2]))
-	var small: bool = key[1] in Stock.SMALL
+		var what := _traits(list[i][2])
+		what.b = 1.0 if small else 0.25 if early else 0.0
+		copies.set_instance_custom_data(i, what)
 	var patch := MultiMeshInstance3D.new()
 	patch.name = "%s %d %d %d" % [key[1], key[2], key[0].x, key[0].y]
 	patch.multimesh = copies
 	patch.material_override = Stock.close
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Measured from the middle of the group. The shader ends each plant at its own distance.
-	patch.visibility_range_end = copies.get_aabb().size.length() * 0.5 + (Stock.SMALL_REACH if small else Stock.DETAIL)
+	patch.visibility_range_end = copies.get_aabb().size.length() * 0.5 + (Stock.SMALL_REACH if small else Stock.DETAIL * 0.5 if early else Stock.DETAIL)
 	patch.extra_cull_margin = 0.4 if small else 1.5
 	root.add_child(patch)
 
 
-static func _merge(root: Node3D, cell: Vector2i, list: Array, distance: float) -> void:
+static func _merge(root: Node3D, cell: Vector2i, list: Array, distance: float, low := false) -> void:
 	var a := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array(), PackedVector3Array()]
-	var roots := PackedColorArray()    # four floats for each corner: where it is rooted, its swatch, its seed
+	var roots := PackedColorArray()    # four floats for each corner: where it is rooted, its swatch, its seed (one more for EARLY)
 	var fill := PackedColorArray()
 	for item: Array in list:
 		var plain: Array = Stock.plant(item[0], item[1]).plain
@@ -99,7 +107,7 @@ static func _merge(root: Node3D, cell: Vector2i, list: Array, distance: float) -
 		a[5].append_array(Transform3D(Basis.IDENTITY, first) * (plain[5] as PackedVector3Array))
 		var what := _traits(item[3])
 		fill.resize(plain[0].size())
-		fill.fill(Color(at.origin.x, at.origin.z, what.g, what.r))
+		fill.fill(Color(at.origin.x, at.origin.z, what.g, what.r + float(item[0] in Stock.EARLY)))
 		roots.append_array(fill)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -115,7 +123,9 @@ static func _merge(root: Node3D, cell: Vector2i, list: Array, distance: float) -
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	mesh.surface_set_material(0, Stock.afar)
 	var patch := MeshInstance3D.new()
-	patch.name = "Plain %d %d" % [cell.x, cell.y]
+	patch.name = "%s %d %d" % ["Low" if low else "Plain", cell.x, cell.y]
+	if low:
+		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	patch.mesh = mesh
 	patch.extra_cull_margin = 1.5
 	if distance > 0.0:

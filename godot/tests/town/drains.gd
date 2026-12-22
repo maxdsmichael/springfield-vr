@@ -14,6 +14,7 @@ func run(app: Node) -> void:
 	var bad := 0
 	bad += _downhill(plan)
 	bad += _inlets(app, plan)
+	bad += _corners(app, plan)
 	bad += _water(app)
 	print("DRAINS ", "ok" if bad == 0 else "FAILED %d" % bad)
 	get_tree().quit(1 if bad else 0)
@@ -77,6 +78,53 @@ func _inlets(app: Node, plan: RefCounted) -> int:
 			missing.append(app.lots[i].id)
 	return _check(bad.is_empty(), "inlets keep clear of crossings, ramps, drives and walks " + str(bad.slice(0, 6))) \
 			+ _check(missing.is_empty(), "every roof drain reaches a gutter " + str(missing.slice(0, 6)))
+
+
+# Round every corner the water, the drawn kerb and what a dropped thing lands on are one curve.
+func _corners(app: Node, plan: RefCounted) -> int:
+	var land: RefCounted = plan.land
+	var strays := []
+	var rounded := {}
+	for reach: RefCounted in plan.reaches:
+		for p: Vector2 in reach.points:
+			var past: float = land._past_turn(p.x, p.y)
+			if is_finite(past):
+				if absf(past) > 0.01:
+					strays.append("%s by %.2f" % [p, past])
+				rounded[Vector2i((p / 20.0).round())] = true
+	var bad := _check(not rounded.is_empty() and strays.is_empty(), "the water keeps to the kerb round %d corners %s" % [rounded.size(), strays.slice(0, 4)])
+	var space: PhysicsDirectSpaceState3D = app.get_world_3d().direct_space_state
+	var off := []
+	var shut := []
+	var probes := 0
+	var fell := func(p: Vector2, y: float, mask: int) -> float:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, y + 0.6, p.y), Vector3(p.x, y - 0.6, p.y), mask)
+		var hit := space.intersect_ray(ray)
+		# A pole or a hydrant may stand here. Only the ground is measured.
+		return hit.position.y - y if hit and hit.collider.get_rid() in land.solid else NAN
+	for turn: RefCounted in land.turns:
+		var angles: PackedFloat32Array = turn.angles()
+		for angle in angles:
+			for past: float in [-0.35, -0.15, -0.03, 0.03, 0.6]:
+				var p: Vector2 = turn.spot(land.TURN - past if turn.block else land.KERB + past, angle)
+				var gap: float = fell.call(p, land.G + land.ground(p.x, p.y), Layers.WORLD)
+				if not is_nan(gap):
+					probes += 1
+					if absf(gap) > 0.02:
+						off.append("%s past %.2f by %.3f" % [p, past, gap])
+		if turn.block:
+			# A wheelchair's way up: next to no step at either ramp, and a kerb between them. It is
+			# lowest on the filmed stretch, where the roadway is level with the lawns.
+			var steps: Array = [angles[2], PI / 4.0, angles[-3]].map(func(a: float) -> float:
+				return turn_step(land, turn, a))
+			if steps[0] > 0.02 or steps[2] > 0.02 or steps[1] < 0.04:
+				shut.append("%s %s" % [turn.centre, steps])
+	bad += _check(probes > 500 and off.is_empty(), "things land on the drawn pan, kerb and ramps: %d probes %s" % [probes, off.slice(0, 4)])
+	return bad + _check(shut.is_empty(), "two ramps and a kerb between them at every corner " + str(shut.slice(0, 4)))
+
+
+func turn_step(land: RefCounted, turn: RefCounted, angle: float) -> float:
+	return land.turn_point(turn, turn.FACE, angle, false).y - land.turn_point(turn, turn.FACE, angle, true).y
 
 
 # A storm, a cloudburst and the hour after, on a grid of the test's own.

@@ -57,6 +57,9 @@ How this works is in [interactions.md](interactions.md).
 - T5. **The town has hills, and the filmed places are level.** Streets climb at most nine in a hundred. The intro's streets and landmarks stay at the old height, so its cameras and cars need no changes. A building stands on a level pad. A big drop between two pads gets a stone wall with a coping, not a steep bank. (2026-12-21)
 - T6. **Rain leaves by the street gutters.** Water does not cross a lawn or a walk in a channel of its own. It runs along the kerb, downhill, to a grate. (2026-12-21)
 - T7. **The driver's view stays upright.** The car pitches and rolls with the road, and the cabin moves around you. A tilted horizon makes people ill. (2026-12-21)
+- T8. **The land round the town follows the street names.** The river runs along the Eastern Bypass and Riverfront Drive and fills the reservoir beside Reservoir Drive. The hills are north of Summit Drive. Nobody can walk there, so it is drawn cheaply and is not solid. (2026-12-22)
+- T9. **Shade has a colour.** The town takes its fill light from the sky, by hour: blue from above, the horizon's colour from the side, a little off the ground from below. No shade is grey or black, and a night is blue and readable. Rooms keep the light they had. Change the light in `godot/town/sky/daylight.gd`, never a paint, to make an hour brighter. (2026-12-22)
+- T10. **Lightning is drawn, and gentle.** The clouds stay, lit along their edges, with an inked bolt. The sky never goes white. One pulse to a strike, seconds apart: never more than three flashes in a second. (2026-12-22)
 
 ## Media and rights
 

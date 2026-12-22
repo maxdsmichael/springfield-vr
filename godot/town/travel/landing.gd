@@ -51,4 +51,5 @@ func check(space: PhysicsDirectSpaceState3D, target: Vector3, height: float, eye
 
 
 func _floor(hit: Dictionary) -> bool:
-	return not hit.is_empty() and hit.normal.y > LEVEL and (hit.collider.collision_layer & Layers.WORLD) != 0
+	return not hit.is_empty() and hit.normal.y > LEVEL and \
+			((hit.collider.collision_layer & Layers.WORLD) != 0 or hit.collider.has_meta(&"safety_ground"))    # or the slope at a kerb

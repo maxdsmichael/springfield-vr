@@ -12,6 +12,7 @@ varying vec3 world_pos;
 varying vec2 meters;
 varying vec3 base_tint;
 varying float paint_mask;
+varying float stain;      // oil, from the vertex colour's alpha: 1 is none, 0.76 is a black spot
 varying flat vec2 crossing;
 varying vec3 up_ws;
 
@@ -44,14 +45,13 @@ void vertex() {
 	meters = wp.xz;
 	up_ws = MODEL_NORMAL_MATRIX * NORMAL;
 	crossing = vec2(10000.);
-	if (snow > 0. || wet > 0.) {
-		for (int i = 0; i < street_count; i++) {
-			vec2 street = streets[i];
-			vec2 nearer = step(abs(meters - street), abs(meters - crossing));
-			crossing = mix(crossing, street, nearer);
-		}
+	for (int i = 0; i < street_count; i++) {
+		vec2 street = streets[i];
+		vec2 nearer = step(abs(meters - street), abs(meters - crossing));
+		crossing = mix(crossing, street, nearer);
 	}
 	paint_mask = COLOR.a < 0.75 ? 1.0 : 0.0;
+	stain = (1.0 - paint_mask) * (1.0 - COLOR.a) * 4.0;
 	vec3 lin = srgb_to_linear(COLOR.rgb);
 	// Calibrate default #696b82 vertex colour to match the town's linear lavender-slate asphalt.
 	base_tint = mix(lin * vec3(1.091, 1.069, 1.012), lin, paint_mask);
@@ -72,10 +72,26 @@ void fragment() {
 	float binder = w_med > 0.0 ? vnoise(meters * 1.25 + vec2(5.1, 8.4)) - 0.5 : 0.0;
 	float grain = w_grain > 0.0 ? vnoise(meters * 3.80 - vec2(2.9, 6.3)) - 0.5 : 0.0;
 
+	// How far this spot is from the middle of its street. At a crossing it counts back from the round kerb,
+	// so it bends with it and is below zero out in the middle.
+	vec2 offset = abs(meters - crossing);
+	float side = 6.2 - length(max(6.2 - offset, vec2(0.0)));
+	// Wheels polish two bands in each lane and wear the paint there. They run straight on over a crossing.
+	vec2 bands = abs(abs(offset - 1.75) - 0.78);
+	float wheels = 1.0 - smoothstep(0.24, 0.30 + px, min(bands.x, bands.y) + 0.10 * regional);
+
 	float asphalt_wear = regional * 0.10 * w_broad + binder * 0.045 * w_med + grain * 0.036 * w_grain;
 	float paint_wear = regional * 0.05 * w_broad + binder * 0.055 * w_med;
+	asphalt_wear += 0.022 * wheels * w_broad;
 	vec3 dry_col = base_tint * (1.0 + mix(asphalt_wear, paint_wear, paint_mask));
 	dry_col += vec3(-0.004, -0.002, 0.006) * (regional * w_broad * (1.0 - paint_mask));
+	float chips = texture(blobs, meters * 0.61).r * 0.6 + texture(blobs, meters.yx * 1.47).r * 0.4;
+	float bare = smoothstep(0.0, 0.02 + px, chips - 0.70 + 0.05 * wheels) * paint_mask * (1.0 - smoothstep(0.02, 0.07, px));
+	dry_col = mix(dry_col, mix(dry_col, vec3(0.125, 0.133, 0.258), 0.5), bare);
+	dry_col = mix(dry_col, vec3(0.128, 0.133, 0.235), 0.06 * wheels * paint_mask);
+	// Oil where cars wait: a few flat spots that run together in the middle of the lane.
+	float drops = texture(blobs, meters * 0.33 + 0.21).r * 0.55 + texture(blobs, meters * 0.97).r * 0.45;
+	dry_col *= 1.0 - 0.10 * smoothstep(0.0, 0.015 + px, stain + drops - 1.16) - 0.10 * smoothstep(0.0, 0.015 + px, stain + drops - 1.36);
 
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world_pos);
 	vec3 up = normalize(up_ws);
@@ -88,27 +104,35 @@ void fragment() {
 		damp = damp_at(meters, slope);
 		road *= 1.0 - damp * mix(0.40, 0.17, paint_mask);
 		// The road is highest along its middle and dishes towards the kerb, so the water keeps to the sides.
-		vec2 offset = abs(meters - crossing);
-		float middle = 1.0 - smoothstep(0.2, 1.5, min(offset.x, offset.y));
+		float middle = 1.0 - smoothstep(0.2, 1.5, side);
 		// Beside the kerb the gutter carries it off (runoff/), so a puddle stops short of the pan.
-		float gutter = smoothstep(2.45, 3.0, min(offset.x, offset.y));
+		float gutter = smoothstep(2.45, 3.0, side);
 		float depth = puddle_at(meters, slope, 0.07 + 0.08 * middle + 0.4 * gutter);
 		vec4 pond = water_on(world_pos, to_eye, depth, px, dist);
 		water = pond.a * step(0.02, damp);
 		// The ground stays darkest around the shore, where it was last under water.
 		road *= 1.0 - 0.22 * damp * smoothstep(-0.034, -0.028, depth) * (1.0 - water);
-		// On a grade the film runs down the hill in short thin rills that lean towards the kerbs.
-		// The two street directions keep them straight. The exact gradient would swirl them.
-		if (slope > 0.012 && water < 1.0) {
+		// On a grade the film gathers into broad sheets that slide down the hill and lean to the kerbs,
+		// each with one clean edge. The crown of the road sheds its own. They end at the gutter, which takes them.
+		if (slope > 0.012 && water < 1.0 && side < 3.05) {
 			bool east = abs(up.x) > abs(up.z);
-			vec2 lane = east ? vec2(meters.y - crossing.y, meters.x) : vec2(meters.x - crossing.x, meters.y);
-			float way = east ? sign(up.x) : sign(up.z);
-			// Whole tiles an hour again, about a metre a second.
-			float run = lane.y * 0.13 - way * film_seconds() * 470.0 / 3600.0;
-			float thread = texture(blobs, vec2((abs(lane.x) - way * lane.y * 0.11) * 1.15, run)).r;
-			float near = (1.0 - smoothstep(9.0, 24.0, dist)) * (1.0 - smoothstep(0.02, 0.07, px));
-			float line = smoothstep(0.0, 0.03, thread - 0.70 - 0.12 * middle);
-			shine += sky_low * line * damp * near * smoothstep(0.012, 0.035, slope) * 0.16 * max(rain, 0.35 * pool);
+			float across = east ? offset.y : offset.x;
+			float down = east ? meters.x * sign(up.x) : meters.y * sign(up.z);
+			// The two sides of a street are not each other's mirror image.
+			float turn = 11.0 * step(0.0, east ? meters.y - crossing.y : meters.x - crossing.x);
+			float lean = across - 0.10 * down + turn;
+			down += turn;
+			// Whole tiles an hour, because the engine's clock starts again each hour. About a metre a second.
+			float hour = film_seconds() / 3600.0;
+			float sway = texture(blobs, vec2(lean * 0.09, down * 0.031 - 90.0 * hour)).r - 0.5;
+			float sheet = texture(blobs, vec2(lean * 0.21 + sway * 0.25, (down + sway * 3.0) * 0.040 - 162.0 * hour)).r;
+			sheet -= 0.58 + 0.60 * (1.0 - smoothstep(0.1, 1.1, side)) - 0.05 * smoothstep(1.4, 3.0, across);
+			float steep = max(length(vec2(dFdx(sheet), dFdy(sheet))), 0.00001);
+			float inside = sheet * px / steep;      // metres in from its edge
+			float body = smoothstep(-0.5 * px, 0.5 * px, inside);
+			float lip = body * (1.0 - smoothstep(0.035, 0.035 + px, inside)) * (1.0 - smoothstep(14.0, 32.0, dist));
+			float flowing = damp * smoothstep(0.012, 0.030, slope) * max(rain, smoothstep(0.0, 0.5, pool) * 0.8);
+			shine += sky_low * (0.10 * body + 0.12 * lip) * flowing * (1.0 - smoothstep(30.0, 70.0, dist));
 		}
 		// Low light skates off a wet road. It is one flat step of sky, strongest far down the street.
 		float graze = pow(1.0 - clamp(to_eye.y, 0.0, 1.0), 6.0);
@@ -126,21 +150,20 @@ void fragment() {
 	if (snow > 0.) {
 		// Two tyre tracks in either lane. Both pairs continue across
 		// junctions and over the painted stripes, even on long streets.
-		vec2 offset = abs(meters - crossing);
 		vec2 lanes = abs(offset - 1.75);
 		vec2 tyres = abs(lanes - .78 + .075 * regional);
 		// One street has the right of way at a junction. The other's tracks stop at the line, and
 		// a few cars turned at two of the corners.
-		if (max(offset.x, offset.y) < 4.9) {
+		if (max(offset.x, offset.y) < 6.2) {
 			tyres.x = max(tyres.x, .4 * smoothstep(4.9, 3.6, offset.y));
 			vec2 rel = meters - crossing;
 			if (rel.x * rel.y > 0.) {
-				tyres.x = min(tyres.x, abs(abs(length(offset - 4.9) - 3.15) - .78 + .075 * regional) + .03);
+				tyres.x = min(tyres.x, abs(abs(length(offset - 6.2) - 4.45) - .78 + .075 * regional) + .03);
 			}
 		}
 		float track = min(tyres.x, tyres.y);
 		float rut = 1. - smoothstep(.13, .15 + px, track + .07 * binder * w_med);
-		float verge = smoothstep(2.3, 3.2, min(offset.x, offset.y));
+		float verge = smoothstep(2.3, 3.2, side);
 		// The plough leaves a thin packed layer. It fills in from the kerbs as the snow falls.
 		float field = texture(blobs, meters * .113).r * .9 + texture(drifts, meters * .19).r * .1;
 		float settled = smoothstep(0., .014 + px * .05, snow * 1.12 + .30 * verge - .10 - field * .74);

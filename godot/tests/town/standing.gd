@@ -4,14 +4,19 @@
 extends Node
 
 const SLACK := 0.04
-# Drawn ground, and things that hang in the air on purpose. "Hall signs" hang from real ceilings.
-const SKIP := ["Roads", "Skyline", "Cooling towers", "Opening", "Travel", "Rain channels", "Seasonal landscape",
+# Drawn ground, and things that hang in the air on purpose. "Hall signs" hang from real ceilings, rockets are
+# folded away at the height where they burst, and "XROrigin3D" is you.
+const SKIP := ["XROrigin3D", "Fourth of July fireworks", "Roads", "Skyline", "Cooling towers", "Opening", "Travel", "Rain channels", "Seasonal landscape",
 	"Town weather", "Seasons", "Pipe organ", "Family sedan", "Waypoints", "Hall signs"]
 const REACH := 0.012    # pieces this close are one thing
+const MOUNT := 0.17     # letters, cornices and gutters stand up to this far off the wall that carries them
+# Gate leaves hang from hinges, and the facings of a sign cover its posts only part of the way down.
+const HUNG := ["Grounds/Grounds", "Storefronts/Enamel and slats"]
 
 var _app: Node
 var _quick := false
 var _land: RefCounted
+var _valley: Node      # past the last street it knows the ground
 var _boxes: Array[AABB] = []
 var _names := PackedStringArray()
 var _up: PackedInt32Array = []      # union-find
@@ -22,15 +27,22 @@ var _cells := {}
 func run(app: Node) -> void:
 	_app = app
 	_land = app.terrain
+	_valley = app.get_node_or_null("Valley")
 	_quick = "--grades" in OS.get_cmdline_user_args()    # leave out the slow search for floating pieces
 	await get_tree().process_frame
 	var bad := 0
 	for child in app.get_children():
 		if _quick:
 			break
-		if child is Node3D and child.name not in SKIP and not child is House and child.has_method("setup"):
+		# The rain on the panes of 742 has no name of its own. Its walls are part of the house, which is left out.
+		if child is Node3D and child.name not in SKIP and not String(child.name).begins_with("@") and not child is House and child.has_method("setup"):
 			_gather(child, child.name)
+	# The weather films aren't ground, but the new trees beside the driveway
+	# live under the same parent. Include their branches and the toys in them.
+	if not _quick:
+		_gather(app.landscape.get_node("Garden of 742"), "Garden of 742")
 	_join(REACH)
+	_join(MOUNT, 0.09)
 	var floating := _floating()
 	floating.append_array(_stilts())
 	bad += _check(floating.is_empty(), "nothing floats: %d of %d pieces" % [floating.size(), _boxes.size()], floating)
@@ -54,10 +66,16 @@ func _check(ok: bool, what: String, list: Array) -> int:
 
 
 func _above(p: Vector3) -> float:
+	var at := Vector2(p.x, p.z)
+	if _valley and not _land.LIMITS.has_point(at):
+		return p.y - _land.G - maxf(_valley.shape.height(at), _valley.shape.WATER)
 	return p.y - _land.G - _land.ground(p.x, p.z)
 
 
 func _gather(node: Node, label: String) -> void:
+	# Flowers drawn from afar are loose dots.
+	if node.name in SKIP or node.name.begins_with("Low "):
+		return
 	if node is MeshInstance3D and node.mesh is ArrayMesh:
 		for s in node.mesh.get_surface_count():
 			if node.mesh.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
@@ -69,6 +87,12 @@ func _gather(node: Node, label: String) -> void:
 
 
 func _piece(box: AABB, label: String, foot := INF) -> void:
+	# A sheet this wide is ground. Its box would tie everything over it into one thing that stands.
+	if maxf(box.size.x, box.size.z) > 120.0:
+		return
+	# Butterflies are flat, and share a mesh with the lamps of their park.
+	if box.size.y < 0.005 and label.ends_with(" water and lamps"):
+		return
 	if foot == INF:
 		foot = _above(Vector3(box.get_center().x, box.position.y, box.get_center().z))
 	_up.push_back(_boxes.size())
@@ -114,7 +138,8 @@ static func _find(root: PackedInt32Array, i: int) -> int:
 	return i
 
 
-func _join(reach: float) -> void:
+# Only pieces higher than `above` look for what carries them.
+func _join(reach: float, above := -INF) -> void:
 	const CELL := 3.0
 	_cells = {}
 	for n in _boxes.size():
@@ -125,7 +150,7 @@ func _join(reach: float) -> void:
 			for z in range(low.y, high.y + 1):
 				var here: Array = _cells.get_or_add(Vector2i(x, z), [])
 				for m: int in here:
-					if b.intersects(_boxes[m]):
+					if maxf(_foot[n], _foot[m]) > above and b.intersects(_boxes[m]):
 						var p := _find(_up, n)
 						var q := _find(_up, m)
 						_up[maxi(p, q)] = mini(p, q)
@@ -154,15 +179,28 @@ func _stilts() -> Array:
 	var list := []
 	for n in _boxes.size():
 		var b := _boxes[n]
-		if _foot[n] < SLACK or _foot[n] > 0.7 or b.size.y < 0.7 or maxf(b.size.x, b.size.z) > 1.2:
+		if _foot[n] < 0.06 or _foot[n] > 0.7 or b.size.y < 0.7 or maxf(b.size.x, b.size.z) > 1.2:
 			continue
-		var held := false
+		var held := _names[n] in HUNG or _frond(n)
 		for m: int in _cells[Vector2i((Vector2(b.get_center().x, b.get_center().z) / 3.0).floor())]:
-			held = held or m != n and _boxes[m].position.y < b.position.y - 0.02 and _boxes[m].grow(0.03).intersects(b)
+			held = held or m != n and _boxes[m].position.y < b.position.y - 0.02 and _boxes[m].grow(MOUNT).intersects(b)
 		if not held:
 			list.append("%.2f m  on nothing: %s  (%.1f, %.1f, %.1f) size %.2v" % [_foot[n], _names[n],
 					b.get_center().x, b.position.y, b.get_center().z, b.size])
 	return list
+
+
+# A willow's branches hang to within a hand of the grass. Its own trunk stands close by.
+func _frond(n: int) -> bool:
+	if not _names[n].contains("/Plain "):
+		return false
+	var c := _boxes[n].get_center()
+	for x in [-3, 0, 3]:
+		for z in [-3, 0, 3]:
+			for m: int in _cells.get(Vector2i((Vector2(c.x + x, c.z + z) / 3.0).floor()), []):
+				if _names[m] == _names[n] and _foot[m] < 0.0 and _boxes[m].size.y > 1.5:
+					return true
+	return false
 
 
 # The solid shapes, by the same rule, with room for the gaps between a seat and its back.

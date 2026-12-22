@@ -148,6 +148,8 @@ var _rng := RandomNumberGenerator.new()
 var _accent: Color
 var green: Flora.Planter    # the street trees join these plants, and streetscape.gd plants them all
 var _land: RefCounted
+var laundry := []     # [where it hangs, 0 shirt 1 trousers 2 sheet, colour, trim], at the common grade
+var lawns: Array[Transform3D] = []     # a clear spot on a front lawn, scaled by the room round it for a sprinkler
 
 var _road_xs := PackedFloat64Array()
 var _road_zs := PackedFloat64Array()
@@ -176,7 +178,7 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 	set_physics_process(false)
 	_prepare_plan(roads, lots)
 	_land = app.terrain
-	green = Flora.Planter.new()
+	green = app.green    # the parks have planted in it already
 	var yards := Backyards.new(_land, green)
 
 	_landscape = app.landscape
@@ -884,6 +886,13 @@ func _signs_of_life(front_limit: float, east_dir: float, busy: bool) -> void:
 	else:
 		_newspaper(_cur_xf * Transform3D(turn, Vector3(side * _rng.randf_range(0.9, 1.02), 0.0,
 				_rng.randf_range(1.85, clampf(front_limit - 0.3, 1.9, 3.6)))))
+	var open := _lawn_spot(front_limit, 0.55, 0.45)
+	if open.is_finite():
+		_placed_local.pop_back()    # only looked at, so nothing planted later has to move
+		# A sprinkler wets two metres to each side and 1.25 across. Not the wall, the walk or the pavement.
+		var room := minf(minf(open.z - .2, front_limit - open.z + .3) / 1.25, (absf(open.x) - WALK_HALF_CLEAR + .5) / 2.0)
+		if room > .6:
+			lawns.append(_cur_xf * Transform3D(Basis(Vector3.UP, PI * .5) * Basis.from_scale(Vector3.ONE * minf(room, 1.0)), open))
 
 
 func _pick_fence_style(district: int, is_flat: bool, minimalist: bool, front_limit: float, prev: int) -> int:
@@ -1489,8 +1498,8 @@ func _hose_ring(center: Vector3, axis: Vector3, major_r: float, tube_r: float, t
 		_tube(_near, p0, p1, tube_r, tube_r, tint, 5, false, false)
 
 
-# Galvanized steel T-post clothesline with catenary cords, shaped 3D cloth garments
-# (sleeved shirts, separate-leg trousers, folded sheets) and a grounded laundry basket.
+# Galvanized steel T-post clothesline with catenary cords and a grounded laundry basket. The washing itself
+# moves in the wind and is taken in when it rains, so town/life/life.gd hangs it.
 func _clothesline(yard_xf: Transform3D, span: float) -> void:
 	_jobs.append("laundry")
 	_set_frame(yard_xf)
@@ -1535,12 +1544,9 @@ func _clothesline(yard_xf: Transform3D, span: float) -> void:
 		var kind := int(sl.y)
 		var c_main: Color = CLOTH_TINTS[(_rng.randi() + s_idx * 2) % CLOTH_TINTS.size()]
 		var c_trim: Color = CLOTH_TINTS[(_rng.randi() + s_idx * 2 + 1) % CLOTH_TINTS.size()]
-		if kind == 0:
-			_garment_shirt(Vector3(gx, gy, gz), c_main, c_trim)
-		elif kind == 1:
-			_garment_pants(Vector3(gx, gy, gz), Color("#3b5d8c") if (s_idx % 2 == 1) else Color("#52687a"))
-		else:
-			_garment_sheet(Vector3(gx, gy, gz), c_main, c_trim)
+		if kind == 1:
+			c_main = Color("#3b5d8c")
+		laundry.append([yard_xf * Transform3D(Basis.IDENTITY, Vector3(gx, gy, gz)), kind, c_main, c_trim])
 
 	var b_at := Vector3(-span * 0.24, 0.0, 0.02)
 	var raw_basket: Color = CLOTH_TINTS[_rng.randi() % CLOTH_TINTS.size()]
@@ -1548,51 +1554,6 @@ func _clothesline(yard_xf: Transform3D, span: float) -> void:
 	_curbed_bed(b_at.x, b_at.z, 0.52, 0.36, 0.27, 0.045, raw_basket.darkened(0.12), IVORY, false)
 	_mid.box(b_at + Vector3(0.0, 0.26, 0.0), Vector3(0.38, 0.06, 0.24), folded_cloth)
 	_solid_xf(yard_xf, Vector3(0.0, 0.95, 0.0), Vector3(span + 0.16, 1.90, 0.84))
-
-
-func _clothespins(pin_at: Vector3, half_span_x: float) -> void:
-	for sx: int in [-1, 1]:
-		_near.box(pin_at + Vector3(float(sx) * half_span_x, 0.014, 0.0),
-				Vector3(0.022, 0.058, 0.028), CREAM.darkened(0.18))
-
-
-func _garment_shirt(hang: Vector3, body_col: Color, trim_col: Color) -> void:
-	_clothespins(hang, 0.17)
-	_mid.box(hang + Vector3(0.0, -0.14, 0.008), Vector3(0.42, 0.26, 0.028), body_col)
-	_tilted_box(_mid, Transform3D(Basis(Vector3.RIGHT, -0.11), hang + Vector3(0.0, -0.39, 0.024)),
-			Vector3(0.43, 0.27, 0.028), body_col.darkened(0.04))
-	_near.box(hang + Vector3(0.0, -0.035, 0.010), Vector3(0.17, 0.048, 0.034), trim_col)
-	for sx: int in [-1, 1]:
-		_tilted_box(_mid, Transform3D(Basis(Vector3.BACK, float(sx) * 0.46),
-				hang + Vector3(float(sx) * 0.255, -0.13, 0.008)),
-				Vector3(0.17, 0.15, 0.026), body_col.lightened(0.04))
-		_tilted_box(_near, Transform3D(Basis(Vector3.BACK, float(sx) * 0.46),
-				hang + Vector3(float(sx) * 0.32, -0.165, 0.008)),
-				Vector3(0.04, 0.154, 0.030), trim_col)
-
-
-func _garment_pants(hang: Vector3, denim_col: Color) -> void:
-	_clothespins(hang, 0.14)
-	_mid.box(hang + Vector3(0.0, -0.075, 0.006), Vector3(0.36, 0.15, 0.030), denim_col.darkened(0.08))
-	for sx: int in [-1, 1]:
-		var lx := float(sx) * 0.102
-		_tilted_box(_mid, Transform3D(Basis(Vector3.RIGHT, -0.08 * float(sx)),
-				hang + Vector3(lx, -0.39, 0.016 * float(sx))),
-				Vector3(0.148, 0.50, 0.028), denim_col)
-		_near.box(hang + Vector3(lx, -0.63, 0.036 * float(sx)),
-				Vector3(0.154, 0.042, 0.032), denim_col.lightened(0.18))
-
-
-func _garment_sheet(hang: Vector3, sheet_col: Color, stripe_col: Color) -> void:
-	_clothespins(hang, 0.25)
-	_mid.box(hang + Vector3(0.0, -0.022, 0.0), Vector3(0.64, 0.048, 0.046), sheet_col.lightened(0.05))
-	for sz: int in [-1, 1]:
-		_tilted_box(_mid, Transform3D(Basis(Vector3.RIGHT, -float(sz) * 0.075),
-				hang + Vector3(0.0, -0.36, float(sz) * 0.038)),
-				Vector3(0.64, 0.66, 0.022), sheet_col if sz > 0 else sheet_col.darkened(0.06))
-		_tilted_box(_near, Transform3D(Basis(Vector3.RIGHT, -float(sz) * 0.075),
-				hang + Vector3(0.0, -0.59, float(sz) * 0.055)),
-				Vector3(0.644, 0.062, 0.026), stripe_col)
 
 
 # Saturday yard work in progress: either a rotary push mower + clippings basket

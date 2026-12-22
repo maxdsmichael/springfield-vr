@@ -8,6 +8,7 @@ extends Node3D
 
 const Batch := preload("res://town/exteriors/batch.gd")
 const Seasons := preload("res://town/seasons/landscape.gd")
+const Flora := preload("res://town/flora/flora.gd")
 
 # The square's block in absolute world metres: X -64.7..-45.3, Z 56..85,
 # flat ground at -0.34. The batch frame carries the offset, so every
@@ -27,17 +28,15 @@ const STONE_LIGHT := Color("d8dde3")
 const STONE_DARK := Color("a8b0b9")
 const TABLET := Color("e9ecef")
 const PATINA := Color("6d7f52")
-const HEDGE := Color("3f7a44")
-const HEDGE_LIGHT := Color("55924f")
 
 var _landscape: Seasons
 var _mesh: Batch
 var _body: StaticBody3D
-var _random := RandomNumberGenerator.new()
+var _green: Flora.Planter
 
 
 func setup(app: Node) -> void:
-	_random.seed = 4651
+	_green = app.green
 	_landscape = app.landscape
 	_body = StaticBody3D.new()
 	_body.name = "Square fixtures"
@@ -166,33 +165,65 @@ func _pedestal() -> void:
 # flung high toward the horizon, left hand resting on his long musket. Every
 # limb is a sealed lathe, so the silhouette reads clean from any side.
 func _greenery() -> void:
-	for q in 4:
-		for k: int in [-1, 1]:
-			_hedge(q * PI / 2 + PI / 4 + k * 0.14)
 	for sx: int in [-1, 1]:
 		for sz: int in [-1, 1]:
 			_lantern(sx * 3.6, sz * 3.6)
 			# Each bench turns to face the monument across the hub.
 			_bench(sx * 5.6, sz * 5.6, atan2(-sx, -sz))
-			_flowers(sx * 6.9, sz * 2.95, 4.4)
+	# Clipped hedge and one band of flowers follow the curve of the hub, a quarter at a time. The
+	# colours answer each other across the monument.
+	for q in 4:
+		var middle := q * PI / 2 + PI / 4
+		_hedge(middle)
+		var colour: Flora.Dye = Flora.Dye.RED if q % 2 else Flora.Dye.YELLOW
+		for k in 9:
+			_plant(&"drift", middle + (k - 4) * 0.115, 6.75, 0.62, Flora.dyed(Flora.Dye.CREAM, k + q * 9))
+			_plant(&"drift", middle + (k - 4) * 0.108, 7.35, 0.85, Flora.dyed(colour, k + q * 9))
+	# Beds beside the north walk lead the eye up to the hall.
 	for side: int in [-1, 1]:
-		_flowers(side * 2.95, -10.4, 3.4)
-		_tree(side * 7.4, -11.6, _random.randf_range(8.2, 9.4))
-		_tree(side * 7.4, 12.9, _random.randf_range(8.2, 9.4))
-		_tree(side * 7.4, -6.3, _random.randf_range(6.4, 7.8))
-		_tree(side * 7.4, 6.5, _random.randf_range(6.4, 7.8))
+		_bed(side * 2.75, -11.0, 5.4)
+		_bed(side * 2.75, 10.8, 4.6)
+		# Two matched rows of maples, with room for the hall and the bronze between them.
+		for z: float in [-11.6, -6.6, 6.8, 12.6]:
+			_tree(side * 7.5, z, 0.92 if absf(z) < 7.0 else 1.04)
 
 
-# A kerbed planter box of clipped hedge, set tangent to the hub circle.
-func _hedge(angle: float) -> void:
-	var saved := _mesh.frame
-	var at := Vector3(sin(angle) * 3.85, 0, cos(angle) * 3.85)
-	_mesh.frame = saved * Transform3D(Basis(Vector3.UP, angle), at)
-	_mesh.box(Vector3(0, 0.10, 0), Vector3(1.72, 0.22, 0.64), STONE_DARK)
-	_mesh.box(Vector3(0, 0.42, 0), Vector3(1.56, 0.52, 0.5), HEDGE)
-	_mesh.box(Vector3(0, 0.66, 0), Vector3(1.44, 0.14, 0.4), HEDGE_LIGHT)
-	_solid(Vector3(0, 0.36, 0), Vector3(1.72, 0.74, 0.64))
-	_mesh.frame = saved
+func _at(turn: float, reach: float) -> Vector3:
+	return CENTER + Vector3(sin(turn) * reach, 0, cos(turn) * reach)
+
+
+func _plant(kind: StringName, turn: float, reach: float, size: float, seed: int) -> void:
+	_green.add(kind, _at(turn, reach), turn * 3.0 + reach, size, seed)
+
+
+# Low box between the lamps, set round the hub in one curve on a stone kerb.
+func _hedge(middle: float) -> void:
+	const REACH := 3.85
+	for k in 4:
+		var turn := middle + (k - 1.5) * 0.135
+		var at := Vector3(sin(turn), 0, cos(turn)) * REACH
+		_green.add(&"hedge", CENTER + at + Vector3.UP * 0.06, turn, 1.0, 61, Vector3(0.60, 0.62, 0.80))
+		var saved := _mesh.frame
+		_mesh.frame = saved * Transform3D(Basis(Vector3.UP, turn), at)
+		_mesh.box(Vector3(0, 0.07, 0), Vector3(0.58, 0.16, 0.66), STONE_DARK)
+		_solid(Vector3(0, 0.30, 0), Vector3(0.56, 0.60, 0.60))
+		_mesh.frame = saved
+
+
+# A long bed on the lawn beside a walk: box at both ends, two colours in rows between them.
+func _bed(x: float, z: float, long: float) -> void:
+	_mesh.box(Vector3(x, 0.05, z), Vector3(1.30, 0.14, long), STONE_DARK)
+	_mesh.box(Vector3(x, 0.08, z), Vector3(1.12, 0.12, long - 0.18), Color("6b4636"))
+	_solid(Vector3(x, 0.10, z), Vector3(1.30, 0.24, long))
+	var count := floori(long / 0.62)
+	for i in count:
+		var at := z + (i - (count - 1) * 0.5) * 0.62
+		for row: int in [-1, 1]:
+			var near := signf(x) * row < 0.0
+			_green.add(&"drift", CENTER + Vector3(x + row * 0.28, 0.10, at), i * 1.7 + row, 0.62 if near else 0.78,
+					Flora.dyed(Flora.Dye.CREAM if near else [Flora.Dye.RED, Flora.Dye.YELLOW][(i / 2) % 2], i * 2 + row + 1), Vector3.ONE)
+	for end: float in [-0.5, 0.5]:
+		_green.add(&"shrub", CENTER + Vector3(x, 0.08, z + end * (long - 0.5)), 0.4, 0.85, 14, Vector3.ONE)
 
 
 func _lantern(x: float, z: float) -> void:
@@ -219,29 +250,13 @@ func _bench(x: float, z: float, yaw: float) -> void:
 	_mesh.frame = saved
 
 
-func _flowers(x: float, z: float, width: float) -> void:
-	var base := Vector3(x, 0, z)
-	_mesh.box(base + Vector3.UP * 0.17, Vector3(width, 0.42, 1.25), BRICK)
-	_solid(base + Vector3.UP * 0.17, Vector3(width, 0.42, 1.25))
-	_mesh.box(base + Vector3.UP * 0.40, Vector3(width + 0.08, 0.08, 1.33), IVORY)
-	_mesh.box(base + Vector3.UP * 0.50, Vector3(width - 0.2, 0.19, 1.08), Color("438443"))
-	for i in floori(width * 3):
-		var p := base + Vector3(_random.randf_range(-0.45, 0.45) * width,
-				_random.randf_range(0.6, 0.71), _random.randf_range(-0.4, 0.4))
-		_mesh.box(p, Vector3(0.2, 0.17, 0.2), [IVORY, Color("e95274"), GOLD][i % 3])
-
-
-func _tree(x: float, z: float, height: float) -> void:
+func _tree(x: float, z: float, size: float) -> void:
 	var root := Vector3(x, 0, z)
-	var green := Color("34784d").lerp(Color("8db744"), _random.randf() * 0.79)
-	green.a = Seasons.crown(hash(root), false, z < 0)
-	_landscape.understory.plant(_mesh.frame * root, height * .59)
-	var trunk := height * 0.46
-	_block(root + Vector3.UP * (trunk * 0.5 - 0.02), Vector3(0.45, trunk + 0.04, 0.45), WOOD)
-	for i in 3:
-		var offset := Vector3((i - 1) * 0.139, 0, 0.066 if i == 1 else -0.03)
-		var scale := height * (1.0 if i == 1 else 0.81)
-		_lathe(root + offset * height, [Vector2(0, scale * 0.47),
-				Vector2(0.216, 0.56) * scale, Vector2(0.237, 0.76) * scale,
-				Vector2(0.154, 0.93) * scale, Vector2(0, scale)],
-				[green.darkened(0.28), green, green.lightened(0.08), green.lightened(0.2)], 7)
+	var seed := absi(hash(root))
+	var grown := Flora.tree(&"maple", seed, size)
+	_landscape.understory.plant(CENTER + root, grown.canopy * 1.25)
+	_green.add(&"maple", CENTER + root, float(seed % 628) * 0.01, size, seed)
+	_solid(root + Vector3.UP * 1.3, Vector3(grown.trunk * 1.8, 2.6, grown.trunk * 1.8))
+	# A square of iron grating round the trunk, as in any town that is proud of its trees.
+	_mesh.box(root + Vector3.UP * 0.006, Vector3(1.5, 0.03, 1.5), STONE_DARK)
+	_mesh.box(root + Vector3.UP * 0.012, Vector3(1.26, 0.03, 1.26), Color("6b4636"))

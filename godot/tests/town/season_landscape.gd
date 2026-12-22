@@ -72,9 +72,10 @@ func run(town: Node) -> void:
 		_check(not maple.visible and not bulbs.visible, "no falling leaves or new blooms in winter")
 		previous = cover
 	if Settings.pc_detail:
-		_check(not scene._shingles.is_empty(), "PC home roof linked")
-		for paint: ShaderMaterial in scene._shingles:
-			_check(paint.get_shader_parameter("snow") == previous, "home roof accumulation")
+		for thing: String in ["front-porch/roof", "front-porch/porch roof", "back-yard/house back roof", "front-porch/homers car",
+				"back-yard/treehouse deck", "garage/garage door opener/moving garage door section 1"]:
+			var film: ShaderMaterial = town.house.get_node(thing).material_overlay
+			_check(film != null and film.get_shader_parameter("snow") == previous, "snow on 742's " + thing)
 	town.weather.configure("clear", "autumn")
 	_check(maple.visible and not bulbs.visible, "autumn litter on dry ground")
 	town.weather.configure("clear", "spring")

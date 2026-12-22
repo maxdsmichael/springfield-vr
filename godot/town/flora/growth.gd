@@ -14,6 +14,7 @@ const BLOOM := 0.05     # a leaf that turns to blossom in spring
 const NEEDLE := 0.2     # keeps its green
 const GRASS := 0.4
 const PETAL := 0.6
+const DYED := 0.65      # a petal whose colour comes with the plant's seed (flora.gd, dyed), and turns rusty in autumn
 const BARK := 0.8
 const LITTER := 1.0     # a raked pile, only there in autumn
 
@@ -544,6 +545,199 @@ func _hedge(_variant: int) -> void:
 		index.append_array([first + ball[2][f], first + ball[2][f + 2], first + ball[2][f + 1]])
 	for k in 7:    # loose sprigs along the top edge
 		_lobe(Vector3(-0.45 + 0.15 * k, 0.78, _rng.randf_range(-0.16, 0.16)), Vector3(0.14, 0.085, 0.13), 0.62, BOX, NEEDLE, 0.5, false)
+
+
+# --- park planting ---------------------------------------------------------------------------------
+
+# One ring of cupped petals. `shade` darkens a ring towards the heart of the flower. An `open` flower lies
+# flat enough that nobody sees its back.
+func _petals(at: Vector3, way: Vector3, count: int, r: float, lift: float, turn: float, shade: float, open := false) -> void:
+	var paint := Color(shade, shade, shade, DYED)
+	var side := way.cross(Vector3.BACK if absf(way.z) < 0.9 else Vector3.RIGHT).normalized()
+	for k in count:
+		var out := side.rotated(way, turn + TAU * k / count)
+		var across := way.cross(out)
+		var first := points.size()
+		for p: Vector3 in [Vector3.ZERO, Vector3(0.62, 0.60, 0.5), Vector3(0.62, -0.60, 0.5), Vector3(1.0, 0.30, 1.0), Vector3(1.0, -0.30, 1.0)]:
+			_point(at + (out * p.x + across * p.y) * r + way * lift * p.z, Vector3.UP, paint, Vector2(0.5, 0.5), 0.6)
+		for f: Array in [[0, 1, 2], [1, 3, 2], [2, 3, 4]]:
+			index.append_array([first + f[0], first + f[1], first + f[2]])
+			if not open:
+				index.append_array([first + f[0], first + f[2], first + f[1]])
+
+
+# A full rose: three rings, each more upright and darker than the one outside it.
+func _rose_head(at: Vector3, way: Vector3, r: float, turn: float) -> void:
+	if fine:
+		_petals(at, way, 5, r, r * 0.35, turn, 1.0)
+		_petals(at + way * r * 0.10, way, 4, r * 0.70, r * 0.52, turn + 0.5, 0.86, true)
+		_petals(at + way * r * 0.18, way, 3, r * 0.42, r * 0.62, turn + 0.2, 0.70, true)
+	else:
+		_spot(at + way * r * 0.2, way, r * 1.2, Color(0.94, 0.94, 0.94), DYED)
+
+
+# Leafy canes with roses held above them.
+func _rose_bush(_variant: int) -> void:
+	trunk = 0.0
+	var leaf := Color("#2f7440")
+	var turn := _rng.randf() * TAU
+	var seats := []
+	for k in 5:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, turn + TAU * k / 5)
+		seats.append([out * 0.27 + Vector3.UP * _rng.randf_range(0.34, 0.46), 0.22])
+	seats.append([Vector3(0.02, 0.62, 0.0), 0.255])
+	for seat: Array in seats:
+		var r: float = seat[1]
+		_wood([Vector3(seat[0].x * 0.2, 0, seat[0].z * 0.2), seat[0]], [0.020, 0.012], WARM, 4)
+		_lobe(seat[0], Vector3(r, r * 0.86, r), 0.30 + 0.4 * seat[0].y, leaf, NEEDLE, 0.7)
+		_puffs(seat[0], Vector3(r, r * 0.86, r), 2, 0.42, leaf, NEEDLE)
+	for k in 17:
+		var seat: Array = seats[k % seats.size()]
+		var y := _rng.randf_range(0.30, 0.98)
+		var way := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + turn) * sqrt(1.0 - y * y) + Vector3.UP * y
+		var size := _rng.randf_range(0.085, 0.115)
+		if fine or k % 2 == 0:
+			_rose_head(seat[0] + way * seat[1] * 1.12, way, size, k)
+
+
+# One arm's length of climbing rose. It lies along X and hugs whatever it is tied to.
+func _climber(_variant: int) -> void:
+	trunk = 0.0
+	var leaf := Color("#377d43")
+	_wood([Vector3(-0.5, 0.02, 0.03), Vector3(-0.15, 0.05, -0.05), Vector3(0.2, 0.0, 0.05), Vector3(0.52, 0.03, 0.0)], [0.020, 0.018, 0.016, 0.014], WARM, 4)
+	for k in 5:
+		var at := Vector3(-0.42 + 0.21 * k, _rng.randf_range(-0.04, 0.10), 0.10 * (1.0 if k % 2 else -1.0))
+		var r := _rng.randf_range(0.17, 0.23)
+		_lobe(at, Vector3(r * 1.15, r * 0.85, r), 0.34 + 0.12 * (k % 3), leaf, NEEDLE, 0.9)
+		_puffs(at, Vector3(r * 1.15, r * 0.85, r), 2, 0.42, leaf, NEEDLE)
+		for j in 2 + k % 2:
+			var turn := j * 2.1 + k * 1.3
+			var way := Vector3(_rng.randf_range(-0.35, 0.35), cos(turn), sin(turn)).normalized()
+			var size := _rng.randf_range(0.065, 0.095)
+			if fine or j == 0:
+				_rose_head(at + way * r * 1.02, way, size, k + j)
+
+
+# A clump of border flowers. Its green mound stays all winter. Set side by side they make a carpet, so
+# there are more of these than of anything else in the town and every triangle here is drawn a thousand times.
+func _drift(variant: int) -> void:
+	trunk = 0.0
+	var leaf: Color = [Color("#4c9340"), Color("#3f8a4c")][variant]
+	for k in 4:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 3.0 + variant) * (0.25 if k < 3 else 0.0)
+		var r := _rng.randf_range(0.235, 0.255)     # a little more and each ball has four times the triangles
+		if fine or k == 3:
+			_lobe(out + Vector3.UP * (0.08 if k < 3 else 0.15), Vector3(r, r * 0.72, r) * (1.0 if fine else 1.55), 0.34 + 0.05 * (k % 3), leaf, NEEDLE, 0.5)
+	for k in 22 if fine else 9:
+		var reach := 0.42 * sqrt((k + 0.5) / (22.0 if fine else 9.0))
+		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * reach
+		var top := root * 1.10 + Vector3.UP * (0.40 - 0.42 * reach + _rng.randf_range(-0.03, 0.06))
+		var way := (root * 0.9 + Vector3.UP).normalized()
+		if fine:
+			_petals(top, way, 6 if variant == 0 else 5, 0.064 if variant == 0 else 0.074, 0.014, k, 1.0 - 0.14 * (k % 3 / 2.0), true)
+			_spot(top + way * 0.012, way, 0.024, Color("#ffd65a") if variant == 0 else Color("#6b3a2a"), PETAL)
+		else:
+			_spot(top, way, 0.115, Color.WHITE, DYED)
+
+
+# A small flat disc: the eye of a flower, or a whole flower seen from across the park.
+func _spot(at: Vector3, way: Vector3, r: float, paint: Color, part: float) -> void:
+	paint.a = part
+	var side := way.cross(Vector3.BACK if absf(way.z) < 0.9 else Vector3.RIGHT).normalized()
+	var first := points.size()
+	for k in 5 if fine else 4:
+		_point(at + side.rotated(way, TAU * k / (5.0 if fine else 4.0)) * r, Vector3.UP, paint, Vector2(0.5, 0.5), 0.6)
+		if k > 1:
+			index.append_array([first, first + k, first + k - 1])
+
+
+# A tall fountain of grass with pale plumes. It bows a long way in the wind.
+func _plumes(_variant: int) -> void:
+	trunk = 0.0
+	_spray(34 if fine else 12, 0.62, 1.05, 0.045 if fine else 0.13, Color("#6fa850"), 0.2)
+	for k in 9 if fine else 5:
+		var way := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + 0.5)
+		var tall := _rng.randf_range(1.30, 1.75)
+		var top := way * (0.10 + 0.035 * k) + Vector3.UP * tall
+		_blade(way * 0.05, top, 0.022 if fine else 0.05, Color("#b9a765"))
+		_lobe(top - Vector3.UP * 0.02, Vector3(0.05, 0.20, 0.05), 0.75, Color("#ecd9ac"), GRASS, 0.8, true)
+		_lobe(top + way * 0.03 - Vector3.UP * 0.14, Vector3(0.06, 0.13, 0.06), 0.5, Color("#ecd9ac"), GRASS, 0.8, true)
+
+
+# Knee high meadow: seed heads, poppies, cornflowers and the odd ox-eye.
+func _meadow(variant: int) -> void:
+	trunk = 0.0
+	var green := [Color("#7aae4c"), Color("#94b356")][variant] as Color
+	for k in 42 if fine else 12:
+		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * 0.78 * sqrt((k + 0.5) / (42.0 if fine else 12.0))
+		var tip := root + Vector3(_rng.randf_range(-0.16, 0.16), _rng.randf_range(0.26, 0.56), _rng.randf_range(-0.16, 0.16))
+		_blade(root, tip, 0.042 if fine else 0.18, green, GRASS, 0.25 + 0.3 * (k % 3))
+	for k in 9 if fine else 5:
+		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + 1.0) * 0.7 * sqrt((k + 0.5) / 9.0)
+		var top := root + Vector3.UP * _rng.randf_range(0.42, 0.62)
+		var paint: Color = [Color("#e2473f"), Color("#5f7fe0"), Color("#fffaf0")][(k + variant) % 3]
+		if not fine:
+			_spot(top, Vector3.UP, 0.10, paint, PETAL)
+			continue
+		_blade(root, top, 0.014, STALK)
+		for j in 5:
+			var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * j / 5 + k)
+			_blade(top, top + out * 0.055 + Vector3.UP * 0.012, 0.055, paint, PETAL, 0.7)
+		_spot(top + Vector3.UP * 0.022, Vector3.UP, 0.022, Color("#4a3030") if k % 3 != 2 else Color("#ffc21f"), PETAL)
+
+
+# Round pads with a cut, flat on the water, and one flower among them.
+func _lily(_variant: int) -> void:
+	trunk = 0.0
+	var sides := 14 if fine else 7
+	for k in 6:
+		var at := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * (0.12 + 0.105 * k) + Vector3.UP * (0.004 + 0.003 * k)
+		var r := _rng.randf_range(0.17, 0.27)
+		var turn := _rng.randf() * TAU
+		var paint := Color("#5da352").lerp(Color("#3f8a55"), _rng.randf())
+		paint.a = GRASS
+		var middle := _point(at, Vector3.UP, paint, Vector2(0.5, 0.0), 0.75)
+		for s in sides + 1:
+			var a := turn + 0.22 + (TAU - 0.44) * s / sides
+			var rim := _point(at + Vector3(cos(a), 0.0, sin(a)) * r + Vector3.UP * 0.008, Vector3.UP, paint, Vector2(0.5, 0.0), 0.5)
+			if s > 0:
+				index.append_array([middle, rim - 1, rim])
+	for ring: Array in [[8, 0.14, 0.05, 1.0], [6, 0.10, 0.09, 0.93], [4, 0.05, 0.09, 0.84]]:
+		if fine or ring[0] == 8:
+			_petals(Vector3(0.16, 0.02, 0.05), Vector3.UP, ring[0], ring[1], ring[2], ring[1] * 9.0, ring[3])
+
+
+# An evergreen for the middle of a bed: a low dome of dark leaves under clouds of flowers. It still
+# closes a view in winter, when a blossom tree would be bare.
+func _magnolia(variant: int) -> void:
+	trunk = 0.15
+	var bark := Color("#6d4034")
+	var fork := Vector3(0.06, 1.25, 0.04)
+	_wood([Vector3.UP * -0.12, Vector3.UP * 0.2, Vector3.UP * 0.7, fork], [0.26, 0.18, 0.15, 0.14], bark, 10, 0.3)
+	var leaf := Color("#2f7a4b")
+	var turn := _rng.randf() * TAU + variant
+	var seats := []
+	for ring: Array in [[7, 1.28, 2.35, 0.66, 0.30], [6, 1.02, 3.05, 0.68, 0.46], [4, 0.55, 3.70, 0.62, 0.66]]:
+		for k: int in ring[0]:
+			var out := Vector3.RIGHT.rotated(Vector3.UP, turn + ring[2] + TAU * k / ring[0] + _rng.randf_range(-0.12, 0.12))
+			var at: Vector3 = out * ring[1] * _rng.randf_range(0.92, 1.08) + Vector3.UP * (ring[2] + _rng.randf_range(-0.12, 0.12))
+			var size := Vector3(ring[3], ring[3] * 0.84, ring[3])
+			_lobe(at, size, ring[4], leaf, NEEDLE)
+			_puffs(at, size, 4, ring[4] + 0.05, leaf, NEEDLE)
+			seats.append([at, size])
+			if ring[0] == 7:
+				_limb(fork - Vector3.UP * 0.1, at, 0.085, bark, 0.4)
+	_lobe(Vector3(0, 3.0, 0), Vector3(1.1, 1.1, 1.1), 0.35, leaf, NEEDLE)
+	_lobe(Vector3(0.05, 4.2, 0), Vector3(0.55, 0.46, 0.55), 0.8, leaf, NEEDLE)
+	seats.append([Vector3(0.05, 4.2, 0), Vector3(0.55, 0.46, 0.55)])
+	for k in 92:
+		var seat: Array = seats[k % seats.size()]
+		var y := _rng.randf_range(-0.25, 0.95)
+		var way := (Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * sqrt(1.0 - y * y) + Vector3.UP * y)
+		var at: Vector3 = seat[0] + way * seat[1] * 1.04
+		var size := _rng.randf_range(0.13, 0.19)
+		if at.length() > 0.0 and (fine or k % 2 == 0):
+			_rose_head(at, way, size, k)
 
 
 # Two clipped balls for a pot. The pot is the builder's.

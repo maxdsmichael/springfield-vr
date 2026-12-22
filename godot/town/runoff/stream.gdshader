@@ -1,5 +1,5 @@
 // Everything that runs in a street: the stream along each kerb, the roof water that spills into it, the
-// fall through a grate and the thin wash down a hill. One material, so a street is one draw.
+// fall through a grate and the swirl over it. One material, so a street is one draw.
 //
 // UV.y is travel time in seconds, not metres. The water is a pattern in (time from the top - now), so it
 // runs faster and draws longer streaks where the hill is steeper, and never slides apart.
@@ -9,7 +9,6 @@ render_mode cull_disabled, shadows_disabled, depth_draw_never, specular_disabled
 #include "res://shaders/film_clock.gdshaderinc"
 
 uniform sampler2D rates : filter_nearest, repeat_disable;
-uniform float wash = 0.0;      // rain on the road now, 0 to 1
 uniform float leaves = 0.0;    // how many leaves ride the water
 uniform float ice = 0.0;       // the gutters are frozen: nothing moves
 uniform vec3 deep : source_color = vec3(0.40, 0.56, 0.68);
@@ -22,7 +21,7 @@ const float FALL = 1.0;
 const float PAST = 2.0;        // over the top of a grate
 const float SPOUT = 3.0;
 const float FAN = 4.0;
-const float SHEET = 5.0;
+const float SWIRL = 5.0;
 const float DROP = 6.0;        // and up: each drop has a number of its own
 
 varying flat float part;
@@ -32,6 +31,7 @@ varying float pace;            // metres a second
 varying float seen;
 varying float phase;
 varying float whole;           // 0 at an inlet, 1 along the open gutter
+varying float place;           // metres along the kerb, near enough, whichever way that runs
 
 // Whole numbers and tenths only. Mixing bits gives the same answer for a cell seen from either side of its
 // edge. The usual sine does not, once a compiler folds i + 1 into it, and then the water has steps in it.
@@ -58,6 +58,7 @@ void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float away = length(CAMERA_POSITION_WORLD - world);
 	seen = 1.0 - smoothstep(120.0, 150.0, away);
+	place = world.x + 0.6 * world.z;
 	pace = COLOR.g * 4.0;
 	rush = 0.0;
 	phase = 0.0;
@@ -66,7 +67,7 @@ void vertex() {
 		// A stream that starts below an inlet starts as wide as what got past it.
 		vec2 flow = UV2.x < 0.0 ? rate(-UV2.x).gg : mix(rate(floor(UV2.x)), rate(floor(UV2.x) + 1.0), fract(UV2.x));
 		float slant = max(COLOR.a * 0.5, 0.1);
-		wide = (part == PAST ? flow.g : flow.r) * min(COLOR.r * 2.0, 1.0) * sqrt(0.1 / slant) * 1.3;     // a little fuller than life
+		wide = (part == PAST ? flow.g : flow.r) * min(COLOR.r * 2.0, 1.0) * sqrt(0.1 / slant) * 1.5;     // a little fuller than life
 		rush = max(COLOR.r * 2.0 - 1.0, 0.0);
 		whole = UV2.x < 0.0 ? 0.0 : min(COLOR.r * 2.0, 1.0) * (1.0 - rush);
 		// The surface is level across. Past its edge the ribbon lies on the concrete, unseen. Over the bars
@@ -74,11 +75,6 @@ void vertex() {
 		float bed = part == FALL ? UV.x * COLOR.a * 0.5 : COLOR.b * 0.25;
 		float sink = part == FALL ? (1.0 - COLOR.b) * (1.0 - COLOR.b) : 1.0;
 		VERTEX.y += max(0.0, min(wide, 0.48) * COLOR.a * 0.5 - bed) * sink;
-	} else if (part == SHEET) {
-		seen = wash * smoothstep(3.0, 9.0, away) * (1.0 - smoothstep(26.0, 48.0, away));
-		if (wash == 0.0) {
-			VERTEX *= 0.0;
-		}
 	} else {
 		vec2 two = rate(UV2.x);
 		float litres = COLOR.r > 0.5 ? two.g : two.r;
@@ -129,17 +125,17 @@ void fragment() {
 	float now = film_seconds();
 	float o = UV.x;
 	float t = UV.y - now;
-	if (part == SHEET) {
-		// Crescents of water that slide down the hill, some here and some there, with pointed ends that trail.
-		float lane = floor(o / 0.75);
-		float u = fract(o / 0.75) * 2.0 - 1.0;
-		float beat = (t + 0.17 * u * u) * 1.5 + 9.0 * hash(lane + 31.0);
-		float h = hash(floor(beat) * 11.0 + lane);
-		float px = max(fwidth(t) * 1.5, 0.001);
-		float thick = 0.050 * (1.0 - u * u) * step(0.55, h);
-		ALBEDO = light;
-		ALPHA = seen * 0.34 * (1.0 - smoothstep(thick - px, thick, abs(fract(beat) - 0.5))) * step(0.004, thick)
-				* min(1.0, 0.06 / px);
+	if (part == SWIRL) {
+		// Two curls of foam that wind into the middle and turn, pressed flat by the shape of the grate.
+		float r = length(UV);
+		float a = atan(UV.y, UV.x);
+		float size = 0.45 + 0.55 * wide;
+		float wind = a * 2.0 + 7.0 * sqrt(r / size) + now * 7.0;
+		float px = max(fwidth(r), 0.004);
+		float thick = 0.62 - 0.9 * smoothstep(0.25, 1.0, r / size) - 0.5 * smoothstep(0.16, 0.0, r);
+		float arm = smoothstep(-px * 6.0, px * 6.0, sin(wind) - 1.0 + thick);
+		ALBEDO = mix(light, foam, step(0.5, fract(wind / 12.566)));
+		ALPHA = seen * 0.9 * arm * smoothstep(0.25, 0.5, wide) * (1.0 - smoothstep(size - px, size, r));
 	} else if (part >= DROP) {
 		float r = length(UV - 0.5) * 2.0;
 		ALBEDO = foam;
@@ -169,11 +165,12 @@ void fragment() {
 		ALBEDO = foam;
 		ALPHA = seen * 0.92 * max(curl, arms);
 	} else if (ice > 0.0) {
-		// Panes of thin ice where the last of the water stood.
-		float n = wobble(UV.y * 1.9) * 0.65 + wobble(UV.y * 5.3 + 9.0) * 0.35;
+		// Long panes of thin ice where the last of the water stood. They are measured in metres: water
+		// that crawls along on the level takes many seconds to a metre, and the edge would turn to teeth.
+		float n = wobble(place * 0.45) * 0.75 + wobble(place * 1.1 + 9.0) * 0.25;
 		float edge = 0.40 * smoothstep(0.34, 0.80, n) * sqrt(whole) - o;
 		float px = fwidth(o);
-		float glint = smoothstep(0.86, 0.93, sin(UV.y * 9.0 + o * 26.0)) * step(0.5, wobble(UV.y * 2.7 + 3.0));
+		float glint = smoothstep(0.93, 0.97, sin(place * 2.6 + o * 9.0)) * step(0.5, wobble(place * 0.7 + 3.0));
 		float rim = 1.0 - smoothstep(0.012, 0.012 + px, edge);
 		ALBEDO = mix(vec3(0.55, 0.73, 0.85), vec3(0.93, 0.97, 1.0), max(glint, rim));
 		ROUGHNESS = 0.3;
@@ -213,11 +210,11 @@ void fragment() {
 			water = mix(water, foam, smoothstep(finger - 0.30, finger - 0.05, COLOR.b));
 		}
 		if (leaves > 0.0 && part == STREAM && near > 0.0 && wide > 0.09) {
-			float beat = t / 1.2;
+			float beat = t / 0.7;
 			float cell = floor(beat);
 			float h = hash(cell);
 			float lane = wide * (0.25 + 0.5 * hash(cell + 2.1)) + 0.02 * sin(now * 1.3 + cell);
-			vec2 at = vec2((fract(beat) - 0.5) * 1.2 * pace, o - lane);
+			vec2 at = vec2((fract(beat) - 0.5) * 0.7 * pace, o - lane);
 			float turn = 6.283 * h + 0.6 * sin(now * 0.8 + cell * 2.0);
 			at = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * at;
 			// Three soft lobes a side, narrower at the tip.

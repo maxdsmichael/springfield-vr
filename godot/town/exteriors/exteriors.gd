@@ -46,6 +46,8 @@ const PITCH := {"flanders": 32.0, "milhouse": 30.0}
 
 var paint := StandardMaterial3D.new()
 var lights := preload("res://town/lights/windows.gd").new()
+var chimneys: Array[Vector3] = []     # the top of each stack
+var ridges: Array[Vector3] = []       # the far end of each roof ridge
 var _cuts := {}
 var _holes: Array[Rect2] = []
 var _shell: Batch
@@ -779,6 +781,9 @@ func _pitched(w: float, h: float, d: float, inset: float) -> void:
 	var chimney := Vector3(ridge * 0.62, top + .78, -0.52)
 	_shell.box(chimney - Vector3.UP * 0.95, Vector3(0.86, 1.9, 0.74), stack)
 	_shell.box(chimney, Vector3(1, 0.18, 0.91), stack.darkened(.3) if home else INK)
+	chimneys.append(_shell.frame * (chimney + Vector3.UP * .09))
+	if home:
+		ridges.append(_shell.frame * Vector3(-ridge * .8, top + (.08 if hip else 0.0), 0))
 
 
 # The ridge runs along the street, as it does on number 742, with a vent high in each gable.

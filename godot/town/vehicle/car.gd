@@ -59,7 +59,7 @@ func setup(app: Node, start: Vector3) -> void:
 	_axle = _model.wheels[0].position.y
 	_test.exclude = [_body.get_rid()]
 	if _land:
-		_test.exclude = [_body.get_rid(), _land.solid]   # the wheels feel the hills themselves
+		_test.exclude = [_body.get_rid()] + _land.solid   # the wheels feel the hills themselves
 		_feel(start.x, start.z, _start.basis, _heights)
 	var space := BoxShape3D.new()
 	space.size = Vector3(.54, 1.95, .54)

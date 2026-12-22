@@ -13,12 +13,30 @@ func _check(ok: bool, what: String) -> void:
 		print("FAIL ", what)
 
 
+# The deepest puddle on a strip of the street in front of number 742.
+func _deepest(town: Node, from: float, to: float) -> float:
+	var most := 0.0
+	for x in range(-30, 60):     # clear of the crossing at x = -22
+		var z := from
+		while z <= to:
+			var at := Vector3(x * .5, 0, z)
+			at.y = town.terrain.G + town.terrain.ground(at.x, z)
+			most = maxf(most, town.landscape.puddle_at(at))
+			z += .2
+	return most
+
+
 func run(town: Node) -> void:
 	var land: Node = town.landscape
 	var ground: RefCounted = land.ground
 	town.house.set_time_of_day("day")
 	town.seasons.choose("clear")
 	_check(ground.settled() and ground.wet == 0.0, "a chosen clear day is dry at once")
+	_check(_deepest(town, 14.2, 19.7) == 0.0, "no puddle on a dry day")
+	# A paint from another builder, appended long after the start.
+	var late := ShaderMaterial.new()
+	late.shader = land.OUTDOORS
+	land.painted.append(late)
 
 	town.seasons.forecast("summer", "storm")
 	_check(ground.wet < .2 and ground.pool < .2, "a storm by hand starts on dry streets")
@@ -29,6 +47,20 @@ func run(town: Node) -> void:
 		land.pass_time(1.0)
 	_check(ground.settled() and ground.wet == 1.0 and ground.pool > early, "the storm settles soaked")
 	_check(land.asphalt.get_shader_parameter("wet") == 1.0, "the street paint follows")
+	for key: String in ["rain", "wet", "pool", "snow", "slush", "blobs", "basins", "sky_low", "shade", "lamps", "lamp_uv", "wet_lamps", "field"]:
+		_check(late.get_shader_parameter(key) != null and late.get_shader_parameter(key) == land.asphalt.get_shader_parameter(key),
+				"a painted paint follows too: " + key)
+	_check(_deepest(town, 14.2, 19.7) > .3, "puddles on Evergreen Terrace")
+	_check(_deepest(town, 13.5, 13.9) == 0.0 and _deepest(town, 20.05, 20.45) == 0.0, "none on the gutter pans")
+	var corners := 0.0
+	for x: float in town.terrain.xs:
+		for z: float in town.terrain.zs:
+			for off: Vector2 in [Vector2(4.4, 4.4), Vector2(-5, 5), Vector2(5.6, -4.6), Vector2(-4.8, -5.6)]:
+				var at := Vector3(x + off.x, 0, z + off.y)
+				at.y = town.terrain.G + town.terrain.ground(at.x, at.z)
+				corners = maxf(corners, land.puddle_at(at))
+	_check(corners == 0.0, "a corner drains down its ramps")
+	_check(land.puddle_at(Vector3(5, 2.0, 17)) == 0.0, "and none in the air")
 	_check(is_equal_approx(town.house.overcast, 1.0), "the sky has closed in")
 
 	town.seasons.forecast("summer", "clear")

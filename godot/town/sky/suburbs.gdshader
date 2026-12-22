@@ -24,6 +24,7 @@ varying flat vec3 weights;
 varying flat vec3 cloud_top;
 varying flat vec3 cloud_bottom;
 varying flat vec3 cloud_ink;
+varying flat float bolt;     // how bright the lightning still is, 0 to 1
 
 void vertex() {
 	// Keep the clock and celestial arcs off the fragment path.
@@ -43,9 +44,14 @@ void vertex() {
 	vec3 low;
 	vec3 ink;
 	cloud_palette(weights, rain, top, low, ink);   // a varying cannot be an out parameter
-	cloud_top = top;
-	cloud_bottom = low;
-	cloud_ink = ink;
+	// A storm by night is blue, never black: the clouds have to show, and the rooftops against them.
+	float dark = rain * weights.z;
+	cloud_top = mix(top, vec3(0.062, 0.088, 0.205), dark);
+	cloud_bottom = mix(low, vec3(0.030, 0.044, 0.120), dark);
+	cloud_ink = mix(ink, vec3(0.010, 0.014, 0.046), dark);
+	// The barbecue lights the same sky, in orange.
+	// No bolt without a cloud: the flash fades for a moment after the weather has been changed.
+	bolt = sky_flash.b > sky_flash.r ? clamp(sky_flash.b / 0.86, 0.0, 1.0) * smoothstep(0.2, 0.5, overcast) : 0.0;
 }
 
 float seed(vec3 index) {
@@ -78,6 +84,25 @@ vec4 belt(vec3 d, float turn, float cells, vec2 tilt, float size, vec2 sway, flo
 		return vec4(-CLOUD_RANGE);
 	}
 	return cloud_field(p, mod(id * 3.0 + first, 8.0), unit);
+}
+
+// Lightning stands behind the clouds. It lights a rim just inside the drawn line and shows
+// dimly through the rest.
+vec4 backlit(vec4 paint, vec4 f, float behind) {
+	float rim = smoothstep(0.006, 0.010, f.r) * (1.0 - smoothstep(0.012, 0.028, f.r));
+	paint.rgb = mix(paint.rgb, vec3(0.13, 0.16, 0.37), 0.35 * behind);
+	paint.rgb = mix(paint.rgb, vec3(0.62, 0.73, 1.0), rim * behind * behind);
+	return paint;
+}
+
+// A bolt is drawn with a pen: straight strokes from corner to corner, and other corners with every
+// strike. x: how far it stands aside at this height. y: how much that stroke leans.
+vec2 stroke(float y, float corners, float reach, float turn) {
+	float at = y * corners;
+	float n = floor(at);
+	float a = (seed(vec3(n, turn, 3.1)) - 0.5) * reach;
+	float b = (seed(vec3(n + 1.0, turn, 3.1)) - 0.5) * reach;
+	return vec2(mix(a, b, fract(at)), (b - a) * corners);
 }
 
 vec3 stars(vec3 d, vec3 sky, float fade) {
@@ -122,7 +147,13 @@ void fragment() {
 	sunset += vec3(0.44, 0.23, 0.03) * toward * toward * (1.0 - rise);
 	vec3 sky = mix(mix(midnight, noon, day), sunset, dusk);
 	vec3 storm = mix(vec3(0.204, 0.27, 0.36), vec3(0.033, 0.046, 0.093), rise);
-	sky = mix(sky, storm * (1.0 - 0.81 * night), rain);
+	storm = mix(storm, mix(vec3(0.052, 0.076, 0.185), vec3(0.014, 0.021, 0.070), rise), night);
+	sky = mix(sky, storm, rain);
+	float behind = 0.0;
+	if (bolt > 0.0) {
+		behind = bolt * smoothstep(-0.35, 1.0, dot(d.xz, strike_dir) / max(length(d.xz), 0.001));
+		sky = mix(sky, vec3(0.27, 0.34, 0.70), 0.62 * behind * behind * (1.0 - 0.55 * y));
+	}
 	if (night * clear > 0.025 && y > 0.05) {
 		sky = stars(d, sky, night * clear * smoothstep(0.05, 0.24, y));
 	}
@@ -159,18 +190,18 @@ void fragment() {
 		vec4 paint;
 		if (y < 0.36) {
 			f = belt(d, turn + 0.013 + hours + gust * 0.4, 14.0, vec2(0.982, 0.191), 0.196, vec2(0.035, 0.05), 5.0, px, unit);
-			paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			// Far off, a cloud takes on the colour of the air in front of it.
 			sky = mix(sky, mix(paint.rgb, sky, 0.36), paint.a * thin);
 		}
 		if (y > 0.17 && y < 0.68) {
 			f = belt(d, turn + 0.039 + 2.0 * hours + gust, 8.0, vec2(0.899, 0.438), 0.338, vec2(0.035, 0.13), 0.0, px, unit);
-			paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			sky = mix(sky, mix(paint.rgb, sky, 0.08), paint.a * thin);
 		}
 		if (y > 0.52) {
 			f = belt(d, turn + 0.127 + 3.0 * hours - gust * 0.56, 5.0, vec2(0.616, 0.788), 0.345, vec2(0.05, 0.10), 2.0, px, unit);
-			paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			sky = mix(sky, paint.rgb, paint.a * thin);
 		}
 		if (rain > 0.01) {
@@ -179,13 +210,13 @@ void fragment() {
 			if (y < 0.47) {
 				f = belt(d, turn + 0.071 + hours + gust * 0.8, 10.0, vec2(0.961, 0.276), 0.275, vec2(0.02, 0.05), 6.0, px, unit);
 				f.r += swell;
-				paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+				paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 				sky = mix(sky, mix(paint.rgb, sky, 0.22), paint.a * thin);
 			}
 			if (y > 0.31 && y < 0.87) {
 				f = belt(d, turn + 0.219 + 2.0 * hours + gust * 1.31, 6.0, vec2(0.788, 0.616), 0.40, vec2(0.02, 0.06), 5.0, px, unit);
 				f.r += swell;
-				paint = cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink);
+				paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 				sky = mix(sky, paint.rgb, paint.a * thin);
 			}
 		}
@@ -228,19 +259,34 @@ void fragment() {
 		// Snow throws light back up into the cloud bank. Let the
 		// daylight or a deep blue night show through at the zenith.
 		vec3 haze = mix(vec3(0.48, 0.60, 0.76), vec3(0.20, 0.30, 0.48), rise);
-		haze *= 1.0 - 0.90 * night - 0.25 * dusk;
+		haze = mix(haze * (1.0 - 0.25 * dusk), mix(vec3(0.075, 0.105, 0.225), vec3(0.030, 0.045, 0.125), rise), night);
 		sky = mix(sky, haze, min(1.0, snow_air * (1.35 - 0.40 * rise)));
 	}
-	if (overcast > 0.99 && sky_flash.b > max(0.17, sky_flash.r) && dot(d.xz, strike_dir) > 0.58 && y < 0.78) {
-		float lateral = dot(d.xz, vec2(strike_dir.y, -strike_dir.x));
-		float bend = 0.25 * abs(y - 0.42) - 0.53 * abs(y - 0.31) + 0.45 * abs(y - 0.26);
-		float kink = 0.058 * abs(fract(y * 6.0) - 0.5) + 0.015 * abs(fract(y * 19.0) - 0.5);
-		float line = abs(lateral + kink - bend);
-		if (y < 0.31) {
-			line = min(line, 1.8 * abs(lateral + kink - bend - (0.31 - y) * 0.47));
+	if (bolt > 0.03 && y < 0.56 && dot(d.xz, strike_dir) > 0.6) {
+		vec2 p = vec2(dot(d.xz, vec2(strike_dir.y, -strike_dir.x)) / dot(d.xz, strike_dir), y);
+		float turn = floor(strike_dir.x * 97.0);
+		// It thins as it dies, and it tapers towards the hills. Measured square to the stroke, a flat one
+		// is no thicker than a steep one.
+		float nib = (0.0026 + 0.0085 * y) * (0.35 + 0.65 * bolt);
+		vec2 main = stroke(y, 13.0, 0.13, turn);
+		float line = abs(p.x - main.x) / sqrt(1.0 + main.y * main.y) / nib;
+		for (int i = 0; i < 2; i++) {
+			// Two thinner arms leave the bolt, one to each side.
+			float side = i == 0 ? 1.0 : -1.0;
+			float root = 0.36 - 0.10 * float(i);
+			float along = root - y;
+			if (along > 0.0 && along < 0.17) {
+				vec2 arm = stroke(along, 19.0, 0.07, turn + 11.0 * side);
+				float x = stroke(root, 13.0, 0.13, turn).x + side * along * 0.75 + arm.x * smoothstep(0.0, 0.06, along);
+				line = min(line, abs(p.x - x) / 1.3 / (nib * mix(0.75, 0.25, along / 0.17)));
+			}
 		}
-		sky += vec3(0.8, 0.91, 1.0) * (1.0 - smoothstep(0.001, 0.007, line)) * (1.0 - smoothstep(0.3, 0.78, y));
+		float show = smoothstep(0.03, 0.12, bolt) * (1.0 - smoothstep(0.44, 0.56, y));
+		float soft = max(px / nib, 0.12);
+		sky += vec3(0.10, 0.13, 0.28) * show * bolt * exp(-line * 0.13);
+		sky = mix(sky, vec3(0.016, 0.020, 0.085), show * (1.0 - smoothstep(2.1 - soft, 2.1 + soft, line)));
+		sky = mix(sky, vec3(1.0, 1.06, 1.22), show * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, line)));
 	}
-	sky += sky_flash * mix(1.25, 0.45, y);
+	sky += sky_flash * (1.0 - step(0.0001, bolt)) * mix(1.25, 0.45, y);
 	ALBEDO = OUTPUT_IS_SRGB ? sqrt(max(sky, vec3(0.0))) : sky;
 }

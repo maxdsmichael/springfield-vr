@@ -1,5 +1,5 @@
 ## Shows the water that the grid moves. One ribbon lies along every gutter in town, and the roof drains,
-## the grates and the wash down the hills are in the same meshes. The shader opens each part as wide as
+## the splashes and the swirls over the grates are in the same meshes. The shader opens each part as wide as
 ## the flow in `rates`, so nothing here moves a vertex, and in dry weather nothing is drawn or run.
 extends Node3D
 
@@ -13,7 +13,7 @@ const WIDE := 128          # of the picture that carries the rates
 const ACROSS := [0.002, 0.11, 0.22, 0.33, 0.448, 0.75, 1.15, 1.7]
 const HEAR := 12.0
 const VOICES := ["sump_inflow", "sump_inflow", "rain_gutter"]
-enum { STREAM, FALL, PAST, SPOUT, FAN, SHEET, DROP }
+enum { STREAM, FALL, PAST, SPOUT, FAN, SWIRL, DROP }
 
 var _grid: Node
 var _head: Node3D
@@ -25,7 +25,6 @@ var _rates: Image
 var _texture: ImageTexture
 var _clock := 0.0
 var _rain := 0.0
-var _wash := 0.0
 var _voices: Array[AudioStreamPlayer3D] = []
 var _near := {}            # Vector2i -> [[place, index in the rates, is it an inlet], ...]
 var _lots: Array
@@ -83,7 +82,6 @@ func setup(app: Node, lots: Array, grid: Node) -> void:
 	for n in lots.size():
 		if _plan.spouts[n].has("cell"):
 			_spout(_batch(batches, _plan.spouts[n].at), n, lots[n].outlet)
-	_hills(batches)
 	for key: Vector2i in batches:
 		_finish(batches[key], key)
 	for sound: String in VOICES:
@@ -215,6 +213,11 @@ func _inlet(batch: Batch, n: int, times: PackedFloat32Array) -> void:
 					Color(0.5, 0.25, (at.y - low) * 4.0, slant))
 		if s > -1.0:
 			batch.strip(ACROSS.size())
+	# And what it does take turns as it goes down.
+	for side: float in [-1.0, 1.0]:
+		for o: float in [-1.0, 1.0]:
+			batch.point(f * Vector3(side * 0.40, 0.012, 0.21 + o * 0.17), Vector2(side, o), rate, SWIRL, Color(0, 0, 0, 0))
+	batch.strip(2)
 	for k in 6:
 		_drop(batch, f * Vector3(-0.42 + k * 0.17, 0.0, 0.14 + 0.05 * (k % 3)), rate, k, 0.0)
 
@@ -259,37 +262,6 @@ func _spout(batch: Batch, n: int, outlet: Vector3) -> void:
 		_drop(batch, outlet + Vector3.UP * 0.05, rate, k, 1.0)
 
 
-# Rain runs straight down the road where it is steep, zebras and all.
-func _hills(batches: Dictionary) -> void:
-	var land: RefCounted = _plan.land
-	for axis in 2:
-		var lines: PackedFloat32Array = land.zs if axis == 0 else land.xs
-		var ends: PackedFloat32Array = land.xs if axis == 0 else land.zs
-		var cuts: PackedFloat32Array = land._town.xs if axis == 0 else land._town.zs
-		for n in lines.size():
-			var time := 0.0
-			var open := false
-			for k in cuts.size() - 1:
-				if cuts[k] < ends[0] or cuts[k + 1] > ends[-1]:
-					continue
-				var a: float = land.along_avenue(n, cuts[k]) if axis == 0 else land.along_street(n, cuts[k])
-				var b: float = land.along_avenue(n, cuts[k + 1]) if axis == 0 else land.along_street(n, cuts[k + 1])
-				var fall := absf(a - b) / (cuts[k + 1] - cuts[k])
-				if fall < 0.022:
-					open = false
-					continue
-				var spend := (cuts[k + 1] - cuts[k]) / _pace(fall) * signf(a - b)
-				var middle := Vector2((cuts[k] + cuts[k + 1]) * 0.5, lines[n])
-				var batch := _batch(batches, middle if axis == 0 else Vector2(middle.y, middle.x))
-				for s: float in [cuts[k], cuts[k + 1]]:
-					for o: float in [-3.0, 0.0, 3.0]:
-						var at := Vector2(s, lines[n] + o) if axis == 0 else Vector2(lines[n] + o, s)
-						batch.point(_plan.surface(at) + Vector3.UP * (Ironwork.ROAD_RISE + 0.004),
-								Vector2(o + 3.0, time if s == cuts[k] else time + spend), 0, SHEET, Color(0, 0, 0, 0))
-				batch.strip(3)
-				time += spend
-
-
 func _listen(at: Vector3, rate: int, inlet: bool) -> void:
 	var key := Vector2i(floori(at.x / HEAR), floori(at.z / HEAR))
 	if not _near.has(key):
@@ -324,14 +296,12 @@ func _process(dt: float) -> void:
 	_clock += dt
 	if _clock < STEP:
 		return
-	_wash = move_toward(_wash, clampf(_rain / 40.0, 0.0, 1.0), _clock * 0.08)
 	_clock = 0.0
-	_flow.set_shader_parameter("wash", _wash)
 	var bytes: PackedByteArray = _grid.streets.flows.to_byte_array()
 	bytes.resize(_rates.get_width() * _rates.get_height() * 8)
 	_rates.set_data(_rates.get_width(), _rates.get_height(), false, Image.FORMAT_RGF, bytes)
 	_texture.update(_rates)
-	if _rain == 0.0 and _wash == 0.0 and not _grid.flowing():
+	if _rain == 0.0 and not _grid.flowing():
 		_water.visible = _weather.mode in Settings.SNOW_LEVELS
 		_hush()
 		set_process(false)

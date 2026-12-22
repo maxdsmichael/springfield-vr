@@ -15,6 +15,7 @@ class TreeLoad:
 	var spots := PackedVector3Array()
 	var load := 0.0
 	var last := -1.0
+	var settled := Callable()    # the town draws these trees itself (town/home/garden.gd)
 
 	func show(amount: float) -> void:
 		load = amount
@@ -24,6 +25,8 @@ class TreeLoad:
 		paint.set_shader_parameter("coverage", amount)
 		for part in coat:
 			part.visible = amount > .04
+		if settled:
+			settled.call(amount)
 
 	func add(original: MeshInstance3D, trunk: bool) -> void:
 		var bounds := original.global_transform * original.mesh.get_aabb()

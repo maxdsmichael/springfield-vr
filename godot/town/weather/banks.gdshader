@@ -33,6 +33,12 @@ void vertex() {
 		float wide = (0.55 + 0.35 * deep) * (0.60 + 0.55 * heap) * (0.4 + 0.6 * nose);
 		VERTEX.y = VERTEX.y * high - 0.02;
 		VERTEX.z *= wide;
+		if (INSTANCE_CUSTOM.z < 0.0) {      // the heap on a corner is lumps the blade dropped, not one smooth dome
+			float clod = textureLod(blobs, foot.xz * 0.61 + VERTEX.z * 0.35, 0.0).r;
+			VERTEX.y *= 0.55 + 0.9 * clod;
+			VERTEX.z *= 0.75 + 0.5 * clod;
+		}
+		VERTEX.x *= 1.0 + VERTEX.z * INSTANCE_CUSTOM.z;      // round a corner
 		// Mirrored copies turn their faces inside out, so the light needs the true outward side.
 		turned = normalize(mat3(MODEL_MATRIX) * vec3(0.0, NORMAL.y / max(high, 0.05), NORMAL.z / wide));
 		world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

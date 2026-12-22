@@ -4,6 +4,7 @@ extends Node3D
 
 const Home := preload("res://town/home/home.gd")
 const Grammar := preload("res://town/exteriors/grammar.gd")
+const Drains := preload("res://town/runoff/drains.gd")
 const PIECE := 3.0         # metres of bank in one copy
 const OFF := 3.32          # middle of the bank from the centre line: over the pan and the kerb
 const CORNER := 7.4        # keep crossings clear
@@ -20,11 +21,15 @@ func setup(town: Node) -> void:
 	hide()
 	var land: RefCounted = town.terrain
 	var gaps := _drives(town.lots)
+	# The street crew keeps the storm drains clear, or the thaw would have nowhere to go.
+	for inlet: RefCounted in Drains.of(land, town.lots).inlets:
+		gaps.append(Rect2(inlet.at, Vector2.ZERO).grow(Drains.APRON - .2))
 	var bank := _bank()
 	for j in land.zs.size():
 		_line(bank, land, true, land.zs[j], land.xs[0], land.xs[-1], land.xs, gaps)
 	for i in land.xs.size():
 		_line(bank, land, false, land.xs[i], land.zs[0], land.zs[-1], land.zs, gaps)
+	_corners(bank, land)
 	_icicles(town.lots)
 
 
@@ -49,14 +54,19 @@ func _line(mesh: Mesh, land: RefCounted, east: bool, line: float, from: float, t
 		crossings: PackedFloat32Array, gaps: Array[Rect2]) -> void:
 	var spots: Array[Transform3D] = []
 	var ends: Array[Color] = []
+	var lines: PackedFloat32Array = land.zs if east else land.xs
 	for side: float in [-1.0, 1.0]:
+		# On the edge of town the far kerb goes straight past a side street, and stands between its two ramps.
+		var far := line == (lines[0] if side < 0.0 else lines[-1])
 		var at := from
 		var fresh := true
 		while at < to:
 			var mid := at + PIECE * .5
 			var shut := true
 			for crossing in crossings:
-				shut = shut and absf(mid - crossing) > CORNER + PIECE * .5
+				var off := absf(mid - crossing)
+				shut = shut and (off > CORNER + PIECE * .5
+						or far and crossing != from and crossing != to and off + PIECE * .5 < land.DROPPED[0])
 			var a := Vector3(at, 0, line + side * OFF) if east else Vector3(line + side * OFF, 0, at)
 			var b := a + (Vector3(PIECE, 0, 0) if east else Vector3(0, 0, PIECE))
 			var middle := (a + b) * .5
@@ -76,6 +86,27 @@ func _line(mesh: Mesh, land: RefCounted, east: bool, line: float, from: float, t
 		if not ends.is_empty():
 			ends[-1].g = 1.0
 	_scatter("Bank %s %d" % ["avenue" if east else "street", roundi(line)], mesh, spots, ends, 0.0)
+
+
+# The blade swings round a corner and leaves a low heap on the nose, between the two ramps.
+# Round a corner of the town there are no ramps, and the bank follows the whole curve.
+func _corners(mesh: Mesh, land: RefCounted) -> void:
+	var spots: Array[Transform3D] = []
+	var ends: Array[Color] = []
+	for turn: RefCounted in land.turns:
+		var r: float = land.TURN + land.KERB - OFF if turn.block else OFF
+		var pieces := 1 if turn.block else 5
+		var half: float = .36 if turn.block else PI / 20.0
+		for k in pieces:
+			var angle := PI / 4.0 + (k - (pieces - 1) * .5) * half * 2.0
+			var spot: Vector2 = turn.spot(r, angle)
+			var at := Vector3(spot.x, land.G + land.ground(spot.x, spot.y), spot.y)
+			var out: Vector2 = turn.way * Vector2(cos(angle), sin(angle))      # to the walk
+			var along := Vector3(-out.y, 0, out.x) * 2.0 * r * tan(half)
+			spots.append(Transform3D(Basis(along, Vector3.UP * (.62 if turn.block else 1.0), Vector3(out.x, 0, out.y)), at))
+			# Blue bends the copy: it is shorter on the inside of the curve.
+			ends.append(Color(1.0 if k == 0 else 0.0, 1.0 if k == pieces - 1 else 0.0, -1.0 / r if turn.block else 1.0 / r))
+	_scatter("Bank corners", mesh, spots, ends, 0.0)
 
 
 func _scatter(label: String, mesh: Mesh, spots: Array[Transform3D], custom: Array[Color], reach: float) -> void:

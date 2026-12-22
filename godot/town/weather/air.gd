@@ -2,9 +2,13 @@ extends Node3D
 ## What the weather does between the ground and your knees: splashes where drops strike the street
 ## near you, and mist that lies in the hollows after rain and at dawn.
 
+## After every change of the hour or of the ground. town/life listens.
+signal changed
+
 const SPLASHES := 420
 const CARDS := 5          # to a hollow
 
+var breezy: Array[ShaderMaterial] = []     # paints elsewhere that only want to know the wind
 var splash := ShaderMaterial.new()
 var mist := ShaderMaterial.new()
 var _drops := MultiMeshInstance3D.new()
@@ -89,3 +93,9 @@ func set_mist(amount: float, tint: Color) -> void:
 		mist.set_shader_parameter("amount", amount)
 	_amount = amount
 	mist.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	changed.emit()
+
+
+func set_wind(wind: Vector2) -> void:
+	for paint in breezy:
+		paint.set_shader_parameter("wind", wind)

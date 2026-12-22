@@ -65,6 +65,8 @@ static func add_bench(mb: RefCounted, xf: Transform3D, wood_variant := 0) -> voi
 		)
 		# Under-seat cast-iron bearer bar.
 		mb.add_box(f_xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.41, 0.0)), Vector3(0.042, 0.036, 0.44), iron)
+		# And one low down from leg to leg, which carries the stretcher.
+		mb.add_box(f_xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.18, 0.0)), Vector3(0.026, 0.030, 0.42), iron_dark)
 
 		if is_end:
 			# Curved scrolled armrest loop joining backrest upright to front leg.

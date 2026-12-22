@@ -14,8 +14,8 @@ const FAR := 0.395
 
 const CONCRETE := Color("#aaa6b0")
 const JOINT := Color("#77727f")
-const IRON := Color("#666b82")
-const IRON_LIGHT := Color("#8a90a6")
+const IRON := Color("#7b8099")
+const IRON_LIGHT := Color("#aab1c8")
 const IRON_DARK := Color("#403e52")
 const DARK := Color("#15121c")
 const KERB := Color("#bcb8bc")

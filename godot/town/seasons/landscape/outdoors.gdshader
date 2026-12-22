@@ -112,8 +112,9 @@ void fragment() {
 		float dist = distance(CAMERA_POSITION_WORLD, world);
 		float px = max(length(fwidth(world)) * .7, .0005);
 		bool ground = up.y > .9 && over < .09;
+		// A wall under the eaves gets wet all the same. Under a porch it stays dry.
 		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
-				: open_sky(world + up * .14 + vec3(0., .05, 0.), up.y > .5 && !ground);
+				: open_sky(world + up * mix(.60, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
 		float drift = texture(drifts, world.xz * vec2(.057, .081)).r;
 		float detail = texture(drifts, world.xz * vec2(.25, .48)).r;
 		// Far hills get patches the size of a field. Small ones would only shimmer there.
@@ -124,6 +125,10 @@ void fragment() {
 		float windward = smoothstep(.1, .6, dot(up.xz, WEATHER_SIDE));
 		float wall = (plant ? 0. : 1.) * (1. - smoothstep(.2, .45, abs(up.y))) * open;
 		float along = world.x + world.z;      // unbroken round a corner, and round the sides of a post
+		// How far this spot is from the middle of its street. Kerbs turn a corner on a curve about a point
+		// 6.2 m from both centre lines (terrain.gd), and so do the puddles and the trodden path.
+		vec2 offset = abs(world.xz - crossing);
+		float across = 6.2 - length(max(6.2 - offset, 0.));
 		if (wet > 0. && open > 0.) {
 			if (ground) {
 				float damp = lawn ? wet : damp_at(world.xz, slope);
@@ -132,8 +137,9 @@ void fragment() {
 				float hollow = smoothstep(.02, .10, hollow_at(world.xz));
 				float depth = puddle_at(world.xz, slope, lawn ? .30 - .24 * hollow : .06);
 				// The kerb is a step. Water on the walk stops short of it and never bridges to the road.
-				vec2 kerb = abs(world.xz - crossing);
-				depth -= .30 * (1. - smoothstep(3.55, 4.15, min(kerb.x, kerb.y)));
+				// A corner drains down its two ramps, so nothing stands there at all.
+				float corner = 1. - smoothstep(6.2, 8.2, max(offset.x, offset.y));
+				depth -= max(.60 * corner, .30 - .30 * smoothstep(3.55, 4.15, across));
 				vec4 pond = water_on(world, to_eye, depth, px, dist);
 				water = pond.a * step(.02, damp);
 				float shore = smoothstep(-.034, -.028, depth);
@@ -181,18 +187,17 @@ void fragment() {
 			if (ground && !lawn && tag > .97) {
 				// People keep one wavy path open along the middle of a walk. Beside a street that is
 				// 1.2 m in from the kerb. Elsewhere only trails of footprints cross the paving.
-				vec2 offset = abs(world.xz - crossing);
-				float across = min(offset.x, offset.y);
 				bool east = offset.y < offset.x;
+				float straight = smoothstep(6.2, 9., max(offset.x, offset.y));     // round a corner nobody weaves
 				float way = east ? world.x : world.z;
 				bool walk = across > 3.4 && across < 6.2;
-				float centre = 4.75 + .16 * sin(way * .41) + .07 * sin(way * 1.13);
+				float centre = 4.75 + straight * (.16 * sin(way * .41) + .07 * sin(way * 1.13));
 				float lane = walk ? 1. - smoothstep(.30, .36 + px, abs(across - centre) + .16 * (grain - .5)) : 0.;
 				// Two rows of prints, left and right in turn, at a walking pace.
 				vec2 step_at = walk ? vec2(across - centre, way) : world.xz;
 				float n = floor(step_at.y / .36);
 				float side = mod(n, 2.) * 2. - 1.;
-				float busy = 1.;
+				float busy = step(.01, straight);
 				if (!walk) {
 					// A few wandering trails, not a carpet of them.
 					step_at.x += .7 * sin(way * .23) + .3 * sin(way * .61 + 1.7);

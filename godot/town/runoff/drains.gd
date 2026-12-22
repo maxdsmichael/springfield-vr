@@ -23,14 +23,15 @@ const OLD_DRAIN := 5.52    # there was always a drain near number 742. It has mo
 # Crossings between corners: the school, the manor, the square, the Kwik-E-Mart and the plant.
 const MIDBLOCK := [Vector2(-128, 16.98), Vector2(100, 16.98), Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
 const Grammar := preload("res://town/exteriors/grammar.gd")
-const Home := preload("res://town/home/home.gd")
 
 
-# One side of a street between two crossings, walked with the block on the right.
+# One side of a street between two crossings, walked with the block on the right, or the quarter circle
+# from one street round to the next.
 class Run:
 	var from: Vector2
-	var along: Vector2
+	var along: Vector2     # these two are as they are at its start
 	var out: Vector2       # from the kerb towards the road
+	var bend := 0.0        # radius of the turn, or none
 	var length: float
 	var near: float        # how far the first and last points are from the centre of their crossing
 	var far: float
@@ -38,6 +39,15 @@ class Run:
 	var avenue: bool
 	var block: String
 	var arc: float         # where it starts on its loop
+
+	func at(d: float) -> Vector2:
+		if bend == 0.0:
+			return from + along * d
+		var arm := along.orthogonal() * bend      # from the middle of the turn, which is on its right
+		return from - arm + arm.rotated(d / bend)
+
+	func facing(d: float) -> Vector2:
+		return out if bend == 0.0 else out.rotated(d / bend)
 
 
 class Inlet:
@@ -52,7 +62,7 @@ class Inlet:
 
 class Reach:
 	var points := PackedVector2Array()     # down the kerb face
-	var outs := PackedVector2Array()       # and across it. Longer at a corner, where the gutter is mitred
+	var outs := PackedVector2Array()       # and across it
 	var far := PackedFloat32Array()        # metres from the top
 	var length := 0.0
 	var first := 0                         # its first cell
@@ -113,7 +123,7 @@ func _build(terrain: RefCounted, lots: Array) -> void:
 		if Grammar.GARAGES.has(lot.kind):
 			var middle: float = lot.entry.x + Grammar.GARAGES[lot.kind].get_center().x
 			_drives.append(Vector2(middle - Grammar.DRIVE * 0.5, middle + Grammar.DRIVE * 0.5))
-	_drives.append(Home.DRIVE)
+	_drives.append(Grammar.HOME_DRIVE)
 	spouts.resize(lots.size())
 	var xs: PackedFloat32Array = land.xs
 	var zs: PackedFloat32Array = land.zs
@@ -123,18 +133,20 @@ func _build(terrain: RefCounted, lots: Array) -> void:
 			var low := Vector2(xs[i], zs[j]) + Vector2.ONE * KERB
 			var high := Vector2(xs[i + 1], zs[j + 1]) - Vector2.ONE * KERB
 			var title := String.chr(65 + i) + str(1 + j)
-			at[title] = _loop([
-				_run(low, Vector2(high.x, low.y), 1.0, KERB, KERB, j, title),
-				_run(Vector2(high.x, low.y), high, 1.0, KERB, KERB, i + 1, title),
-				_run(high, Vector2(low.x, high.y), 1.0, KERB, KERB, j + 1, title),
-				_run(Vector2(low.x, high.y), low, 1.0, KERB, KERB, i, title)])
+			var runs := []
+			for side: Array in [[low, Vector2(high.x, low.y), j], [Vector2(high.x, low.y), high, i + 1],
+					[high, Vector2(low.x, high.y), j + 1], [Vector2(low.x, high.y), low, i]]:
+				var way: Vector2 = (side[1] - side[0]).normalized() * land.TURN
+				runs.append(_run(side[0] + way, side[1] - way, 1.0, land.BAND, land.BAND, side[2], title))
+				runs.append(_corner(runs[-1], land.TURN))
+			at[title] = _loop(runs)
 	_outer(xs, zs)
 	for n in lots.size():
 		var lot: Dictionary = lots[n]
 		var i := xs.bsearch(lot.rect.get_center().x) - 1
 		var j := zs.bsearch(lot.rect.get_center().y) - 1
 		var loop: Array = at[String.chr(65 + i) + str(1 + j)]
-		var run: Run = loop[0][0 if is_equal_approx(lot.street, zs[j]) else 2]
+		var run: Run = loop[0][0 if is_equal_approx(lot.street, zs[j]) else 4]
 		var x := _pipe(lot)
 		var arc: float = run.arc + (x - run.from.x) * run.along.x
 		spouts[n] = {"at": Vector2(x, run.from.y), "out": run.out}
@@ -178,30 +190,42 @@ func _run(from: Vector2, to: Vector2, side: float, near: float, far: float, line
 	return run
 
 
+# Where a run ends, a quarter turn to the right.
+func _corner(before: Run, radius: float) -> Run:
+	var run := Run.new()
+	run.from = before.at(before.length)
+	run.along = before.along
+	run.out = before.out
+	run.bend = radius
+	run.length = radius * PI / 2.0
+	run.block = before.block
+	return run
+
+
 # The far side of the streets on the edge of town. Their kerb goes straight past the side streets.
 func _outer(xs: PackedFloat32Array, zs: PackedFloat32Array) -> void:
 	var runs := []
 	var wide := xs.size() - 1
 	var deep := zs.size() - 1
 	for i in wide:
-		runs.append(_edge(Vector2(xs[i], zs[0] - KERB), Vector2(xs[i + 1], zs[0] - KERB), i == 0, i == wide - 1, 0, String.chr(65 + i) + "1"))
+		runs.append(_run(Vector2(xs[i], zs[0] - KERB), Vector2(xs[i + 1], zs[0] - KERB), -1.0, 0.0, 0.0, 0, String.chr(65 + i) + "1"))
+	runs.append(_corner(runs[-1], KERB))
 	for j in deep:
-		runs.append(_edge(Vector2(xs[-1] + KERB, zs[j]), Vector2(xs[-1] + KERB, zs[j + 1]), j == 0, j == deep - 1, wide, String.chr(64 + wide) + str(j + 1)))
+		runs.append(_run(Vector2(xs[-1] + KERB, zs[j]), Vector2(xs[-1] + KERB, zs[j + 1]), -1.0, 0.0, 0.0, wide, String.chr(64 + wide) + str(j + 1)))
+	runs.append(_corner(runs[-1], KERB))
 	for i in range(wide - 1, -1, -1):
-		runs.append(_edge(Vector2(xs[i + 1], zs[-1] + KERB), Vector2(xs[i], zs[-1] + KERB), i == wide - 1, i == 0, deep, String.chr(65 + i) + str(deep)))
+		runs.append(_run(Vector2(xs[i + 1], zs[-1] + KERB), Vector2(xs[i], zs[-1] + KERB), -1.0, 0.0, 0.0, deep, String.chr(65 + i) + str(deep)))
+	runs.append(_corner(runs[-1], KERB))
 	for j in range(deep - 1, -1, -1):
-		runs.append(_edge(Vector2(xs[0] - KERB, zs[j + 1]), Vector2(xs[0] - KERB, zs[j]), j == deep - 1, j == 0, 0, "A" + str(j + 1)))
+		runs.append(_run(Vector2(xs[0] - KERB, zs[j + 1]), Vector2(xs[0] - KERB, zs[j]), -1.0, 0.0, 0.0, 0, "A" + str(j + 1)))
+	runs.append(_corner(runs[-1], KERB))
 	_loop(runs)
 
 
-func _edge(from: Vector2, to: Vector2, first: bool, last: bool, line: int, block: String) -> Run:
-	var along := (to - from).normalized() * KERB
-	return _run(from - along if first else from, to + along if last else to, -1.0,
-			-KERB if first else 0.0, -KERB if last else 0.0, line, block)
-
-
 func _height(run: Run, d: float) -> float:
-	var p := run.from + run.along * d
+	var p := run.at(d)
+	if run.bend != 0.0:
+		return land.height(p.x, p.y)
 	return land.along_avenue(run.line, p.x) if run.avenue else land.along_street(run.line, p.y)
 
 
@@ -215,6 +239,8 @@ func _loop(runs: Array) -> Array:
 	var first := inlets.size()
 	var crowns := []      # crossings in the middle of a level run
 	for run: Run in runs:
+		if run.bend != 0.0:
+			continue
 		var a := INLET_AT - run.near
 		var b := run.length - INLET_AT + run.far
 		var low := a
@@ -292,7 +318,7 @@ func _inlet(run: Run, d: float, step: float) -> Inlet:
 			break
 		d += step
 	var inlet := Inlet.new()
-	inlet.at = run.from + run.along * d
+	inlet.at = run.at(d)
 	inlet.along = run.along
 	inlet.out = run.out
 	inlet.block = run.block
@@ -351,6 +377,12 @@ func _reach(runs: Array, total: float, from: float, to: float, inlet: int) -> Ar
 		var run := _find(runs, total, d + 0.001)
 		var base := d - (fposmod(d + 0.001, total) - 0.001 - run.arc)      # where this run starts, unwrapped
 		var lines: PackedFloat32Array = land._town.xs if run.avenue else land._town.zs
+		if run.bend != 0.0:
+			lines = PackedFloat32Array()
+			for angle: float in range(8).map(func(k: int) -> float: return k * PI / 16.0):
+				var at: float = base + angle * run.bend
+				if at > minf(from, to) and at < maxf(from, to):
+					stops.append(absf(at - from))
 		for line in lines:
 			var at: float = base + (line - (run.from.x if run.avenue else run.from.y)) * (run.along.x if run.avenue else run.along.y)
 			if at > base and at < base + run.length and at > minf(from, to) and at < maxf(from, to):
@@ -364,17 +396,9 @@ func _reach(runs: Array, total: float, from: float, to: float, inlet: int) -> Ar
 			continue
 		var arc: float = fposmod(from + way * s, total)
 		var run := _find(runs, total, arc)
-		var out := run.out
-		var beside := run
-		if absf(arc - run.arc) < 0.01:
-			beside = runs[runs.find(run) - 1]
-		elif absf(arc - run.arc - run.length) < 0.01:
-			beside = runs[(runs.find(run) + 1) % runs.size()]
-		if beside.out != out:
-			out += beside.out
 		reach.far.push_back(s)
-		reach.points.push_back(run.from + run.along * (arc - run.arc))
-		reach.outs.push_back(out)
+		reach.points.push_back(run.at(arc - run.arc))
+		reach.outs.push_back(run.facing(arc - run.arc))
 	for c in reach.cells:
 		var a := _at(runs, total, from + way * reach.length * c / reach.cells)
 		var b := _at(runs, total, from + way * reach.length * (c + 1) / reach.cells)

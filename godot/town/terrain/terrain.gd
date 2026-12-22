@@ -38,6 +38,8 @@ const MOUNDS := [
 	[20.0, -111.0, 30.0, 2.6],     # the crown of Summit Ridge, behind 742
 	[-74.0, 119.0, 13.0, 1.5], [-33.0, 151.0, 14.0, 1.6],      # Rose Gardens
 	[238.0, 236.0, 14.0, 1.9], [286.0, 190.0, 13.0, 1.6],      # Foundry Park
+	[278.0, 228.0, 10.5, -1.25],     # and its rain garden, a hollow
+	[-5.0, 46.5, 9.0, 0.75], [36.0, 48.5, 8.0, 0.6], [-4.0, 66.0, 8.0, 0.55],     # Market Square
 	# Long low rises where the back gardens meet, so a street's roofs step up and down behind it.
 	[-207.0, -111.0, 19.0, 1.7], [-58.0, -112.0, 17.0, 1.3], [101.0, -112.0, 20.0, 1.8],
 	[180.0, -110.0, 20.0, 1.6], [262.0, -112.0, 19.0, 1.5], [-203.0, -26.0, 18.0, 1.5],
@@ -63,14 +65,25 @@ const PINNED := [
 const LEVEL := [
 	Rect2(-9, 54, 18, 4),             # the pigeons' path
 	Rect2(17, 51, 10, 10), Rect2(38.5, 54, 5, 4),              # bandstand, first wheel
-	Rect2(-66.5, 122.5, 23, 23),      # sundial
-	Rect2(268, 196, 10, 10), Rect2(245, 197, 8, 8), Rect2(245, 221, 8, 8),    # Foundry Park
+	Rect2(-66.5, 122.5, 23, 23),      # fountain and rose beds
+	Rect2(-44.8, 110.2, 10.8, 10), Rect2(-74.6, 147.2, 6.4, 6.4),      # lily pond, sundial
+	Rect2(267, 195, 13, 12), Rect2(245, 197, 8, 8), Rect2(245, 221, 8, 8),    # Foundry Park
 ]
 # Kerbs. The roadway lies this far under the walks, and dishes a little more along the gutter.
 const ROAD_DROP := 0.10
 const PAN_DROP := 0.045
 const PAN := 3.05
 const KERB := 3.5
+# The kerb of a block turns its corner on this radius. Round the four corners of the town the outer kerb
+# turns about the middle of the crossing instead. Both arcs lie on the level ground of the crossing.
+const TURN := BAND - KERB
+# A dropped kerb at each end of a zebra: how far it slopes back into the walk, and the lip left at its foot.
+# It is level between two points along the kerb and flares out to two more. Metres from the crossing's
+# centre on a straight kerb, and metres round the arc from its end.
+const SLOPE := 1.6
+const LIP := 0.012
+const DROPPED := [3.6, 5.1, BAND, 6.9]
+const DROPPED_ROUND := [1.1, 1.65]
 const MIDBLOCK := [Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
 
 
@@ -150,6 +163,7 @@ var _busy := PackedInt32Array()     # summed count of grid cells that are not si
 func build(roads: Dictionary, lots: Array) -> void:
 	xs = PackedFloat32Array(roads.xs)
 	zs = PackedFloat32Array(roads.zs)
+	_find_turns()
 	_town.xs = _lines(xs, LIMITS.position.x, LIMITS.end.x, [CORE.position.x, CORE.end.x], 0)
 	_town.zs = _lines(zs, LIMITS.position.y, LIMITS.end.y, [CORE.position.y, CORE.end.y], 1)
 	_street_heights()
@@ -192,7 +206,12 @@ func height(x: float, z: float) -> float:
 func ground(x: float, z: float) -> float:
 	var patch := patch_at(x, z)
 	var h := patch.at(patch.h, x, z)
-	return h if patch != _town else h - patch.at(patch.road if on_road(x, z) else patch.walk, x, z)
+	if patch != _town:
+		return h
+	var road := on_road(x, z)
+	if is_finite(_past_turn(x, z)):
+		return h - (_sunk(x, z).x if road else _sunk(x, z).y)
+	return h - patch.at(patch.road if road else patch.walk, x, z)
 
 
 func gradient(x: float, z: float) -> Vector2:
@@ -205,6 +224,9 @@ func normal(x: float, z: float) -> Vector3:
 
 
 func on_road(x: float, z: float) -> bool:
+	var past := _past_turn(x, z)
+	if is_finite(past):
+		return past < -0.001
 	return absf(x - xs[_nearest(xs, x)]) < KERB - 0.001 and z > zs[0] - KERB and z < zs[-1] + KERB \
 			or absf(z - zs[_nearest(zs, z)]) < KERB - 0.001 and x > xs[0] - KERB and x < xs[-1] + KERB
 
@@ -224,6 +246,132 @@ func patch_at(x: float, z: float) -> Patch:
 			or x <= xs[i] + BAND or x >= xs[i + 1] - BAND or z <= zs[j] + BAND or z >= zs[j + 1] - BAND:
 		return _town
 	return _blocks[j * (xs.size() - 1) + i]
+
+
+# --- corners ----------------------------------------------------------------------------------------
+
+# A kerb that turns a corner, laid out in rings about the centre of its arc. The roads, the colliders and
+# the gutters all take their points from here.
+class Turn:
+	var centre: Vector2
+	var way: Vector2          # signs: which corner of the crossing this is
+	var block: bool           # a corner of a block, or else one of the four corners of the town
+	var rings: PackedFloat32Array      # from the road to the lawn. INF is the edge of the box it all lies in
+	const FACE := 2           # which of them is the kerb face
+
+	func _init(crossing: Vector2, side: Vector2, inside: bool) -> void:
+		way = side
+		block = inside
+		centre = crossing + side * BAND if inside else crossing
+		rings = PackedFloat32Array([INF, BAND - PAN, TURN, TURN - 0.1, TURN - SLOPE, BAND - 5.9, 0.0] if inside
+				else [0.0, PAN, KERB, KERB + 0.1, 5.9, INF])
+
+	# A quarter turn, from the kerb of the north-south street to the kerb of the other one. The stops
+	# fall where the dropped kerbs start and end.
+	func angles() -> PackedFloat32Array:
+		var level: float = DROPPED_ROUND[0] / TURN
+		var stand: float = DROPPED_ROUND[1] / TURN
+		var stops := PackedFloat32Array([0.0, level * 0.25, level * 0.5, level * 0.75, level, (level + stand) * 0.5, stand,
+				(stand + PI / 4.0) * 0.5, PI / 4.0])
+		for k in range(stops.size() - 2, -1, -1):
+			stops.push_back(PI / 2.0 - stops[k])
+		return stops
+
+	# How far from the arc's centre a ring is in this direction. The lawn and the lanes have square corners.
+	func reach(ring: int, angle: float) -> float:
+		var r := rings[ring]
+		if r == INF:
+			r = BAND - PAN if block else BAND
+		elif ring != (5 if block else 4):
+			return r
+		return r / maxf(cos(angle), sin(angle))
+
+	func spot(r: float, angle: float) -> Vector2:
+		return centre + way * Vector2(cos(angle), sin(angle)) * (-r if block else r)
+
+
+var turns: Array[Turn] = []
+
+func _find_turns() -> void:
+	for j in zs.size():
+		for i in xs.size():
+			for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+				var arms := _arms(i, j, side)
+				if arms.x == arms.y:
+					turns.append(Turn.new(Vector2(xs[i], zs[j]), side, arms.x == 1))
+
+
+# A point of the drawn ground on one of its rings. The kerb face has two: the road's and the walk's.
+func turn_point(turn: Turn, ring: int, angle: float, road: bool) -> Vector3:
+	return _sunken(turn.spot(turn.reach(ring, angle), angle), road)
+
+
+func _sunken(p: Vector2, road: bool) -> Vector3:
+	var sunk := _sunk(p.x, p.y)
+	return Vector3(p.x, G + height(p.x, p.y) - (sunk.x if road else sunk.y), p.y)
+
+
+# Does a street leave this crossing on this side, along x and along z?
+func _arms(i: int, j: int, side: Vector2) -> Vector2i:
+	return Vector2i(int(i < xs.size() - 1 if side.x > 0.0 else i > 0), int(j < zs.size() - 1 if side.y > 0.0 else j > 0))
+
+
+# Metres behind the kerb face where the kerb turns a corner, less than nothing on the road. Infinite
+# wherever the kerbs are straight.
+func _past_turn(x: float, z: float) -> float:
+	var i := _nearest(xs, x)
+	var j := _nearest(zs, z)
+	var off := Vector2(x - xs[i], z - zs[j])
+	var far := off.abs()
+	if maxf(far.x, far.y) > BAND:
+		return INF
+	var arms := _arms(i, j, off)
+	if arms == Vector2i.ONE and minf(far.x, far.y) >= PAN:
+		return TURN - far.distance_to(Vector2(BAND, BAND))
+	return far.length() - KERB if arms == Vector2i.ZERO else INF
+
+
+# How far the roadway (x) and the walk (y) have sunk under the lie of the land.
+func _sunk(x: float, z: float) -> Vector2:
+	# The filmed length of Evergreen Terrace keeps its roadway level with the lawns, so its whole kerb is
+	# in the gutter: the dish there is as deep as the drop is elsewhere.
+	var film := Rect2(-150, 8, 290, 18)
+	var away := Vector2(x, z).distance_to(Vector2(x, z).clamp(film.position, film.end))
+	var drop := ROAD_DROP * smoothstep(0.0, 14.0, away)
+	var i := _nearest(xs, x)
+	var j := _nearest(zs, z)
+	var off := Vector2(x - xs[i], z - zs[j])
+	var far := off.abs()
+	var past := _past_turn(x, z)
+	var flat := 1.0       # 1 where the kerb is dropped, down to 0 where it stands
+	var full := 0.0       # 0 at a crossing, up to 1 where the filmed gutter has its whole depth
+	if is_finite(past):
+		if past >= -KERB and _arms(i, j, off) == Vector2i.ONE:
+			var angle := atan2(BAND - far.y, BAND - far.x) if far.x < BAND or far.y < BAND else 0.0
+			var round_ := TURN * minf(angle, PI / 2.0 - angle)
+			flat = 1.0 - clampf((round_ - DROPPED_ROUND[0]) / (DROPPED_ROUND[1] - DROPPED_ROUND[0]), 0.0, 1.0)
+		else:
+			flat = 0.0
+	else:
+		# Along x or along z: whichever street this is the edge of.
+		var arms := _arms(i, j, off)
+		var level := far.y < far.x      # beside the avenue
+		if maxf(far.x, far.y) <= BAND:
+			level = arms.x == 1 if arms.x != arms.y else far.y < far.x
+		var along := far.x if level else far.y
+		past = (far.y if level else far.x) - KERB
+		flat = clampf((along - DROPPED[0]) / (DROPPED[1] - DROPPED[0]), 0.0, 1.0) \
+				* (1.0 - clampf((along - DROPPED[2]) / (DROPPED[3] - DROPPED[2]), 0.0, 1.0))
+		full = clampf((along - DROPPED[2]) / (DROPPED[3] - DROPPED[2]), 0.0, 1.0)
+		if level:
+			for point: Vector2 in MIDBLOCK:
+				if absf(z - point.y) < BAND:
+					var here := clampf((absf(x - point.x) - 1.6) / 1.5, 0.0, 1.0)
+					flat = maxf(flat, 1.0 - here)
+					full = minf(full, here)
+	var pan := lerpf(PAN_DROP, PAN_DROP + ROAD_DROP - drop, full)
+	return Vector2(drop + pan * clampf((past + KERB - PAN) / (KERB - PAN), 0.0, 1.0),
+			(drop + pan - LIP) * flat * (1.0 - clampf(past / SLOPE, 0.0, 1.0)))
 
 
 # --- using it --------------------------------------------------------------------------------------
@@ -267,44 +415,103 @@ func publish() -> void:
 var _picture: ImageTexture    # the rendering server keeps no reference of its own
 
 
-# The ground you walk, drive and drop things on. The kerb is a short ramp in the gutter: the body
-# has no step-up, and a wheel or a ball should roll over it.
+# The ground as it is drawn, with a real step at the kerb, so a ball that rolls into a gutter lies in it.
+# `ramps` closes that step with a short slope: the body has no step-up, and a wheel should roll over it.
 func collider() -> ConcavePolygonShape3D:
 	var faces := PackedVector3Array()
+	var wide := _town.xs.size() - 1
 	for j in _town.zs.size() - 1:
-		for i in _town.xs.size() - 1:
-			var x := (_town.xs[i] + _town.xs[i + 1]) * 0.5
-			var z := (_town.zs[j] + _town.zs[j + 1]) * 0.5
-			if not CORE.has_point(Vector2(x, z)) and patch_at(x, z) == _town:
-				_solid(faces, _town, i, j)
+		for i in wide:
+			if not _in_town(i, j):
+				continue
+			var road := _is_road(i, j)
+			_solid(faces, _town, i, j, _town.road if road else _town.walk)
+			# The kerb face, wherever the next cell is on the other side of it.
+			if i + 1 < wide and _in_town(i + 1, j) and _is_road(i + 1, j) != road:
+				_step(faces, i + 1, j, i + 1, j + 1)
+			if j + 2 < _town.zs.size() and _in_town(i, j + 1) and _is_road(i, j + 1) != road:
+				_step(faces, i, j + 1, i + 1, j + 1)
 	for patch in _blocks:
 		for j in patch.zs.size() - 1:
 			for i in patch.xs.size() - 1:
 				if not CORE.has_point(Vector2((patch.xs[i] + patch.xs[i + 1]) * 0.5, (patch.zs[j] + patch.zs[j + 1]) * 0.5)):
-					_solid(faces, patch, i, j)
+					_solid(faces, patch, i, j, PackedFloat32Array())
+	for turn in turns:
+		var angles := turn.angles()
+		for k in angles.size() - 1:
+			var a := angles[k]
+			var b := angles[k + 1]
+			for ring in turn.rings.size() - 1:
+				var road: bool = ring < turn.FACE
+				_facet(faces, turn_point(turn, ring, a, road), turn_point(turn, ring, b, road), turn_point(turn, ring + 1, b, road), turn_point(turn, ring + 1, a, road))
+			_facet(faces, turn_point(turn, turn.FACE, a, true), turn_point(turn, turn.FACE, b, true), turn_point(turn, turn.FACE, b, false), turn_point(turn, turn.FACE, a, false))
+	return _skin(faces)
+
+
+func ramps() -> ConcavePolygonShape3D:
+	var faces := PackedVector3Array()
+	for j in _town.zs.size() - 1:
+		for i in _town.xs.size() - 1:
+			if not _in_town(i, j) or not _is_road(i, j):
+				continue
+			var c := []
+			var high := 0
+			for at: Vector2i in [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]:
+				var lane := absf(_town.xs[at.x] - xs[_nearest(xs, _town.xs[at.x])]) <= PAN + 0.001 \
+						or absf(_town.zs[at.y] - zs[_nearest(zs, _town.zs[at.y])]) <= PAN + 0.001
+				high += int(not lane)
+				c.append(_foot(_town, at.x, at.y, _town.road if lane else _town.walk))
+			if high:
+				_facet(faces, c[0], c[1], c[2], c[3])
+	for turn in turns:
+		var angles := turn.angles()
+		for k in angles.size() - 1:
+			_facet(faces, turn_point(turn, turn.FACE - 1, angles[k], true), turn_point(turn, turn.FACE - 1, angles[k + 1], true),
+					turn_point(turn, turn.FACE, angles[k + 1], false), turn_point(turn, turn.FACE, angles[k], false))
+	return _skin(faces)
+
+
+static func _skin(faces: PackedVector3Array) -> ConcavePolygonShape3D:
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(faces)
 	return shape
 
 
-func _solid(faces: PackedVector3Array, patch: Patch, i: int, j: int) -> void:
-	var a := _foot(patch, i, j)
-	var b := _foot(patch, i + 1, j)
-	var c := _foot(patch, i, j + 1)
-	var d := _foot(patch, i + 1, j + 1)
+# A cell of the street grid that has ground of its own: not 742, not a lawn, not a rounded corner.
+func _in_town(i: int, j: int) -> bool:
+	var x := (_town.xs[i] + _town.xs[i + 1]) * 0.5
+	var z := (_town.zs[j] + _town.zs[j + 1]) * 0.5
+	return not CORE.has_point(Vector2(x, z)) and patch_at(x, z) == _town and not is_finite(_past_turn(x, z))
+
+
+func _is_road(i: int, j: int) -> bool:
+	return on_road((_town.xs[i] + _town.xs[i + 1]) * 0.5, (_town.zs[j] + _town.zs[j + 1]) * 0.5)
+
+
+func _solid(faces: PackedVector3Array, patch: Patch, i: int, j: int, sink: PackedFloat32Array) -> void:
+	var a := _foot(patch, i, j, sink)
+	var b := _foot(patch, i + 1, j, sink)
+	var c := _foot(patch, i, j + 1, sink)
+	var d := _foot(patch, i + 1, j + 1, sink)
 	faces.append_array([a, b, c, b, d, c])
 
 
-func _foot(patch: Patch, i: int, j: int) -> Vector3:
-	var x := patch.xs[i]
-	var z := patch.zs[j]
+func _step(faces: PackedVector3Array, i: int, j: int, to_i: int, to_j: int) -> void:
+	_facet(faces, _foot(_town, i, j, _town.road), _foot(_town, to_i, to_j, _town.road),
+			_foot(_town, to_i, to_j, _town.walk), _foot(_town, i, j, _town.walk))
+
+
+static func _facet(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	if a.distance_squared_to(b) > 1e-7 and b.distance_squared_to(c) > 1e-7:
+		faces.append_array([a, b, c])
+	if c.distance_squared_to(d) > 1e-7 and d.distance_squared_to(a) > 1e-7:
+		faces.append_array([a, c, d])
+
+
+func _foot(patch: Patch, i: int, j: int, sink: PackedFloat32Array) -> Vector3:
 	var k := j * patch.xs.size() + i
-	var y := G + patch.h[k]
-	if patch == _town:
-		var lane := absf(x - xs[_nearest(xs, x)]) <= PAN + 0.001 or absf(z - zs[_nearest(zs, z)]) <= PAN + 0.001
-		y -= patch.road[k] if lane else patch.walk[k]
-	return Vector3(x, y, z)
+	return Vector3(patch.xs[i], G + patch.h[k] - (sink[k] if sink.size() else 0.0), patch.zs[j])
 
 
 # Lay a flat mesh over the hills. `streets` also sinks the roadway between its kerbs.
@@ -346,7 +553,7 @@ func drape(arrays: Array, streets := false) -> Array:
 const SHARE := 1500    # corners or indices for one worker, so always whole triangles
 const WORKERS := 8     # measured: with every core at it they queue for memory and it takes twice as long
 var spent := 0         # milliseconds, for the start-up report
-var solid: RID         # the body house.gd gives the hills
+var solid := []        # the bodies house.gd gives the hills
 
 
 func _share(total: int, work: Callable) -> Array:
@@ -875,7 +1082,7 @@ func _pinned(r: Rect2) -> bool:
 func _lines(centres: PackedFloat32Array, from: float, to: float, extra: Array, axis: int) -> PackedFloat32Array:
 	var fixed := [from, to] + extra
 	for c in centres:
-		for d: float in [0.0, PAN, KERB, KERB + 0.1, 5.1, 5.9, BAND]:
+		for d: float in [0.0, PAN, KERB, KERB + 0.1, 5.1, 5.9, BAND, DROPPED[3]]:
 			for at: float in [c - d, c + d]:
 				if at > from and at < to:
 					fixed.append(at)
@@ -945,23 +1152,9 @@ func _street_heights() -> void:
 			elif off_x <= BAND + 0.001 or x < xs[0] or x > xs[-1]:
 				h = _street(column, z)
 			_town.h.push_back(h)
-			# The filmed length of Evergreen Terrace keeps its roadway level with the lawns, so its
-			# whole kerb is in the gutter: the dish there is as deep as the drop is elsewhere.
-			var film := Rect2(-150, 8, 290, 18)
-			var away := Vector2(x, z).distance_to(Vector2(x, z).clamp(film.position, film.end))
-			var drop := ROAD_DROP * smoothstep(0.0, 14.0, away)
-			var a := off_x - KERB
-			var b := off_z - KERB
-			var near := minf(a, b)
-			var pan := (PAN_DROP + ROAD_DROP - drop) * clampf((near + KERB - PAN) / (KERB - PAN), 0.0, 1.0) \
-					* clampf((maxf(a, b) - 2.4) / 1.5, 0.0, 1.0)
-			_town.road.push_back(drop + pan)
-			# Dropped kerbs at the corners and the crossings between them.
-			var ramp := (1.0 - clampf(near / 1.6, 0.0, 1.0)) * (1.0 - clampf((maxf(a, b) - 2.4) / 1.5, 0.0, 1.0))
-			for point: Vector2 in MIDBLOCK:
-				if absf(z - point.y) < BAND:
-					ramp = maxf(ramp, (1.0 - clampf(b / 1.6, 0.0, 1.0)) * (1.0 - clampf((absf(x - point.x) - 1.6) / 1.5, 0.0, 1.0)))
-			_town.walk.push_back(drop * ramp)
+			var sunk := _sunk(x, z)
+			_town.road.push_back(sunk.x)
+			_town.walk.push_back(sunk.y)
 
 
 func _block(i: int, j: int, lots: Array) -> Patch:

@@ -46,6 +46,8 @@ Keep the deep blue at night. A few stars have four short points. The others are 
 | Overcast | `#BDCFDE` to `#4F638A` | Two banks with scalloped edges, darker in a storm |
 | Snow on grass | `#B3CFED` and `#EDF7FF` | Blue shade and a bright top |
 
+In town, light and shade are different colours at every hour. The sunny side is warm, the shade is blue or violet. At night the lamps are the only warm thing. A lightning flash lights the edges of the clouds. It does not whiten the sky. The bolt is white with an ink line on both sides.
+
 ### Autumn leaves
 
 Keep the hedges green. Give each tree a different mix of gold `#FFCB49`, orange `#ED7233`, red `#D8462D` and brown `#97512C`. Match the fallen leaves to the tree above them.

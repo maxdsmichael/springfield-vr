@@ -17,6 +17,7 @@ varying flat float part;
 varying flat float swatch;
 varying flat float mine;        // this plant's own number
 varying float near;
+varying flat float shed;        // the share of its snow that somebody shook off
 varying float skyward;          // how far above itself a leaf asks for the sun
 varying vec2 weave;             // UV2, except that a lobe's lightness may shift
 
@@ -29,17 +30,35 @@ vec3 autumn(float s) {
 	return s < .22 ? RUSSET : s < .47 ? RED : s < .74 ? ORANGE : GOLD;
 }
 
+// HOOK for hands and passing bodies: how far a leaf at this world point is pushed aside, in metres.
+// Nothing pushes yet. The caller adds the answer to every leaf, stem and twig, but never to a fence.
+vec3 foliage_touched(vec3 at) {
+	return vec3(0.0);
+}
+
+// The six colours of flora.gd's dyed(). Late flowers are the colours of the leaves around them.
+vec3 dye(float s) {
+	int k = int(min(s * 6.0, 5.9));
+	vec3 fresh[6] = { vec3(.86, .17, .27), vec3(.97, .54, .68), vec3(1.0, .94, .82), vec3(1.0, .79, .22), vec3(.61, .44, .84), vec3(.97, .47, .29) };
+	vec3 late[6] = { vec3(.62, .17, .22), vec3(.80, .38, .22), vec3(.95, .82, .54), vec3(.93, .64, .16), vec3(.50, .29, .53), vec3(.74, .41, .16) };
+	return season == 2 ? late[k] : fresh[k];
+}
+
 void vertex() {
 	vec3 root = merged ? vec3(CUSTOM0.x, 0.0, CUSTOM0.y) : MODEL_MATRIX[3].xyz;
-	mine = merged ? CUSTOM0.w : INSTANCE_CUSTOM.x;
+	bool early = merged ? CUSTOM0.w >= 1.0 : INSTANCE_CUSTOM.z > .1 && INSTANCE_CUSTOM.z < .5;    // Stock.EARLY
+	float reach = early ? detail * .5 : detail;
+	mine = merged ? fract(CUSTOM0.w) : INSTANCE_CUSTOM.x;
 	swatch = merged ? CUSTOM0.z : INSTANCE_CUSTOM.y;
 	part = COLOR.a;
 	float high = merged ? UV2.y : UV2.y * length(MODEL_MATRIX[1].xyz);
 	float away = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xz, root.xz);
-	near = 1.0 - smoothstep(26.0, detail, away);
+	// Z selects a detail range for flowers and grass. Only W changes when snow slides off.
+	shed = merged ? 0.0 : INSTANCE_CUSTOM.w;
+	near = 1.0 - smoothstep(reach * .54, reach, away);
 	weave = UV2;
 	skyward = mix(.3, 4.5, smoothstep(1.0, 2.6, high));
-	bool gone = merged ? (away < detail && !IN_SHADOW_PASS) : away >= detail;
+	bool gone = merged ? (away < reach && !IN_SHADOW_PASS) : away >= reach;
 	bool wood = part > .7 && part < .9;
 	if (wood && UV.x < -.5 && UV.x > -1.5 && COLOR.b < .6) {
 		// Every household stained its fence in a different year. White pickets are repainted.
@@ -53,7 +72,7 @@ void vertex() {
 		gone = true;            // twigs would only poke out between the leaves
 	}
 	// Bare in winter. Blooms are over by autumn, and a raked pile belongs to autumn alone.
-	gone = gone || part < .1 && season == 3 || part > .5 && part < .7 && season > 1 || part > .9 && season != 2;
+	gone = gone || part < .1 && season == 3 || part > .5 && part < .7 && season > (part > .63 ? 2 : 1) || part > .9 && season != 2;
 	if (gone) {
 		VERTEX = root;
 	} else {
@@ -71,6 +90,8 @@ void vertex() {
 		} else if (part > .3 && part < .5) {
 			COLOR.rgb = season == 2 ? mix(COLOR.rgb, vec3(.72, .66, .30), .5)
 					: season == 3 ? mix(COLOR.rgb, vec3(.66, .64, .50), .7) : COLOR.rgb;
+		} else if (part > .63 && part < .7) {
+			COLOR.rgb *= dye(swatch);
 		}
 		if (part < .3) {
 			// No two neighbours quite the same green.
@@ -97,10 +118,11 @@ void vertex() {
 			VERTEX.y -= min(UV.y, 2.0) * (part < .3 ? .05 : .0) * (rain + snow);
 		}
 		VERTEX.xz += sway;
+		VERTEX += UV.x > -.5 ? foliage_touched(VERTEX) : vec3(0.0);
 		VERTEX.y -= dot(sway, sway) * .12;
-		if (!merged && part < .7 && high < 1.6) {
+		if (!merged && INSTANCE_CUSTOM.z > .5) {
 			// Flowers and grass grow up out of the lawn as you come near, instead of popping in.
-			VERTEX = mix(root, VERTEX, 1.0 - .999 * smoothstep(27.0, 35.0, away) * step(part, .65) * step(.35, part));
+			VERTEX = mix(root, VERTEX, 1.0 - .999 * smoothstep(27.0, 35.0, away));
 		}
 		if (merged) {
 			// Seen only by the sun: a little smaller than the crown it stands in for.
@@ -145,9 +167,10 @@ void fragment() {
 		paint *= part < .5 ? mix(.62, 1.1, weave.x) : mix(.78, 1.08, cut(.1, n.y));
 	}
 	// Snow sits on whatever faces up, with a scalloped blue rim below it.
-	if (snow > 0.0) {
+	float laid = snow * (1.0 - shed);
+	if (laid > 0.0) {
 		float lie = n.y + .16 * sin(world.x * 5.1 + world.z * 3.3) * sin(world.z * 4.7 - world.y * 3.0);
-		float line = 1.02 - .74 * snow;
+		float line = 1.02 - .74 * laid;
 		paint = mix(paint, vec3(.45, .62, .84), cut(line - .12, lie));
 		paint = mix(paint, vec3(.86, .93, 1.0), cut(line + .06, lie));
 	}

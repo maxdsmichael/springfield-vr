@@ -67,7 +67,9 @@ const MAX_HERO_TRASH_CANS := 2
 
 # The pole can move around driveways. Keep the final mount for seasonal lights.
 var lamp_mounts: Array[Transform3D] = []
+# The globe of each: on an arm over the walk by a street, on top of the post beside a park.
 var lamp_globes := PackedVector3Array()
+var wires: Array[PackedVector3Array] = []      # both ends of the top wires, where birds sit
 
 var _app: Node
 var _is_night := false
@@ -923,6 +925,8 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 				var ties_a: PackedVector3Array = rec_a[1]
 				var ties_b: PackedVector3Array = rec_b[1]
 				StreetProps.add_wire_span(mb, ties_a, ties_b, 1.0)
+				for k in 3:
+					wires.append(PackedVector3Array([ties_a[k], ties_b[k]]))
 
 	# -------------------------------------------------------------------------
 	# 5. STREET LAMP POSTS (Emissive Night Lantern Globes)

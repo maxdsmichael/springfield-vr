@@ -44,6 +44,7 @@ func run(app: Node) -> void:
 		var own := app.house.get_node_or_null("front-porch/" + thing) as MeshInstance3D
 		_tell(own != null and not own.is_visible_in_tree(), "742's own %s is out of sight" % thing)
 	_tell(app.weather.fall.patches.is_empty(), "no puddle sheet of its own")
+	_garden(app)
 	await _snow(app)
 	if DisplayServer.get_name() != "headless":
 		await _pictures(app)
@@ -52,6 +53,33 @@ func run(app: Node) -> void:
 		get_tree().quit(1)
 		await get_tree().create_timer(60).timeout   # the shot runner would quit with 0 once this returns
 	get_tree().quit()
+
+
+# Its plants are the town's. The house's own stay as something to bump into and to throw snow at.
+func _garden(app: Node) -> void:
+	var beds: Node = app.landscape.get_node("Garden of 742")
+	var paints := {}
+	var hedges := 0
+	for patch: MultiMeshInstance3D in beds.find_children("*", "MultiMeshInstance3D", false, false):
+		paints[patch.material_override] = true
+		if patch.name.begins_with("hedge"):
+			hedges += patch.multimesh.instance_count
+	_tell(paints.size() == 1 and paints.has(app.landscape.FLORA.material()) and hedges > 20, "742's garden wears the paint of its neighbours'")
+	var garden: RefCounted = app.landscape.garden
+	for label: String in garden.LAWN_TREES.keys() + garden.KEPT_TREES.keys() + garden.HEDGES:
+		var old: Node3D = app.house.find_child(label, true, false)
+		_tell(old != null and not old.is_visible_in_tree(), "%s: out of sight" % label)
+		if old:
+			var middle: Vector3 = old.global_transform * old.get_aabb().get_center()
+			if not label in garden.HEDGES:
+				middle = app.house.find_child(label + " trunk", true, false).global_position
+			middle.y = .1
+			var ray := PhysicsRayQueryParameters3D.create(middle + Vector3(1.2, 0, 1.2), middle)
+			_tell(not get_viewport().world_3d.direct_space_state.intersect_ray(ray).is_empty(), "%s: still solid" % label)
+	for label: String in garden.BUSHES:
+		var bush := app.house.find_child(label, true, false) as MeshInstance3D
+		_tell(bush != null and bush.is_visible_in_tree() and bush.get_active_material(0) == garden.paint, "%s: in the town's paint" % label)
+		_tell(not app.landscape._coated.has(bush), "%s: no second film of rain on it" % label)
 
 
 # The blanket of snow at 742 leaves untouched ground alone and knows a shovel's cut.
@@ -67,13 +95,23 @@ func _snow(app: Node) -> void:
 	_tell(drive.depth(Vector3(7, -.33, 17)) == 0.0 and drive.depth(Vector3(-6, -.34, 9)) == 0.0,
 			"no private snow on the street or next door")
 	drive.tidy()
+	# Hit a tree on the lawn and its snow comes down, on the drawn tree as well.
+	var branches: RefCounted = app.weather.snow_play.trees
+	for tree: RefCounted in branches.trees:
+		tree.show(branches.COVER[branches.level])
+	branches.shake(branches.trees[0].leaves.get_center(), 6.0, app.weather.snow_play)
+	var kind: StringName = app.landscape.garden.LAWN_TREES["west lawn tree"][0]
+	var crown: MultiMeshInstance3D = app.landscape.get_node("Garden of 742").find_child("%s *" % kind, false, false)
+	# Without a screen Godot forgets what a MultiMesh is told.
+	if DisplayServer.get_name() != "headless":
+		var traits := crown.multimesh.get_instance_custom_data(0)
+		_tell(traits.a > .5 and is_zero_approx(traits.b), "snow comes off without shortening the west lawn tree's viewing distance")
 	app.weather.configure("clear", "summer")
 
 
 func _pictures(app: Node) -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := args[args.find("--pictures") + 1] if "--pictures" in args else ""
-	app.sun.shadow_enabled = false      # trees and gables throw shadows over the joins
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 1.2
@@ -93,9 +131,12 @@ func _pictures(app: Node) -> void:
 			await RenderingServer.frame_post_draw
 			var picture := get_viewport().get_texture().get_image()
 			var tall := picture.get_height()
-			var band := Rect2i(picture.get_width() / 2 - tall / 3, int(tall * .14), tall * 2 / 3, int(tall * .32))
+			# Sample immediately across the lot line. A puddle's edge or a snow
+			# drift half a metre away says nothing about a break at the join.
+			var strip := maxi(2, roundi(tall * APART / camera.size))
+			var band := Rect2i(picture.get_width() / 2 - tall / 3, tall / 2 - strip, tall * 2 / 3, strip)
 			var out := _mean(picture, band)
-			band.position.y = int(tall * .54)
+			band.position.y = tall / 2
 			var home := _mean(picture, band)
 			if folder:
 				picture.save_png(folder.path_join("%s %s %s.png" % [sky[1], sky[0], join[0]]))
@@ -107,7 +148,7 @@ func _mean(picture: Image, band: Rect2i) -> Color:
 	var part := picture.get_region(band)
 	var sum := Color(0, 0, 0)
 	var n := 0
-	for y in range(0, band.size.y, 5):
+	for y in band.size.y:
 		for x in range(0, band.size.x, 5):
 			sum += part.get_pixel(x, y)
 			n += 1

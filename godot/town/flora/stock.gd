@@ -8,18 +8,25 @@ const VARIANTS := {
 	oak = 3, maple = 2, poplar = 2, birch = 2, pine = 2, blossom = 2, willow = 1, cypress = 1,
 	shrub = 2, bloom_shrub = 2, rose = 2, hedge = 1, topiary = 1,
 	tulip = 3, daisy = 1, lavender = 1, tuft = 1, reeds = 1, leaves = 1,
+	rose_bush = 1, climber = 1, drift = 2, plumes = 1, meadow = 2, lily = 1, magnolia = 1,
 	board = 1, picket = 1, rail = 1, shed = 3, vegetables = 1,
 }
 # These are gone from sight long before a plain copy would be worth drawing.
 const SMALL: Array[StringName] = [&"tulip", &"daisy", &"lavender", &"tuft", &"reeds", &"leaves"]
+# Flowers and hedges that grow by the hundred change to the plain copy at half the distance.
+const EARLY: Array[StringName] = [&"drift", &"meadow", &"lily", &"rose_bush", &"plumes", &"climber", &"hedge"]
+# These lie so low that nobody misses their shadow. A climber's falls on the walk under its arch.
+const LOW: Array[StringName] = [&"drift", &"meadow", &"lily", &"rose_bush", &"plumes"]
 const DETAIL := 48.0     # a plant farther than this is its plain copy
 const NEAR_CELL := 60.0
-const FAR_CELL := 192.0
+const FAR_CELL := 96.0     # larger squares are drawn whole into every shadow map. Smaller ones cost more in draws
 const SMALL_REACH := 36.0
 
+static var rooted := {}               # kind -> [foot, size, seed, full basis, drawn variant] for whoever lives on these plants
 static var _plants := {}              # [kind, variant] -> what tree() answers, and the plain copy's arrays
 static var close: ShaderMaterial     # one paint for every plant near you, one for the merged copies
 static var afar: ShaderMaterial
+static var breezy: Array[ShaderMaterial] = []    # what else moves in this wind: the parks' swings and water
 
 
 static func set_climate(season: int, rain: float, snow: float) -> void:
@@ -34,6 +41,8 @@ static func set_wind(wind: Vector2) -> void:
 	paints()
 	close.set_shader_parameter("wind", wind)
 	afar.set_shader_parameter("wind", wind)
+	for paint in breezy:
+		paint.set_shader_parameter("wind", wind)
 
 
 static func paints() -> void:

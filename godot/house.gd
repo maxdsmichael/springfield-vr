@@ -392,7 +392,9 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		out.append(load("res://town/opening/music_prints.tres"))
 		for path: String in ["opening/cloud_card", "opening/title_sky", "seasons/landscape/outdoors",
 				"flora/foliage", "asphalt", "seasons/festivals/fireworks", "seasons/windshield",
-				"runoff/stream", "weather/beads"]:
+				"runoff/stream", "weather/beads", "home/coat", "parks/lively",
+				"valley/river", "valley/country", "valley/spill",
+				"lights/night", "life/sway", "life/critter"]:
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://town/" + path + ".gdshader")
 			out.append(paint)
@@ -457,13 +459,18 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 func _warm_extra_copies() -> Array[Material]:
 	var out: Array[Material] = [Water.paint()]
 	if layout.has("town_rooms"):
-		for path: String in ["seasons/festivals/ornament", "seasons/landscape/understory", "flora/foliage"]:
+		for path: String in ["seasons/festivals/ornament", "seasons/landscape/understory", "seasons/landscape/outdoors",
+				"flora/foliage"]:
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://town/" + path + ".gdshader")
 			out.append(paint)
 		for path: String in ["banks", "splash", "mist"]:
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://town/weather/" + path + ".gdshader")
+			out.append(paint)
+		for path: String in ["flutter", "motes", "litter", "plume", "flock", "perch", "sway", "spray"]:
+			var paint := ShaderMaterial.new()
+			paint.shader = load("res://town/life/" + path + ".gdshader")
 			out.append(paint)
 	if Settings.pc_detail:
 		out.append_array(preload("res://lib/bath_spray.gd").materials())
@@ -1769,7 +1776,13 @@ func _ground(app: Node) -> void:
 		land.collision_layer = Layers.WORLD
 		land.add_child(_shape(app.terrain.collider()))
 		_solids.add_child(land)
-		app.terrain.solid = land.get_rid()
+		# The slope over each kerb is for feet and wheels. What you drop rolls on down into the gutter.
+		var kerbs := StaticBody3D.new()
+		kerbs.set_meta("safety_ground", true)
+		kerbs.collision_layer = Layers.STEPS
+		kerbs.add_child(_shape(app.terrain.ramps()))
+		_solids.add_child(kerbs)
+		app.terrain.solid = [land.get_rid(), kerbs.get_rid()]
 		_net(app.terrain)
 		for hole: Rect2 in layout.get("ground_holes", []):
 			_wells.append(hole)

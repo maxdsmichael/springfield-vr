@@ -7,6 +7,7 @@ var index := {}
 var roads := {}
 var terrain := preload("res://town/terrain/terrain.gd").new()
 var destinations := {}
+var green := preload("res://town/flora/planter.gd").new()    # everything planted joins this. streetscape.gd finishes it
 var grid: Node
 var channels: Node3D
 var streets: Node3D
@@ -23,6 +24,7 @@ var landscape := preload("res://town/seasons/landscape.gd").new()
 var festivals := preload("res://town/seasons/festivals.gd").new()
 var squalls := preload("res://town/seasons/squalls.gd").new()
 var seasons := preload("res://town/seasons/calendar.gd").new()
+var light := preload("res://town/sky/daylight.gd").new()
 var _weather_step := Timer.new()
 var _night := false
 
@@ -161,6 +163,9 @@ func _build_city() -> void:
 	streets = preload("res://town/streetscape/streetscape.gd").new()
 	_attach(streets, "Street furniture")
 	streets.setup(self, roads, lots)
+	var valley := preload("res://town/valley/valley.gd").new()
+	_attach(valley, "Valley")
+	valley.setup(self)
 	grid = preload("res://town/utilities/grid.gd").new()
 	_attach(grid, "Public services")
 	grid.setup(self, lots)
@@ -222,6 +227,9 @@ func _build_city() -> void:
 	opening.setup(self)
 	_attach(landscape, "Seasonal landscape")
 	landscape.setup(self)
+	var life := preload("res://town/life/life.gd").new()
+	_attach(life, "Signs of life")
+	life.setup(self)
 	preload("res://town/home/home.gd").snow(self, weather.fall.drive)
 	preload("res://town/home/home.gd").sump(weather.runoff)
 	_attach(festivals, "Holiday lights and decorations")
@@ -232,7 +240,11 @@ func _build_city() -> void:
 	seasons.setup(self)
 	_attach(organ, "Pipe organ")
 	organ.setup(self)
+	light.setup(self)
 	house.daylight_changed.connect(_daylight)
+	# The house app moves the sun for its own rooms when cloud or lightning passes. These come after it.
+	weather.cloud_cover_changed.connect(func() -> void: light.set_hour(house.solar_hour))
+	weather.lightning_changed.connect(light.flash)
 	weather.climate_changed.connect(_climate)
 	_climate()
 	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms, hills ",terrain.spent," ms")
@@ -266,8 +278,8 @@ func _horizon() -> void:
 
 
 # A single near map covering 14 m left visible steps under thin projections.
-# Concentrate the first three maps on doorways, storefronts and the opposite
-# sidewalk. Blend into the fourth for the skyline without shortening the range.
+# Concentrate the first two maps on doorways, storefronts and the opposite
+# sidewalk. The last reaches a whole block, or the end of a street looks unlit.
 func _sun_shadows() -> void:
 	sun.directional_shadow_max_distance = 62.0
 	if not Settings.pc_detail or RenderingServer.get_current_rendering_method() != "forward_plus":
@@ -276,9 +288,10 @@ func _sun_shadows() -> void:
 		sun.shadow_normal_bias = .52
 		return
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_split_1 = .085
-	sun.directional_shadow_split_2 = .215
-	sun.directional_shadow_split_3 = .49
+	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_split_1 = .05
+	sun.directional_shadow_split_2 = .135
+	sun.directional_shadow_split_3 = .36
 	sun.directional_shadow_blend_splits = true
 	# Keep the shadow attached to the sill even in the coarser street view.
 	sun.shadow_bias = .05
@@ -295,30 +308,17 @@ func _sun_shadows() -> void:
 
 func _daylight(hour: float) -> void:
 	_night = hour < 6.1 or hour >= 18.0
-	shells.lights.set_night(_night)
+	shells.lights.set_hour(hour)
 	accents.set_night(_night)
 	if streets:
 		streets.set_night(_night)
 		landscape.set_night(_night)
 	var day := smoothstep(5.8,7.4,hour) * (1.0-smoothstep(17.3,19.4,hour))
-	shells.lights.set_daylight(day * (1.0 - house.overcast * .48))
-	_env.ambient_light_energy = lerpf(.24,.36,day) - house.overcast * .05
-	_env.ambient_light_color = Color("adb6ed").lerp(Color("d3dfff"),day)
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = .87
-	_env.tonemap_white = 4.0
-	_env.glow_bloom = .01
-	_env.glow_intensity = .22
-	_env.fog_enabled = true
-	_env.fog_light_color = Color("485078").lerp(Color("a0b7d8"),day)
-	_env.fog_light_energy = lerpf(.24,.70,day)
-	_env.fog_density = .0012 + house.overcast * .0016
-	_env.fog_sky_affect = .23
-	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.05
+	light.set_hour(hour)
 	festivals.set_hour(hour)
 	seasons.motoring.set_night(_night)
 	squalls.set_hour(hour)
+	shells.lights.set_daylight(day * (1.0 - house.overcast * .48), landscape._low, landscape._high)
 
 
 func _climate() -> void:

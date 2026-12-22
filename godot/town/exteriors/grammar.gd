@@ -43,6 +43,8 @@ const RING := 0.087
 # Grass always shows between the walk and the drive.
 const WALK := 1.35
 const DRIVE := 2.4
+# Both the paving and the headless drainage plan need the edges of 742's double drive.
+const HOME_DRIVE := Vector2(11.47, 16.37)
 
 # Walls you can walk behind stand this far outside their plot, clear of the room's own.
 const FACE := 0.065

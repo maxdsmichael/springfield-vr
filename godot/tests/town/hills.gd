@@ -161,7 +161,7 @@ func _drop(hill: Vector3) -> void:
 		if item and item.body and not item.has_place and item.seat == null and item.body.mass < 1.0 and String(item.body.name).begins_with("Loose") and item.body.name != &"Loose house keys" and item.box.get_shortest_axis_size() < 0.04:
 			things.append(item)
 	_check(things.size() > 8, "thin things to drop", things.size())
-	var spots := [hill, _at(hill.x, hill.z + 10), _at(-50, 262), _at(-125, 214), _at(-122, 200), _at(-203, -28), _at(60, 40), _at(230, 212)]
+	var spots := [hill, _at(hill.x + 4, hill.z + 10), _at(-50, 262), _at(-125, 214), _at(-122, 200), _at(-203, -28), _at(60, 40), _at(230, 212)]
 	var let_go := {}
 	for i in mini(things.size(), 40):
 		var spot: Vector3 = spots[i % spots.size()] + Vector3(i / spots.size() * 0.5, 0.6, 0)

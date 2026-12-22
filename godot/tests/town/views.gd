@@ -46,6 +46,13 @@ func run(app: Node) -> void:
 		app.house.view.settle()
 		for frame in int(shot.get("frames",12)):
 			await get_tree().process_frame
+		if shot.has("strike"):
+			# Lightning ahead of the lens, this many seconds old.
+			app.weather.strike(1500.0)
+			app.weather._bearing = Vector2(look.x - eye.x, look.z - eye.z).normalized()
+			for sky in app.house.sky_materials:
+				sky.set_shader_parameter("strike_dir", app.weather._bearing)
+			await get_tree().create_timer(shot.strike).timeout
 		await RenderingServer.frame_post_draw
 		if shot.has("weather"):
 			var site: int = app.nearest_site(eye)

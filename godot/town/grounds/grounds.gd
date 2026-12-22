@@ -515,7 +515,7 @@ func _works(drain: float) -> void:
 	_wire(185.87,164.22,196.43,164.22)
 	_wire(206.32,164.22,209.48,164.22)
 	_booth(184,162.60,BLUE,STEEL,"SECURITY   /   7G")
-	_sign("EMPLOYEES ONLY",168.14,1.69,164.45,4.83,.82,IRON,GOLD)
+	_sign("EMPLOYEES ONLY",168.14,1.69,164.33,4.83,.82,IRON,GOLD)
 	for x: float in [173.36,180.64]:
 		_box(x,1.46,164.22,.52,2.92,.54,IRON,true)
 		for i in 7:

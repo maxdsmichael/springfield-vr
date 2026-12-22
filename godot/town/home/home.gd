@@ -4,15 +4,15 @@ extends RefCounted
 ## town's paving runs past the front, and the town's paint covers the lot and the walls.
 
 const Batch := preload("res://town/exteriors/batch.gd")
+const Garden := preload("res://town/home/garden.gd")
 const Verges := preload("res://lib/drive_verges.gd")
 const SNOW := preload("res://town/home/snow.gdshader")
 const G := -.34
 const LOT := Rect2(-2.5, -18.0, 20.1, 29.08)    # up to the public walk at z 11.08. The east verge ends at 17.6
 const LAWN := 17.0         # the yards' own ground stops here
 const WALK_END := 13.38    # the far edge of the public walk
-const DRIVE := Vector2(11.47, 16.37)
+const DRIVE := preload("res://town/exteriors/grammar.gd").HOME_DRIVE
 const SQUARE := 1.68       # as long as the squares of a front walk next door
-const RAISED := .95        # the alpha tag of paving that is not swept: no "path" snow (outdoors.gdshader)
 
 # The house app's own street. The town has one.
 const STREET := ["street", "kerb", "sidewalk", "driveway", "street storm drain"]
@@ -20,7 +20,7 @@ const STREET := ["street", "kerb", "sidewalk", "driveway", "street storm drain"]
 const GROUND := ["ground", "front walk", "side garden path", "driveway slope", "patio slab", "patio path east",
 		"side path north", "side path turn"]
 # The public walk is wider here than in the house app. These stood on it.
-const PULLED_BACK := {"mailbox": .62, "west side hedge": .66, "driveway hedge": .28}
+const PULLED_BACK := {"mailbox": .62, "mailbox post": .62, "west side hedge": .66, "driveway hedge": .28}
 
 
 # Before a yard gets its colliders.
@@ -35,6 +35,7 @@ static func tuck(yard: Node3D) -> void:
 			mesh.visible = false
 			mesh.set_meta(&"no_ink", true)
 			mesh.set_meta(&"public", label in STREET)
+	Garden.tuck(yard)
 
 
 # One mesh holds the bars of every grate. Leave out the ones in the road. The PC detail brings a mesh of its
@@ -62,14 +63,21 @@ static func ink(yard: Node3D, outline: Node3D) -> void:
 		var mesh := yard.get_node_or_null(label) as MeshInstance3D
 		if mesh and label != "ground":
 			gone.append((mesh.transform * mesh.get_aabb()).grow(.04))
-	for thing: String in PULLED_BACK:
-		# ponytail: these three go without an outline. The town draws none unless you ask for them.
-		var mesh := yard.get_node_or_null(thing) as MeshInstance3D
-		if mesh:
-			var was := mesh.transform * mesh.get_aabb()
-			was.position.z += PULLED_BACK[thing]
-			gone.append(was.grow(.04))
-	var away := func(p: Vector3) -> bool: return gone.any(func(b: AABB) -> bool: return b.has_point(p))
+	# ponytail: what was moved or planted again goes without an outline. The town draws none unless you
+	# ask for them.
+	var box := yard.get_node_or_null("mailbox") as MeshInstance3D
+	if box:
+		var was := box.transform * box.get_aabb()
+		was.position.z += PULLED_BACK.mailbox
+		gone.append(was.grow(.04))
+	# A tree wraps round its treehouse, so go by the corners of its mesh and not by its box.
+	var stood := {}
+	for mesh in Garden.hidden(yard):
+		var back := Vector3(0, 0, PULLED_BACK.get(String(mesh.name), 0.0))
+		for p in mesh.mesh.get_faces():
+			stood[Vector3i(((mesh.transform * p + back) / .2).round())] = true
+	var away := func(p: Vector3) -> bool:
+		return stood.has(Vector3i((p / .2).round())) or gone.any(func(b: AABB) -> bool: return b.has_point(p))
 	var keep := func(p: Vector3) -> bool: return not away.call(p)
 	for mesh: MeshInstance3D in outline.find_children("Ink", "MeshInstance3D", true, false):
 		mesh.mesh = _sift(mesh.mesh, keep)
@@ -107,9 +115,48 @@ static func walls(house: Node3D, paint: Material) -> void:
 		for batch: MeshInstance3D in house.get_node(yard).find_children("*StaticBatch*", "MeshInstance3D", true, false):
 			for i in batch.mesh.get_surface_count():
 				var plain := batch.get_active_material(i) as StandardMaterial3D
-				if plain and plain.vertex_color_use_as_albedo and plain.albedo_texture == null \
-						and plain.cull_mode == BaseMaterial3D.CULL_BACK:
+				if plain and plain.vertex_color_use_as_albedo and plain.albedo_texture == null:
 					batch.set_surface_override_material(i, paint)
+
+
+# What is drawn on its own, with a paint of its own: roofs, doors, the letter box flag, the treehouse. They get
+# the same wet and snow as a film on top (coat.gdshader). Not what you can pick up, nor what glows, nor
+# anything smaller than a hand: each is one more draw. The bushes get wet in their own paint, which sways,
+# and a film that stands still would show through it in stripes.
+static func coated(house: Node3D) -> Array[GeometryInstance3D]:
+	var out: Array[GeometryInstance3D] = []
+	for yard: String in ["front-porch", "back-yard"]:
+		var root := house.get_node_or_null(yard)
+		if root == null:
+			continue
+		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			if mesh.visible and mesh.mesh and mesh.get_aabb().get_longest_axis_size() > .2 and not mesh.get_meta(&"batched", false) and not mesh.has_meta(&"no_ink") \
+					and not String(mesh.name) in Garden.BUSHES \
+					and not String(root.get_path_to(mesh)).begins_with("homers car") and _solid(mesh, root):
+				out.append(mesh)
+	for door: String in ["garage/garage door opener", "tv-room/patio door"]:
+		for mesh: MeshInstance3D in house.get_node(door).find_children("moving *", "MeshInstance3D", true, false):
+			if _solid(mesh, house) and not String(mesh.name).begins_with("Ink"):
+				out.append(mesh)
+	return out
+
+
+static func _solid(mesh: MeshInstance3D, root: Node) -> bool:
+	for i in mesh.mesh.get_surface_count():
+		var paint := mesh.get_active_material(i)
+		var plain := paint as BaseMaterial3D
+		if plain and (plain.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or plain.emission_enabled
+				or plain.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED):
+			return false
+		if paint is ShaderMaterial and not paint.shader in [preload("res://shaders/pc_roof.gdshader"),
+				preload("res://shaders/lantern_wood.gdshader"), preload("res://shaders/pc_glaze.gdshader")]:
+			return false
+	var on: Node = mesh
+	while on and on != root:
+		if on.has_meta(&"holdable") or on.has_meta(&"push_button"):
+			return false
+		on = on.get_parent()
+	return true
 
 
 # Everything underfoot, into the same batch as the walks. `roads` is roads.gd in the middle of its setup.
@@ -237,7 +284,6 @@ static func _drive(roads: Node3D, marks: Batch) -> void:
 		var p := Vector3(x, -.33 * (z - TOP) / 7.5, z)
 		return p - Vector3.UP * .0156 * _ease(p)
 	var quad := func(x0: float, x1: float, z0: float, z1: float, tint: Color) -> void:
-		tint.a = RAISED
 		marks.face(at.call(x0, z0), at.call(x0, z1), at.call(x1, z1), tint, at.call(x1, z0))
 	var mid := (DRIVE.x + DRIVE.y) * .5
 	for k in ROWS:
@@ -256,6 +302,28 @@ static func _drive(roads: Node3D, marks: Batch) -> void:
 				marks.face(a + low, b + low, b, roads.CURB_SIDE, a)
 			else:
 				marks.face(b + low, a + low, a, roads.CURB_SIDE, b)
+
+
+# Icicles along the front and the back eaves, from the same bunch as next door (weather/winter.gd).
+static func icicles(winter: Node3D, house: Node3D) -> void:
+	var spots: Array[Transform3D] = []
+	var ice: Array[Color] = []
+	for roof: Dictionary in house.layout.get("roofs", []):
+		if not roof.name in ["roof", "house back roof"]:
+			continue
+		var top := house.get_node_or_null(roof.room + "/" + roof.name) as MeshInstance3D
+		if top == null:
+			continue
+		var box := top.global_transform * top.get_aabb()
+		var z := box.end.z - .05 if roof.name == "roof" else box.position.z + .05
+		for i in floori(box.size.x / winter.CLUSTER):
+			var key := hash(Vector2i(i * 977, roundi(z * 10.0)))
+			if key % 100 > 62:
+				continue
+			var turn := Basis(Vector3.UP, PI if key & 128 else 0.0).scaled(Vector3(1, .6 + .7 * ((key >> 8) % 100) / 100.0, 1))
+			spots.append(Transform3D(turn, Vector3(box.position.x + (i + .5) * winter.CLUSTER, box.position.y + .02, z)))
+			ice.append(Color(0, 0, 0))
+	winter._scatter("Icicles 742", winter._bunch(), spots, ice, 62.0)
 
 
 # The water in the grate that used to be in the street, seen without the grate.
@@ -297,13 +365,17 @@ static func snow(town: Node, drive: MeshInstance3D) -> void:
 			drive._ground.set_pixelv(cell, Color(ground.r, 0, 0))
 			continue
 		bare[i] = roads.GRASS
+		var dug := INF    # how far it is to the nearest walk
 		for area in paved:
+			dug = minf(dug, at.distance_to(at.clamp(area.position, area.end)))
 			if area.has_point(at):
 				bare[i] = roads.PATH
 				points[i].y = maxf(points[i].y, G + roads.WALK_RISE)
 				break
 		var inside := minf(minf(at.x - LOT.position.x, LOT.end.x - at.x), minf(at.y - LOT.position.y, LOT.end.y - at.y))
-		shape[i].y = smoothstep(0.0, 3.5, inside)    # deep drifts die away before the lot line
+		# Deep drifts die away before the lot line, and before the walks and the drive: the whole town sweeps
+		# those, so untouched they look like the ones next door.
+		shape[i].y = smoothstep(0.0, 3.5, inside) * smoothstep(0.0, 1.1, dug)
 	var kept := PackedInt32Array()
 	var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	for i in range(0, old.size(), 3):

@@ -11,13 +11,35 @@ const OUTDOORS := preload("res://town/seasons/landscape/outdoors.gdshader")
 const GroundState := preload("res://town/weather/ground_state.gd")
 const Winter := preload("res://town/weather/winter.gd")
 const Air := preload("res://town/weather/air.gd")
+const Home := preload("res://town/home/home.gd")
+const Garden := preload("res://town/home/garden.gd")
 const SEASONS := ["summer", "spring", "autumn", "winter"]
 const TICK := .1
-# Nodes whose plain paints never heard of the weather: doors, cars, shop fronts, signs, letter boxes.
-const PLAIN := ["Storefronts", "Entrances", "Tavern entrance", "Parking", "Family sedan", "Street furniture",
+# Nodes whose plain paints never heard of the weather: doors, parked cars, shop fronts, signs, letter boxes.
+const PLAIN := ["Storefronts", "Entrances", "Tavern entrance", "Parking", "Street furniture",
 		"Manor trim", "Town square", "Public services", "Architecture"]
 const LAMP_REACH := 46.0
 const MOONLIT := Color(.16, .19, .36)    # night snow, against the same snow by day
+
+# The puddle map that everything outside the shaders reads: splashes, spray, marks. These are the numbers
+# of puddle_at() and hollow_at() in weather/weathering.gdshaderinc, and of the calls to them in asphalt.gdshader
+# (street) and outdoors.gdshader (walk, lawn, kerb). Whoever tunes one there has to tune it here.
+const FLAT := Vector2(.010, .034)            # slope: level enough to hold water, and too steep for any
+const LOW := Vector2(.012, .10)              # metres below the land around it: a hollow starts, and is full
+const BED := Vector4(.047, .86, .139, .14)   # the noise: scale and share, coarse and fine
+const BED_SHIFT := .37
+const SHORE := Vector4(1.04, .70, .50, .5)   # dry, on the level, in a hollow, and how much thirst counts there
+const STREET := Vector3(.07, .08, .4)        # thirst: anywhere, more on the crown, more in the gutter
+const CROWN := Vector2(.2, 1.5)              # metres from the middle of the street
+const GUTTER := Vector2(2.45, 3.0)
+const PAN := 3.05                            # beyond this lies the concrete gutter, which drains (roads.gd, LANE)
+const PAVED := .06
+const TURF := Vector4(.30, .24, .02, .10)    # thirst: a lawn, less in a hollow, which starts and is full
+const KERB := Vector3(.30, 3.55, 4.15)       # water keeps off the edge of the walk
+const CORNER := Vector3(.60, 6.2, 8.2)       # and off the ramps at a crossing
+const BEND := 6.2                            # kerbs turn there about a point this far from both streets
+const HOLLOWS := 2.0                         # metres to a pixel of that picture (terrain.gd, publish)
+const PUDDLE := .16                          # above the shore line, the middle of a big puddle
 
 var outdoors := ShaderMaterial.new()
 var roofs := ShaderMaterial.new()
@@ -26,12 +48,23 @@ var understory := UNDERSTORY.new()
 var ground := GroundState.new()
 var winter := Winter.new()
 var air := Air.new()
+var _bare := true       # nothing wears its film
+var garden := Garden.new()    # 742's own trees and hedges
 var easing := false     # calendar.gd sets this around a change that should take its time
 var props := {}         # each plain paint that was replaced -> its weatherproof twin
-var _shingles: Array[ShaderMaterial] = []
+var _coated := {}       # what stands at 742 with a paint of its own -> the film of weather for it
 var _beads := ShaderMaterial.new()
 var _glazing: ShaderMaterial
 var _paints: Array[ShaderMaterial] = []
+## Paints of other builders. Append one at any time: it is brought up to date at once by follow(), or
+## with the next change of the weather.
+var painted: Array[ShaderMaterial] = []
+var _followed := 0             # how many of those are in _paints by now
+var _told := {}                # what every paint heard last
+var _shared := {}              # the pictures and maps that every paint reads
+var _noise: Image              # the picture behind `blobs`, for puddle_at()
+var _hollows: Image            # and the one behind `basins`
+var _slabs: Image              # 1 where the ground is paved, four cells to a metre
 var _yard := {}         # the plain paints of 742's own yards -> their dry colour
 var _street: ShaderMaterial    # the wet film over 742's own piece of street
 var _patches: Array[MeshInstance3D] = []
@@ -71,7 +104,6 @@ func setup(town: Node) -> void:
 	assert(count <= axes.size())
 	for i in count:
 		axes[i] = Vector2(xs[mini(i, xs.size() - 1)], zs[mini(i, zs.size() - 1)])
-	_bake_lamps(town.streets.lamp_globes)
 
 	# Share the house's mipmapped drift pattern. Its shovel grid extends
 	# to the horizon in house mode, but here other blocks own that ground.
@@ -81,16 +113,27 @@ func setup(town: Node) -> void:
 	# Number 742's own piece of street runs on to x = 18, where roads.gd takes over. Its yard stops sooner.
 	blanket.set_shader_parameter("town_bounds", Vector4(plot.position.x, plot.position.z, maxf(plot.end.x, 18.0), plot.end.z))
 	blanket.set_shader_parameter("street", town.lots[town.index.home].street)
-	for roof: Dictionary in town.house.layout.get("roofs", []):
-		var top := town.house.get_node_or_null(roof.room + "/" + roof.name) as MeshInstance3D
-		if top and top.get_surface_override_material_count() > 0:
-			var paint := top.get_surface_override_material(0) as ShaderMaterial
-			if paint and paint.shader == preload("res://shaders/pc_roof.gdshader"):
-				_shingles.append(paint)
+	var coat := _film()
+	var little := _film()
+	little.set_shader_parameter("heaped", .2)
+	for thing in Home.coated(town.house):
+		var size := (thing.global_transform * thing.get_aabb()).size
+		_coated[thing] = little if size.y < 1.2 and maxf(size.x, size.z) < 3.0 else coat
+	# The two family cars carry their weather with them. A door has nothing on it for snow to lie on.
+	var parked: Node = town.house.get_node_or_null("front-porch/homers car")
+	if parked:
+		_coated[parked] = _film(.70, Vector4(.80, -.95, 1.05, 1.30))
+		var lid := _film(-10.0)
+		for part: String in ["moving car hood", "moving car trunk"]:
+			if parked.has_node(part):
+				_coated[parked.get_node(part)] = lid
+	_coated[town.get_node("Family sedan").find_child("Coachwork", true, false)] = _film(.80, Vector4(.95, -1.05, 1.05, 1.43))
 
+	garden.plant(town)
 	_weatherproof(town)
 	add_child(winter)
 	winter.setup(town)
+	Home.icicles(winter, town.house)
 	add_child(air)
 	air.setup(town)
 	_blanket = fall.drive
@@ -105,18 +148,24 @@ func setup(town: Node) -> void:
 	_beads.shader = preload("res://town/weather/beads.gdshader")
 	_glazing = town.shells.lights.glazing
 	_paints = [outdoors, roofs, asphalt, _street, winter.paint, air.splash, air.mist, _beads]
+	for film: ShaderMaterial in _coated.values():
+		if not film in _paints:
+			_paints.append(film)
 	for paint: ShaderMaterial in props.values():
 		_paints.append(paint)
 	var cover: RefCounted = town.weather.cover
-	var shared := {
+	_noise = _blobs()
+	_hollows = _basins(town.terrain)
+	_slabs = _paving(town.get_node("Roads/Walking paths"))
+	_shared = {
 		"streets": axes, "street_count": count, "drifts": blanket.get_shader_parameter("drifts"),
-		"blobs": _blobs(), "basins": _basins(town.terrain), "heights": cover.texture,
+		"blobs": ImageTexture.create_from_image(_noise), "basins": ImageTexture.create_from_image(_hollows), "heights": cover.texture,
 		"field": Vector3(cover.origin.x, cover.origin.y, 1.0 / cover.span_m)}
-	blanket.set_shader_parameter("blobs", shared.blobs)
-	for paint in _paints:
-		for key: String in shared:
-			paint.set_shader_parameter(key, shared[key])
-	_lamps = town.streets.lamp_globes
+	blanket.set_shader_parameter("blobs", _shared.blobs)
+	for key: String in _shared:
+		_tell(key, _shared[key])
+	_bake_lamps(town.streets.lamp_globes)
+	_lamps = town.streets.lamp_globes + town.get_node("Parks").lanterns
 
 	understory.name = "Under the trees"
 	add_child(understory)
@@ -128,9 +177,20 @@ func setup(town: Node) -> void:
 	town.weather.lightning_changed.connect(_flash)
 
 
+func _film(belt := INF, cabin := Vector4.ZERO) -> ShaderMaterial:
+	var film := ShaderMaterial.new()
+	film.shader = preload("res://town/home/coat.gdshader")
+	film.render_priority = 1    # over a car's own windows
+	if belt != INF:
+		film.set_shader_parameter("car", true)
+		film.set_shader_parameter("belt", belt)
+		film.set_shader_parameter("cabin", cabin)
+	return film
+
+
 # Smooth noise at one scale gives round shores. The house's drift pattern has fine octaves and
 # would fray them.
-func _blobs() -> ImageTexture:
+func _blobs() -> Image:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.seed = 742
@@ -138,11 +198,11 @@ func _blobs() -> ImageTexture:
 	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
 	var picture := noise.get_seamless_image(256, 256)
 	picture.generate_mipmaps()
-	return ImageTexture.create_from_image(picture)
+	return picture
 
 
 # How far each spot lies under the land around it: the ground, blurred, less the ground.
-func _basins(land: RefCounted) -> ImageTexture:
+func _basins(land: RefCounted) -> Image:
 	var picture: Image = land._picture.get_image()
 	var size := picture.get_size()
 	var wide := picture.duplicate() as Image
@@ -152,8 +212,81 @@ func _basins(land: RefCounted) -> ImageTexture:
 	var around := wide.get_data().to_float32_array()
 	for i in here.size():
 		here[i] = maxf(0.0, around[i] - here[i])
-	return ImageTexture.create_from_image(
-			Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, here.to_byte_array()))
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, here.to_byte_array())
+
+
+# A plan of the pavement: turf drinks the rain, and concrete does not. Slabs are rectangles, and so is the
+# box round each of their triangles.
+func _paving(walks: MeshInstance3D) -> Image:
+	var land: Rect2 = _town.terrain.LIMITS
+	var plan := Image.create_empty(int(land.size.x) * 4, int(land.size.y) * 4, false, Image.FORMAT_R8)
+	var arrays := walks.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for i in range(0, index.size(), 3):
+		var k := index[i]
+		if colours[k].a < .9 or normals[k].y < .9:
+			continue
+		var a := points[k]
+		var b := points[index[i + 1]]
+		var c := points[index[i + 2]]
+		var low := (Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z))) - land.position) * 4.0
+		var high := (Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z))) - land.position) * 4.0
+		var from := Vector2i((low - Vector2(.5, .5)).ceil())
+		var to := Vector2i((high - Vector2(.5, .5)).ceil())
+		if to.x > from.x and to.y > from.y:
+			plan.fill_rect(Rect2i(from, to - from), Color.RED)
+	return plan
+
+
+## How deep you would step into water at a world point: 0 is dry, 1 the middle of a big puddle. The same
+## sum as in the shaders, so a splash lands where the drawn puddle is. Works without a frame of rendering.
+func puddle_at(p: Vector3) -> float:
+	if ground.pool <= 0.0:
+		return 0.0
+	var land: RefCounted = _town.terrain
+	if not land.LIMITS.has_point(Vector2(p.x, p.z)) or absf(p.y - land.G - land.ground(p.x, p.z)) > .8 \
+			or _town.weather.cover.under_roof(Vector3(p.x, p.y + .2, p.z)):
+		return 0.0
+	# Metres from the middle of the street. At a crossing it counts back from the round kerb, as in the shaders.
+	var off := Vector2(absf(p.x - land.xs[land._nearest(land.xs, p.x)]), absf(p.z - land.zs[land._nearest(land.zs, p.z)]))
+	var side := BEND - (Vector2.ONE * BEND - off).max(Vector2.ZERO).length()
+	var road: bool = land.on_road(p.x, p.z)
+	# On the edge of town the far gutter goes straight past the side streets.
+	if road and (side > PAN or p.x < land.xs[0] - PAN or p.x > land.xs[-1] + PAN or p.z < land.zs[0] - PAN or p.z > land.zs[-1] + PAN):
+		return 0.0
+	var spot: Vector2 = (Vector2(p.x, p.z) - land.LIMITS.position) / HOLLOWS + Vector2(.5, .5)
+	var hollow := _look_up(_hollows, spot, false)
+	var thirst := PAVED
+	if road:
+		thirst = STREET.x + STREET.y * (1.0 - smoothstep(CROWN.x, CROWN.y, side)) + STREET.z * smoothstep(GUTTER.x, GUTTER.y, side)
+	elif _slabs.get_pixelv(Vector2i((Vector2(p.x, p.z) - land.LIMITS.position) * 4.0)).r < .5:
+		thirst = TURF.x - TURF.y * smoothstep(TURF.z, TURF.w, hollow)
+	var flat: float = 1.0 - smoothstep(FLAT.x, FLAT.y, land.gradient(p.x, p.z).length())
+	var bed := _look_up(_noise, Vector2(p.x, p.z) * BED.x * _noise.get_width(), true) * BED.y \
+			+ _look_up(_noise, (Vector2(p.z, p.x) * BED.z + Vector2.ONE * BED_SHIFT) * _noise.get_width(), true) * BED.w
+	var level := lerpf(SHORE.y + thirst, SHORE.z + SHORE.w * thirst, smoothstep(LOW.x, LOW.y, hollow))
+	var depth := bed - lerpf(SHORE.x, level, sqrt(ground.pool) * flat)
+	if not road:
+		depth -= maxf(CORNER.x * (1.0 - smoothstep(CORNER.y, CORNER.z, maxf(off.x, off.y))), KERB.x * (1.0 - smoothstep(KERB.y, KERB.z, side)))
+	return clampf(depth / PUDDLE, 0.0, 1.0)
+
+
+# What texture() answers, from the picture itself. `at` is in pixels.
+static func _look_up(picture: Image, at: Vector2, tiled: bool) -> float:
+	at -= Vector2(.5, .5)
+	var from := Vector2i(at.floor())
+	var part := at - at.floor()
+	var rows: Array[float] = []
+	for y in 2:
+		for x in 2:
+			var c := from + Vector2i(x, y)
+			c = Vector2i(posmod(c.x, picture.get_width()), posmod(c.y, picture.get_height())) if tiled \
+					else c.clamp(Vector2i.ZERO, picture.get_size() - Vector2i.ONE)
+			rows.append(picture.get_pixelv(c).r)
+	return lerpf(lerpf(rows[0], rows[1], part.x), lerpf(rows[2], rows[3], part.x), part.y)
 
 
 # Once, at the end of the build: a plain vertex-coloured paint becomes one that gets wet and
@@ -232,14 +365,13 @@ func _bake_lamps(globes: PackedVector3Array) -> void:
 	field.generate_mipmaps()
 	var map := ImageTexture.create_from_image(field)
 	var uv := Vector4(bounds.position.x, bounds.position.y, 1.0 / size.x, 1.0 / size.y)
-	for paint: ShaderMaterial in [outdoors, asphalt]:
-		paint.set_shader_parameter("lamps", map)
-		paint.set_shader_parameter("lamp_uv", uv)
+	# Late additions to the street need the same pool of light across the join.
+	_tell("lamps", map)
+	_tell("lamp_uv", uv)
 
 
 func set_night(on: bool) -> void:
-	outdoors.set_shader_parameter("lamps_on", on)
-	asphalt.set_shader_parameter("lamps_on", on)
+	_tell("lamps_on", on)
 
 
 func set_climate(season: String, mode: String) -> void:
@@ -297,18 +429,39 @@ func _drip(eye: Vector3) -> void:
 	Sounds.play("rain_drip", at, lerpf(-19.0, -10.0, ground.wet), randf_range(.88, 1.12))
 
 
-func _apply() -> void:
+## Brings paints that were appended to `painted` since the last time up to date with all the others.
+func follow() -> void:
+	while _followed < painted.size():
+		var paint := painted[_followed]
+		_followed += 1
+		if paint in _paints:
+			continue
+		for key: String in _told:
+			paint.set_shader_parameter(key, _told[key])
+		_paints.append(paint)
+
+
+func _tell(key: String, value: Variant) -> void:
+	follow()
+	_told[key] = value
 	for paint in _paints:
-		paint.set_shader_parameter("rain", ground.rain)
-		paint.set_shader_parameter("wet", ground.wet)
-		paint.set_shader_parameter("pool", ground.pool)
-		paint.set_shader_parameter("snow", ground.snow)
-		paint.set_shader_parameter("slush", ground.slush)
-	for paint in _shingles:
-		paint.set_shader_parameter("snow", ground.snow)
-		paint.set_shader_parameter("rain", maxf(ground.rain, ground.wet * .5))
+		paint.set_shader_parameter(key, value)
+
+
+func _apply() -> void:
+	for key: String in ["rain", "wet", "pool", "snow", "slush"]:
+		_tell(key, ground.get(key))
+	var bare := ground.wet == 0.0 and ground.snow == 0.0
+	if bare != _bare:
+		_bare = bare
+		for thing: GeometryInstance3D in _coated:
+			thing.material_overlay = null if bare else _coated[thing]
 	understory.set_climate(_season, ground.rain)
-	FLORA.set_climate(SEASONS.find(_season), maxf(ground.rain, ground.wet * .5), ground.snow)
+	var damp := maxf(ground.rain, ground.wet * .5)
+	FLORA.set_climate(SEASONS.find(_season), damp, ground.snow)
+	garden.paint.set_shader_parameter("season", SEASONS.find(_season))
+	garden.paint.set_shader_parameter("rain", damp)
+	garden.paint.set_shader_parameter("snow", ground.snow)
 	var dim := 1.0 - .16 * ground.wet
 	for paint: StandardMaterial3D in _yard:
 		var dry: Color = _yard[paint]
@@ -363,8 +516,7 @@ func sunlight(hour: float, overcast: float) -> void:
 	_blanket.paint.set_shader_parameter("moonlit", Vector3(blue.r, blue.g, blue.b))
 	_night = w.w > .5 or dusk > .6
 	var fair := (1.0 - smoothstep(.10, .60, overcast)) * w.x / sum
-	for paint in _paints:
-		paint.set_shader_parameter("shade", Vector3(.30 * fair, .35 + .65 * minf(1.0, _wind.length()), 0))
+	_tell("shade", Vector3(.30 * fair, .35 + .65 * minf(1.0, _wind.length()), 0))
 	if _night and ground.wet > 0.0:
 		_lamps_at = Vector3.INF
 		lamps_near(_town.head.global_position)
@@ -373,17 +525,15 @@ func sunlight(hour: float, overcast: float) -> void:
 		_lamps_at = Vector3.INF
 		var dark := PackedVector4Array()
 		dark.resize(8)
-		for paint in _paints:
-			paint.set_shader_parameter("wet_lamps", dark)
+		_tell("wet_lamps", dark)
 
 
 func _mirror(flash: float) -> void:
-	var light := Color(.56, .65, .86) * (flash * .9)
+	var light := Color(.30, .37, .70) * (flash * .55)
 	var low := _low + light
 	var high := _high + light * .5
-	for paint in _paints:
-		paint.set_shader_parameter("sky_low", Vector3(low.r, low.g, low.b))
-		paint.set_shader_parameter("sky_high", Vector3(high.r, high.g, high.b))
+	_tell("sky_low", Vector3(low.r, low.g, low.b))
+	_tell("sky_high", Vector3(high.r, high.g, high.b))
 
 
 func _flash(strength: float, _bearing: Vector2) -> void:
@@ -406,8 +556,7 @@ func lamps_near(eye: Vector3) -> void:
 	for i in mini(8, near.size()):
 		var at: Vector3 = near[i][1]
 		lit[i] = Vector4(at.x, at.y, at.z, 1.0 - smoothstep(LAMP_REACH * .7, LAMP_REACH, near[i][0]))
-	for paint in _paints:
-		paint.set_shader_parameter("wet_lamps", lit)
+	_tell("wet_lamps", lit)
 
 
 # The film shows the finished weather, whatever the streets were still doing, and gives them back.
@@ -433,6 +582,8 @@ func set_wind(wind: Vector2, blown := Vector2.INF) -> void:
 		outdoors.set_shader_parameter("blown", blown)
 	understory.paint.set_shader_parameter("wind", wind)
 	FLORA.set_wind(wind)
+	garden.paint.set_shader_parameter("wind", wind)
+	air.set_wind(wind)
 
 
 # The alpha byte is free in the opaque batches. All points of a tree
