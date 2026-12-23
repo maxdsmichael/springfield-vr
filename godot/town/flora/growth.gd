@@ -182,7 +182,9 @@ func _leaf_out() -> void:
 			level = 2 if fine and girth > 0.055 else 1 if girth > 0.045 else 0
 		var ball: Array = _balls[Vector2i(level, lobe[1])]
 		var p: PackedVector3Array = shape * ball[0]
-		# Leave out what other lobes hide. That is half of a crown.
+		# Leave out what other lobes hide. That is half of a crown. The few flat sides of a plain lobe lie
+		# deeper than its corners, so there a corner counts as hidden later, or its shadow has slits.
+		var deep := 0.86 if fine else 0.62
 		var hidden := PackedByteArray()
 		hidden.resize(p.size())
 		if part != PETAL:
@@ -194,7 +196,7 @@ func _leaf_out() -> void:
 					continue
 				var q: PackedVector3Array = (other[0] as Transform3D).affine_inverse() * p
 				for k in q.size():
-					if q[k].length_squared() < 0.86:
+					if q[k].length_squared() < deep:
 						hidden[k] = 1
 		var bent := shape.basis.inverse().transposed()
 		var n: PackedVector3Array = Transform3D(bent, Vector3.ZERO) * (ball[1] as PackedVector3Array)
@@ -228,7 +230,7 @@ func _point(at: Vector3, normal: Vector3, paint: Color, leaf: Vector2, tone: flo
 	return points.size() - 1
 
 
-# Rings along a bent line. `flare` spreads the foot into roots.
+# Rings along a bent line. Its ends are open, so a trunk without leaves must taper out. `flare` spreads the foot into roots.
 func _wood(line: Array, radii: Array, paint: Color, sides := 8, flare := 0.0, tone := 0.5) -> void:
 	paint.a = BARK
 	if not fine:
@@ -261,7 +263,7 @@ func _limb(from: Vector3, to: Vector3, thick: float, paint: Color, spread := 0.8
 	_wood([from, elbow, to, to + Vector3(run.x * 0.2, run.length() * 0.18, run.z * 0.2)],
 			[thick, thick * 0.72, thick * 0.42, thick * 0.1], paint, 9)
 	for k in 4:
-		var root := from.lerp(to, 0.5 + 0.17 * k) if k < 3 else to
+		var root := elbow.lerp(to, 0.1 + 0.3 * k)     # on the drawn limb, which bends away from the straight line
 		var way := (run.normalized().rotated(Vector3.UP, (1.0 if k % 2 else -1.0) * _rng.randf_range(0.6, 1.2)) + Vector3.UP * _rng.randf_range(0.3, 0.9)).normalized()
 		var tip := root + way * spread * _rng.randf_range(0.8, 1.15)
 		var fork := root + way * spread * 0.5
@@ -294,7 +296,7 @@ func _oak(variant: int) -> void:
 	var bend := Vector3(_rng.randf_range(-0.2, 0.2), 0, _rng.randf_range(-0.2, 0.2))
 	var fork := bend + Vector3.UP * 2.75
 	_wood([Vector3.UP * -0.12, Vector3.UP * 0.22, Vector3.UP * 0.7, bend * 0.6 + Vector3.UP * 1.7, fork, fork + Vector3.UP * 1.6],
-			[0.44, 0.33, 0.27, 0.235, 0.24, 0.10], BROWN, 12, 0.34)
+			[0.44, 0.33, 0.27, 0.235, 0.24, 0.015], BROWN, 12, 0.34)
 	var turn := _rng.randf() * TAU
 	var wide: float = [1.12, 1.24, 1.05][variant]
 	var low := _ring(7, 1.95 * wide, 3.9, Vector3(0.98, 0.78, 0.98), 0.26, FOREST, 5, turn)
@@ -381,7 +383,7 @@ func _blossom(variant: int) -> void:
 	var paint := FOREST.lerp(LIME, 0.5)
 	foliage = BLOOM
 	var fork := Vector3(0.1 - 0.2 * variant, 1.35, 0.06)
-	_wood([Vector3.UP * -0.12, Vector3.UP * 0.2, Vector3.UP * 0.7, fork], [0.29, 0.20, 0.165, 0.16], bark, 10, 0.3)
+	_wood([Vector3.UP * -0.12, Vector3.UP * 0.2, Vector3.UP * 0.7, fork, fork + Vector3.UP * 0.25], [0.29, 0.20, 0.165, 0.16, 0.02], bark, 10, 0.3)
 	var turn := _rng.randf() * TAU
 	var low := _ring(6 + variant, 1.5, 2.85, Vector3(0.72, 0.56, 0.72), 0.32, paint, 6, turn)
 	_ring(5, 0.95, 3.45, Vector3(0.74, 0.6, 0.74), 0.54, paint, 6, turn + 0.6)
@@ -398,7 +400,7 @@ func _willow(variant: int) -> void:
 	var paint := Color("#6da542")
 	var bark := Color("#7b5a3c")
 	var fork := Vector3(0.15, 2.3, 0)
-	_wood([Vector3.UP * -0.12, Vector3.UP * 0.3, Vector3(0.12, 1.2, 0.05), fork], [0.42, 0.29, 0.24, 0.23], bark, 11, 0.34)
+	_wood([Vector3.UP * -0.12, Vector3.UP * 0.3, Vector3(0.12, 1.2, 0.05), fork, fork + Vector3.UP * 0.35], [0.42, 0.29, 0.24, 0.23, 0.03], bark, 11, 0.34)
 	var turn := _rng.randf() * TAU
 	var low := _ring(6, 1.5, 4.35, Vector3(1.0, 0.85, 1.0), 0.5, paint, 2, turn)
 	_ring(3, 0.6, 5.2, Vector3(1.05, 0.8, 1.05), 0.74, paint, 3, turn)

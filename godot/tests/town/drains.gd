@@ -15,6 +15,7 @@ func run(app: Node) -> void:
 	bad += _downhill(plan)
 	bad += _inlets(app, plan)
 	bad += _corners(app, plan)
+	bad += _crossings(app, plan)
 	bad += _water(app)
 	print("DRAINS ", "ok" if bad == 0 else "FAILED %d" % bad)
 	get_tree().quit(1 if bad else 0)
@@ -121,6 +122,23 @@ func _corners(app: Node, plan: RefCounted) -> int:
 				shut.append("%s %s" % [turn.centre, steps])
 	bad += _check(probes > 500 and off.is_empty(), "things land on the drawn pan, kerb and ramps: %d probes %s" % [probes, off.slice(0, 4)])
 	return bad + _check(shut.is_empty(), "two ramps and a kerb between them at every corner " + str(shut.slice(0, 4)))
+
+
+# A crossing between corners is painted where the kerb is dropped, clear of the roof drains.
+func _crossings(app: Node, plan: RefCounted) -> int:
+	var land: RefCounted = plan.land
+	var found := 0
+	var bad := []
+	for line: float in land.zs:
+		for x in plan.crossings(line, land.xs[0], land.xs[-1]):
+			found += 1
+			for side: float in [-1.0, 1.0]:
+				var step: float = land.ground(x, line + side * 3.62) - land.ground(x, line + side * 3.48)
+				if step > 0.03:
+					bad.append("%.2f, %.2f: a kerb of %.3f" % [x, line, step])
+			if app.lots.any(func(lot: Dictionary) -> bool: return is_equal_approx(lot.street, line) and absf(lot.outlet.x - x) < 1.38):
+				bad.append("%.2f, %.2f: on a roof drain" % [x, line])
+	return _check(found == land.MIDBLOCK.size() and bad.is_empty(), "%d crossings between corners meet a dropped kerb %s" % [found, bad])
 
 
 func turn_step(land: RefCounted, turn: RefCounted, angle: float) -> float:

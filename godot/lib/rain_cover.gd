@@ -44,6 +44,12 @@ func bake(house: House) -> void:
 		if not house._yards.has(room):
 			var b: AABB = house.view.rooms[room]
 			spans.append([b.end.y, _footprint(b.grow(0.12))])
+	# A bay stands out from the wall under a hood of its own, which reaches a hand past the glass.
+	for bay in house.bays:
+		var glass: AABB = bay.center.global_transform * bay.center.get_aabb()
+		for leaf in bay.leaves:
+			glass = glass.merge(leaf.part.global_transform * leaf.part.get_aabb())
+		spans.append([glass.end.y + .1, _footprint(glass.grow(.19))])
 	# The two sides of the house have overlapping gables. Paint the highest
 	# surface last, including where one side of a roof has been cut away.
 	for roof: Dictionary in house.layout.get("roofs", []):
@@ -76,6 +82,25 @@ func bake(house: House) -> void:
 	for span: Array in spans:
 		heights.fill_rect(span[1], Color(span[0], 0, 0))
 	texture = ImageTexture.create_from_image(heights)
+
+
+# A roof put up after the bake: a bandstand, a bus shelter. Call publish() once when all of them stand.
+func shade(area: Rect2, high: float) -> void:
+	var rect := _footprint(AABB(Vector3(area.position.x, 0, area.position.y), Vector3(area.size.x, 1, area.size.y)))
+	heights.fill_rect(rect, Color(high, 0, 0))
+
+
+# The same for a round roof. `eave` is a point in the middle, at the height it keeps dry below.
+func shade_round(eave: Vector3, r: float) -> void:
+	var at := (Vector2(eave.x, eave.z) - origin) / pitch
+	r /= pitch
+	for y in range(ceili(at.y - r - .5), floori(at.y + r - .5) + 1):
+		var half := sqrt(maxf(r * r - pow(y + .5 - at.y, 2.0), 0.0))
+		heights.fill_rect(Rect2i(roundi(at.x - half), y, roundi(half * 2.0), 1), Color(eave.y, 0, 0))
+
+
+func publish() -> void:
+	texture.update(heights)
 
 
 static func _run(along: int, row: int, start: int, stop: int) -> Rect2i:

@@ -84,7 +84,8 @@ const SLOPE := 1.6
 const LIP := 0.012
 const DROPPED := [3.6, 5.1, BAND, 6.9]
 const DROPPED_ROUND := [1.1, 1.65]
-const MIDBLOCK := [Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
+# Crossings between corners: the school, the manor, the square, the Kwik-E-Mart and the plant.
+const MIDBLOCK := [Vector2(-128, 16.98), Vector2(100, 16.98), Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
 
 
 class Patch:
@@ -155,6 +156,7 @@ class Patch:
 
 var xs := PackedFloat32Array()      # street centre lines
 var zs := PackedFloat32Array()
+var midblock := PackedVector2Array()      # where those crossings are. The paint, the gutters and the plough ask here
 var _town := Patch.new()
 var _blocks: Array[Patch] = []      # by column + row * columns
 var _busy := PackedInt32Array()     # summed count of grid cells that are not simply level at grade
@@ -163,6 +165,7 @@ var _busy := PackedInt32Array()     # summed count of grid cells that are not si
 func build(roads: Dictionary, lots: Array) -> void:
 	xs = PackedFloat32Array(roads.xs)
 	zs = PackedFloat32Array(roads.zs)
+	_place_crossings(lots)
 	_find_turns()
 	_town.xs = _lines(xs, LIMITS.position.x, LIMITS.end.x, [CORE.position.x, CORE.end.x], 0)
 	_town.zs = _lines(zs, LIMITS.position.y, LIMITS.end.y, [CORE.position.y, CORE.end.y], 1)
@@ -193,6 +196,19 @@ func build(roads: Dictionary, lots: Array) -> void:
 		patches[n].tilt = tilts[n]
 	_spread(func(n: int) -> void: patches[n].find_folds(), patches.size())
 	_measure()
+
+
+# A crossing moves along its kerb if a roof drain comes through there.
+func _place_crossings(lots: Array) -> void:
+	midblock.clear()
+	for place: Vector2 in MIDBLOCK:
+		var x := place.x
+		for attempt in 5:
+			if not lots.any(func(lot: Dictionary) -> bool:
+					return is_equal_approx(lot.street, place.y) and absf(lot.outlet.x - x) < 1.38):
+				break
+			x = place.x + (1.45 if attempt % 2 == 0 else -1.45) * float(1 + attempt / 2)
+		midblock.push_back(Vector2(x, place.y))
 
 
 # --- questions -------------------------------------------------------------------------------------
@@ -364,7 +380,7 @@ func _sunk(x: float, z: float) -> Vector2:
 				* (1.0 - clampf((along - DROPPED[2]) / (DROPPED[3] - DROPPED[2]), 0.0, 1.0))
 		full = clampf((along - DROPPED[2]) / (DROPPED[3] - DROPPED[2]), 0.0, 1.0)
 		if level:
-			for point: Vector2 in MIDBLOCK:
+			for point in midblock:
 				if absf(z - point.y) < BAND:
 					var here := clampf((absf(x - point.x) - 1.6) / 1.5, 0.0, 1.0)
 					flat = maxf(flat, 1.0 - here)
@@ -1086,11 +1102,14 @@ func _lines(centres: PackedFloat32Array, from: float, to: float, extra: Array, a
 			for at: float in [c - d, c + d]:
 				if at > from and at < to:
 					fixed.append(at)
-	for point: Vector2 in MIDBLOCK:
-		if axis == 0:
+	var lines := Array(_filled(fixed))
+	# These come after the filling, so a crossing does not shift the grid under every lawn on its line.
+	if axis == 0:
+		for point in midblock:
 			for d: float in [-3.1, -1.6, 1.6, 3.1]:
-				fixed.append(point.x + d)
-	return _filled(fixed)
+				_line(lines, point.x + d)
+	lines.sort()
+	return PackedFloat32Array(lines)
 
 
 static func _filled(fixed: Array) -> PackedFloat32Array:

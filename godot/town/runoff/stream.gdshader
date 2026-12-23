@@ -10,7 +10,7 @@ render_mode cull_disabled, shadows_disabled, depth_draw_never, specular_disabled
 
 uniform sampler2D rates : filter_nearest, repeat_disable;
 uniform float leaves = 0.0;    // how many leaves ride the water
-uniform float ice = 0.0;       // the gutters are frozen: nothing moves
+uniform float ice = 0.0;       // up to a half the water sinks away, from there panes of ice grow and nothing moves
 uniform vec3 deep : source_color = vec3(0.40, 0.56, 0.68);
 uniform vec3 shallow : source_color = vec3(0.53, 0.71, 0.80);
 uniform vec3 light : source_color = vec3(0.80, 0.93, 0.97);
@@ -68,6 +68,7 @@ void vertex() {
 		vec2 flow = UV2.x < 0.0 ? rate(-UV2.x).gg : mix(rate(floor(UV2.x)), rate(floor(UV2.x) + 1.0), fract(UV2.x));
 		float slant = max(COLOR.a * 0.5, 0.1);
 		wide = (part == PAST ? flow.g : flow.r) * min(COLOR.r * 2.0, 1.0) * sqrt(0.1 / slant) * 1.5;     // a little fuller than life
+		wide *= max(0.0, 1.0 - 2.0 * ice);
 		rush = max(COLOR.r * 2.0 - 1.0, 0.0);
 		whole = UV2.x < 0.0 ? 0.0 : min(COLOR.r * 2.0, 1.0) * (1.0 - rush);
 		// The surface is level across. Past its edge the ribbon lies on the concrete, unseen. Over the bars
@@ -78,7 +79,7 @@ void vertex() {
 	} else {
 		vec2 two = rate(UV2.x);
 		float litres = COLOR.r > 0.5 ? two.g : two.r;
-		wide = sqrt(litres / (litres + 1.6));
+		wide = sqrt(litres / (litres + 1.6)) * max(0.0, 1.0 - 2.0 * ice);
 		seen *= 1.0 - smoothstep(34.0, 46.0, away);
 		if (part >= DROP) {
 			float h = hash(part * 3.7 + UV2.x);
@@ -99,7 +100,7 @@ void vertex() {
 			VERTEX *= 0.0;
 		}
 	}
-	if (ice > 0.0 && part != STREAM) {
+	if (ice > 0.5 && part != STREAM) {
 		VERTEX *= 0.0;
 	}
 }
@@ -164,11 +165,11 @@ void fragment() {
 		float arms = step(0.01, at.y) * (1.0 - smoothstep(thick - px, thick + px, abs(abs(at.x) - spread))) * step(0.003, thick);
 		ALBEDO = foam;
 		ALPHA = seen * 0.92 * max(curl, arms);
-	} else if (ice > 0.0) {
+	} else if (ice > 0.5) {
 		// Long panes of thin ice where the last of the water stood. They are measured in metres: water
 		// that crawls along on the level takes many seconds to a metre, and the edge would turn to teeth.
 		float n = wobble(place * 0.45) * 0.75 + wobble(place * 1.1 + 9.0) * 0.25;
-		float edge = 0.40 * smoothstep(0.34, 0.80, n) * sqrt(whole) - o;
+		float edge = 0.40 * smoothstep(0.34, 0.80, n) * sqrt(whole) * (2.0 * ice - 1.0) - o;
 		float px = fwidth(o);
 		float glint = smoothstep(0.93, 0.97, sin(place * 2.6 + o * 9.0)) * step(0.5, wobble(place * 0.7 + 3.0));
 		float rim = 1.0 - smoothstep(0.012, 0.012 + px, edge);

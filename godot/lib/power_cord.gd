@@ -22,6 +22,7 @@ var cord_from := Vector3.ZERO
 var cord_length := DEFAULT_CORD
 
 var _jack_local := Vector3.ZERO
+var _floor := 0.012        # half a cord above the floor of the room
 var _plug_clear := false
 var _cord_socket := Transform3D.IDENTITY
 var _cord_mi: MeshInstance3D
@@ -50,6 +51,10 @@ func setup_to_nearest_outlet(owner_node: Node3D, main: Node, jack_local: Vector3
 				best_outlet = child as MeshInstance3D
 	if best_outlet == null:
 		return false
+	# Not every floor is at zero: there is a cellar, a floor upstairs and a shelter under a lawn.
+	if app and "house" in app and app.house:
+		var room: Array = app.house.layout.get("rooms", {}).get(String(search_root.name), [[0.0, 0.0, 0.0]])
+		_floor += room[0][1]
 
 	var plate := best_outlet.global_transform * best_outlet.mesh.get_aabb()
 	var out := Vector3.ZERO
@@ -167,8 +172,7 @@ func step() -> void:
 	_cord_start = start
 
 	var sag := sqrt(maxf(cord_length * cord_length - start.distance_squared_to(at), 0.0)) * 0.45
-	var floor_y := minf(start.y, socket.y)
-	floor_y = maxf(0.012, minf(floor_y, maxf(device.global_position.y + 0.012, 0.012)))
+	var floor_y := minf(minf(start.y, socket.y), maxf(_floor, device.global_position.y + 0.012))
 	var pts: Array[Vector3] = []
 	for i in BITS + 1:
 		var t := float(i) / float(BITS)

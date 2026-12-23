@@ -186,9 +186,6 @@ func _pond() -> void:
 	var koi := [Color("#f07a32"), Color("#fff3e2"), Color("#f2a03a"), Color("#e4562f"), Color("#fff3e2"), Color("#f4c04a"), Color("#ef7f3a")]
 	for i in koi.size():
 		live.koi(spot(POND.x, POND.y, 0.242), 2.3 + 0.35 * (i % 4), 0.44 + 0.05 * (i % 3), koi[i], Color("#fff3e2") if i % 2 == 0 else Color("#e4562f"))
-	live.duck(spot(POND.x, POND.y, 0.235), 2.5, Color("#fff8ea"), Color("#fff8ea"))
-	live.duck(spot(POND.x, POND.y, 0.235), 1.7, Color("#a98362"), Color("#2f7a56"))
-	live.duck(spot(POND.x, POND.y, 0.235), 3.0, Color("#b3906e"), Color("#a07a58"))
 	for at: Array in [[-2.5, -1.7, 1.2], [-1.5, -2.6, 1.0], [2.6, 1.5, 1.15], [3.2, 0.3, 0.9], [-3.2, 0.5, 0.95], [1.5, 2.7, 0.9]]:
 		_count += 1
 		green.add(&"lily", spot(POND.x + at[0], POND.y + at[1], 0.245), at[0], at[2], _count, Vector3.ONE)
@@ -270,8 +267,6 @@ func _edges() -> void:
 	for side: float in [-1.0, 1.0]:
 		border([Vector3(13.4, side * 3.2, 0.7), Vector3(17.0, side * 3.7, 1.5), Vector3(22.6, side * 3.2, 0.8)] if side > 0.0 else [Vector3(20.6, side * 3.2, 0.7), Vector3(22.0, side * 3.4, 1.1), Vector3(23.6, side * 3.2, 0.7)],
 				[[-0.42, &"drift", 0.66, 0.9, [Flora.Dye.VIOLET, Flora.Dye.PINK]], [0.42, &"drift", 0.66, 0.9, [Flora.Dye.CREAM, Flora.Dye.YELLOW]]])
-	for at: Array in [[6.4, 6.4, Color("#ffcf4a")], [-6.4, -6.6, Color("#fff6e6")], [-15.0, 14.0, Color("#9fc4ff")], [16.0, 17.0, Color("#ffcf4a")], [-7.0, 7.0, Color("#f59a3c")], [4.2, 19.0, Color("#fff6e6")]]:
-		live.butterfly(spot(at[0], at[1], 1.0), at[2])
 
 
 func _furniture() -> void:

@@ -14,7 +14,7 @@
 #     roof drain lines (+-0.7 m around `outlet.x`), building footprints (`lot.rect`),
 #     742 Evergreen Terrace (`x: -11..21, z: -25..23`), and cooling towers (`(166,105)`,
 #     `(197,105)` r=9).
-#   - Exposes `set_night(on: bool)` to toggle warm emissive lantern globes in O(1) material
+#   - Exposes `set_night(share: float)` to fade warm emissive lantern globes in O(1) material
 #     updates with zero dynamic lights and zero scene-tree walks.
 extends Node3D
 
@@ -27,7 +27,6 @@ const DEFAULT_XS := [-244.0, -166.0, -88.0, -22.0, 62.0, 136.0, 218.0, 304.0]
 const DEFAULT_ZS := [-154.0, -68.0, 16.98, 95.0, 173.0, 253.0, 332.0]
 const DEFAULT_FLOOR := -0.34
 
-const ROAD_HALF := 3.5
 const SIDEWALK_OUTER := 5.9
 const SETBACK_MIN := 6.0
 const SETBACK_MAX := 7.5
@@ -70,15 +69,19 @@ var lamp_mounts: Array[Transform3D] = []
 # The globe of each: on an arm over the walk by a street, on top of the post beside a park.
 var lamp_globes := PackedVector3Array()
 var wires: Array[PackedVector3Array] = []      # both ends of the top wires, where birds sit
+var shelters := PackedVector3Array()      # the foot of each bus shelter
+var lamp_sites := PackedInt32Array()      # and the building whose district feeds it (main.gd, feeder)
 
 var _app: Node
-var _is_night := false
+var _shine := 0.0
 var _road_floor := DEFAULT_FLOOR
 var _xs := PackedFloat64Array()
 var _zs := PackedFloat64Array()
 
 var _opaque_material: StandardMaterial3D
 var _lantern_material: StandardMaterial3D
+var _lantern_out: StandardMaterial3D      # the same glass without power
+var _glass := {}      # district -> its globes: [mesh, surface]
 var _glass_material: StandardMaterial3D
 
 var _pole_shape: CylinderShape3D
@@ -94,7 +97,6 @@ var _building_rects: Array[Rect2] = []
 var _hero_mailboxes := 0
 var _hero_dropboxes := 0
 var _hero_trash_cans := 0
-var _tactile_summary: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -139,9 +141,11 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_hero_mailboxes = 0
 	_hero_dropboxes = 0
 	_hero_trash_cans = 0
-	_tactile_summary.clear()
 	lamp_mounts.clear()
 	lamp_globes.clear()
+	lamp_sites.clear()
+	shelters.clear()
+	_glass.clear()
 
 	# Build Evergreen-Terrace-adjacent blocks first in hero tactile allocation priority,
 	# while creating block nodes in deterministic (ix, iz) grid order.
@@ -170,11 +174,21 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_apply_lantern_state()
 
 
-# Toggles warm emissive lantern globes across all street lamp posts in O(1) without lights or tree walks.
-func set_night(on: bool) -> void:
-	_is_night = on
+# Warms the lantern globes across all street lamp posts, 0 to 1, in O(1) without lights or tree walks.
+func set_night(share: float) -> void:
+	_shine = share
 	_ensure_shared_resources()
 	_apply_lantern_state()
+
+
+## A mesh of lamp globes on one district. valley.gd hangs its own here too.
+func hang(mesh: ArrayMesh, surface: int, site: int) -> void:
+	_glass.get_or_add(_app.lots[site].block, []).append([mesh, surface])
+
+
+func set_power(block: String, on: bool) -> void:
+	for glass: Array in _glass.get(block, []):
+		glass[0].surface_set_material(glass[1], _lantern_material if on else _lantern_out)
 
 
 # Resets any articulated tactile street props (mailbox doors/flags, chutes, lids, route drums).
@@ -182,11 +196,6 @@ func tidy() -> void:
 	for n: Node in find_children("*", "Holdable", true, false):
 		if n.has_method("tidy"):
 			n.tidy()
-
-
-# Optional inspection helper returning placed hero tactile props and their world transforms.
-func tactile_props_info() -> Array[Dictionary]:
-	return _tactile_summary
 
 
 func _ensure_shared_resources() -> void:
@@ -214,6 +223,9 @@ func _ensure_shared_resources() -> void:
 		# day/night at runtime never triggers a GLSL shader variant compilation hitch.
 		_lantern_material.emission_enabled = true
 		_lantern_material.emission = Color("#FFC94A")
+		_lantern_out = _lantern_material.duplicate()
+		_lantern_out.albedo_color = Color("#F5EDD6")
+		_lantern_out.emission_energy_multiplier = 0.0
 		_apply_lantern_state()
 
 	if _glass_material == null:
@@ -249,14 +261,9 @@ func _ensure_shared_resources() -> void:
 func _apply_lantern_state() -> void:
 	if _lantern_material == null:
 		return
-	if _is_night:
-		_lantern_material.albedo_color = Color("#FFF4B8")
-		_lantern_material.emission = Color("#FFD052")
-		_lantern_material.emission_energy_multiplier = 1.55
-	else:
-		_lantern_material.albedo_color = Color("#F5EDD6")
-		_lantern_material.emission = Color("#FFD052")
-		_lantern_material.emission_energy_multiplier = 0.0
+	_lantern_material.albedo_color = Color("#F5EDD6").lerp(Color("#FFF4B8"), _shine)
+	_lantern_material.emission = Color("#FFD052")
+	_lantern_material.emission_energy_multiplier = 1.55 * _shine
 
 
 func _clear_previous_build() -> void:
@@ -621,6 +628,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 	add_child(block_root)
 
 	var mb := MeshBuilder.new()
+	var site: int = _app.feeder(Vector3((x_w + x_e) * 0.5, 0.0, (z_n + z_s) * 0.5))
 	var placed: Array = []   # Array of [Vector2(px, pz), spacing_radius]
 
 	var collider_body := StaticBody3D.new()
@@ -699,8 +707,8 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 				var sh_xf := _make_edge_xf(sx, sz, s_dir)
 				var sh_label := "TactileBusShelter_%d_%d" % [ix, iz]
 				TactileProps.add_tactile_bus_shelter(block_root, _app, mb, sh_xf, _opaque_material, sh_label)
+				shelters.append(sh_xf.origin)
 				placed.append([Vector2(sx, sz), 2.15])
-				_tactile_summary.append({"kind": "bus_shelter", "name": sh_label, "origin": sh_xf.origin})
 
 				# Companion slatted municipal litter bin beside the bus shelter.
 				var bin_along := cand_t + 2.35
@@ -750,7 +758,6 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 					_hero_mailboxes += 1
 					var m_label := "TactileMailbox_%d" % _hero_mailboxes
 					TactileProps.add_tactile_mailbox(block_root, mb, m_xf, mb_col, flag_up, _opaque_material, m_label)
-					_tactile_summary.append({"kind": "mailbox", "name": m_label, "origin": m_xf.origin})
 				else:
 					StreetProps.add_rural_mailbox_static(mb, m_xf, mb_col, flag_up)
 				placed.append([Vector2(mx, mb_z), 0.85])
@@ -786,7 +793,6 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 					_hero_trash_cans += 1
 					var tc_label := "TactileTrashCan_%d" % _hero_trash_cans
 					TactileProps.add_tactile_trash_can(block_root, mb, tc_xf, _opaque_material, tc_label)
-					_tactile_summary.append({"kind": "trash_can", "name": tc_label, "origin": tc_xf.origin})
 				else:
 					StreetProps.add_refuse_can(mb, tc_xf, 1, true)
 				placed.append([Vector2(tc_x, tc_z), 0.72])
@@ -804,7 +810,6 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			var m_label := "TactileMailbox_%d" % _hero_mailboxes
 			TactileProps.add_tactile_mailbox(block_root, mb, m_xf, StreetProps.MAILBOX_COLORS[0], true, _opaque_material, m_label)
 			placed.append([Vector2(fb_mx, fb_mz), 0.85])
-			_tactile_summary.append({"kind": "mailbox", "name": m_label, "origin": m_xf.origin})
 		var fb_tx := 28.2
 		var fb_tz := ev_road - 6.34
 		if spot_ok.call(fb_tx, fb_tz, ev_dir, ev_road, true, 0.26, 0.26, 0.25, 0.36):
@@ -813,7 +818,6 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			var t_label := "TactileTrashCan_%d" % _hero_trash_cans
 			TactileProps.add_tactile_trash_can(block_root, mb, t_xf, _opaque_material, t_label)
 			placed.append([Vector2(fb_tx, fb_tz), 0.72])
-			_tactile_summary.append({"kind": "trash_can", "name": t_label, "origin": t_xf.origin})
 
 	# -------------------------------------------------------------------------
 	# 3. CORNER BLUE POSTAL DROP-BOXES & MUNICIPAL FIRE HYDRANTS
@@ -844,7 +848,6 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 					_hero_dropboxes += 1
 					var db_label := "TactileDropBox_%d" % _hero_dropboxes
 					TactileProps.add_tactile_dropbox(block_root, mb, db_xf, _opaque_material, db_label)
-					_tactile_summary.append({"kind": "postal_dropbox", "name": db_label, "origin": db_xf.origin})
 				else:
 					StreetProps.add_postal_dropbox(mb, db_xf, true)
 				placed.append([Vector2(dx, dz), 0.95])
@@ -958,6 +961,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 					# Centre of the globe under the gooseneck, or on the
 					# shorter upright post. Keep the actual nudge at build time.
 					lamp_globes.append(mount * (Vector3(0, 4.06, .55) if lamp_style == 0 else Vector3(0, 3.32, 0)))
+					lamp_sites.append(site)
 					_add_trunk_or_pole_collider(collider_body, lx, lz, _lamp_shape)
 					placed.append([Vector2(lx, lz), 1.05])
 					break
@@ -1097,6 +1101,9 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 		batch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch_mi.extra_cull_margin = 0.5
 		block_root.add_child(batch_mi)
+		for i in batch_mi.mesh.get_surface_count():
+			if batch_mi.mesh.surface_get_material(i) == _lantern_material:
+				hang(batch_mi.mesh, i, site)
 
 	if collider_body.get_child_count() > 0:
 		block_root.add_child(collider_body)

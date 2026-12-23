@@ -23,12 +23,18 @@ func run(app: Node) -> void:
 	app.weather.configure("blizzard", "winter")
 	await get_tree().create_timer(4.5).timeout
 	bad += _check(valley.country.get_shader_parameter("flakes") > 0.99, "the clouds come down in a blizzard")
-	var lit := func() -> int: return valley._lights.filter(func(light: Node) -> bool: return light.visible).size()
+	var lit := func() -> int: return valley._lights.filter(func(light: Array) -> bool: return light[0].visible).size()
 	app.house.set_time_of_day("day")
 	var by_day: int = lit.call()
 	app.house.set_time_of_day("night")
 	bad += _check(valley._lights.size() > 15 and by_day == 0 and lit.call() == valley._lights.size(),
 			"%d lamps stand at the street ends and burn at night only" % valley._lights.size())
+	var off: Array = valley._lights.filter(func(light: Array) -> bool: return light[1] == valley._lights[0][1])
+	var block: String = app.lots[valley._lights[0][1]].block
+	app.grid.set_power(block, false)
+	bad += _check(not off.any(func(light: Array) -> bool: return light[0].visible) and lit.call() == valley._lights.size() - off.size(),
+			"%d of them go out with district %s" % [off.size(), block])
+	app.grid.set_power(block, true)
 	var busy := []
 	for part in valley.find_children("*", "", true, false):
 		if part.is_processing() or part.is_physics_processing():

@@ -22,10 +22,10 @@ void vertex() {
 		// Lumps come from the street, not from the copy, so neighbours meet without a step.
 		float lump = textureLod(blobs, foot.xz * 0.083, 0.0).r * 0.7 + textureLod(blobs, foot.zx * 0.27, 0.0).r * 0.3;
 		float deep = smoothstep(0.30, 0.95, snow);
-		// A run of bank ends in a rounded nose at a crossing or a drive.
+		// A run of bank tapers off at a crossing or a drive. Ended short, it was a ball of snow.
 		float nose = 1.0;
-		if (INSTANCE_CUSTOM.x > 0.5) { nose = min(nose, sqrt(clamp((VERTEX.x + 0.5) * 2.2, 0.0, 1.0))); }
-		if (INSTANCE_CUSTOM.y > 0.5) { nose = min(nose, sqrt(clamp((0.5 - VERTEX.x) * 2.2, 0.0, 1.0))); }
+		if (INSTANCE_CUSTOM.x > 0.5) { nose = min(nose, smoothstep(0.0, 0.9, VERTEX.x + 0.5)); }
+		if (INSTANCE_CUSTOM.y > 0.5) { nose = min(nose, smoothstep(0.0, 0.9, 0.5 - VERTEX.x)); }
 		rise = VERTEX.y;
 		// Long swells on top of the lumps: here a heap, there almost nothing. An even bank looks like a pipe.
 		float heap = smoothstep(0.36, 0.66, textureLod(blobs, foot.xz * 0.052 + 0.4, 0.0).r);

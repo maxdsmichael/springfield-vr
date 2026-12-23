@@ -103,11 +103,7 @@ void fragment() {
 	if (wet > 0.0) {
 		damp = damp_at(meters, slope);
 		road *= 1.0 - damp * mix(0.40, 0.17, paint_mask);
-		// The road is highest along its middle and dishes towards the kerb, so the water keeps to the sides.
-		float middle = 1.0 - smoothstep(0.2, 1.5, side);
-		// Beside the kerb the gutter carries it off (runoff/), so a puddle stops short of the pan.
-		float gutter = smoothstep(2.45, 3.0, side);
-		float depth = puddle_at(meters, slope, 0.07 + 0.08 * middle + 0.4 * gutter);
+		float depth = puddle_at(meters, slope, street_thirst(side));
 		vec4 pond = water_on(world_pos, to_eye, depth, px, dist);
 		water = pond.a * step(0.02, damp);
 		// The ground stays darkest around the shore, where it was last under water.
@@ -143,7 +139,7 @@ void fragment() {
 		}
 		shine = mix(shine, pond.rgb, water);
 		shine += lamps_in(world_pos, to_eye, water, 1.0) * damp;
-		road *= 1.0 - water;
+		road *= 1.0 - water * murk();
 	}
 	float snow_cover = 0.;
 	vec3 powder = vec3(0.79, 0.83, 0.97);
@@ -180,11 +176,12 @@ void fragment() {
 	float light = cloud_light(meters);
 	ALBEDO = mix(road, powder, snow_cover) * light;
 	EMISSION = shine * (1. - snow_cover);
-	if (lamps_on) {
+	if (lamplight > 0.0) {
 		EMISSION += street_light(world_pos, CAMERA_POSITION_WORLD, ALBEDO);
 	}
 	// Dry, it is as rough as the street at 742, so the join hardly shows.
 	float dry_rough = mix(1.0, 0.74, paint_mask);
 	ROUGHNESS = mix(mix(dry_rough, 0.42, damp), 0.9, snow_cover);
-	SPECULAR = mix(0.50, 0.24, snow_cover) * (1.0 - water);
+	// The sun would lay a soft white blur on the wet road. The flat step of sky above stands for it.
+	SPECULAR = mix(0.50, 0.24, snow_cover) * (1.0 - water) * (1.0 - 0.85 * damp);
 }

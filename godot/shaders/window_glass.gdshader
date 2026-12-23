@@ -38,6 +38,7 @@ uniform bool sash_glints = false;
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
 uniform bool street = false;
+uniform vec4 dull = vec4(0.0);                                        // in the town: the sky under heavy cloud, and how far it has shut
 uniform float fade_start = 5.0;
 uniform float fade_end = 6.6;
 uniform float graze_start = 3.8;
@@ -273,7 +274,9 @@ void fragment() {
 		sky = mix(vec3(0.040, 0.25, 0.34), vec3(0.009, 0.055, 0.088), height);
 		sky = mix(sky, mix(vec3(0.49, 0.26, 0.19), vec3(0.081, 0.047, 0.15), height), sunset);
 	}
-	glass_sheen_col = mix(glass_sheen_col, sky * outdoor.rgb, reflection);
+	// On a dark day the glass goes dark with the street, like the glass next door (glazing.gdshader).
+	float gloom = street && out_side > 0.0 ? dull.a : 0.0;
+	glass_sheen_col = mix(glass_sheen_col, mix(sky, dull.rgb, gloom) * outdoor.rgb, reflection);
 	// A single layer of glass across each face of a bay. Keep a clear
 	// view from the path and let the sky show more from across the road.
 	float shaded = mix(0.115, 0.38, smoothstep(4.5, 11.0, cam_dist));
@@ -284,7 +287,7 @@ void fragment() {
 	vec3 col = vec3(0.0);
 	float alpha = 0.0;
 	if (interior_a > 0.002) {
-		col = trace_interior(v_world_pos, rd, cam_dist);
+		col = trace_interior(v_world_pos, rd, cam_dist) * (1.0 - 0.72 * gloom);
 		alpha = interior_a;
 	}
 	vec3 background = col;
@@ -318,7 +321,7 @@ void fragment() {
 		// A glint is light caught, so it is no brighter than the light: moonlight on a dark window, but pale
 		// over a window glowing from inside.
 		vec3 glint_light = out_side > 0.0 ? mix(outdoor.rgb, vec3(1.0), clamp(glow.a * 1.5, 0.0, 1.0)) : inside_light;
-		vec3 fill_col = vec3(0.96, 0.99, 1.0) * glint_light;
+		vec3 fill_col = vec3(0.96, 0.99, 1.0) * glint_light * (1.0 - 0.55 * gloom);
 		vec3 ink_col = vec3(0.102, 0.063, 0.063);
 		if (sm.x > 0.002) {
 			over(col, alpha, fill_col, sm.x * 0.90);

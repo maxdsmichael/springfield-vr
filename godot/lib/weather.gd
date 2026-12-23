@@ -5,6 +5,7 @@ extends Node3D
 signal cloud_cover_changed
 signal climate_changed
 signal lightning_changed(strength: float, bearing: Vector2)
+signal supply_changed(on: bool)     # a strike cuts the power, for everybody
 
 const Cover := preload("res://lib/rain_cover.gd")
 const Fall := preload("res://lib/precipitation.gd")
@@ -40,6 +41,8 @@ var _thunder_in := -1.0
 var _distance := 0.0
 var _approach := 0
 var _outage_age := -1.0
+var supplied := true
+var melt := 0.0        # mm an hour of melting snow: the town's gutters run with it (landscape.gd)
 var _dry := PackedVector3Array()
 var _sky_rooms := {}            # room name -> true for the yards and every room with a window: where a flash is seen
 var _lift := 0.0                # what the weather adds to the ambient light's energy now: cloud a little less, a flash more...
@@ -146,7 +149,13 @@ func stormy() -> bool:
 	return mode == "storm" or mode == "hurricane"
 
 
+# What there is to run off, in mm an hour.
 func _rate() -> float:
+	return rainfall() if mode == "rain" or stormy() else melt
+
+
+# What falls from the sky, for the gauges.
+func rainfall() -> float:
 	if mode == "hurricane":
 		return hurricane.rain
 	if mode != "rain" and mode != "storm":
@@ -173,7 +182,6 @@ func _set_light(flash: float) -> void:
 # from here, or its end would take away light that is no longer there.
 func relit() -> void:
 	_lift = -0.12 * _house.overcast
-	_cast = (Color(0.83, 0.91, 1.0, 1.0) - Color.WHITE) * _house.overcast
 
 
 func exposed(p: Vector3) -> bool:
@@ -259,7 +267,7 @@ func _reset_storm() -> void:
 	_approach = 0
 	if _outage_age >= 0.0:
 		_outage_age = -1.0
-		_house.set_mains(true)
+		_supply(true)
 
 
 func strike(metres: float) -> void:
@@ -278,7 +286,14 @@ func strike(metres: float) -> void:
 		lightning_changed.emit(_flash_gain, _bearing)
 	if Settings.pc_detail and metres <= CLOSE_STRIKE and _outage_age < 0.0:
 		_outage_age = 0.0
-		_house.set_mains(false)
+		_supply(false)
+
+
+func _supply(on: bool, retry := false) -> void:
+	_house.set_mains(on, retry)
+	if on != supplied:
+		supplied = on
+		supply_changed.emit(on)
 
 
 func _storm(dt: float) -> void:
@@ -288,9 +303,9 @@ func _storm(dt: float) -> void:
 		_outage_age += dt
 		if _outage_age >= POWER_RESTORED:
 			_outage_age = -1.0
-			_house.set_mains(true)
+			_supply(true)
 		else:
-			_house.set_mains(_outage_age >= POWER_RETRY and _outage_age < POWER_TRIP, true)
+			_supply(_outage_age >= POWER_RETRY and _outage_age < POWER_TRIP, true)
 	if mode != "hurricane" or hurricane.overcast > .99:
 		_next_flash -= dt
 	if _next_flash <= 0.0:

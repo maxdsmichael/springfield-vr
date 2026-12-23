@@ -38,7 +38,7 @@ void fragment() {
 	float dist = distance(CAMERA_POSITION_WORLD, world);
 	float px = max(length(fwidth(world)) * 0.7, 0.0005);
 	float slope = length(up.xz) / max(up.y, 0.1);
-	float open = open_sky(world + up * mix(0.60, 0.14, step(0.45, abs(up.y))) + vec3(0.0, 0.05, 0.0), up.y > 0.2);
+	float open = open_sky(world + up * mix(0.75, 0.14, step(0.45, abs(up.y))) + vec3(0.0, 0.05, 0.0), up.y > 0.2);
 	if (car && (marks.y < belt || abs(marks.x) < cabin.x && marks.z > cabin.y && marks.z < cabin.z && marks.y < cabin.w)) {
 		open = 0.0;
 	}
@@ -60,11 +60,8 @@ void fragment() {
 			float edge = texture(blobs, vec2(along * 0.13, 0.31)).r;
 			float foot = 1.0 - smoothstep(0.0, 0.02 + px, tall - (0.10 + 0.46 * edge) * wet);
 			float below = textureLod(heights, (world.xz - up.xz * 0.25 - field.xy) * field.z, 0.0).r - world.y;
-			float run = texture(blobs, vec2(along * 0.17, 0.11)).r * 0.65 + texture(blobs, vec2(along * 0.71, 0.43)).r * 0.35;
-			float reach = (run - 0.46 + 0.08 * windward) * (7.0 + 6.0 * windward) * wet;
-			float stain = smoothstep(0.0, 0.03 + px * 2.0, reach - below) * step(-0.15, below);
-			float soaked = max(foot, stain) * wall;
-			dark += 0.21 * soaked + 0.06 * wet * wall;
+			float soaked = max(foot, runs_down(up, along, world.y, below, px)) * wall;
+			dark += 0.21 * soaked;      // only where water is: an even shade would end in a line beside a porch
 		}
 	}
 	float cover = 0.0;

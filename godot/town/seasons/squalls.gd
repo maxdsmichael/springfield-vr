@@ -5,6 +5,7 @@ extends Node3D
 
 const Weather := preload("res://lib/weather.gd")
 const Fall := preload("res://lib/precipitation.gd")
+const CHANGE := 4.0     # seconds for the air and the drops of one weather to give way to the next
 const SNOW_HAZE := [0.0, 0.12, 0.44, 0.96, 0.77]
 var _town: Node
 var _weather: Weather
@@ -30,6 +31,14 @@ var _last_flash := -1.0
 var _thick := 1.0      # how much of this weather's haze has gathered
 var _dawn := 0.0
 var _day := 1.0
+var _blend := 1.0      # how far the last change of weather has got
+var _shown := {}       # the air as it is drawn now, and as it was when the weather changed
+var _from := {}
+var _aim := {"snow_air": 0.0, "closed": 0.0, "density": 0.0012, "energy": 1.0, "colour": Color.WHITE}
+var _count := 0        # drops of this weather when it is in full swing
+var _leaving := 0      # and of the one before, still coming down after it
+var _gone := ""        # which weather that was
+var _held := []        # a change that the film has interrupted
 var _shower := false   # the wet came from rain, not from melting snow
 
 
@@ -46,10 +55,72 @@ func setup(town: Node) -> void:
 
 
 func set_climate(_season: String, mode: String) -> void:
+	var changed := mode != _mode
+	if changed and _town.landscape.easing:
+		_from = _shown.duplicate()
+		_blend = 0.0
+	var was := _mode
+	var wet := _wet
 	_mode = mode
+	_count = _drops(mode)
 	_wet = mode in Settings.SNOW_LEVELS or mode in ["rain", "storm", "hurricane"]
 	_blow(_weather.wind if _wet else Vector2.ZERO)
+	if changed:
+		_leaving = 0
+		if not _town.landscape.easing:
+			arrive()
+		elif wet and not _wet:
+			_trail(was)
+	set_process(_wet or _blend < 1.0)
+
+
+# The last drops of a shower still come down when it is over. fall.change() has hidden them all.
+func _trail(was: String) -> void:
+	_gone = was
+	var level: int = Settings.SNOW_LEVELS.get(was, 0)
+	_leaving = _drops(was)
+	_fall.speed = Fall.FALL_SPEEDS[level]
+	_fall.air.set_shader_parameter("snow", level > 0)
+	_fall.air.set_shader_parameter("whiteout", was == "blizzard")
+	for pane in _fall.panes:
+		pane.hide()
+	_fall.show()
+
+
+# As many as fall.change() draws in the town.
+func _drops(mode: String) -> int:
+	if mode == "blizzard":
+		return Fall.SQUALL
+	return 3 * (Fall.COUNTS[Settings.SNOW_LEVELS[mode]] if mode in Settings.SNOW_LEVELS else Fall.DOWNPOUR if mode == "storm" else Fall.DROPS)
+
+
+# The new weather is there: at once for a scene that was picked, or at the end of a change.
+func arrive() -> void:
+	var late := _blend < 1.0
+	_blend = 1.0
+	if _leaving > 0:
+		_fall.hide()
+	_leaving = 0
 	set_process(_wet)
+	_draw_air(late)
+
+
+# The film shows the finished weather. Afterwards the change goes on from where it was.
+func hold(on: bool) -> void:
+	if on:
+		_held = [_blend, _from, _leaving, _gone]
+	arrive()
+	if on or _held.is_empty():
+		return
+	if _held[0] < 1.0:
+		_blend = _held[0]
+		_from = _held[1]
+		if _held[2] > 0:
+			_trail(_held[3])
+			_fall.drops.multimesh.visible_instance_count = roundi(_leaving * (1.0 - _blend))
+		set_process(true)
+		_draw_air()
+	_held = []
 
 
 # The ground and the sky change together (landscape.gd): while a shower gathers the cloud closes in
@@ -60,11 +131,14 @@ func ground_changed(ground: RefCounted) -> void:
 		_thick = ground.rain / full
 	elif _wet:
 		_thick = minf(1.0, 3.0 * ground.snow / ground.SNOW[_mode])
-	_sky.set_shader_parameter("snow_air", SNOW_HAZE[Settings.SNOW_LEVELS.get(_mode, 0)] * _thick)
+	_aim.snow_air = SNOW_HAZE[Settings.SNOW_LEVELS.get(_mode, 0)] * _thick
 	_sky.set_shader_parameter("showers", ground.rain)
+	if _wet and _mode != "hurricane":    # that one brings its rain in bands (precipitation.gd)
+		_fall.drops.multimesh.visible_instance_count = roundi(_count * maxf(0.05, _thick))
 	# A hurricane opens and shuts its own sky (weather.gd).
-	_sky.set_shader_parameter("closed", 0.0 if _mode == "hurricane" else
-			maxf(smoothstep(0.0, 0.5, ground.rain) * 0.92, 0.8 * _thick * float(_mode in Settings.SNOW_LEVELS and _mode != "flurries")))
+	_aim.closed = 0.0 if _mode == "hurricane" else \
+			maxf(smoothstep(0.0, 0.5, ground.rain) * 0.92, 0.8 * _thick * float(_mode in Settings.SNOW_LEVELS and _mode != "flurries"))
+	_draw_air(_blend < 1.0)
 	_town.landscape.air.rain(ground.rain > 0.02)
 	var house: House = _town.house
 	if _mode != "hurricane" and not is_equal_approx(house.overcast, ground.cloud):
@@ -100,13 +174,30 @@ func set_hour(hour: float) -> void:
 	_day = smoothstep(0.3, 0.9, part.x)
 	_town.landscape.sunlight(hour, _town.house.overcast)
 	_low_air(_town.landscape.ground)
+	_aim.colour = _env.fog_light_color
+	_aim.energy = _env.fog_light_energy
 	if _mode in Settings.SNOW_LEVELS:
 		var light := smoothstep(5.5, 7.5, hour) * (1.0 - smoothstep(17.5, 19.7, hour))
-		_env.fog_light_color = Color("8290b6").lerp(Color("d1e3f3"), light)
-		_env.fog_light_energy = lerpf(0.21, 0.82, light)
-	if _wet:
-		_clear = _env.fog_density
-		_env.fog_density = _haze(_weather.gust, _fall.drops.global_position)
+		# A little of the sunrise or the sunset gets through the snow.
+		_aim.colour = Color("8290b6").lerp(Color("d1e3f3"), light).lerp(_aim.colour, 0.35 * clampf(part.y + part.z, 0.0, 1.0))
+		_aim.energy = lerpf(0.21, 0.82, light)
+	_clear = _env.fog_density
+	_draw_air()
+
+
+# The haze and the colour of the air, on their way from the last weather to this one. Without a change on its
+# way the fog waits for set_hour() or _process(): the classic film borrows it and puts it back (morning.gd).
+func _draw_air(fog := true) -> void:
+	_aim.density = _haze(_weather.gust, _fall.drops.global_position) if _wet else _clear
+	var share := smoothstep(0.0, 1.0, _blend)
+	for key: String in _aim:
+		_shown[key] = lerp(_from[key], _aim[key], share) if _blend < 1.0 else _aim[key]
+	_sky.set_shader_parameter("snow_air", _shown.snow_air)
+	_sky.set_shader_parameter("closed", _shown.closed)
+	if fog:
+		_env.fog_light_color = _shown.colour
+		_env.fog_light_energy = _shown.energy
+		_env.fog_density = _shown.density
 
 
 var _clear := 0.0012    # the haze of a dry day at this hour
@@ -151,7 +242,7 @@ func _surroundings(eye: Vector3) -> void:
 	mix.awning = 1.0 if shop else 0.0
 	mix.porch = 1.0 if under and not shop else 0.0
 	mix.exposure = clampf(1.0 + 0.14 * _town.terrain.height(eye.x, eye.z), 0.8, 1.9)
-	# ponytail: only the trees in this 64 m cell. One just over its edge is not heard until you cross it.
+	# Only the trees in this 64 m cell. One just over its edge is not heard until you cross it.
 	var near := INF
 	for tree: Vector4 in _town.landscape.trees.get(Vector2i((Vector2(eye.x, eye.z) / 64.0).floor()), PackedVector4Array()):
 		near = minf(near, Vector2(tree.x - eye.x, tree.z - eye.z).length())
@@ -161,6 +252,16 @@ func _surroundings(eye: Vector3) -> void:
 var _look := 0.0
 
 func _process(dt: float) -> void:
+	if _blend < 1.0:
+		_blend = minf(1.0, _blend + dt / CHANGE)
+		_draw_air()
+		if _leaving > 0:
+			_fall.drops.multimesh.visible_instance_count = roundi(_leaving * (1.0 - _blend))
+			_fall.advance(get_viewport().get_camera_3d().global_position, _weather.wind, dt)
+		if _blend == 1.0:
+			arrive()
+	if not _wet:
+		return
 	_look -= dt
 	if _look <= 0.0:
 		_look = 0.25
@@ -168,9 +269,10 @@ func _process(dt: float) -> void:
 	_blow(_weather.wind, _fall._travel)
 	var eye := _fall.drops.global_position
 	_cars(eye, _town.car, null)
-	var density := _haze(_weather.gust, eye)
+	var density: float = _shown.density if _blend < 1.0 else _haze(_weather.gust, eye)
 	if absf(density - _env.fog_density) > 0.00005:
 		_env.fog_density = density
+		_shown.density = density
 
 
 func _blow(wind: Vector2, travel := Vector3.ZERO) -> void:

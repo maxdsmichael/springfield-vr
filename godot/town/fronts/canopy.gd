@@ -71,9 +71,15 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 	_build_masonry_shell(shell, detail, half_w, h, glass_outer)
 	_build_storefront_glazing(shell, detail, lights, door_half, door_h, glass_outer)
 	_build_window_interiors(detail, door_half, glass_outer)
+	# This roof starts below the top of the wall, and the snow has to know that it is one.
+	var top: float = shell.eave
+	shell.eave = shell.frame.origin.y + 2.7
+	detail.eave = shell.eave
 	_build_mansard_canopy(shell, detail, half_w, h, canopy_top)
 	_build_lightbox_sign(shell, detail, lights, canopy_top)
 	_side_roofs(shell,detail,lights,half_w)
+	shell.eave = top
+	detail.eave = top
 	_build_left_drain_line(shell, detail, half_w)
 	_build_right_rack(shell, detail, glass_outer, half_w)
 	_build_double_payphones(shell, detail, glass_outer, half_w)

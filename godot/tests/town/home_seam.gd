@@ -44,6 +44,9 @@ func run(app: Node) -> void:
 		var own := app.house.get_node_or_null("front-porch/" + thing) as MeshInstance3D
 		_tell(own != null and not own.is_visible_in_tree(), "742's own %s is out of sight" % thing)
 	_tell(app.weather.fall.patches.is_empty(), "no puddle sheet of its own")
+	for bay in app.house.bays:
+		var glass: Vector3 = bay.center.global_position
+		_tell(app.weather.cover.under_roof(glass) and not app.weather.cover.under_roof(glass + Vector3(0, 0, .29)), "the hood of the %s bay keeps the rain off, and only there" % bay.room)
 	_garden(app)
 	await _snow(app)
 	if DisplayServer.get_name() != "headless":

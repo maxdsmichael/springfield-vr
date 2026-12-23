@@ -173,6 +173,8 @@ func _services() -> void:
 	var dark: bool = lights._parts.has(bar_block) and not lights._parts[bar_block].visible
 	_check(dark and room != null and not room.get_meta("district_on", true) and _grid.has_power(_home),
 			"Moe's room and facade follow its separate breaker")
+	var panes: GeometryInstance3D = lights._panes.get_node("Glass " + bar_block)
+	_check(panes.get_instance_shader_parameter("supply") == 0.0, "his leaded windows lose the light behind them")
 	_grid.set_power(bar_block, true)
 	_check(room != null and room.get_meta("district_on", false) and lights._parts.has(bar_block) \
 			and lights._parts[bar_block].visible, "Moe's room and facade restored")

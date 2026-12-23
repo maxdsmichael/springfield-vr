@@ -9,12 +9,15 @@ const Planter := preload("res://town/flora/planter.gd")
 const Growth := preload("res://town/flora/growth.gd")
 const Lobes := preload("res://lib/pc_foliage.gd")
 const G := -.34
+const HONEY := 7       # a seed that stains a fence the colour of the treehouse
 
 # The seed picks the autumn colour, and that has to be the colour of the leaves you rake up below
 # (PALETTE in leaf_art.gd).
 const LAWN_TREES := {"west lawn tree": [&"maple", 114], "east lawn tree": [&"oak", 81]}
 const KEPT_TREES := {"hammock tree north": 5, "hammock tree south": 37, "treehouse oak": 26}
 const HEDGES := ["west side hedge", "driveway hedge", "back fence hedge west", "back fence hedge east", "east fence hedge"]
+# Blank slabs in the house app, which only sees them from within. Next door looks at the other side.
+const FENCES := ["fence west", "fence north", "fence east", "flanders back fence", "perimeter fence rails"]
 const BUSHES := ["bay window shrubs", "dining window shrubs", "porch shrub west", "porch shrub east",
 		"patio left shrub", "patio right shrub"]
 
@@ -32,6 +35,11 @@ static func tuck(yard: Node3D) -> void:
 				mesh.visible = false
 				mesh.set_meta(&"no_ink", true)
 				mesh.set_meta(&"first", mesh.mesh)
+	for label: String in FENCES:
+		var mesh := yard.get_node_or_null(label) as MeshInstance3D
+		if mesh:
+			mesh.visible = false
+			mesh.set_meta(&"no_ink", true)
 	for label: String in BUSHES:
 		var mesh := yard.get_node_or_null(label) as MeshInstance3D
 		if mesh:
@@ -70,6 +78,10 @@ func plant(town: Node) -> void:
 			var row := root.get_node_or_null(label) as MeshInstance3D
 			if row:
 				_hedge(beds, row.global_transform * (row.get_meta(&"first") as Mesh).get_aabb())
+		for label: String in FENCES.slice(0, 4):
+			var old := root.get_node_or_null(label) as MeshInstance3D
+			if old:
+				_fence(beds, old.global_transform * old.get_aabb())
 	_solid.collision_layer = Layers.FURNITURE | Layers.HAND_WORLD
 	_solid.collision_mask = 0
 	town.landscape.add_child(_solid)
@@ -119,6 +131,18 @@ func _hedge(beds: Planter, box: AABB) -> void:
 		var along := long * ((k + .5) / pieces - .5)
 		beds.add(&"hedge", Vector3(middle.x + (along if east else 0.0), G, middle.z + (0.0 if east else along)),
 				0.0 if east else PI * .5, 1.0, 742, stretch)
+
+
+# The board fence of the other back gardens, where the old slab stands. The boards are on the outside.
+func _fence(beds: Planter, box: AABB) -> void:
+	var north := box.size.x > box.size.z
+	var long := maxf(box.size.x, box.size.z)
+	var middle := box.get_center()
+	var pieces := roundi(long / 2.0)
+	for k in pieces:
+		var along := long * ((k + .5) / pieces - .5)
+		beds.add(&"board", Vector3(middle.x + (along if north else 0.0), G, middle.z + (0.0 if north else along)),
+				PI if north else -PI * .5 if middle.x < 5.0 else PI * .5, 1.0, HONEY, Vector3(long / pieces / 2.0, 1.04, 1.0))
 
 
 # The old limbs under a new crown: one cloud of rounded lobes, seated where the old lobes were.

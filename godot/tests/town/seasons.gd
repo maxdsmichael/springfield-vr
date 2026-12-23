@@ -182,6 +182,8 @@ func _live_edit() -> void:
 	_press(KEY_H)
 	_press(KEY_SPACE)
 	_check(not _play.paused and camera.global_transform.is_equal_approx(shot), "Space restores the lens before advancing")
+	if _play._music.playing:
+		_play._music.seek(10.2)    # or the picture waits there until the sound has caught up
 	await _frames(5)
 	_click(_play._bar.seasons)
 	await _frames(2)
@@ -199,6 +201,46 @@ func _live_edit() -> void:
 	_check(drive.removed == removed and drive.total == total and _app.grid.roof_collected_litres == litres,
 			"tracks, snow and water are unchanged")
 	_check(_app.squalls._mode == "snow" and _app.weather.fall.visible and drive.visible, "original precipitation restored")
+
+
+# A film that starts just after a storm. It may try any weather: the ground follows at once, and afterwards
+# the town goes on from where it was, with every litre still in its gutters.
+func _after_a_storm() -> void:
+	var land: Node = _app.landscape
+	var air: Node = _app.squalls
+	_mix.forecast("summer", "storm")
+	_app.weather._next_flash = 999.0
+	land.pass_time(60.0)
+	_app.grid.advance(30.0)
+	_mix.forecast("summer", "clear")
+	await get_tree().create_timer(1.0).timeout
+	_check(air._blend < 1.0 and air._leaving > 0, "the last drops still fall")
+	var state := func() -> Array:
+		var water: Dictionary = _app.grid.summary()
+		return [water.street_gutter_litres, water.storm_outfall_litres, water.roof_film_litres, land.ground.keep(), air._blend,
+				air._leaving, _app.weather.fall.visible, _app.weather.fall.drops.multimesh.visible_instance_count, _app._env.fog_density,
+				air._sky.get_shader_parameter("closed"), _app.house.overcast]
+	var was: Array = state.call()
+	_check(was[0] > 100.0, "the gutters run")
+	for classic: bool in [false, true]:
+		_mix.play(classic)
+		await _rolling()
+		_mix.step("season", -1)
+		while _mix._look.value("weather") != "snow":
+			_mix.step("weather", 1)
+		_check(_mix._look.season() == "winter" and land.ground.snow > .5, "the arrows bring the snow to the ground as well")
+		_mix.step("season", 1)
+		_check(land.ground.snow == 0.0, "and take it away again")
+		_press(KEY_F3)
+		_check(land.ground.wet == 1.0, "a weather key wets the film's streets")
+		_mix.choose("clear")
+		_play.stop()
+		var now: Array = state.call()
+		for i in was.size():
+			_check(was[i] == now[i] or was[i] is float and is_equal_approx(was[i], now[i]), "the storm goes on clearing: %s was %s, now %s" % [i, was[i], now[i]])
+	await get_tree().create_timer(4.0).timeout
+	_check(air._blend == 1.0 and not _app.weather.fall.visible, "until it has cleared")
+	_mix.choose("clear")
 
 
 func run(app: Node) -> void:
@@ -235,6 +277,7 @@ func run(app: Node) -> void:
 		get_tree().quit(1)
 		return
 	await _live_edit()
+	await _after_a_storm()
 	_press(KEY_F10)
 	await _frames(2)
 	for id: String in _mix.PRESETS:

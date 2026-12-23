@@ -9,8 +9,6 @@ const PIECE := 3.0         # metres of bank in one copy
 const OFF := 3.32          # middle of the bank from the centre line: over the pan and the kerb
 const CORNER := 7.4        # keep crossings clear
 const CLUSTER := 1.5       # metres of gutter one bunch of icicles hangs from
-# The crossings between corners, as roads.gd paints them.
-const ZEBRAS := [Vector2(-128, 16.98), Vector2(100, 16.98), Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
 
 var paint := ShaderMaterial.new()
 
@@ -20,7 +18,7 @@ func setup(town: Node) -> void:
 	paint.shader = preload("res://town/weather/banks.gdshader")
 	hide()
 	var land: RefCounted = town.terrain
-	var gaps := _drives(town.lots)
+	var gaps := _drives(town.lots, land.midblock)
 	# The street crew keeps the storm drains clear, or the thaw would have nowhere to go.
 	for inlet: RefCounted in Drains.of(land, town.lots).inlets:
 		gaps.append(Rect2(inlet.at, Vector2.ZERO).grow(Drains.APRON - .2))
@@ -38,10 +36,10 @@ func show_snow(depth: float) -> void:
 
 
 # Rectangles of kerb the plough has to leave open.
-func _drives(lots: Array) -> Array[Rect2]:
+func _drives(lots: Array, zebras: PackedVector2Array) -> Array[Rect2]:
 	# 742 shovels its own drive (drive_snow.gd).
 	var open: Array[Rect2] = [Rect2(Home.DRIVE.x, 10.0, Home.DRIVE.y - Home.DRIVE.x, 7.0)]
-	for zebra: Vector2 in ZEBRAS:
+	for zebra in zebras:
 		open.append(Rect2(zebra.x - 2.4, zebra.y - 5.0, 4.8, 10.0))
 	for lot: Dictionary in lots:
 		if Grammar.GARAGES.has(lot.kind):

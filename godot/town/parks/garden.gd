@@ -19,7 +19,7 @@ const OAK := Color("#8a4f33")
 const PATH := Color("#deb693")
 const EDGING := Color("#b98f78")
 const STONE := Color("#c9c3cf")
-const SOIL := Color("#6b4636")
+const SOIL := Color("#6b4636f5")    # alpha .96 is bare earth in outdoors.gdshader: it mirrors no lamp
 # The alpha marks turf in outdoors.gdshader, so stripes and worn patches turn with the lawn round them.
 const STRIPE := Color("#77b965d9")
 const LUSH := Color("#5c9d50d9")
@@ -444,9 +444,12 @@ func lantern(x: float, z: float) -> void:
 				IRON, Vector2(0.13, 3.04), Vector2(0.15, 3.09), Vector2(0.0, 3.10)], 10)
 		_post.turn(Vector3(0, 3.44, 0), Vector3.UP, [IRON, Vector2(0.0, 0.0), Vector2(0.17, 0.0), Vector2(0.16, 0.035), Vector2(0.06, 0.11), GOLD, Vector2(0.035, 0.13), Vector2(0.045, 0.17), Vector2(0.0, 0.21)], 10)
 	_post.stamp(mesh, _pose(x, z))
-	live.lamp(spot(x, z, 3.27), Vector3(0.185, 0.21, 0.185))
+	var glass := spot(x, z, 3.27)
+	live.lamp(glass, Vector3(0.185, 0.21, 0.185))
 	_solid_round(x, z, 0.14, 3.0)
-	_parent.lanterns.append(spot(x, z, 3.27))
+	_parent.lanterns.append(glass)
+	# Wet paths mirror it, for as long as the park itself has power (parks.gd, _blocks).
+	app.landscape.lamp(glass, app.nearest_site(_origin))
 	glow(x, z, 3.27, 8.5, 1.9)
 
 
@@ -454,7 +457,7 @@ func glow(x: float, z: float, y: float, reach: float, energy: float) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = spot(x, z, y)
 	lamp.light_color = Color("#ffd08a")
-	lamp.light_energy = energy
+	lamp.set_meta("full", energy)
 	lamp.omni_range = reach
 	lamp.omni_attenuation = 1.2
 	lamp.light_specular = 0.05
@@ -589,12 +592,16 @@ func _block(at: Vector3, size: Vector3, color: Color) -> void:
 	_solid(Transform3D(Basis.IDENTITY, at), size)
 
 
-func wheel(p: Vector3) -> void:
+func plinth(p: Vector3, words: String) -> void:
 	_block(p + Vector3.UP * 0.25, Vector3(3.2, 0.5, 2.25), IRON)
 	_block(p + Vector3.UP * 1.03, Vector3(2.5, 1.1, 1.75), Color("#a67b6d"))
 	mesh.box(p + Vector3.UP * 1.6, Vector3(2.7, 0.18, 1.86), IVORY)
 	mesh.panel(p.x, 1.04, p.z + 0.9, 1.94, 0.65, IRON)
-	mesh.lettering("THE FIRST WHEEL", p + Vector3(0, 1.04, 0.912), 1.78, 0.33, GOLD)
+	mesh.lettering(words, p + Vector3(0, 1.04, 0.912), 1.78, 0.33, GOLD)
+
+
+func wheel(p: Vector3) -> void:
+	plinth(p, "THE FIRST WHEEL")
 	var saved := mesh.frame
 	var hub := p + Vector3.UP * 3.37
 	for i in 16:

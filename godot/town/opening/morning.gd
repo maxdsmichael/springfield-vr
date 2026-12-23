@@ -16,9 +16,7 @@ func _init(town: Node) -> void:
 func dress(season := "summer", mode := "clear", hour := "day") -> void:
 	var house: House = _town.house
 	var weather: Node3D = _town.weather
-	var env: Environment = _town._env
-	if _was.is_empty():
-		_remember(house, weather, env)
+	remember()
 	weather.visible = mode in ["rain", "storm", "hurricane"] or mode in Settings.SNOW_LEVELS
 	_town.channels.hide()
 	weather.leaves.art.season(season)
@@ -42,12 +40,19 @@ func dress(season := "summer", mode := "clear", hour := "day") -> void:
 	house.set_time_of_day(hour)
 
 
-func _remember(house: House, weather: Node3D, env: Environment) -> void:
+# The first call counts, until undress() has given it all back.
+func remember() -> void:
+	if not _was.is_empty():
+		return
+	var house: House = _town.house
+	var weather: Node3D = _town.weather
+	var env: Environment = _town._env
 	var fall: Node3D = weather.fall
 	var drive: Node3D = fall.drive
 	_was = {"hour": house.solar_hour, "time": house.time_of_day, "step": house._cycle_accum, "cloud": house.overcast,
 			"light": env.ambient_light_energy, "tint": env.ambient_light_color, "lift": weather._lift, "cast": weather._cast,
 			"fog": env.fog_density, "mist": env.fog_light_color, "brightness": env.fog_light_energy,
+			"lamp": house._room_levels.get(house.get_node("front-porch"), 1.0), "porch": _town._porch,
 			"flash": house._sky_flash, "leaves": weather.leaves.art._season,
 			"weather": weather.visible, "gutters": _town.channels.visible,
 			"drops": fall.drops.multimesh.visible_instance_count, "drip": fall._drip.visible,
@@ -101,6 +106,9 @@ func undress() -> void:
 	weather.leaves.art.season(_was.leaves)
 	house._apply_solar_hour(true)
 	house._cycle_accum = _was.step
+	# The film's hours worked the lamp at 742's door. Leave it as somebody had switched it.
+	_town._porch = _was.porch
+	house.dim(house.get_node("front-porch"), _was.lamp)
 	env.ambient_light_energy = _was.light
 	env.ambient_light_color = _was.tint
 	env.fog_density = _was.fog

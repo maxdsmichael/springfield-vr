@@ -3,6 +3,7 @@ extends RefCounted
 ## front door, on the face of the wall. Door, porch, roof and trim come from the shared grammar.
 const Batch = preload("res://town/exteriors/batch.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
+const Flora := preload("res://town/flora/flora.gd")
 const INK := Color("#392635")
 const PEARL := Color("#fff1cd")
 const HONEY := Color("#ffc76a")
@@ -15,6 +16,7 @@ const BRASS := Color("#d89840")
 var _wall: Batch
 var _trim: Batch
 var _lights: Node
+var _green: Flora.Planter
 var _bay_glass: StaticBody3D
 var _base: Transform3D
 var _holes: Array[Rect2] = []
@@ -30,6 +32,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 	_wall = shell as Batch
 	_trim = detail as Batch
 	_lights = lights
+	_green = architecture._green
 	_base = _wall.frame
 	_holes.clear()
 	_paint = SALMON if flanders else STUCCO
@@ -337,11 +340,8 @@ func _shutter(x: float, y: float, height: float) -> void:
 func _flower_box(x: float, y: float) -> void:
 	_wall.box(Vector3(x, y, 0.135), Vector3(1.624, 0.182, 0.281), _line)
 	_trim.box(Vector3(x, y + 0.07, 0.141), Vector3(1.684, 0.053, 0.297), _line.lightened(0.21))
-	for i in 12:
-		var p := Vector3(x + (i - 5.5) * 0.127, y + 0.073, 0.218)
-		var tip := p + Vector3(0.017 * sin(i), 0.142 + 0.048 * cos(i * 5), 0.061)
-		_rod(p, tip, 0.056, Color("#42743d"), 0.712)
-		_rod(tip, tip + Vector3.UP * 0.076, 0.049, HONEY if i % 3 else Color("#ed6a7c"), 0.7)
+	for i in 6:
+		_green.add(&"tulip", _trim.frame * Vector3(x + (i - 2.5) * 0.26, y + 0.08, 0.16), i, 0.62, i + i / 3)
 
 
 func _rod(a: Vector3, b: Vector3, r: float, tint: Color, scale := 1.0) -> void:

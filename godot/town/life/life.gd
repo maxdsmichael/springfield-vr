@@ -9,13 +9,17 @@ extends Node3D
 const Shapes := preload("res://town/life/shapes.gd")
 const Stock := preload("res://town/flora/stock.gd")
 const Flora := preload("res://town/flora/flora.gd")
+const Shore := preload("res://town/valley/shape.gd")
+const Roses := preload("res://town/parks/roses.gd")
+const RIVER_RISE := .40    # as in valley/river.gdshader
 const INK := Color("#2b2230")
-const FLOWERS: Array[StringName] = [&"tulip", &"daisy", &"lavender", &"rose", &"bloom_shrub"]
+const FLOWERS: Array[StringName] = [&"tulip", &"daisy", &"lavender", &"rose", &"bloom_shrub", &"rose_bush", &"drift"]
 const SHADE_TREES: Array[StringName] = [&"oak", &"maple", &"birch", &"poplar"]
 const FAIR := ["clear", "cloudy"]
 const WILD := ["storm", "hurricane", "blizzard", "snowed_in"]
 const MOST := 320          # butterflies in the whole town, and as many bees
 const CELL := 64.0
+const THAWED := .25        # with more snow than this the pond is ice (parks/lively.gdshader)
 const EASE := 6.0          # seconds in which everybody comes or goes
 
 var squirrel := preload("res://town/life/squirrel.gd").new()
@@ -66,7 +70,7 @@ func setup(town: Node) -> void:
 
 
 # Who is out, from 0 for nobody to 1 for everybody.
-static func crowd(season: String, mode: String, hour: float, wet: float) -> Dictionary:
+static func crowd(season: String, mode: String, hour: float, wet: float, snow: float) -> Dictionary:
 	var fair := mode in FAIR and wet < .5
 	var warm := season in ["spring", "summer"]
 	var wild := mode in WILD
@@ -85,7 +89,7 @@ static func crowd(season: String, mode: String, hour: float, wet: float) -> Dict
 		steam = .9 if season == "winter" else .4 if season == "autumn" and not day else 0.0,
 		sparrows = 0.0 if wild or not day else .5 if not mode in FAIR or season == "winter" else 1.0,
 		flocks = 0.0 if wild or not day else .5 if not mode in FAIR else 1.0,
-		ducks = 0.0 if season == "winter" else 1.0,      # water off a duck's back
+		ducks = 0.0 if season == "winter" or snow > THAWED else 1.0,      # water off a duck's back
 		pigeons = 0.0 if wild or not day or mode == "snow" else 1.0,
 		squirrel = 0.0 if wild or not day or mode == "rain" else 1.0,
 		sprinklers = .7 if season == "summer" and mode == "clear" and wet == 0.0 and hour >= 6.2 and hour < 10.2 else 0.0,
@@ -104,7 +108,7 @@ func look_out() -> void:
 	var cut: bool = sky != _sky and scene.ground.settled() or absf(hour - _hour) > .3 and absf(hour - _hour) < 23.7
 	_sky = sky
 	_hour = hour
-	var now := crowd(sky[0], sky[1], hour, scene.ground.wet)
+	var now := crowd(sky[0], sky[1], hour, scene.ground.wet, scene.ground.snow)
 	for who: String in _out:
 		_send(who, now[who], cut)
 		_out[who].paint.set_shader_parameter("dull", scene.ground.wet)
@@ -165,10 +169,9 @@ func _change_washing() -> void:
 		_hands.stop()
 
 
-# Metered like any other tap. The lawn drinks it.
 func _water() -> void:
 	for lot in _taps:
-		_town.grid.draw_water(lot, .5)
+		_town.grid.water_lawn(lot, .5)
 
 
 # --- shared parts ----------------------------------------------------------------------------------
@@ -396,11 +399,8 @@ func _on_street(at: Vector3) -> Vector3:
 	return Vector3(at.x, _land.G + _land.ground(at.x, at.z), at.z)
 
 
-# Not over a grate, where the water goes down, and not on number 742's own piece of street, which has
-# no gutter and whose leaves belong to the rake.
+# Not over a grate, where the water goes down.
 func _kept_clear(at: Vector3) -> bool:
-	if Rect2(-8, 12, 32, 10).has_point(Vector2(at.x, at.z)):
-		return true
 	if _town.get_node("Roads")._plan.inlets.any(func(inlet: RefCounted) -> bool: return inlet.at.distance_squared_to(Vector2(at.x, at.z)) < 7.5):
 		return true
 	return _town.lots.any(func(lot: Dictionary) -> bool: return lot.grate.distance_squared_to(Vector3(at.x, lot.grate.y, at.z)) < 6.0)
@@ -544,11 +544,14 @@ func _flocks() -> void:
 
 
 ## For whoever builds a pond: `count` ducks on open water round `middle`, which is at its surface.
-func ducks(middle: Vector3, radius: float, count := 5) -> void:
+## `rise` is how much higher that surface stands in a storm.
+func ducks(middle: Vector3, radius: float, count := 5, rise := 0.0) -> void:
 	var list := []
 	for k in count:
-		list.append([Transform3D(Basis(Vector3.RIGHT * radius, Vector3.ZERO, Vector3.ZERO), middle),
-				Color((k + _rng.randf() * .5) / count, float(k) / maxi(count - 1, 1), _rng.randf(), _rng.randf())])
+		# Its place in the round, how far out it swims, its size and when it comes. Every second one is a
+		# hen, which is the smaller half of the sizes.
+		list.append([Transform3D(Basis(Vector3.RIGHT * radius, Vector3.UP * rise, Vector3.ZERO), middle),
+				Color((k + _rng.randf() * .4) / count, float(k) / maxi(count - 1, 1), _rng.randf() * .5 + (0.0 if k % 2 else .5), _rng.randf())])
 	var flock := _copies(_duck, list, AABB(middle - Vector3.ONE * (radius + 1.0), Vector3.ONE * (radius + 1.0) * 2.0))
 	flock.visibility_range_end = 120.0
 	flock.reparent(_out.ducks.node)
@@ -560,9 +563,15 @@ func _river() -> void:
 	var node := Node3D.new()
 	add_child(node)
 	_join("ducks", node, paint)
-	# Where the bridge and the ends of two streets look over the water (parks.gd, _section).
-	ducks(Vector3(331, -1.27, 184), 4.5)
-	ducks(Vector3(-93, -1.27, -180), 4.0, 4)
+	_town.landscape.painted.append(paint)     # it has to hear how high the river stands
+	# Below the bridge, where the south overlook looks down, off the walk at the end of Evergreen Terrace, and
+	# on the lily pond, inside its lilies.
+	var water: float = _land.G + Shore.WATER
+	ducks(Vector3(333, water, 186), 4.5, 5, RIVER_RISE)
+	ducks(Vector3(-27, water, 389), 4.0, 4, RIVER_RISE)
+	ducks(Vector3(-276, water, 24), 4.0, 4, RIVER_RISE)
+	var pond: Vector2 = _town.get_node("Parks").ways["Rose Gardens"][0] + Roses.POND
+	ducks(Vector3(pond.x, _land.G + _land.height(pond.x, pond.y) + .235, pond.y), 1.7, 3)
 
 
 # Parts as on the sparrow, and 5 its wake. The water line is at y 0.

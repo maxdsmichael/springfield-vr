@@ -113,6 +113,28 @@ func step(tick: int, depth: float) -> void:
 			_run(r, depth)
 
 
+# Everything goes down the inlets at once (grid.gd, drain).
+func drain(depth: float) -> void:
+	for r in _first.size():
+		var fresh := (depth - _seen[r]) * _area[r]
+		_seen[r] = depth
+		rain_litres += fresh
+		var litres := _film[r] + fresh
+		for c in range(_first[r], _first[r] + _count[r]):
+			litres += _volume[c]
+		_mains[_inlet[r]].storm_in(litres)
+		drained_litres += litres
+	for n in _pond.size():
+		_mains[n].storm_in(_pond[n])
+		drained_litres += _pond[n]
+	for store: Variant in [_film, _volume, _pond]:
+		store.fill(0.0)
+	flows.fill(0.0)
+	_taken.fill(0.0)
+	_awake.fill(0)
+	wet = 0
+
+
 func _stir(r: int) -> void:
 	if not _awake[r]:
 		_awake[r] = 1

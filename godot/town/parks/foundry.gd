@@ -12,7 +12,9 @@ func lay_out() -> void:
 	_ground()
 	_siding()
 	_tank(Vector3(-12, 0, -12))
-	wheel(Vector3(-12, 0, 12))
+	# The last thing poured here, on end on its plinth.
+	plinth(Vector3(-12, 0, 12), "THE LAST CASTING")
+	_cast(Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-12, 3.18, 12)), 1.5)
 	_relics()
 	_rain_garden()
 	_playground()
@@ -288,8 +290,14 @@ func _relics() -> void:
 
 # A cast gear that leans in the grass with its foot buried.
 func _gear(x: float, z: float, r: float, yaw: float, lean: float) -> void:
+	_cast(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), Vector3(x, r * sin(lean) * 0.72, z)), r)
+	for i in 5:
+		var way := Vector2.from_angle(i * 1.3 + yaw) * r * 0.8
+		plant(&"meadow" if i % 2 else &"tuft", x + way.x, z + way.y, 0.8)
+
+
+func _cast(at: Transform3D, r: float) -> void:
 	var saved := mesh.frame
-	var at := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, lean), Vector3(x, r * sin(lean) * 0.72, z))
 	mesh.frame = saved * at
 	mesh.turn(Vector3(0, -0.09, 0), Vector3.UP, [RUST, Vector2(r * 0.72, 0.0), Vector2(r * 0.96, 0.0), Vector2(r, 0.03), Vector2(r, 0.15), Vector2(r * 0.96, 0.18), Vector2(r * 0.72, 0.18), RUST.darkened(0.2), Vector2(r * 0.72, 0.0)], 32)
 	mesh.turn(Vector3(0, -0.12, 0), Vector3.UP, [RUST.lightened(0.06), Vector2(r * 0.10, 0.0), Vector2(r * 0.22, 0.0), Vector2(r * 0.22, 0.24), Vector2(r * 0.10, 0.24), IRON, Vector2(r * 0.10, 0.0)], 18)
@@ -302,9 +310,6 @@ func _gear(x: float, z: float, r: float, yaw: float, lean: float) -> void:
 		mesh.strut(out * r * 0.18, out * r * 0.76, r * 0.075, RUST.darkened(0.08), 8)
 	mesh.frame = saved
 	_solid(at, Vector3(r * 1.9, 0.2, r * 1.9))
-	for i in 5:
-		var way := Vector2.from_angle(i * 1.3 + yaw) * r * 0.8
-		plant(&"meadow" if i % 2 else &"tuft", x + way.x, z + way.y, 0.8)
 
 
 func _playground() -> void:
@@ -416,8 +421,6 @@ func _planting() -> void:
 		sow(&"tuft", at[0], at[1], at[2], at[3])
 	sow(&"daisy", -26.0, 6.4, 3.0, 13, 1.1, 0.6)
 	sow(&"daisy", 10.0, 3.8, 3.0, 13, 1.1, 0.4)
-	for at: Array in [[-9.0, -19.2, Color("#ffcf4a")], [12.6, 11.6, Color("#9fc4ff")], [-26.0, 20.0, Color("#fff6e6")], [4.8, 5.0, Color("#f59a3c")], [24.0, -20.0, Color("#fff6e6")]]:
-		live.butterfly(spot(at[0], at[1], 1.0), at[2])
 
 
 func _furniture() -> void:

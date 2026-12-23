@@ -3,6 +3,7 @@ extends Node3D
 
 const Batch = preload("res://town/exteriors/batch.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
+const Flora := preload("res://town/flora/flora.gd")
 const LANDMARKS := {
 	"row-03": preload("res://town/opening/church.gd"),
 	"B3-n2": preload("res://town/opening/candy.gd"),
@@ -60,6 +61,7 @@ var _kind: String
 var _shop := 0      # which business a plain shop lot is, index into SHOPS
 var _style := 0     # which storefront construction that shop uses
 var _spout: float = INF   # downspout x in the current facade's frame, INF elsewhere
+var _green: Flora.Planter    # what grows is planted with the rest of the street
 
 
 func setup(app: Node, lots: Array, windows: Array = []) -> void:
@@ -77,6 +79,7 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 	paint.roughness = 1
 	# Standalone mesh checks build a block without a whole town.
 	var finish: Material = app.landscape.roofs if app.get("landscape") else paint
+	_green = app.green if app.get("green") else Flora.Planter.new()
 	var blocks := {}
 	for lot: Dictionary in lots:
 		if lot.id == "home":

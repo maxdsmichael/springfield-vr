@@ -157,8 +157,12 @@ static func gable(shell: Batch, detail: Batch, walls: Rect2, reach: Vector4, slo
 				right, left)
 		plate(shell, Vector3(0, 0, end), wall, left, right, Vector3(mid, top, z))
 	var cap := clampf(half * 0.07, 0.1, 0.22)
-	shell.box(Vector3(mid, peak + 0.036 - cap * 0.25, (back + front) * 0.5),
-			Vector3(cap, 0.08, front - back + 0.02), tiles.darkened(0.1))
+	# Folded over the ridge. The upright sides of a box would stay bare when it snows.
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector3(mid + side * cap, peak + 0.035 - cap * slope, back - 0.01)
+		var fold := Vector3(mid, peak + 0.035, back - 0.01)
+		var run := Vector3.BACK * (front - back + 0.02)
+		plate(shell, Vector3(side * slope, 1, 0), tiles.darkened(0.1), foot, foot + run, fold + run, fold)
 	return peak
 
 
