@@ -21,6 +21,7 @@ const MOST := 320          # butterflies in the whole town, and as many bees
 const CELL := 64.0
 const THAWED := .25        # with more snow than this the pond is ice (parks/lively.gdshader)
 const EASE := 6.0          # seconds in which everybody comes or goes
+const LAWN_LPS := .1       # a sprinkler asks for half a litre every five seconds
 
 var squirrel := preload("res://town/life/squirrel.gd").new()
 var washing: Array[MeshInstance3D] = []
@@ -32,6 +33,10 @@ var _rng := RandomNumberGenerator.new()
 var _hands := Timer.new()          # changes the washing behind your back
 var _tap := Timer.new()            # the water meters of the lawns being watered
 var _taps: Array[int] = []         # the lots they belong to
+var _watering := 0.0               # what the weather calls for, even when the taps run dry
+var _supplied := false
+var _delivery := PackedVector2Array()  # last and current share at each head
+var _fade: Tween
 var _dry := true
 var _duck: Mesh
 var _caught: Array[Node3D] = []    # they need leaves to hang in, so somebody fetches them down for the winter
@@ -109,6 +114,14 @@ func look_out() -> void:
 	_sky = sky
 	_hour = hour
 	var now := crowd(sky[0], sky[1], hour, scene.ground.wet, scene.ground.snow)
+	_watering = now.sprinklers
+	if _watering == 0.0:
+		_tap.stop()
+	elif _tap.is_stopped():
+		_tap.start()
+		_water(true)
+	if not _supplied:
+		now.sprinklers = 0.0
 	for who: String in _out:
 		_send(who, now[who], cut)
 		_out[who].paint.set_shader_parameter("dull", scene.ground.wet)
@@ -120,10 +133,6 @@ func look_out() -> void:
 	get_node("Sprinklers").visible = sky[0] == "summer"
 	for thing in _caught:
 		thing.visible = sky[0] != "winter"
-	if now.sprinklers > 0.0 and _tap.is_stopped():
-		_tap.start()
-	elif now.sprinklers == 0.0:
-		_tap.stop()
 	_dry = now.washing > 0.0
 	if cut:
 		for line in washing:
@@ -169,9 +178,34 @@ func _change_washing() -> void:
 		_hands.stop()
 
 
-func _water() -> void:
-	for lot in _taps:
-		_town.grid.water_lawn(lot, .5)
+# Prime the bar with one service window of water. Even at full pressure
+# another tap can have used it all before this sprinkler opens.
+# Keep checking while dry so a refilled tank can bring its own lawn back.
+func _water(opening := false) -> void:
+	var request: float = LAWN_LPS * (_town.grid.STEP if opening else _tap.wait_time)
+	var changed := false
+	_supplied = false
+	for i in _taps.size():
+		var lot := _taps[i]
+		var share: float = _town.grid.water_lawn(lot, request)
+		var before := _delivery[i].y
+		_delivery[i] = Vector2(before, share)
+		changed = changed or not is_equal_approx(before, share)
+		_supplied = _supplied or share > 0.0
+	if changed or opening:
+		var paint: ShaderMaterial = _out.sprinklers.paint
+		paint.set_shader_parameter("delivery", _delivery)
+		if _fade:
+			_fade.kill()
+		# One short blend for all changed heads. Steady flow needs no tween.
+		if opening or not _out.sprinklers.node.visible:
+			paint.set_shader_parameter("blend", 1.0)
+		else:
+			paint.set_shader_parameter("blend", 0.0)
+			_fade = create_tween()
+			_fade.tween_property(paint, "shader_parameter/blend", 1.0, .8)
+	if not opening:
+		_send("sprinklers", _watering if _supplied else 0.0, false)
 
 
 # --- shared parts ----------------------------------------------------------------------------------
@@ -859,6 +893,7 @@ func _sprinklers(lawns: Array[Transform3D]) -> void:
 	var water := _paint("spray")
 	var list := []
 	var wetted := []
+	_delivery.resize(60)  # same limit as spray.gdshader and tests/town/life.gd
 	for k in range(1, lawns.size(), 3):
 		var at := lawns[k]
 		at.origin.y += _land.height(at.origin.x, at.origin.z) + .025
@@ -866,7 +901,8 @@ func _sprinklers(lawns: Array[Transform3D]) -> void:
 		var upright := Basis(Quaternion(Vector3.UP, slope)) * at.basis
 		var own := _luck()
 		list.append([Transform3D(upright.orthonormalized(), at.origin), own])
-		wetted.append([Transform3D(upright, at.origin), own])      # as wide as this lawn has room for
+		# Patches reorder the fans. Keep the original tap number on each instance.
+		wetted.append([Transform3D(upright, at.origin), Color(own.r, _taps.size(), 0.0)])
 		_taps.append(_town.nearest_site(at.origin))
 	var things := _patches(body.mesh(paint), list, 45.0)
 	things.name = "Sprinklers"

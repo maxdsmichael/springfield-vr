@@ -4,6 +4,8 @@ shader_type spatial;
 render_mode unshaded, world_vertex_coords, cull_disabled, depth_draw_never, shadows_disabled;
 #include "res://town/life/life.gdshaderinc"
 
+uniform vec2 delivery[60];  // previous and new flow per lawn
+uniform float blend = 1.0;
 uniform vec3 water = vec3(.70, .85, .97);
 varying float along;
 varying flat float string_no;
@@ -13,7 +15,8 @@ void vertex() {
 	float t = film_seconds();
 	vec3 root = MODEL_MATRIX[3].xyz;
 	float mine = INSTANCE_CUSTOM.x;
-	flow = turn_up(mine);
+	vec2 share = delivery[int(INSTANCE_CUSTOM.y)];
+	flow = turn_up(mine) * mix(share.x, share.y, blend);
 	string_no = UV2.x;
 	along = UV.y;
 	if (UV2.x > 90.0) {

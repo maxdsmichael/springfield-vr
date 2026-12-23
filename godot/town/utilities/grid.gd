@@ -258,8 +258,14 @@ func draw_water(index: int, requested: float) -> float:
 
 # A sprinkler on the building's own tap. This water reaches no drain. The grass drinks it and it dries off
 # from there, so it is written down as gone.
-func water_lawn(index: int, litres: float) -> void:
-	lawn_litres += draw_water(index, litres)
+# Return the share of an unrestricted draw at this tap. A house connection
+# can deliver less than the sprinkler asks for even at full pressure.
+func water_lawn(index: int, litres: float) -> float:
+	var delivered := draw_water(index, litres)
+	lawn_litres += delivered
+	if delivered == 0.0:
+		return 0.0
+	return delivered / minf(litres, _lots[index].service_lps * STEP)
 
 
 # Sanitary lateral. Returns the litres accepted: the lateral's window first,
