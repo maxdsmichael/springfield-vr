@@ -16,6 +16,8 @@ On PC, pour the same stream onto tile from one inch, ten inches and ten feet. Li
 
 The film uses the existing outdoor recordings, including rain, winter wind
 and thunder. The wipers are silent until we have a wet windscreen recording.
+`car_wiper_out` and `car_wiper_back` have the thump at each turn, but no rub on
+wet glass.
 
 The sky bursts are silent. A distant outdoor fireworks recording with a
 clear licence is still needed. Listen from the square and behind closed
@@ -38,9 +40,16 @@ oscillating lawn sprinkler on grass, a mallard and washing flapping on a line.
 
 A wheel in a puddle plays the recorded hand splashes. Tyres on snow, spray
 from a wet road and a locked tyre are silent. So is the bump when the
-sedan hits something: you feel it in both hands. We still need recordings of
-a car on packed snow, a car passing on a wet street, a short skid and a slow
+sedan hits something: you feel it in both hands. The skid now has a recording,
+`drive_skid`, that waits for the code. We still need recordings of
+a car on packed snow, a car passing on a wet street and a slow
 bump against a car's body.
+
+## The car and the board
+
+Nobody has listened to these sounds yet. They were chosen by measuring them and looking at pictures of them. The game does not play them yet. The code for driving and riding comes separately and will ask for them by name.
+
+Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_bump_1`, `drive_bump_2`, `drive_road`, both wipers, both strokes of the shoe and the three drags. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
 
 ## School and church signs
 
@@ -112,7 +121,7 @@ Walk in from the street and stand still. Listen for one bell over the sliding do
 | `jug_water_2.ogg` | Keep. CC0. Second short bottle tap. |
 | `jug_water_3.ogg` | Keep. CC0. Third short bottle tap. |
 | `cooler_hum.ogg` | Keep. CC0. A grocery store fridge. Quiet enough to talk over. Three places start at different points. |
-| `vending_hum.ogg` | Keep. CC0. A vending machine. Only clear within a few steps of the machines. |
+| `vending_hum.ogg` | Keep. CC0. A vending machine. Only clear within a few steps of the machines. Also the love tester at Moe's, while its lamps climb. |
 
 ## What plays in the house
 
@@ -200,6 +209,9 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | PC toilets and washbasins | Close the blue valve and flush. Listen for the flush without the refill. Reopen it and lift the float to cut the hiss short. A blocked bowl gurgles when cleared. The stopper shares the bath lever and gurgle recordings. Separate takes for the pop-up cap, dry flush handle, long slow refill and overflow trickle are still wanted. |
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
 | Shelter cooler push pads | The stream and the jug are audible. The two pads stay silent until there is a recording of a spring-loaded dispenser button. |
+| Backyard hammock | Lying down and getting up are silent. A close recording of somebody settling into a canvas hammock, with its ropes, would fit. |
+| Town square monument | A hand laid on either tablet is silent. A close recording of a bare palm laid on polished stone, soft and without a slap, would fit. |
+| Rumpus room teddy bear | Squeezing the bear and letting it spring back are silent. A close recording of a stuffed toy pressed in one hand, and of the fabric coming back, would fit. |
 | Toaster lowering, release and ding | The timer bell comes from a recorded toaster oven. The lever and release use edited mechanical recordings. Listen for the shared knob click on the PC browning dial. A power cut should release the spring without a ding. A dedicated recording of the ratchet is still wanted. |
 | Garage door opener, relay and button | Listen for one switch click at the pressed button indoors or out, then the motor overhead. Source a dedicated garage button and relay recording. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
@@ -225,6 +237,32 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `bop_hit_3.ogg` | Keep for now. CC0 and CC BY 4.0 recordings of an inflatable mattress, wet plastic and a beach ball struck. A real bop bag would be better. |
 | `bottle_fizz.ogg` | Soda cans only. CC BY 4.0 recording of a drink fizzing. |
 | `bottle_pop_1.ogg` | A real cap pop for the soda can and cartoon bottle gag. |
+| `car_door_open.ogg` | Not heard yet. A knock before a door slam. That it is the latch opening is a guess. CC0. |
+| `car_door_shut_1.ogg` | Not heard yet. The door of an old station wagon, pushed shut. CC0. |
+| `car_door_shut_2.ogg` | Not heard yet. The same door shut normally. CC0. |
+| `car_door_shut_3.ogg` | Not heard yet. The same door slammed. Listen for the rattle. CC0. |
+| `car_gear_1.ogg` | Not heard yet. The lever of a modern car. An old lever at the steering column would be better. CC0. |
+| `car_gear_2.ogg` | Not heard yet. A second take of the same lever. CC0. |
+| `car_gear_3.ogg` | Not heard yet. A third take, with a click before the thunk. CC0. |
+| `car_hood_open.ogg` | Not heard yet. The latch of a Mustang hood. The hood swinging up is silent. CC0. |
+| `car_hood_shut.ogg` | Not heard yet. The Mustang hood falls shut. CC0. |
+| `car_horn_end.ogg` | Not heard yet. The same horn let go. CC0. |
+| `car_horn_hold.wav` | Not heard yet. The same horn held. Brighter than the horn of a big old car. CC0. |
+| `car_horn_start.wav` | Not heard yet. The horn of a modern small car begins. It runs straight into `car_horn_hold`. CC0. |
+| `car_indicator_off.ogg` | Not heard yet. The louder click of the relay. CC BY 4.0. |
+| `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. Also the lamps of the love tester at Moe's, higher with each row. CC BY 4.0. |
+| `car_key_in.ogg` | Not heard yet. A key slides into the lock of a 1979 car. CC BY 4.0. |
+| `car_key_turn.ogg` | Not heard yet. The key turns. Two clicks. CC BY 4.0. |
+| `car_parking_brake_off.ogg` | Not heard yet. The brake springs back. CC BY 4.0. |
+| `car_parking_brake_on.ogg` | Not heard yet. Ten clicks of the ratchet. CC BY 4.0. |
+| `car_trunk_open.ogg` | Not heard yet. A trunk lock lets go. CC0. |
+| `car_trunk_shut.ogg` | Not heard yet. The lid falls shut with a short rattle. CC0. |
+| `car_window_crank_1.ogg` | Not heard yet. A soft rub. Only the part above the hum of the car is left. CC BY 4.0. |
+| `car_window_crank_2.ogg` | Not heard yet. A second piece of the same rub. CC BY 4.0. |
+| `car_window_crank_3.ogg` | Not heard yet. A third piece of the same rub. CC BY 4.0. |
+| `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
+| `car_wiper_back.ogg` | Not heard yet. The turn at the other end. Which end is which is a guess. CC BY 4.0. |
+| `car_wiper_out.ogg` | Not heard yet. The thump as the wipers turn round. The rub on the glass cannot be heard. CC BY 4.0. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
 | `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
@@ -254,6 +292,16 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `door_slam_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
 | `door_unlatch.wav` | Wooden door recording, trimmed and faded. CC0. |
 | `door_unlatch_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
+| `drive_bump_1.ogg` | Not heard yet. A small hole in the road, heard inside. Weak. It has road noise in it, so it only works over `drive_road`. CC0. |
+| `drive_bump_2.ogg` | Not heard yet. A deep hole, heard inside. The clearer of the two, and just as low. CC0. |
+| `drive_gravel.wav` | Not heard yet. Tyres on gravel, heard outside. Listen for single stones that come round again. CC0. |
+| `drive_idle.wav` | Not heard yet. The same engine at idle. Listen for a steady beat over several rounds. CC0. |
+| `drive_pull_1.wav` | Not heard yet. The same engine with a little gas. The car stood still, so it may sound too free. CC0. |
+| `drive_pull_2.wav` | Not heard yet. The same engine with more gas. Listen for a dull step as it takes over from `drive_pull_1`. CC0. |
+| `drive_road.wav` | Not heard yet. Tyres heard inside a modern car. A deep rumble, thin on small speakers. CC0. |
+| `drive_skid.ogg` | Not heard yet. An old Dodge brakes hard. The screech lasts 2.6 seconds. CC BY 4.0. |
+| `drive_start.ogg` | Not heard yet. A 1980 Impala starts. Listen for the starter before the engine catches. Two bangs in the exhaust are held back. CC0. |
+| `drive_stop.ogg` | Not heard yet. The same engine dies. CC0. |
 | `drop_glass_1.ogg` | Glass landing on a hard counter. CC0. |
 | `drop_glass_2.ogg` | Glass landing on a hard counter. CC0. |
 | `drop_glass_3.ogg` | Glass landing on a hard counter. CC0. |
@@ -366,11 +414,26 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `land_wood.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_wood_take2.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_wood_take3.ogg` | Keep. Previously credited recording or layered recording. |
-| `laundry_done.wav` | Keep. Electronic signal. |
+| `laundry_done.wav` | Keep. Electronic signal. Lower, it is the love tester's buzzer at Moe's. |
 | `laundry_drum.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `laundry_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `leaf_rustle_1.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
 | `leaf_burn.ogg` | Keep. Recorded leaf fire, CC0 1.0. Listen for a low crackle on dry leaves, a louder rush on soaked leaves and silence after dousing. Walk round the can and check the sound follows it. |
+| `skateboard_joint_1.ogg` | Not heard yet. One pair of wheels over a joint. CC BY 4.0. |
+| `skateboard_joint_2.ogg` | Not heard yet. A second joint. CC BY 4.0. |
+| `skateboard_joint_3.ogg` | Not heard yet. A third joint. CC BY 4.0. |
+| `skateboard_joint_4.ogg` | Not heard yet. A fourth joint. CC BY 4.0. |
+| `skateboard_land_1.ogg` | Not heard yet. A soft landing on concrete. CC0. |
+| `skateboard_land_2.ogg` | Not heard yet. A middle landing. CC0. |
+| `skateboard_land_3.ogg` | Not heard yet. A hard landing. It ends before the board slides. CC0. |
+| `skateboard_lift.ogg` | Not heard yet. Small knocks as the board is picked up. CC0. |
+| `skateboard_push_1.ogg` | Not heard yet. A stroke of the shoe. Listen for a scuff, not for wheels. CC0. |
+| `skateboard_push_2.ogg` | Not heard yet. A second stroke. More of the wheels are in it. CC0. |
+| `skateboard_roll_street.wav` | Not heard yet. Wheels on a street. Short, so listen for its return. CC0. |
+| `skateboard_scrape_1.ogg` | Not heard yet. A long drag. It rattles more than it hisses. CC0. |
+| `skateboard_scrape_2.ogg` | Not heard yet. A middle drag with a clear knock in it. CC0. |
+| `skateboard_scrape_3.ogg` | Not heard yet. A short, even drag. CC0. |
+| `skateboard_tail.ogg` | Not heard yet. The tail touches, then knocks. CC0. |
 | `snow_start.ogg` | Keep. Snow blower starter, CC BY 3.0. One pull from rest. Feather the trigger to check for retriggering. |
 | `snow_engine.ogg` | Keep. Snow blower running, CC BY 3.0. Listen through two joins, take a pass through snow, then release and listen for the coast to silence. |
 | `snow_glass.ogg` | Snowball on a window, CC0. Compare from inside and out. Aim a steady stream at the same pane and check the spacing of the thuds. |
@@ -510,7 +573,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `thunder_far_2.ogg` | Keep. Distant thunderclap and rumble. CC0 1.0. |
 | `thunder_near_1.ogg` | Keep. Close crack of thunder. CC BY 4.0. |
 | `thunder_near_2.ogg` | Keep. Close peal of thunder. CC0 1.0. |
-| `toaster_ding.wav` | Recorded Freesound edit. CC0. |
+| `toaster_ding.wav` | Recorded Freesound edit. CC0. Also the love tester's bell at Moe's. |
 | `toaster_down.wav` | Keep. Previously credited recording or layered recording. |
 | `toaster_pop.wav` | Keep. Previously credited recording or layered recording. |
 | `toilet_clack.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
