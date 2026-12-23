@@ -262,7 +262,7 @@ func _lamp(t: Node) -> void:
 			stand != null and stand.kind == Matter.of({"material": "metal"}) and cord != null and cord.plugged)
 	if stand == null or cord == null:
 		return
-	await t._frames(5)
+	await t._frames(160)   # its shade shakes for a second or so after the chain is pulled
 	t.check("standing still, its cord does no work each frame", not lamp.is_physics_processing())
 	var home := stand.body.global_position
 	var pole := home + Vector3.UP * 0.8   # the body stands on the middle of the lamp's foot

@@ -6,7 +6,6 @@
     "driveway opener": 2,
     "porch light": 2,
     "doorbell": 1,
-    "mailbox": 3,
     "homers car": 5,
     "birdbath": 4
   },
@@ -159,8 +158,8 @@
               9.32
             ],
             [
-              11.72,
-              12.32
+              11.67,
+              12.27
             ]
           ]
         ],
@@ -176,11 +175,12 @@
           ],
           [
             6.92,
-            8.02
+            9.94
           ]
         ],
+        "cut": [[[4.36, 8.05], [6.92, 9.94]]],
         "eave": 2.86,
-        "ridge": 3.035,
+        "ridge": 3.28,
         "colour": "roof",
         "ends": "trim"
       },
@@ -1639,10 +1639,9 @@
       ]
     },
     {
-      "name": "mailbox",
+      "name": "mailbox post",
       "surface": "wood",
-      "tag": "opens",
-      "note": "The Simpsons' rural curbside mailbox beside the front walk at the sidewalk: wooden post, hollow galvanized box, a front door that folds down, a red metal flag that pivots up, and a rolled-up morning edition of The Springfield Shopper inside.",
+      "tag": "fixed",
       "source": {
         "model": "wood_pole"
       },
@@ -1655,185 +1654,92 @@
       "at": {
         "x": 6.68,
         "y": 1.98
+      }
+    },
+    {
+      "name": "mailbox",
+      "surface": "metal",
+      "tag": "opens",
+      "note": "The Simpsons' rural curbside mailbox beside the front walk at the sidewalk: a hollow arched steel box on a braced board, a front door that folds down, a red metal flag that pivots up, and a rolled-up morning edition of The Springfield Shopper inside. Its post is a prop of its own.",
+      "source": {
+        "model": "mailbox"
       },
-      "add": [
+      "fit": {
+        "z": 0.5218
+      },
+      "at": {
+        "x": 6.6871,
+        "y": 1.9624,
+        "z": {
+          "bottom": 0.7422
+        }
+      },
+      "split": [
         {
           "name": "mailbox board",
           "surface": "wood",
-          "shape": "box",
+          "pieces": "whole",
           "box": [
             [
-              6.56,
-              1.76,
-              0.96
-            ],
-            [
-              6.8,
-              2.2,
-              0.985
-            ]
-          ],
-          "colour": "#8A5A2B"
-        },
-        {
-          "name": "mailbox floor",
-          "surface": "metal",
-          "shape": "box",
-          "box": [
-            [
-              6.565,
+              6.55,
               1.75,
-              0.985
+              0.73
             ],
             [
-              6.795,
-              2.22,
-              0.997
+              6.81,
+              2.21,
+              0.9855
             ]
-          ],
-          "colour": "#6E7B85"
-        },
-        {
-          "name": "mailbox wall west",
-          "surface": "metal",
-          "shape": "box",
-          "box": [
-            [
-              6.565,
-              1.75,
-              0.997
-            ],
-            [
-              6.577,
-              2.22,
-              1.19
-            ]
-          ],
-          "colour": "#7B8894"
-        },
-        {
-          "name": "mailbox wall east",
-          "surface": "metal",
-          "shape": "box",
-          "box": [
-            [
-              6.783,
-              1.75,
-              0.997
-            ],
-            [
-              6.795,
-              2.22,
-              1.19
-            ]
-          ],
-          "colour": "#7B8894"
-        },
-        {
-          "name": "mailbox back",
-          "surface": "metal",
-          "shape": "box",
-          "box": [
-            [
-              6.577,
-              2.208,
-              0.997
-            ],
-            [
-              6.783,
-              2.22,
-              1.19
-            ]
-          ],
-          "colour": "#6E7B85"
-        },
-        {
-          "name": "mailbox hood",
-          "surface": "metal",
-          "shape": "box",
-          "box": [
-            [
-              6.565,
-              1.75,
-              1.19
-            ],
-            [
-              6.795,
-              2.22,
-              1.22
-            ]
-          ],
-          "colour": "#8A97A3"
+          ]
         },
         {
           "name": "moving mailbox door",
           "surface": "metal",
-          "shape": "box",
+          "pieces": "whole",
           "box": [
             [
-              6.567,
-              1.738,
-              0.992
+              6.55,
+              1.68,
+              0.9925
             ],
             [
-              6.793,
-              1.75,
-              1.215
+              6.81,
+              1.757,
+              1.24
             ]
           ],
-          "colour": "#8A97A3",
           "hinge": {
             "line": [
               [
                 6.567,
-                1.744,
-                0.995
+                1.7465,
+                0.9865
               ],
               [
                 6.793,
-                1.744,
-                0.995
+                1.7465,
+                0.9865
               ]
             ],
             "max": 98
           }
         },
         {
-          "name": "mailbox pull",
-          "surface": "metal",
-          "shape": "box",
-          "box": [
-            [
-              6.655,
-              1.718,
-              1.175
-            ],
-            [
-              6.705,
-              1.738,
-              1.195
-            ]
-          ],
-          "colour": "#525C65",
-          "on": "moving mailbox door"
-        },
-        {
           "name": "moving mailbox flag",
           "surface": "metal",
-          "shape": "box",
+          "pieces": "whole",
           "box": [
             [
-              6.797,
-              1.84,
-              1.07
+              6.8042,
+              1.82,
+              1.05
             ],
             [
-              6.807,
-              1.87,
-              1.25
+              6.8128,
+              1.95,
+              1.28
             ]
           ],
-          "colour": "#E03C31",
           "hinge": {
             "line": [
               [
@@ -1849,26 +1755,9 @@
             ],
             "max": 90
           }
-        },
-        {
-          "name": "mailbox flag pennant",
-          "surface": "metal",
-          "shape": "box",
-          "box": [
-            [
-              6.797,
-              1.84,
-              1.21
-            ],
-            [
-              6.808,
-              1.93,
-              1.26
-            ]
-          ],
-          "colour": "#E03C31",
-          "on": "moving mailbox flag"
-        },
+        }
+      ],
+      "add": [
         {
           "name": "morning newspaper",
           "surface": "paper",
@@ -1882,12 +1771,12 @@
             [
               6.625,
               1.8,
-              0.997
+              0.9935
             ],
             [
               6.705,
               2.13,
-              1.067
+              1.0635
             ]
           ],
           "colour": "#F2EFE4",

@@ -273,7 +273,7 @@ How it works is in [interactions.md](interactions.md). The gym has a floor lamp 
 
 ### Couches and TVs
 
-A prop with `"behaviour": "couch"` can be sat on. Nothing else goes in the spec: the seats are found from its shape (the low part along its front is the seat). Squeeze a hand on a cushion to sit there. How it works is in [interactions.md](interactions.md), "Sitting".
+A prop with `"behaviour": "couch"` can be sat on. Nothing else goes in the spec: the seats are found from its shape (the low part along its front is the seat). Squeeze a hand on a cushion to sit there. On a bed you sit on the edge of a long side, where there is floor to stand on. How it works is in [interactions.md](interactions.md), "Sitting".
 
 A TV (`"behaviour": "tv"`) takes two more parts, both optional:
 

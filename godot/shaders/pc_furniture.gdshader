@@ -1,11 +1,18 @@
 // The furniture library stores finish and transmission in the two UV channels.
 // One draw, including brass, enamel, rubber and fabric on the same part.
 shader_type spatial;
+#include "res://shaders/soft_dent.gdshaderinc"
+#include "res://shaders/soft_flop.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool powered = false;
 instance uniform float coil_heat = 0.0;
 instance uniform vec4 toast_tint = vec4(1.0);
+
+void vertex() {
+	dent(VERTEX, NORMAL);
+	soften(VERTEX, NORMAL);
+}
 
 void fragment() {
 	float polish = 1.0 - UV.x;

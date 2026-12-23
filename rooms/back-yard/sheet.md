@@ -24,11 +24,12 @@
 | `patio lighter fluid` & `patio lighter` | Squeezable charcoal lighter fluid bottle and one-handed piezo clicker lighter on the wooden patio side table | grabbable, `lighter_fluid`, `grill_lighter` |
 | `patio tap` & `yard bucket` | Brass exterior hose bib under the kitchen window with quarter-turn wheel handle and deep metal water pail (`vessel`) | opens (`tap`), grabbable (`vessel`) |
 | Bart's climbable oak treehouse | Swept organic gnarled oak trunk, roots, spreading boughs and multi-lobe crown (`plantings`), 8 bolted wooden climbing rungs (`treehouse rung 01..08`, `"climb": true`), landing railings & vertical handholds (`landing west/east grip`), 3-tone plank clubhouse walls with east/north/west window ledges, pitched crimson roof, interior bench, and 3 grabbable wooden toy blocks | climbable, fixed / grabbable |
-| Homer's `canvas hammock` | Striped catenary canvas hammock and suspension cords (`hammocks`) strung between two organic shade trees along Ned Flanders' west fence | fixed, `hammock` (sittable!) |
+| Homer's `moving canvas hammock` | Striped catenary canvas hammock and suspension cords (`hammocks`) strung between two organic shade trees along Ned Flanders' west fence | `hammock` (sittable, and it swings) |
 | Santa's Little Helper's doghouse, `dog bowl` & `chew bone` | Red-roofed A-frame doghouse by the patio path with fill-able red water bowl (`vessel`) and grabbable rubber chew bone | fixed / grabbable |
-| Maggie's sandbox & `sand bucket` | Timber-framed sandbox with corner seats, sand fill, and grabbable yellow sand pail (`vessel`) | fixed / grabbable |
+| Maggie's sandbox & `sand bucket` | Timber-framed sandbox with corner seats, dug-over sand with a heap, a hole and castles turned out of the pail (`sandbox`), a round yellow sand pail (`vessel`) and a loose `sand spade` | fixed / grabbable |
 | `cellar bulkhead` | Slanted double-leaf steel basement cellar doors (`moving cellar door west/east`) against the back-west foundation | opens (hinged) |
-| Pet cemetery, clothesline, Flanders' house | Three stone pet graves (*Snowball I*, *Snowball II*, *Goldfish*) by Flanders' fence, galvanized T-post clothesline, and 744 Evergreen Terrace peeking over the west fence | fixed |
+| `clothesline` | Galvanized T-posts with three slack lines of pegged washing that moves in the wind (`clothesline`). The coral towel is real cloth and can be taken off | fixed / grabbable towel |
+| Pet cemetery, Flanders' house | Three stone pet graves (*Snowball I*, *Snowball II*, *Goldfish*) by Flanders' fence, and 744 Evergreen Terrace peeking over the west fence | fixed |
 
 ## Interactive
 

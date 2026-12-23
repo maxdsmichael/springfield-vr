@@ -170,6 +170,10 @@ func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
 	t.check("the garage metal can accepts leaves", leaves.can != null)
 	if not leaves.can:
 		return
+	t.check("its lid keeps leaves out", leaves.can_shut()
+			and not leaves._enter_can(leaves.can.to_global(Vector3.UP * .61), leaves.can.to_global(Vector3.UP * .5)))
+	for lid: Carried in (Holdable.of(leaves.can) as Carried).riders.duplicate():
+		lid._leave_seat()
 	var can_home := leaves.can.global_transform
 	leaves.can.global_transform = Transform3D(Basis(Vector3.RIGHT, PI/2), p + Vector3(0,.185,-.56))
 	leaves._scoop()

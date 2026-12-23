@@ -115,7 +115,7 @@
             2.52
           ]
         ],
-        "cut": [[[8.84, -2.6], [10.52, 0.0]]],
+        "cut": [[[8.84, -2.6], [10.47, -0.05]]],
         "eave": 2.98,
         "ridge": 3.68,
         "colour": "roof"
@@ -1292,7 +1292,7 @@
         [
           5.98,
           7.28,
-          0.15
+          0.05
         ]
       ],
       "colour": "sand",
@@ -1382,74 +1382,6 @@
         ]
       ],
       "colour": "metal"
-    },
-    {
-      "name": "clothesline bar north",
-      "surface": "metal",
-      "box": [
-        [
-          13.85,
-          8.16,
-          1.92
-        ],
-        [
-          14.93,
-          8.22,
-          1.98
-        ]
-      ],
-      "colour": "metal"
-    },
-    {
-      "name": "clothesline wire 1",
-      "surface": "metal",
-      "box": [
-        [
-          13.98,
-          4.22,
-          1.94
-        ],
-        [
-          14.0,
-          8.16,
-          1.96
-        ]
-      ],
-      "colour": "rope"
-    },
-    {
-      "name": "clothesline wire 2",
-      "surface": "metal",
-      "box": [
-        [
-          14.38,
-          4.22,
-          1.94
-        ],
-        [
-          14.4,
-          8.16,
-          1.96
-        ]
-      ],
-      "colour": "rope"
-    },
-    {
-      "name": "clothesline wire 3",
-      "surface": "metal",
-      "box": [
-        [
-          14.78,
-          4.22,
-          1.94
-        ],
-        [
-          14.8,
-          8.16,
-          1.96
-        ]
-      ],
-      "colour": "rope"
     },
     {
       "name": "patio side table top",
@@ -4238,20 +4170,117 @@
       "name": "sand bucket",
       "tag": "grabbable",
       "material": "plastic",
-      "colour": "#FED90F",
       "vessel": {},
       "note": "Maggie's bright yellow plastic sand pail resting in the wooden sandbox.",
       "source": {
-        "model": "mug"
+        "model": "sand_pail"
       },
       "fit": {
-        "z": 0.14
+        "z": 0.142
       },
       "at": {
         "x": 5.25,
         "y": 6.45,
         "z": {
-          "bottom": 0.152
+          "bottom": 0.168
+        }
+      }
+    },
+    {
+      "name": "clothesline",
+      "tag": "opens",
+      "surface": "metal",
+      "colour": "#9BA4AB",
+      "behaviour": "clothesline",
+      "note": "The north bar of the washing line. The behaviour strings three slack lines from it to the south bar and pegs the wash on them. The coral towel is real cloth.",
+      "source": {
+        "model": "wall_box"
+      },
+      "fit": {
+        "x": 1.08,
+        "y": 0.06,
+        "z": 0.06
+      },
+      "at": {
+        "x": 14.39,
+        "y": 8.19,
+        "z": {
+          "bottom": 1.92
+        }
+      },
+      "add": [
+        {
+          "name": "moving line towel",
+          "shape": "box",
+          "box": [
+            [
+              13.964,
+              6.2,
+              1.12
+            ],
+            [
+              13.976,
+              6.68,
+              1.8
+            ]
+          ],
+          "colour": "#EF8E6B",
+          "cloth": "rag",
+          "rail": [
+            [
+              13.984,
+              6.2,
+              1.788
+            ],
+            [
+              13.996,
+              6.68,
+              1.8
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dug sand",
+      "tag": "fixed",
+      "surface": "grass",
+      "colour": "#E8C872",
+      "behaviour": "sandbox",
+      "note": "A thin bed over the box called sandbox sand. The behaviour lays the dug-over surface and the sand castles on it.",
+      "source": {
+        "model": "wall_box"
+      },
+      "fit": {
+        "x": 1.56,
+        "y": 1.56,
+        "z": 0.01
+      },
+      "at": {
+        "x": 5.2,
+        "y": 6.5,
+        "z": {
+          "bottom": 0.05
+        }
+      }
+    },
+    {
+      "name": "sand spade",
+      "tag": "grabbable",
+      "material": "plastic",
+      "mass": 0.09,
+      "note": "A child's plastic spade, left flat on the sand.",
+      "source": {
+        "model": "sand_spade"
+      },
+      "fit": {
+        "y": 0.27
+      },
+      "at": {
+        "x": 4.76,
+        "y": 7.02,
+        "z": {
+          "bottom": 0.151
         }
       }
     }
@@ -4796,7 +4825,7 @@
   ],
   "hammocks": [
     {
-      "name": "canvas hammock",
+      "name": "moving canvas hammock",
       "ends": [
         [
           1.15,

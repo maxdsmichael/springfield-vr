@@ -349,9 +349,17 @@ func can_surface() -> Vector3:
 	return can.to_global(Vector3.UP * (.055 + contents.size() * .0051))
 
 
+# Its lid sits on the rim.
+func can_shut() -> bool:
+	for rider in (Holdable.of(can) as Carried).riders:
+		if rider.seat and rider.seat.body == can:
+			return true
+	return false
+
+
 # A leaf must cross the open end. It can't be blown through the steel wall.
 func _enter_can(a: Vector3, b: Vector3) -> bool:
-	if not can or contents.size() >= CAN_CAPACITY or b.distance_squared_to(can.global_position) > .64:
+	if not can or can_shut() or contents.size() >= CAN_CAPACITY or b.distance_squared_to(can.global_position) > .64:
 		return false
 	var start := can.to_local(a)
 	var end := can.to_local(b)
@@ -437,7 +445,7 @@ func _scoop() -> void:
 # Fire and fluid ask about the visible surface, including the upper
 # layers of a raked pile. The mouth of the can is open to a lighter.
 func at_can(point: Vector3) -> bool:
-	if contents.is_empty():
+	if contents.is_empty() or can_shut():
 		return false
 	var local := can.to_local(point)
 	return local.y >= .025 and local.y < RIM + .085 and Vector2(local.x, local.z).length_squared() < .037

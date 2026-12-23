@@ -438,8 +438,8 @@ func _mailbox_and_birdbath() -> void:
 		await t._frames(4)
 		t.check("the mailbox door folds down and its red flag pivots upright", door.angle() > deg_to_rad(70.0) and flag.angle() > deg_to_rad(70.0))
 	# Its post is wood and knocks as wood; the box on it is still galvanized metal.
-	var post := t.app.house.get_node(ROOM).find_child("mailbox", false, false) as MeshInstance3D
-	var hood := post.find_child("mailbox hood", true, false) as MeshInstance3D if post else null
+	var post := t.app.house.get_node(ROOM).find_child("mailbox post", false, false) as MeshInstance3D
+	var hood := t.app.house.get_node(ROOM).find_child("mailbox", false, false) as MeshInstance3D
 	var heard := {}
 	for part: MeshInstance3D in [post, hood]:
 		if part == null:

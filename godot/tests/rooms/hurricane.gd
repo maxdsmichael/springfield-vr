@@ -52,9 +52,8 @@ func _crossing(t: Node, w: Node) -> void:
 	var wind: Vector2 = w.wind
 	var taps: float = w.sound.levels.rain_storm
 	var drops: int = w.fall.drops.multimesh.visible_instance_count
-	t.check("both yards bend their tree crowns in the same wind", house.crown_materials.size() == 2
-			and house.crown_materials[0].get_shader_parameter("wind") == wind
-			and house.crown_materials[1].get_shader_parameter("wind") == wind)
+	t.check("both yards bend their tree crowns and the washing in the same wind", house.crown_materials.size() == 3
+			and house.crown_materials.all(func(m: ShaderMaterial) -> bool: return m.get_shader_parameter("wind") == wind))
 	t.check("the first wall carries wind and hard rain", wind.length() > 9.0 and wind.length() <= 14.0
 			and w._rate() > 50.0 and w.runoff._rate == w._rate() and house.overcast == 1.0 and drops > 6000)
 	w.configure("hurricane", "autumn")

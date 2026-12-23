@@ -1,4 +1,5 @@
-"""Original CC0 garage props. Run Blender in the background with --python tools/blender/make_garage.py."""
+"""Original CC0 garage and kerbside props. Run Blender in the background with --python tools/blender/make_garage.py.
+Put names after "--" to make just those: thrower, lead, mailbox."""
 import math
 import sys
 from pathlib import Path
@@ -45,7 +46,11 @@ class Model:
                 face([a[i-1], a[i], b[i], b[i-1]])
         face(rings[-1])
 
-    def save(self):
+    def slab(self, paint, outline, x0, x1):
+        """A flat plate with a convex outline of (y, z) points, lying across x."""
+        self.rings(paint, [[(x, y, z) for y, z in outline] for x in (x0, x1)])
+
+    def save(self, crease=None):
         bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
         mesh = bpy.data.meshes.new(self.name)
         for paint in self.palette:
@@ -55,6 +60,8 @@ class Model:
         # Preserve the connected islands used by "pieces" selections on the room spec.
         for face in mesh.polygons:
             face.use_smooth = True
+        if crease:
+            mesh.set_sharp_from_angle(angle=math.radians(crease))
         bpy.context.scene.collection.objects.link(bpy.data.objects.new(self.name, mesh))
         export_glb(self.name + '.glb')
 
@@ -226,24 +233,130 @@ def bench():
     m.box('#AF6A39',(-.064,0,.058),(.012,.363,.024),-.056)
     m.pipe(STEEL,.003,(-.048,.119,.254),(-.048,.119,.286),(-.048,.13,.296),sides=6)
     m.save()
+
+
+def lead():
+    """A long lead gathered by hand: one cable, wound five times round and tied with a strap.
+    The wall is at x = 0. The hook stays on it when the coil comes off."""
     m = Model('extension_lead')
-    for i in range(4):
-        m.pipe('#EB702A',.009,*[(.022*i, (.227-i*.015)*math.cos(a*math.pi/12),
-                               (.246-i*.014)*math.sin(a*math.pi/12)) for a in range(25)],sides=8)
-    m.box(GOLD,(.038,0,.22),(.105,.065,.086))
-    m.pipe('#EB702A',.009,(.066,.164,-.071),(.066,.176,-.245),(.066,.244,-.365),(.066,.239,-.421))
-    m.box(INK,(.066,.24,-.441),(.042,.039,.054))
-    for d in (-1,1):
-        m.box(CHROME,(.066,.24+d*.009,-.475),(.009,.003,.017))
-    m.save()
+    m.box(STEEL, (-.004, 0, .232), (.008, .052, .105))
+    for z in (.2, .264):
+        m.pipe(CHROME, .007, (-.006, 0, z), (-.012, 0, z), sides=8)
+    m.pipe(STEEL, .008, (-.004, 0, .225), (-.115, 0, .225), (-.127, 0, .232), (-.131, 0, .254), sides=8)
+    # No two turns drop as far or spread as wide. The strap draws them together on one side.
+    across = (.196, .221, .203, .228, .210, .216)
+    drop = (.437, .478, .455, .497, .446, .470)
+    tie = math.radians(112)
+    points = []
+    steps = 26
+    for n in range(5 * steps + 1):
+        turn, a = n / steps, tie + n * math.tau / steps
+        i, f = min(int(turn), 4), turn - min(int(turn), 4)
+        loose = 1 - math.exp(-(math.remainder(a - tie, math.tau) / .55) ** 2)
+        w, d = (.212 + (row[i] + (row[i+1] - row[i]) * f - .212) * loose if row is across
+                else row[i] + (row[i+1] - row[i]) * f for row in (across, drop))
+        d = .466 + (d - .466) * loose
+        # Weight pulls the round of the coil down, so it is narrower over the hook.
+        y = w * math.sin(a) * (1 - .13 * math.cos(a))
+        points.append((-.030 - .0165 * turn - .005 * math.sin(2 * a + i) * loose, y,
+                       .241 - d * (1 - math.cos(a)) / 2))
+    m.pipe('#EB702A', .0082, *points, sides=8)
+    y, z = points[0][1:]
+    # The strap is a band round the bundle, square to the cable, and the cable passes through it.
+    down = (Vector(points[1]) - Vector(points[0])) * Vector((0, 1, 1))
+    down.normalize()
+    across_it, middle = Vector((0, -down.z, down.y)), Vector((-.0713, y, z))
+    def loop(grow, along):
+        w, d, r = .0535 + grow, .0128 + grow, .007 + grow
+        return [m.bm.verts.new(middle + down * along + Vector((sx * (w - r) + r * math.cos(t), 0, 0))
+                               + across_it * (sy * (d - r) + r * math.sin(t)))
+                for q, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)))
+                for t in ((q + k / 4) * math.pi / 2 for k in range(5))]
+    loops = [loop(0, -.015), loop(.0025, -.015), loop(.0025, .015), loop(0, .015)]
+    for a, b in zip(loops, loops[1:] + loops[:1]):
+        for i in range(len(a)):
+            m.bm.faces.new((a[i-1], a[i], b[i], b[i-1])).material_index = m.colour(GOLD)
+    tilt = math.atan2(down.y, -down.z)
+    m.box(INK, middle + Vector((-.0572, 0, 0)), (.004, .021, .02), tilt)
+    m.box(GOLD, middle + Vector((-.0594, 0, 0)), (.0016, .013, .03), tilt)   # its loose end, through the buckle
+    # Both ends hang out of the strap. The plug end is longer.
+    out = Vector((0, y, z)) + down * .022
+    m.pipe('#EB702A', .0082, (-.045, y, z), (-.045, out.y, out.z), (-.048, y+.012, z-.06), (-.05, y+.036, z-.13), (-.05, y+.034, z-.19), (-.05, y+.026, z-.255))
+    m.pipe(INK, [.012, .02, .021, .017], (-.05, y+.025, z-.240), (-.05, y+.024, z-.260), (-.05, y+.022, z-.290), (-.05, y+.021, z-.307), sides=10)
+    for d in (-1, 1):
+        m.box(CHROME, (-.05, y+.021+d*.008, z-.319), (.008, .003, .026))
+    m.pipe('#EB702A', .0082, (-.098, y, z), (-.098, out.y, out.z), (-.1, y-.018, z-.045), (-.1, y-.036, z-.08), (-.1, y-.05, z-.12))
+    m.pipe(INK, [.012, .021, .023, .022], (-.1, y-.048, z-.112), (-.1, y-.052, z-.134), (-.1, y-.057, z-.169), (-.1, y-.059, z-.186), sides=10)
+    m.save(40)
+
+
+def mailbox():
+    """A kerbside box of pressed steel. The street is toward -y. x, y are measured from its post."""
+    m = Model('mailbox')
+    shell, edge, inside = '#8C9BAC', '#C3CFD8', '#48525E'
+    timber, red = '#8A5A2B', '#E03C31'
+
+    def arch(w, low, spring, rise, n=14):
+        """Straight sides up to `spring`, then half round."""
+        return [(-w, low)] + [(-w * math.cos(k * math.pi / n), spring + rise * math.sin(k * math.pi / n))
+                              for k in range(n + 1)] + [(w, low)]
+
+    # The board and its two braces are timber, and sound like it.
+    m.rings(timber, [[(-w, -d, z), (w, -d, z), (w, d, z), (-w, d, z)] for w, d, z in
+                     ((.113, .21, .960), (.118, .215, .965), (.118, .215, .980), (.113, .21, .985))])
+    for side in (-1, 1):
+        a, b = Vector((0, side * .036, .752)), Vector((0, side * .176, .95))
+        m.box(timber, (a + b) / 2, (.044, .034, (b - a).length), -math.atan2(b.y - a.y, b.z - a.z))
+
+    # One hollow skin, so the paper shows in it. A rolled wire stiffens each end.
+    front, back = -.226, .236
+    outer, inner = arch(.115, .986, 1.099, .115), arch(.109, .993, 1.099, .109)
+    def ring(outline, y):
+        return [m.bm.verts.new((x, y, z)) for x, z in outline]
+    def skin(paint, a, b):
+        for i in range(len(a)):
+            m.bm.faces.new((a[i-1], a[i], b[i], b[i-1])).material_index = m.colour(paint)
+    mouth, end = ring(outer, front), ring(outer, back)
+    lining, deep = ring(inner, front), ring(inner, back - .006)
+    skin(shell, mouth, end)
+    skin(edge, lining, mouth)
+    skin(inside, deep, lining)
+    m.bm.faces.new(end).material_index = m.colour(shell)
+    m.bm.faces.new(deep).material_index = m.colour(inside)
+    for y, r in ((front - .0015, .0068), (back - .004, .006)):
+        m.pipe(edge, r, *[(x, y, z) for x, z in arch(.1155, .990, 1.099, .1155)], sides=8)
+    # The hinge knuckles under the door, and the catch its latch springs over.
+    for side in (-1, 1):
+        m.pipe(edge, .0055, (side * .062, -.2335, .9865), (side * .094, -.2335, .9865), sides=8)
+    m.pipe(edge, [.009, .0105, .006], (0, -.196, 1.208), (0, -.196, 1.2225), (0, -.196, 1.2275), sides=10)
+
+    # The door is a shallow pan with a rolled rim and a pressed panel. A springy tab at the top is
+    # both the latch and what a hand pulls.
+    def leaf(paint, w, low, spring, y0, y1):
+        m.rings(paint, [[(x, y, z) for x, z in arch(w, low, spring, w)] for y in (y0, y1)])
+    leaf(shell, .1075, .994, 1.099, -.2350, -.2445)
+    leaf(shell, .1050, .9965, 1.099, -.2245, -.2360)   # its lip goes inside the mouth, so no slit is left
+    rim = arch(.1075, .999, 1.099, .1075)
+    m.pipe(edge, .006, *[(x, -.2410, z) for x, z in rim + rim[:1]], sides=8)
+    leaf('#9DABBA', .076, 1.026, 1.093, -.2430, -.2490)
+    m.box(edge, (0, -.2495, 1.190), (.036, .007, .046))
+    m.box(edge, (0, -.2600, 1.2085), (.036, .026, .006), .32)
+
+    # The flag turns on a rivet through the side.
+    def rounded(y0, y1, z0, z1, r):
+        return [(y + r * math.cos(t), z + r * math.sin(t))
+                for y, z, q in ((y1-r, z1-r, 0), (y0+r, z1-r, 1), (y0+r, z0+r, 2), (y1-r, z0+r, 3))
+                for t in ((q + k / 3) * math.pi / 2 for k in range(4))]
+    m.slab(red, rounded(-.1375, -.1125, 1.066, 1.262, .0115), .1255, .1305)
+    m.slab(red, rounded(-.1385, -.046, 1.206, 1.264, .016), .1245, .1325)
+    m.pipe(edge, .0065, (.111, -.125, 1.08), (.1335, -.125, 1.08), sides=10)
+    m.pipe(edge, [.0125, .0125, .008], (.1118, -.125, 1.08), (.1222, -.125, 1.08), (.1238, -.125, 1.08), sides=12)
+    m.pipe(edge, [.0115, .0105, .006], (.1312, -.125, 1.08), (.1345, -.125, 1.08), (.1365, -.125, 1.08), sides=12)
+    m.save(40)
 
 
 if __name__ == '__main__':
-    if '--thrower' in sys.argv:
-        thrower()
-    else:
-        rack()
-        blower()
-        thrower()
-        supplies()
-        bench()
+    only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    for build in (rack, blower, thrower, supplies, bench, lead, mailbox):
+        if not only or build.__name__ in only:
+            build()

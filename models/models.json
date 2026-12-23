@@ -591,6 +591,33 @@
     "coloured": true,
     "notes": "Hollow corrugated galvanized-steel garage trash can with rolled rim and dual U-loop side handles, built by tools/blender/make_hero_models.py."
   },
+  "trash_can_lined": {
+    "file": "trash_can_lined.glb",
+    "title": "Galvanized trash can with a bag in it",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "The trash_can model with a bin bag folded over its rim."
+  },
+  "trash_lid": {
+    "file": "trash_lid.glb",
+    "title": "Domed galvanized trash can lid",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_hero_models.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Pressed steps, a rolled brim that fits over the lined can and a strap handle."
+  },
+  "mailbox": {
+    "file": "mailbox.glb",
+    "title": "Pressed steel kerbside mailbox",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_garage.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow arched box with rolled ends, a panelled door with a spring latch, a riveted flag, and its board and braces."
+  },
   "lighter_fluid": {
     "file": "lighter_fluid.glb",
     "title": "Squeezable charcoal lighter fluid bottle",
@@ -1694,5 +1721,22 @@
     "licence": "CC0-1.0",
     "coloured": true,
     "notes": "It faces south."
+  },
+  "sand_pail": {
+    "file": "sand_pail.glb",
+    "title": "Round toy pail with a rolled rim and a wire handle",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_sand_toys.py",
+    "licence": "CC0-1.0",
+    "coloured": true,
+    "notes": "Hollow, so it can hold water."
+  },
+  "sand_spade": {
+    "file": "sand_spade.glb",
+    "title": "Toy spade with a scooped blade",
+    "creator": "Springfield VR contributors",
+    "url": "https://github.com/maxdsmichael/springfield-vr/blob/main/tools/blender/make_sand_toys.py",
+    "licence": "CC0-1.0",
+    "coloured": true
   }
 }

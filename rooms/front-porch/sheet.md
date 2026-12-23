@@ -23,7 +23,7 @@ The angled outer panes on both bays stop hands at the glass. Daylight reflects b
 |---|---|---|
 | doorbell push | Violet push to the right of the arch, opposite the knob | fixed, button |
 | porch light & gable awning | Brass lantern under a shallow brown canopy on slender wooden posts | fixed |
-| mailbox | Rural post-mounted mailbox by the sidewalk with hinged front lid, pivoting red flag, and grabbable rolled-up *morning newspaper* inside | opens, grabbable part |
+| mailbox | Rural post-mounted mailbox by the sidewalk (`models/mailbox.glb`, CC0): an arched steel box with rolled ends on a braced board, with hinged front lid, pivoting red flag, and grabbable rolled-up *morning newspaper* inside | opens, grabbable part |
 | birdbath | Sculpted stone pedestal birdbath on the east lawn (`vessel`: fills with rippling water from the garden hose) | fixed, vessel |
 | flowerbeds, organic trees & shrubs, stepping stones, side garden path, brick chimney, Flanders' house | Brick-edged foundation flowerbeds with organic multi-lobe cartoon shrubs, swept west & east lawn shade trees (`plantings`), stepping stones to the driveway, concrete west garden path to the backyard, living-room brick chimney, seamless coplanar-merged house facade, and 744 Evergreen Terrace next door | fixed |
 

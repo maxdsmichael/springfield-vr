@@ -272,14 +272,33 @@ func _clock() -> void:
 
 
 func _flag(top: float,z: float) -> void:
-	# A folded silhouette from both sides of the tower, without cloth simulation.
-	for i in 8:
-		var start := Vector3(i*.316,top-.135*sin(i*.78)-.026*i,z+.252*sin(i*1.16))
-		var finish := Vector3((i+1)*.316,top-.135*sin((i+1)*.78)-.026*(i+1),z+.252*sin((i+1)*1.16))
-		var down := Vector3.DOWN*.173
-		for j in 7:
-			var ink := BLUE if i<3 and j<4 else (CREAM if j%2 else Color("c64151"))
-			var a := start+down*j
-			var b := finish+down*j
-			_b.face(a,a+down,b+down,ink,b)
-			_b.face(a,b,b+down,ink,a+down)
+	const STRIPE := .21
+	const LONG := 2.9
+	var tall := STRIPE*7
+	var cloth := HungCloth.new(true)
+	var drops := PackedFloat32Array([0,.07])
+	for i in 36:
+		drops.append(lerpf(.07,LONG,(i+1)/36.))
+	cloth.sheet(drops,14,func(_s: float) -> Vector2: return Vector2(-tall,tall)*.5,
+			func(s: float,a: float) -> Vector3: return Vector3(.075+s,a,0),
+			func(s: float,a: float) -> Color:
+				var j := int((tall*.5-a)/STRIPE)
+				if s < .07:
+					return CREAM
+				if s < 1.17 and j < 4:
+					# One patch in six is a star, too far up to need its points.
+					return CREAM if posmod(int(s/.0786)+j*2,4) == 1 and int((tall*.5-a)/STRIPE*2)%2 == 0 else BLUE
+				return CREAM if j%2 else Color("c64151"))
+	for y: float in [-.44,.44]:
+		cloth.rod(Vector3(0,y*tall,0),Vector3(.09,y*tall,0),.045,BRONZE)
+	cloth.rod(Vector3(.066,tall*.5,.02),Vector3(.066,-1.69,.02),.016,CREAM,4)
+	var paint := HungCloth.paint(true)
+	var node := cloth.build(paint,1.6)
+	node.name = "Town hall flag"
+	var architecture := _lights.get_parent()
+	architecture.add_child(node)
+	node.global_transform = _b.frame*Transform3D(Basis.IDENTITY,Vector3(0,top-tall*.5,z))
+	# The storm that bends the trees at home reaches the flag as well.
+	var town := architecture.get_parent()
+	if town and town.get("house"):
+		town.house.crown_materials.append(paint)

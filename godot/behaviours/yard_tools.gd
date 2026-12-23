@@ -1,9 +1,21 @@
 # The tools use the house's normal grips. Only a moving tool head or a running motor moves debris.
+# The hung things in the garage and the trash can's lid are set up here too.
 extends Node3D
 
 const Trim := preload("res://lib/car_trim.gd")
 const COUNT := 32
 const PALETTE := ["#C45329", "#F79725", "#D98634", "#DAAB34", "#904730"]
+# On the pegboard: the peg each hangs on, how far off plumb it rests (degrees), how far it swings.
+const PEGGED := {
+	"small saw": ["small saw peg", -1.7, .14],
+	"big saw": ["big saw peg", 1.3, .12],
+	"wrench": ["wrench peg left", -2.4, .13],   # its jaw stops short of the level
+	"tape measure": ["tape hook shank", -2.6, .2],
+}
+const LEANS := [1.3, -1.8, .9, -1.2]   # the rack's four, in degrees
+const BORDER := .02    # metres of paint showing round a tool, both sides together
+const LID_BRIM := .026   # the lid's skirt reaches this far below the rim it rests on
+const LID_SLIPS := .8    # the cosine of the tilt at which it slides off
 
 var prop: Node3D
 var app: Node
@@ -13,6 +25,10 @@ var auger: Node3D
 var chute := Chute.new()
 var _snow_play: Node
 var tools: Array[Carried] = []
+var hung := {}   # name -> Hung
+var can: Carried
+var lid: Carried
+var _lid_at: Transform3D   # its place on the can
 var _last := {}
 var _motors := {}
 var _rev := {}
@@ -63,6 +79,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		var tool: Carried = room.find_child(label, true, false).get_meta("carried")
 		tool.taken.connect(_start.bind(tool))
 		tools.append(tool)
+	_hang_up(room)
+	_seat_lid(room)
 	blower = tools[4]
 	thrower = tools[5]
 	auger = thrower.looks.find_child("snow auger", true, false)
@@ -139,6 +157,128 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_clump = _powder()
 	_pile.mesh = _leaf_mesh
 	tidy()
+
+
+func _hang_up(room: Node3D) -> void:
+	for i in 4:
+		# The saddles hold the shoulders of the head. The shaft hangs clear of the wall below them.
+		var saddle := prop.to_global(Vector3(.016, 1.19, 0))
+		saddle.z = _centre(tools[i]).z
+		_hang(tools[i], saddle, Vector3.RIGHT, .066, LEANS[i], .075)
+	if Settings.pc_detail:
+		_paint_board(room)   # before anything leans, so the paint is square and the tools are not
+	for label: String in PEGGED:
+		var tool := _thing(room, label)
+		var peg := room.find_child(PEGGED[label][0], true, false) as MeshInstance3D
+		var at := peg.global_transform * peg.get_aabb().get_center()
+		at.x = _centre(tool).x
+		_hang(tool, at, Vector3.BACK, .005, PEGGED[label][1], PEGGED[label][2])
+	var hammer := _thing(room, "hammer")
+	# The board's own two hooks, just under the head.
+	_hang(hammer, _centre(hammer) + Vector3.UP * (hammer.box.size.y * .5 - .095), Vector3.BACK, .006, -1.1, .1)
+	var coil := _thing(room, "extension coil")
+	_hang(coil, _centre(coil) + Vector3.UP * (coil.box.size.y * .5 - .016), Vector3.LEFT, .014, 1.6, .16)
+
+
+func _hang(tool: Carried, at: Vector3, outward: Vector3, gap: float, lean: float, limit: float) -> void:
+	hung[String(tool.looks.name)] = Hung.on(tool, tool.body.to_local(at), outward, gap, lean, limit)
+
+
+func _thing(room: Node3D, label: String) -> Carried:
+	return room.find_child(label, true, false).get_meta("carried")
+
+
+func _centre(tool: Carried) -> Vector3:
+	return tool.body.global_transform * tool.box.get_center()
+
+
+# The shape of each tool painted on the pegboard behind it, so an empty hook says what belongs there.
+# It is each tool's own mesh pressed flat, all in one draw. Only the faces turned to the room are kept:
+# the backs would lie in the same plane, and flicker through.
+func _paint_board(room: Node3D) -> void:
+	var peg := room.find_child("small saw peg", true, false) as MeshInstance3D
+	var face := (peg.global_transform * peg.get_aabb()).position.z + .003
+	var points := PackedVector3Array()
+	for label: String in PEGGED.keys() + ["hammer", "level"]:
+		var tool := _thing(room, label)
+		var middle := _centre(tool)
+		var size := tool.body.global_basis * tool.box.size
+		var grow := Vector3.ONE + Vector3(BORDER / absf(size.x), BORDER / absf(size.y), 0)
+		var faces := (tool.looks as MeshInstance3D).mesh.get_faces()
+		for i in faces.size():
+			var at := middle + (tool.body.global_transform * faces[i] - middle) * grow
+			faces[i] = Vector3(at.x, at.y, face)
+		for i in range(0, faces.size(), 3):
+			if (faces[i + 2] - faces[i]).cross(faces[i + 1] - faces[i]).z > 1e-8:
+				points.append_array(faces.slice(i, i + 3))
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	normals.fill(Vector3.BACK)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#D8B384")
+	paint.roughness = 1.0
+	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var shapes := MeshInstance3D.new()
+	shapes.name = "tool shapes"
+	shapes.mesh = mesh
+	shapes.material_override = paint
+	shapes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	peg.get_parent().add_child(shapes)
+	shapes.global_transform = Transform3D.IDENTITY
+
+
+func _seat_lid(room: Node3D) -> void:
+	can = _thing(room, "trash can")
+	lid = _thing(room, "trash lid")
+	# The skirt goes round the rim, but its collision is one solid lump: cut that off level with the
+	# rim, or lifting the lid would start inside the can.
+	for shape in lid.body.get_children():
+		if shape is CollisionShape3D and shape.shape is ConvexPolygonShape3D:
+			var points: PackedVector3Array = shape.shape.points
+			for i in points.size():
+				points[i].y = maxf(points[i].y, lid.box.position.y + LID_BRIM)
+			shape.shape.points = points
+	lid.collide_when_lifted = true
+	lid.sit_on(can)
+	_lid_at = lid._home_on_seat
+	lid.released.connect(_place_lid)
+	can.taken.connect(func(_hand: XRController3D) -> void: set_physics_process(true))
+	can.body.sleeping_state_changed.connect(func() -> void:
+		if not can.body.sleeping:
+			set_physics_process(true))
+
+
+# Let go over the rim, it drops onto it, turned as the hand left it.
+func _place_lid(hand: XRController3D) -> void:
+	if lid.seat != null or can.body.global_basis.y.y < .97:
+		return
+	var at := can.body.global_transform.affine_inverse() * lid.body.global_transform
+	var off := at.origin - _lid_at.origin
+	if at.basis.y.y < .85 or Vector2(off.x, off.z).length() > .11 or off.y < -.05 or off.y > .12:
+		return
+	var level := Basis(Quaternion(at.basis.y.normalized(), Vector3.UP)) * at.basis
+	lid.settle_on(can, can.body.global_transform * Transform3D(level.orthonormalized(), _lid_at.origin), hand)
+
+
+# A loose lid slides off once the can leans far enough. True while the can may still tip.
+func _mind_lid() -> bool:
+	if lid.seat != can or can.lies_still():
+		return false
+	var up := can.body.global_basis.y
+	if up.y > LID_SLIPS:
+		return true
+	lid.knock_free()
+	# Off the low side, turning over as its far edge catches the rim.
+	var downhill := Vector3(up.x, 0, up.z).normalized()
+	lid.body.linear_velocity += up * .55 + downhill * .35
+	lid.body.angular_velocity += Vector3.UP.cross(downhill) * 2.2
+	return false
 
 
 func _powder() -> Mesh:
@@ -227,7 +367,7 @@ func _start(_hand: XRController3D, tool: Carried) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	var awake := false
+	var awake := _mind_lid()
 	_buzz -= dt
 	_load_time = maxf(_load_time - dt, 0.0)
 	for tool in tools:
