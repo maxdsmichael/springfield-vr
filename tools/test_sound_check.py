@@ -1,5 +1,7 @@
 """Small PCM measurement fixtures. No playback or writes to the game library."""
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -139,6 +141,25 @@ Sounds.play(variable, pos)
         self.assertEqual(set(loops), {'buzz', 'dial_tone'})
         self.assertEqual(set(missing), {'key_star'})
         self.assertIn('key_0', used)
+
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'encoding a temporary Ogg requires FFmpeg')
+    def test_ogg_keeps_last_samples_of_short_loop(self):
+        if b'libvorbis' not in subprocess.check_output(['ffmpeg', '-hide_banner', '-encoders']):
+            self.skipTest('FFmpeg lacks the libvorbis encoder')
+        # The last 128 frames of this short loop are part of the waveform.
+        # Trimming them twice turns an ordinary sine into a jump.
+        rate = 44100
+        n = 11995
+        pcm = .3 * np.sin(2*np.pi * 26 * np.arange(n) / n)
+        path = self.folder / 'cloth.ogg'
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1',
+                        '-i', '-', '-c:a', 'libvorbis', '-q:a', '5', str(path)],
+                       input=pcm.astype('<f4').tobytes(), check=True)
+        skipped = {}
+        (_, decoded, actual_rate), = check.recordings([path], skipped)
+        self.assertEqual(skipped, {})
+        self.assertEqual((len(decoded), actual_rate), (n, rate))
+        self.assertGreater(np.corrcoef(decoded[-128:, 0], pcm[-128:])[0, 1], .98)
 
     def test_ogg_skip_does_not_hide_wav_findings(self):
         self.script('Sounds.play("late", pos)\nSounds.play("unknown", pos)')

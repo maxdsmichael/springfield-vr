@@ -163,11 +163,34 @@ def recordings(paths, skipped):
             yield from decode_batch(oggs[i:i+12], Path(folder), ffmpeg, skipped)
 
 
+def vorbis_frames(path, samples):
+    """Keep the actual playing interval of a single Vorbis stream.
+
+    On short files FFmpeg can trim the first overlap from both ends. For
+    pool_roll that loses the last 128 frames and manufactures a loud pop.
+    Ask the native decoder for both overlaps, remove the initial half-block
+    once and stop at the final Ogg granule or the last available sample.
+    """
+    data = path.read_bytes()
+    header = data.index(b'\x01vorbis')
+    channels, rate = struct.unpack_from('<BI', data, header + 11)
+    block_sizes, = struct.unpack_from('B', data, header + 28)
+    first = (1 << (block_sizes & 15)) // 2
+    page = data.rindex(b'OggS')
+    flags, count = struct.unpack_from('<Bq', data, page + 5)
+    if not flags & 4 or count <= 0 or not channels or not rate:
+        raise ValueError('invalid Vorbis header or missing last page')
+    pcm = samples.reshape(-1, channels)[first:first+count]
+    if not len(pcm) or not np.isfinite(pcm).all():
+        raise ValueError('invalid PCM')
+    return pcm, rate
+
+
 def decode_batch(batch, folder, ffmpeg, skipped):
     cmd = [ffmpeg, '-nostdin', '-loglevel', 'error', '-xerror', '-y']
     raw = [folder / (p.stem + '.pcm') for p in batch]
     for p in batch:
-        cmd += ['-i', str(p)]
+        cmd += ['-c:a', 'vorbis', '-flags2', '+skip_manual', '-i', str(p)]
     for i, out in enumerate(raw):
         cmd += ['-map', f'{i}:a:0', '-c:a', 'pcm_f32le', '-f', 'f32le', str(out)]
     if subprocess.run(cmd, stderr=subprocess.PIPE).returncode:
@@ -178,14 +201,8 @@ def decode_batch(batch, folder, ffmpeg, skipped):
                 yield from decode_batch([p], folder, ffmpeg, skipped)
         return
     for p, out in zip(batch, raw):
-        with p.open('rb') as f:
-            header = f.read(256)
         try:
-            # Vorbis identification packet: signature, version, channels, sample rate.
-            channels, rate = struct.unpack_from('<BI', header, header.index(b'\x01vorbis')+11)
-            x = np.fromfile(out, '<f4').reshape(-1, channels)
-            if not len(x) or not rate or not np.isfinite(x).all():
-                raise ValueError('invalid PCM')
+            x, rate = vorbis_frames(p, np.fromfile(out, '<f4'))
         except (ValueError, struct.error) as err:
             skipped[p.name] = str(err)
             continue
