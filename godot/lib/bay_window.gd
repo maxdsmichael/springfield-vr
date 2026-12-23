@@ -129,7 +129,7 @@ class Casement extends Hinge:
 		body.angular_damp = 10.0
 		stay_open_within = deg_to_rad(3.0)
 		opened.connect(func(): Sounds.play("slide_knock", pull.global_position, -17, .9))
-		shut.connect(func(): Sounds.play("slide_shut", pull.global_position, -12))
+		shut.connect(func(): Sounds.play("slide_shut", pull.global_position, -13))
 
 
 	# The hinge starts with a box around the deepest hardware. Recess

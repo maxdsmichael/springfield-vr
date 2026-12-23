@@ -293,7 +293,7 @@ func _compartment(frame: Node3D) -> void:
 	glove_box.build(Vector3(0,-.069,0), Vector3(.22,-.069,0), [0,90], frame)
 	glove_box.stay_open_within = deg_to_rad(10)
 	glove_box.body.set_meta("surface", "plastic")
-	glove_box.opened.connect(func(): Sounds.play("knob_click", door.global_position, -12, .82))
+	glove_box.opened.connect(func(): Sounds.play("knob_click", door.global_position, -13, .82))
 	glove_box.shut.connect(func(): Sounds.play("knob_chunk", door.global_position, -9, .95))
 
 

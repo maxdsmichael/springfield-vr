@@ -102,7 +102,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	_spawn()
 	if xr:
-		xr.pose_recentered.connect(_spawn)   # holding the Meta button to recentre also puts you back at the start
+		xr.pose_recentered.connect(_recentred)
 	await get_tree().create_timer(1.0).timeout
 	_spawn()
 	_start_at_tv = false   # subsequent resets still take you to the usual start
@@ -248,6 +248,15 @@ func _shot_sit(near: Vector3) -> void:
 		grabber.take(player.left, seats[0].get_meta("seat").holdable)
 		grabber.release(player.left)
 		await get_tree().create_timer(Player.SIT_FADE * 2.0 + 0.2).timeout   # sat, and the view faded in again
+
+
+# Holding the Meta button to recentre also puts you back at the start. In a seat it keeps you there: a
+# car may be far from the start, and on the move.
+func _recentred() -> void:
+	if player.seated:
+		player.reseat(true)
+	else:
+		_spawn()
 
 
 func _spawn() -> void:

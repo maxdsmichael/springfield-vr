@@ -19,6 +19,7 @@ var part: Node3D             # what moves, and what the hand you see locks onto.
 var within := 0.08           # how near a hand must be to take it, metres
 var enabled := true
 var latchable := false       # true for portable things held in the hand: clicking grip latches them on, trigger holds temporarily
+var grip_only := false       # the index trigger never takes it: a steering wheel, where that finger works the pedals
 var priority := 0            # where several things are in reach, the highest is taken; then the nearest
 var locks_hand := true       # the hand you see locks onto the part. False for what the hand carries along instead (cloth)
 var measure: Callable        # optional: a behaviour's own reach, (point) -> metres, used in place of reach()
@@ -297,3 +298,14 @@ func takeable(hand: XRController3D) -> bool:
 
 func can_latch() -> bool:
 	return latchable
+
+
+# Latched by a squeeze that opens after `_held_for` seconds: does it stay in the resting hand? A kind
+# may say no and be let go: a wheel rests in the hand after a tap, not after a turn.
+func keeps_latched(_held_for: float) -> bool:
+	return true
+
+
+# The click that frees the hand resting on this: what else it takes with the same squeeze, or null.
+func yields_to(_c: XRController3D) -> Holdable:
+	return null

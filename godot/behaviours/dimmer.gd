@@ -43,7 +43,7 @@ func _follow() -> void:
 	if now == step:
 		return
 	step = now
-	Sounds.play("dimmer_click", knob.part.global_position, -6.0, 1.0 + 0.06 * (STEPS - step))   # a tick, a little higher the brighter it is
+	Sounds.play("dimmer_click", knob.part.global_position, -14.0, 1.0 + 0.06 * (STEPS - step))   # a tick, a little higher the brighter it is
 	if knob.holder:
 		Hands.buzz(knob.holder, 0.4, 0.04)
 	app.house.dim(room, level())

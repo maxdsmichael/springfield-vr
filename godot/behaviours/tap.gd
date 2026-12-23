@@ -268,7 +268,7 @@ func _sync_shower(sound: bool) -> void:
 		if _thermal:
 			_heat_changed()
 		if sound:
-			Sounds.play("drain_lever", diverter.part.global_position, -7.0, 1.38 if now else 1.12)
+			Sounds.play("drain_lever", diverter.part.global_position, -15.0, 1.38 if now else 1.12)
 			if diverter.holder:
 				Haptics.thump(diverter.holder, 0.48)
 	if water.get_parent() == _shower_spray.get_parent():

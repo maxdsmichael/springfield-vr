@@ -15,7 +15,9 @@ const MARK_GROWS := 0.72        # seconds per unit of wick exposure
 const Patch := preload("res://lib/scorch_patch.gd")
 const DIRECTIONS := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 
-static var _puff_mesh: SphereMesh
+static var _puff_mesh: Mesh
+static var _hull_mesh: Mesh      # and what its ink line goes round
+static var _pc_puff: GDScript    # the PC's own puff, kept here so that it is read once, at load
 static var _flame_mesh: PrismMesh
 static var hood_suction_at := Vector3.INF   # set by range_hood.gd while its exhaust fan runs
 static var marks := []          # the scorch marks (MeshInstance3D), oldest first. One may have gone with what it was on
@@ -54,7 +56,7 @@ const BED := AABB(Vector3(-0.22, -0.10, -0.22), Vector3(0.44, 0.36, 0.44))
 # a new material and an outline. They live under one node at the world's origin (_puff_root).
 static var _puffs: Array = []           # puffs that are done, ready to be used again
 static var _puff_root: Node3D
-static var _puff_paint := {}            # one unshaded material per colour, shared by every puff of it
+static var _puff_paint := {}            # one material per colour (puff_paint), shared by every puff of it
 static var _house: Node                 # for its ink material
 static var _bursts: Array = []          # [place, msec, strength] of the steam bursts just made (spawn_steam_burst)
 
@@ -63,18 +65,24 @@ static var _heat_box: BoxShape3D
 
 
 static func _ensure_meshes() -> void:
-	if _puff_mesh == null:
+	if _puff_mesh == null and Settings.pc_detail:
+		_pc_puff = load("res://lib/pc_shapes/smoke.gd")
+		_puff_mesh = _pc_puff.ball()
+		_hull_mesh = _pc_puff.cloud()
+	elif _puff_mesh == null:
 		_puff_mesh = SphereMesh.new()
 		_puff_mesh.radial_segments = 8
 		_puff_mesh.rings = 5
 		_puff_mesh.radius = 0.5
 		_puff_mesh.height = 1.0
+		_hull_mesh = _puff_mesh
 	if _flame_mesh == null:
 		_flame_mesh = PrismMesh.new()
 		_flame_mesh.size = Vector3(1.0, 1.0, 1.0)
 
 
 # Spawns a cel-shaded cartoon smoke or steam puff that rises, wobbles, swells, and shrinks cleanly to zero.
+# On the PC it is a lumpy cloud that thins out instead (lib/pc_shapes/smoke.gd).
 # `parent` only says which world it is in: every puff hangs under one node at the origin, and moves in the world.
 static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032, rise := 0.36, life := 1.0, outlined := true) -> MeshInstance3D:
 	if parent == null or not parent.is_inside_tree():
@@ -92,14 +100,17 @@ static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032
 		if not is_instance_valid(puff):
 			puff = null
 	if puff == null:
-		puff = _Puff.new()
+		puff = _pc_puff.new() if _pc_puff else _Puff.new()
 		puff.mesh = _puff_mesh
 		_puff_root.add_child(puff)
-	var mat: StandardMaterial3D = _puff_paint.get(colour)
+	if outlined and (_house == null or not is_instance_valid(_house)):
+		_house = tree.root.find_child("House", true, false)
+	if _pc_puff:   # its outlines are off at first, and then it needs no hull
+		outlined = outlined and _house != null and _house.has_method("outline") and _house.ink_material.get_shader_parameter("ink") != 0.0
+		colour = _pc_puff.body(colour, outlined)
+	var mat: Material = _puff_paint.get(colour)
 	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = colour
+		mat = puff_paint(colour)
 		_puff_paint[colour] = mat
 	puff.material_override = mat
 	puff.max_radius = radius
@@ -111,18 +122,28 @@ static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032
 	puff.position = at   # the root is at the origin
 	puff.scale = Vector3.ONE * (radius * 0.45)
 	if outlined and puff.hull == null:
-		if _house == null or not is_instance_valid(_house):
-			_house = tree.root.find_child("House", true, false)
 		if _house and _house.has_method("outline"):
 			puff.hull = MeshInstance3D.new()
-			puff.hull.mesh = _puff_mesh
+			puff.hull.mesh = _hull_mesh
 			puff.hull.material_override = _house.ink_material
+			puff.hull.cast_shadow = puff.cast_shadow
 			puff.add_child(puff.hull)
 	if puff.hull != null:
 		puff.hull.visible = outlined
 	puff.visible = true
 	puff.set_process(true)
 	return puff
+
+
+# One shared paint for each colour. The warm-up asks for one too (House._warm_extras): on the PC that also makes the mesh.
+static func puff_paint(colour := Color.WHITE) -> Material:
+	if Settings.pc_detail:
+		_ensure_meshes()
+		return _pc_puff.paint(colour)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = colour
+	return mat
 
 
 # Checks if any active fire source (lit lighter, stove burner, candle, fireplace, BBQ) has a flame within `within` m of `at`.
@@ -298,7 +319,7 @@ static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> voi
 		var tick := Engine.get_physics_frames()
 		if tick - _steam_tick >= ceili(.75 * Engine.physics_ticks_per_second):
 			_steam_tick = tick
-			Sounds.play("hand_sizzle", at, lerpf(-17., -7., s), randf_range(.97, 1.04))
+			Sounds.play("hand_sizzle", at, lerpf(-24., -7., s), randf_range(.97, 1.04))
 	elif now - _steam_sound_ms >= 130:
 		_steam_sound_ms = now
 		Sounds.play("hand_sizzle", at, lerpf(-10.0, -1.5, s), randf_range(0.86, 1.08))
