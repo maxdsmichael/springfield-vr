@@ -5,12 +5,22 @@
 #
 # How it sounds: a book starting out of the shelf, or taken out of its gap, gives a soft papery scrape.
 # A loose book put back in its gap lands with a soft knock.
+#
+# With your own episodes the globe has something to say (clips/lisas-room/globe, docs/audio-and-clips.md). Turn it
+# round at least half way and let it run out: the voice comes when its ticking is over. Touch it and it is quiet.
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
 const IN_GAP := 0.03   # metres: a book taken this near its place is being drawn out of the shelf
+const HALF_ROUND := PI    # radians: a globe turned less than this was only touched
+const AFTER := 0.5        # seconds from its last tick to the voice
+const REST := 120.0       # seconds of quiet after it
 
 var app: Node
 var prop: Node3D
+var globe: Spin
+var voice: ShowVoice
+var _turned_from := 0.0   # the globe's angle when it last lay still or was taken
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -34,4 +44,27 @@ func setup(the_prop: Node3D, main: Node) -> void:
 					Sounds.play("lisa_book_slide", home, -4.0))
 			book.put_back.connect(func(): Sounds.play("lisa_book_shelve", book.body.global_position))
 			loose += 1
+		elif part.name == &"moving globe":
+			_listen_to(part)
 	print("BOOKCASE %s: %d sliding books, %d loose books" % [prop.name, slides, loose])
+
+
+func _listen_to(part: Node3D) -> void:
+	globe = part.find_children("*", "Spin", false, false)[0]
+	voice = ShowVoice.on(prop, "lisas-room/globe", part.transform * (part as MeshInstance3D).get_aabb().get_center())
+	voice.pause = REST
+	voice.player.process_mode = Node.PROCESS_MODE_ALWAYS   # walk away and it is said to its end
+	globe.taken.connect(func(_hand):
+		voice.stop()
+		_turned_from = globe.angle())
+	globe.spun.connect(func(_speed): voice.stop())
+	globe.stopped.connect(func():
+		if absf(globe.angle() - _turned_from) > HALF_ROUND:
+			voice.say(AFTER)
+		_turned_from = globe.angle())
+
+
+func tidy() -> void:
+	if voice:   # the globe has just gone back, which ends its turning too: this comes after it
+		voice.tidy()
+	_turned_from = 0.0

@@ -63,6 +63,7 @@ The game's toy car (a flat cut-out) and football (half a ball) were left out. Th
 - **Bedside clock** (`behaviours/mantel_clock.gd`). Ticks to the user's real local time.
 - **Skateboard** (`behaviours/skateboard.gd`). Pick it up and carry it like anything. Set it down moving, or let go of it low as your hand swings along its length, and it rolls on along its length, rumbling, slowing gently until it stops or hits something. Its wheels grip sideways, so pushed across it barely moves. Upside down or on its edge it is a plank of wood and slides to a stop. It does nothing while it lies still. The wheels turn as it rolls.
 - **Desk lamp.** Press the red button on its base: the shade glows. Press again: off. It doesn't light the room.
+- **Krusty poster** (`behaviours/knock_answer.gd`). Tap it with a knuckle: it sounds like paper. With [clips from your own episodes](../../docs/audio-and-clips.md), it says its next line, and a second tap stops it. With the lights out it tells another story.
 - **Bat.** Grabbable, leaning in the corner.
 - **Closet.** Its door swings up to 95 degrees onto a hollow shelved closet interior (`"shelves": 1`).
 

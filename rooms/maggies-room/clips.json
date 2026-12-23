@@ -1,5 +1,5 @@
 {
-  "about": "Each clip is one whole pair. Keep the pause between the two sounds.",
+  "about": "Each pacifier clip is one whole pair. Keep the pause between the two sounds. The lullabies follow the mobile.",
   "pacifier": [
     {
       "episode": "S04E10",
@@ -12,6 +12,32 @@
       "seconds": 0.64,
       "fingerprint": "DxA6Mi0AGzIsAAgz7DFIMagWSDC4HsgwmMrJMZiaixCJno4Qj77OMI6lzBDulNxQbpT4UG6w+FB+oGpRzqEuco7lLnKG9y7yt84u8qfO6vKltrnirba44oyi/OKMojzi7KI6433yKqMt1SihL8UooC5laKAKHW+gCj5qpA4+aqQuH+q8LhSrvC8EqLltAKi7jTCom40kqJmPbaiYn//omK+NKIiljCiIoZQ9mA==",
       "note": "Two slower pacifier sounds in the quiet pause"
+    }
+  ],
+  "lullaby": [
+    {
+      "episode": "S01E09",
+      "seconds": 12.3,
+      "fingerprint": "SiWowNtfqcSYzunEiI7rxJiO6cyYlmnMWLMozQmgKMcL4CjGG2ArRitkakYrKOpGaynqRukaqk6YSqtOiErpTsjOaE4IgyhNCIEoTByAKkwssWpMJKHqXSCd6l4wvWp+AKw6+gClOvqAthv6gJIa7oCSGuyw8hqkpBYapK8OXaSqCvSgqg+koOoMrKA6FKygGiCvsAogrbAaLK2wGzil1Ah4p9QI6OPUyNgh3A==",
+      "note": "Homer sings Maggie to sleep, to the tune the mobile plays.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E10",
+      "seconds": 29.5,
+      "fingerprint": "F4l4vgWWOL4EohimBKIZrQ2iGqwPohqoJsY7qCZOKOhmCijoZgss6PYdbOjWFGnplhTp6ZYQqem2EKnrtTyr64T4u/uEqLu7hKi5+4SouduEirvbhY66m4aO+puGFnqfpjU4neYFOJ3mBDid5gRqnNYUqtzFJarcxCWs3MRjrFxEwiRNVII1TRSDEkwUpxJMMK0CTCGpAkwzmcNMMpjDTBKYw0xCnMPPQoxGzg==",
+      "note": "Marge sings about the cradle in the tree, from the first short.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E15",
+      "seconds": 19.95,
+      "fingerprint": "qgASE6oB4hBuIaFQFiOgEAIjoAACY6AABuOkADfhpAA89aYADP2mAQh5rkJISe4CmEtrApjLKQKYWygCm0coAroBKAK6QCgCqsArAmqwbgIqoe4CJqHvAiKn6AIyr2gCIqtoASK/KQACuSpAApgqQAPIasAxyOvAMNmqgDDeu4Mg1oiCIdaIgiMWiIIiJoiGJi5IjmYaGIrmCHiL5gjpi/YIr4vHOKeJxDijyA==",
+      "note": "Homer has forgotten most of the words.",
+      "voice": true,
+      "fade": 0.05
     }
   ]
 }

@@ -1,7 +1,18 @@
 # The tools use the house's normal grips. Only a moving tool head or a running motor moves debris.
+#
+# Tread on the head of a rake that lies on the ground and its handle springs up at you. That, and swinging
+# a rake's handle into your own head, gives a knock of wood; with the player's own episodes a groan follows
+# (clips/garage/rake, docs/audio-and-clips.md).
 extends Node3D
 
 const Trim := preload("res://lib/car_trim.gd")
+const ShowVoice := preload("res://lib/show_voice.gd")
+const RAKES := 2          # the first tools are the rakes
+const LIES := 0.3         # how much of the handle's direction may point up or down when it lies on the ground
+const SPRING := 7.0       # radians a second: how fast a trodden rake comes up
+const CHEST := 0.55       # metres below your eyes: a short handle hits you there
+const TOUCHES := 0.16     # metres from the middle of you to a handle that hits you
+const SMACK := 0.8        # metres a second: a handle brought to your head slower than this doesn't knock
 const COUNT := 32
 const PALETTE := ["#C45329", "#F79725", "#D98634", "#DAAB34", "#904730"]
 
@@ -30,6 +41,13 @@ var _load_time := 0.0
 var _spray := 0
 var _leaf_mesh: Mesh
 var _clump: Mesh
+var groan: ShowVoice
+var _sprung: Carried                # the rake that is coming up now, or null
+var _pivot := Vector3.ZERO          # where your foot holds its head down
+var _axis := Vector3.ZERO           # and what it turns about
+var _spring_left := 0.0
+var _gap := PackedFloat32Array()    # how far each held rake's handle was from your head
+var _touching := PackedByteArray()  # and whether it has come to it, and not gone away again
 
 
 class Chute extends Knob:
@@ -63,6 +81,12 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		var tool: Carried = room.find_child(label, true, false).get_meta("carried")
 		tool.taken.connect(_start.bind(tool))
 		tools.append(tool)
+	for i in RAKES:
+		_lay_trap(tools[i])
+	_gap.resize(RAKES)
+	_touching.resize(RAKES)
+	groan = ShowVoice.shared(app.house, "garage/rake")
+	groan.pause = 1.0
 	blower = tools[4]
 	thrower = tools[5]
 	auger = thrower.looks.find_child("snow auger", true, false)
@@ -227,13 +251,105 @@ func _draw_piece(i: int, floor_y: float) -> void:
 
 func _start(_hand: XRController3D, tool: Carried) -> void:
 	_last.erase(tool)
+	if tool == _sprung:
+		_sprung = null
+	if tools.find(tool) < RAKES:
+		_gap[tools.find(tool)] = 0.0
 	set_physics_process(true)
+
+
+# Feels your body's foot on the head of a rake.
+func _lay_trap(rake: Carried) -> void:
+	var head := Area3D.new()
+	head.collision_layer = 0
+	head.collision_mask = app.player.body.collision_layer
+	head.monitorable = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.10, 0.14, rake.box.size.z)
+	shape.shape = box
+	head.add_child(shape)
+	rake.body.add_child(head)
+	head.position.y = rake.box.end.y - 0.07
+	head.body_entered.connect(func(_you: Node3D) -> void: _tread(rake))
+
+
+func _tines(rake: Carried) -> Vector3:
+	return rake.body.to_global(Vector3(0, rake.box.end.y - .04, 0))
+
+
+func _handle(rake: Carried) -> Vector3:
+	return rake.body.to_global(Vector3(0, rake.box.position.y, 0))
+
+
+# Only a rake at rest on the ground: not on its hook, in a hand or still falling.
+func _tread(rake: Carried) -> void:
+	if rake.holder or rake.body.freeze or _sprung or absf(rake.body.global_basis.y.y) > LIES \
+			or rake.body.linear_velocity.length() > 0.3:
+		return
+	_sprung = rake
+	_pivot = _tines(rake)
+	_axis = (_handle(rake) - _pivot).cross(Vector3.UP).normalized()
+	_spring_left = 0.6
+	set_physics_process(true)
+
+
+# The handle swings up about the head under your foot, until it meets you or stands upright.
+func _spring_up(dt: float) -> void:
+	var body := _sprung.body
+	var top := _handle(_sprung)
+	var you: Vector3 = app.head.global_position
+	var near := Geometry3D.get_closest_points_between_segments(_pivot, top, you, you + Vector3.DOWN * CHEST)
+	var met := near[0].distance_to(near[1]) < TOUCHES
+	_spring_left -= dt
+	if not met and _spring_left > 0.0 and (top - _pivot).normalized().y < 0.99:
+		_turn_about(body, SPRING)
+		return
+	_sprung = null
+	if met:
+		_turn_about(body, -SPRING * 0.4)   # it bounces off and falls back
+		_knock(near[0])
+
+
+func _turn_about(body: RigidBody3D, speed: float) -> void:
+	body.sleeping = false
+	body.angular_velocity = _axis * speed
+	var middle := PhysicsServer3D.body_get_direct_state(body.get_rid()).center_of_mass
+	body.linear_velocity = body.angular_velocity.cross(body.global_position + middle - _pivot)
+
+
+# Your own head, and the handle of the rake in your hand. Once for each time it comes to it.
+func _mind_your_head(i: int, dt: float) -> void:
+	var you: Vector3 = app.head.global_position
+	var at := Geometry3D.get_closest_point_to_segment(you, _tines(tools[i]), _handle(tools[i]))
+	var gap := at.distance_to(you)
+	if gap > TOUCHES * 1.5:
+		_touching[i] = 0
+	elif gap < TOUCHES and _touching[i] == 0:
+		_touching[i] = 1
+		if (_gap[i] - gap) / dt > SMACK:
+			_knock(at)
+	_gap[i] = gap
+
+
+func _knock(at: Vector3) -> void:
+	Sounds.play("land_wood", at)
+	for hand: XRController3D in app.hands:
+		Haptics.thud(hand, 0.6)
+	groan.player.global_position = at
+	groan.say(0.35)
 
 
 func _physics_process(dt: float) -> void:
 	var awake := false
 	_buzz -= dt
 	_load_time = maxf(_load_time - dt, 0.0)
+	if _sprung:
+		_spring_up(dt)
+		awake = true
+	for i in RAKES:
+		if tools[i].holder:
+			_mind_your_head(i, dt)
 	for tool in tools:
 		if tool in _motors:
 			_motor(tool, dt)
@@ -418,6 +534,8 @@ func _advance(i: int, dt: float) -> void:
 
 func tidy() -> void:
 	_last.clear()
+	_sprung = null
+	groan.tidy()
 	_load_time = 0.0
 	_spray = 0
 	_starter.stop()

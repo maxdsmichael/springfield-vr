@@ -5,6 +5,8 @@ extends RefCounted
 
 const ROOM := "bathroom"
 const ToiletShape := preload("res://tests/toilet_shape.gd")
+const Toilet := preload("res://behaviours/toilet.gd")
+const Spoken := preload("res://tests/spoken.gd")
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
 
@@ -150,6 +152,52 @@ func _toilet(t: Node) -> void:
 			and not toilet.whirl.visible and _played("toilet_refill", since) == 1)
 
 	await _coriolis(t, toilet)
+	await _shower(t, toilet)
+
+
+# With episodes a flush takes the cold water from somebody in the parents' shower. Each flush soon after gets a
+# worse shout, four in all; then nobody is there for some minutes.
+func _shower(t: Node, toilet: Node) -> void:
+	var bather: Node = toilet.bather
+	toilet.tidy()
+	toilet.flush()
+	t.check("without episodes a flush is only a flush", toilet.flushing() and not bather.talking())
+	toilet.tidy()
+	bather.lend([Spoken.CLIP, Spoken.CLIP, Spoken.CLIP, Spoken.CLIP])
+	toilet.flush()
+	t.check("with them somebody is about to shout", bather.talking() and not bather.player.playing)
+	toilet.flush()
+	var head: Node3D = t.app.house.get_node("parents-bathroom").find_child("shower head", true, false)
+	var from: Vector3 = bather.player.global_position
+	var shouts: bool = await Spoken.begins(t, bather, 1, 9.0)
+	var hiss := t.get_tree().current_scene.find_children("*", "AudioStreamPlayer3D", false, false).filter(func(p: AudioStreamPlayer3D) -> bool:
+		return p.playing and p.stream.resource_path.contains("toilet_") and p.stream.get_length() - p.get_playback_position() > 0.35)
+	t.check("not before the rush and the hiss of the filling bowl are over (%d still sound)" % hiss.size(), shouts and hiss.is_empty())
+	t.check("dull, out of this room's wall towards the other bathroom's shower", shouts
+			and t.app.house.walls.room_of(from) == "bathroom" and bather.player.max_db < 0.0
+			and from.distance_to(head.global_position) < toilet.water.global_position.distance_to(head.global_position))
+	for shout in [2, 3, 4]:
+		toilet._still()
+		toilet._scald()
+		bather._due = 0.1   # the rush itself was waited for above
+		t.check("flushed again soon, shout %d" % shout, await Spoken.begins(t, bather, shout))
+	await Spoken.quiet(t, bather)
+	toilet._scald()
+	t.check("after the fourth the shower is empty", not bather.talking())
+	Toilet._shouted_at -= 60.0
+	toilet._scald()
+	t.check("a minute later still", not bather.talking())
+	Toilet._shouted_at -= Toilet.EMPTY
+	toilet._scald()
+	bather._due = 0.1
+	t.check("some minutes later it begins again with the first", await Spoken.begins(t, bather, 1))
+	Toilet._shouted_at -= Toilet.EMPTY
+	toilet._scald()
+	bather._due = 0.1
+	t.check("but never the same shout twice in a row", await Spoken.begins(t, bather, 2))
+	toilet.tidy()
+	t.check("tidying silences him", not bather.talking() and await Spoken.quiet(t, bather))
+	bather.lend([])
 
 
 func _coriolis(t: Node, toilet: Node) -> void:

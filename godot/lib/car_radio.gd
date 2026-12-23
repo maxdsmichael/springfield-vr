@@ -1,13 +1,29 @@
 # A mechanical tuner. The dial moves continuously, including through the hiss between stations.
-# Both cars read the same local presets. No channel contains a recording in the project.
+# Both cars hear the same stations (lib/radio_programme.gd). No channel contains a recording in the project.
+#
+# Press a station's key and it is on. Press it again for the next piece. Two weak voices lie in the static
+# between the stations, and are there only while the needle stands on them.
+#
+# A piece is read on a worker thread while the one before it plays. The radio works in a frame only while
+# its sound changes, while it waits for a piece, and while a weak voice comes and goes.
 extends Node3D
 
 const CALLS := ["KJAZZ", "KUDD", "KBBL"]
 const MHZ := [90.5, 96.3, 102.5]
 const TRACK := 0.19
 const WIDTH := 1.72
+const WEAK_MHZ := [93.4, 99.4]   # further than WIDTH from every station
+const WEAK_WIDTH := .55
+const WEAK := .4          # how much of a weak voice comes through the static, at best
+const WEAK_QUIET := 30.0  # seconds of static before it says it again
+const STANDS := .4        # seconds the needle must stand on a weak voice
+const FADE := .25         # seconds: how fast a station goes, and comes in half-way through a song...
+const USUAL := .6         # ...at this volume, which is about what a station's key sets
+const SOFTEST := .0001
 const Dashboard := preload("res://lib/car_dashboard.gd")
 const Trim := preload("res://lib/car_trim.gd")
+const Programme := preload("res://lib/radio_programme.gd")
+const ReadAhead := preload("res://lib/read_ahead.gd")
 
 var volume: Knob
 var tuning: Knob
@@ -16,14 +32,19 @@ var needle: MeshInstance3D
 var programme := AudioStreamPlayer3D.new()
 var hiss := AudioStreamPlayer3D.new()
 var frequency := 102.5
-var station := -1
+var station := -1          # what the needle is on: a place in `sent`, or -1
+var sent: Array = []       # the three stations, then the two weak voices
 var _signal := 0.0
 var _power := false
 var _storm := false
-var _lists := {}
-var _indices := [0, 0, 0]
-var _left_at := [0.0, 0.0, 0.0]
-var _left_time := [0, 0, 0]
+var _ahead := ReadAhead.new()
+var _waiting := false      # for the next piece of `station`
+var _going := false        # the piece that plays is not wanted any more: it fades out
+var _piece: Array = []     # what plays now, and who sends it
+var _sender: Programme
+var _stood := 0.0          # seconds the needle has stood on this station
+var _heard := Vector2()    # how loud the programme and the hiss are now, 0 to 1
+var _hush := Timer.new()   # the silence between two calls of a weak voice
 var _dashboard: Dashboard
 var _lamp: MeshInstance3D
 
@@ -56,7 +77,14 @@ func setup(frame: Node3D, sedan: bool, dashboard: Dashboard = null) -> void:
 		speaker.max_distance = 24.0
 		add_child(speaker)
 	hiss.stream = Sounds.looping("tv_static")
-	programme.finished.connect(_next)
+	programme.finished.connect(_finished)
+	_hush.one_shot = true
+	_hush.timeout.connect(_await_piece)
+	add_child(_hush)
+	for title: String in CALLS:
+		sent.append(Programme.station(title.to_lower()))
+	for i in WEAK_MHZ.size():
+		sent.append(Programme.weak(i + 1, WEAK_QUIET))
 	tidy()
 
 
@@ -115,10 +143,15 @@ func _standard_dial(title: String, x: float) -> MeshInstance3D:
 
 
 func _preset(_hand: XRController3D, index: int) -> void:
+	Sounds.play("knob_chunk", keys[index].part.global_position, -11.0)
+	if station == index and is_equal_approx(frequency, MHZ[index]):   # already on it: the next piece
+		if sent[index].ready():
+			sent[index].skip()
+			_tune(true)
+		return
 	if not _power:
 		volume.turn_to(volume.high * .68)
 	tuning.turn_to(tuning.high * inverse_lerp(88, 108, MHZ[index]))
-	Sounds.play("knob_chunk", keys[index].part.global_position, -11.0)
 	_update()
 
 
@@ -153,82 +186,116 @@ func _update() -> void:
 				break
 		# In 'Round Springfield a storm carries the jazz broadcast across the dial.
 		# Let it leak into the static without interrupting a programme or moving the needle.
-		if _storm and found == -1 and not _playlist(0).is_empty():
+		if _storm and found == -1 and sent[0].has_clips():
 			found = 0
 			_signal = .48
+		for i in WEAK_MHZ.size():
+			var delta := absf(frequency - float(WEAK_MHZ[i]))
+			if found == -1 and delta < WEAK_WIDTH and sent[CALLS.size() + i].has_clips():
+				found = CALLS.size() + i
+				_signal = WEAK * (1.0 - smoothstep(.15, WEAK_WIDTH, delta))
 	if station != found:
-		if station >= 0 and programme.playing:
-			_left_at[station] = programme.get_playback_position()
-			_left_time[station] = Time.get_ticks_msec()
-		programme.stop()
 		station = found
-		if station >= 0:
-			_air()
-	_mix()
+		_tune()
+	set_process(true)
 
 
-func _mix() -> void:
+# Something else is wanted from the loudspeaker: another station, another piece, or nothing.
+func _tune(skipped := false) -> void:
+	_hush.stop()
+	_waiting = false
+	_stood = 0.0
+	var now: Programme = sent[station] if station >= 0 else null
+	# Back before its song has faded out, that just goes on.
+	_going = programme.playing and (skipped or now != _sender or not is_same(_piece, now.piece))
+	if now and now.has_clips() and (_going or not programme.playing):
+		_await_piece()
+	set_process(true)
+
+
+func _await_piece() -> void:
+	_waiting = true
+	set_process(true)
+
+
+func _weak() -> bool:
+	return station >= CALLS.size()
+
+
+# How loud the programme and the hiss should be.
+func _mix() -> Vector2:
 	var gain := volume.share() * .87 if _power else 0.0
-	var clear := _signal if programme.playing else 0.0
-	programme.volume_db = linear_to_db(maxf(.0001, gain * clear))
+	var clear := _signal if programme.playing and not _going else 0.0
+	if _weak() and clear > 0.0:   # it comes and goes, as far stations do
+		var time := Time.get_ticks_msec() * .001
+		clear *= .8 + .2 * sin(time * 1.9) * sin(time * .7)
 	_lamp.visible = clear > .82
-	var noise := gain * (1.0 - clear)
-	hiss.volume_db = linear_to_db(maxf(.0001, .26 * noise))
-	if noise < .005:
+	return Vector2(gain * clear, .26 * gain * (1.0 - clear))
+
+
+func _process(dt: float) -> void:
+	_stood += dt
+	if _going and _heard.x == 0.0:
+		_going = false
+		programme.stop()
+	if _waiting and not _going and (not _weak() or _stood > STANDS):
+		_play()
+	var wanted := _mix()
+	_heard.x = move_toward(_heard.x, wanted.x, dt * USUAL / FADE)
+	_heard.y = move_toward(_heard.y, wanted.y, dt * USUAL / FADE)
+	programme.volume_db = linear_to_db(maxf(SOFTEST, _heard.x)) + (_piece[2] if _piece else 0.0)
+	hiss.volume_db = linear_to_db(maxf(SOFTEST, _heard.y))
+	if _heard.y < .0013:
 		hiss.stop()
 	elif not hiss.playing and hiss.stream:
 		hiss.play()
+	if _heard == wanted and not _waiting and not _going and not (_weak() and programme.playing):
+		set_process(false)
 
 
-func _playlist(index: int) -> PackedStringArray:
-	if not _lists.has(index):
-		var dir := Media.folder("clips/garage/" + CALLS[index].to_lower())
-		var files := PackedStringArray()
-		if DirAccess.dir_exists_absolute(dir):
-			var names := Array(DirAccess.get_files_at(dir))
-			names.sort_custom(func(a: String, b: String): return a.naturalnocasecmp_to(b) < 0)
-			for f: String in names:
-				if f.get_extension().to_lower() in Media.AUDIO_EXTENSIONS:
-					files.append(dir.path_join(f))
-		_lists[index] = files
-	return _lists[index]
-
-
-func _air() -> void:
-	var files := _playlist(station)
-	if files.is_empty():
+# The piece that is on the air now, from where it has got to. It may still be on its way from the disk.
+func _play() -> void:
+	var now: Programme = sent[station]
+	if not now.ready():
+		_waiting = now.has_clips()
 		return
-	# A quick turn away and back catches the song further along. Bound the work on a long absence.
-	var offset: float = _left_at[station]
-	if _left_time[station] > 0:
-		offset += (Time.get_ticks_msec() - int(_left_time[station])) * .001
-	_left_time[station] = 0
-	_left_at[station] = 0.0
-	for attempt in files.size() + 1:
-		var stream := Media.audio(files[_indices[station]])
-		if stream and stream.get_length() > .05:
-			if offset < stream.get_length() or attempt == files.size():
-				programme.stream = stream
-				programme.play(fmod(offset, stream.get_length()))
-				return
-			offset -= stream.get_length()
-		_indices[station] = (_indices[station] + 1) % files.size()
-
-
-func _next() -> void:
-	if station < 0:
+	var at := now.tune()
+	_ahead.want(now.piece[0])
+	if not _ahead.done():
 		return
-	var count := _playlist(station).size()
-	if count > 0:
-		_indices[station] = (_indices[station] + 1) % count
-		_air()
-	_mix()
+	_waiting = false
+	if at > now.piece[1] - .1:   # over, but for the silence after it
+		_hush.start(maxf(now.left(), .05))
+		return
+	if _ahead.stream == null:    # gone since the house was loaded
+		now.skip()
+		_hush.start(1.0)
+		return
+	_piece = now.piece
+	_sender = now
+	now.heard()
+	programme.stream = _ahead.stream
+	programme.play(at)
+	if at < .05:                 # from its beginning: all of it, so no first word is lost
+		_heard.x = _mix().x
+	_ahead.want(now.coming[0])
+
+
+func _finished() -> void:
+	_sender.over(_piece)
+	if not _going and station >= 0:
+		_await_piece()
 
 
 func tidy() -> void:
 	volume.turn_to(0)
 	tuning.turn_to(tuning.high * inverse_lerp(88, 108, 102.5))
 	_update()
-	_left_time.fill(0)
-	_left_at.fill(0.0)
-	_indices.fill(0)
+	for programme_sent: Programme in sent:
+		programme_sent.rewind()
+
+
+func _exit_tree() -> void:
+	_ahead.let_go()
+	for programme_sent: Programme in sent:
+		programme_sent.let_go()

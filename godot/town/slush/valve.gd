@@ -2,6 +2,8 @@
 # then the actual vessel opening decides whether the drink can enter.
 extends Area3D
 
+signal filled   # a cup is as full as it gets, and the paddle springs back
+
 const Batch := preload("res://town/exteriors/batch.gd")
 const SPOUT := Vector3(0,.166,.113)
 const LPS := .16
@@ -151,6 +153,8 @@ func _physics_process(dt: float) -> void:
 		if litres <= 0:
 			break
 		cup.add(litres,_tint)
+		if _stream.visible and cup.holds * STOP - cup.water <= .000001:   # not for the drop that had dried off a full one
+			filled.emit()
 		cup.stir_ripples_at(nozzle)
 		_paddle.position.z = clampf(contact-.099,-.065,0)
 		var length := maxf(.001,nozzle.y-cup.surface().y)

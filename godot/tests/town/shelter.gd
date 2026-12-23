@@ -1,6 +1,7 @@
 # PC town, --xr-mode off --fixed-fps 72 -- --run-shot-script res://tests/town/shelter.gd
 extends Node
 
+const Spoken := preload("res://tests/spoken.gd")
 const LAWN := -.34
 const FLOOR_Y := -2.86
 var town: Node
@@ -320,6 +321,71 @@ func _pour_view(tapping: bool) -> void:
 	await _frames(98)
 
 
+# With episodes the piece of comet brings back that evening, down here only. Its voices sit between the benches.
+func _comet(room: Node3D, fragment: Carried) -> void:
+	var voice: Node = room.get_node("comet fragment").get_meta("behaviour").voice
+	var own: Array = voice._files.values()   # this PC may have the clips
+	var saved: Callable = town.grabber.squeeze
+	town.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return down.get(c, false)
+	rig.spawn(Vector3(-5.32, FLOOR_Y, -14.95), 0.)
+	await _frames(20)
+	voice.lend([])
+	await _pick_up(fragment)
+	_check(fragment.holder == rig.right and not voice.talking(), "without episodes the comet is a stone")
+	await _release(rig.right)
+	town.tidy()
+	await _frames(20)
+	voice.lend([Spoken.LONG, Spoken.CLIP])
+	await _pick_up(fragment)
+	_check(voice.talking() and not voice.player.playing, "picked up, somebody is about to talk")
+	var benches: Vector3 = (room.get_node("west bench").global_position + room.get_node("east bench").global_position) / 2.
+	var off: Vector3 = voice.player.global_position - benches
+	_check(await Spoken.begins(self, voice, 1) and Vector2(off.x, off.z).length() < .5, "from between the benches")
+	rig.left.global_position = fragment.body.global_position + Vector3(-.03, 0, 0)
+	await _frames(4)
+	down[rig.left] = true
+	await _frames(8)
+	_check(fragment.holder == rig.left and voice.talking(), "from hand to hand they talk on")
+	await _release(rig.right)
+	await _release(rig.left)
+	await _frames(60)
+	_check(not fragment.holder and voice.talking(), "put down, they talk on")
+	await _pick_up(fragment)
+	_check(not voice.talking() and await Spoken.quiet(self, voice), "picked up again, they stop")
+	await _release(rig.right)
+	await _pick_up(fragment)
+	_check(await Spoken.begins(self, voice, 2), "and the time after there is the song")
+	await _release(rig.right)
+	await Spoken.quiet(self, voice)
+	await _pick_up(fragment)
+	_check(voice.rest >= 60. and not voice.talking(), "after the last of them it is quiet for some time")
+	await _release(rig.right)
+	voice.rewind()
+	fragment.body.global_position = Vector3(-6.6, LAWN + .6, -13.8)   # the lawn right over the shelter
+	fragment.body.linear_velocity = Vector3.ZERO
+	rig.spawn(Vector3(-6.6, LAWN, -13.4), 0.)
+	await _frames(40)
+	await _pick_up(fragment)
+	_check(fragment.holder == rig.right and not voice.talking(), "up on the lawn it is a stone")
+	await _release(rig.right)
+	town.tidy()
+	rig.spawn(Vector3(-5.32, FLOOR_Y, -14.95), 0.)
+	await _frames(20)
+	await _pick_up(fragment)
+	await Spoken.begins(self, voice, 1)
+	town.tidy()
+	_check(not voice.talking() and await Spoken.quiet(self, voice) and voice.number == 0, "tidying silences them")
+	await _release(rig.right)
+	voice.lend(own)
+	town.grabber.squeeze = saved
+	town.tidy()
+	await _frames(20)
+
+
+func _pick_up(item: Carried) -> void:
+	await _hold(rig.right, item.body.to_global(item.box.get_center()))
+
+
 # Optional local review from the approach, the landing and both sides of the door.
 func _views(folder: String) -> void:
 	town.travel._hud.hide()
@@ -428,6 +494,7 @@ func run(app: Node) -> void:
 	await _frames(20)
 	_check(door.angle() < .02, "tidy shuts the door")
 	_check(fragment.body.global_position.distance_to(shelf) < .03, "tidy restocks the shelf")
+	await _comet(room, fragment)
 	if DisplayServer.get_name() == "headless":
 		rig.spawn(Vector3(-6.34, FLOOR_Y, -11.12), 0.)
 		await _frames(18)

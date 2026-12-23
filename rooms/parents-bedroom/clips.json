@@ -1,0 +1,131 @@
+{
+  "about": "The clock radio, Homer's snooze and what the bedroom phone plays. The sound stays with the owner.",
+  "clock-radio": [
+    {
+      "episode": "S05E17",
+      "seconds": 9.4,
+      "fingerprint": "LaH08iyxVfYstVb3PL9e9X3LXvSdzh70lUcf9J8zH/SfMTX1njE09L4AdPWuHON1vi3ydY4tsnWOP7N1jhawdZ8itHe7IvQ36yPwd2txcHc74XJ3O8ViUz+84FYfjOB2H6zgdh+88HYPnPF2D5Tz90+UdvfFg2b11YJu9fWCbrf1kmm3J6L4t2/m+Ldvb3i3bi14t2otKL36LSi92g0qvMoNarwaDeq8Oh2rvQ==",
+      "note": "The machine meant to replace the two morning hosts shows off its stock phrases.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E07",
+      "seconds": 15.92,
+      "fingerprint": "EGJrWgFy6ltHwutY5cLpGKX/6Rike+gYpCtoGPQrKBlEKyobDBcqGj0BahouAOgaLiCoGioguBo6IbgbenHYGRrT2AgI0lkJCJLaCQiO2gkoithJKKpYSWjqGEj4m9tMiJWaTIiAmkyKgJpEqoCcxK6wtMSuhDDErs0QxL7uAkWO7gJFjmYCV85mQlYORUIWBsxSHibM8B4n6OAfN6ikHwespjkVhPc4NYRUOA==",
+      "note": "Morning traffic report with escaped monkeys.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E14",
+      "seconds": 8.5,
+      "fingerprint": "bun8nC5tfJwqJSicCiMrnAoTapQaA+qUakOplOtTqJX556iXiPWoloj16JaI9XiWiPE4l4nVOpW5zz7Qq04+8JouLvCKLmzwiiZs8Jsz7PG7EKzz+UCs8jlA7NI74GXSKuQn0jrtJ9Ia72XSCvdl0grR7dMagO/TGoHu1VmFqtXYz+rV/L/q1WyraNZsrSj2PLUo9kyxOPLNsDvyzbE6YryROuGslTrgrM1q4A==",
+      "note": "Very early news in which nothing has happened yet.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E17",
+      "seconds": 5.73,
+      "fingerprint": "HMhpsRzEaLEcc2uzHHJq8zwCavPsAnuxrB5YsKw7SLCsCc2wvQ3P8I1Fj/GO04zxjvGM866wzPOmtETz5qwE82a8FLMmvBSnBrQ2pwajJqcG4mavJ/Jn7ScyZewnNmXsZw4l7KUKPe2VCXz9hwz894UEnfaFEJ/2jTCedowgnnfMYN11fefcVB3q3FAd+t1QH9r1ED5KdRAuB2QQXiEjEcYRMhHGADIR9gBSUQ==",
+      "note": "The machine makes its joke that fits any news.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S02E01",
+      "seconds": 33.3,
+      "fingerprint": "jC6o1IxuqNSN5ujUz6cp086FKtJOhSrSXowu0i+oPdInrX3WNa3/9wSH3vcEgt71NPJXfSDiV3xhYhX84yIX/LIhFvyiBBf8oggE+eIoxPtiKITaAiiH2gYphtoG957eFYKfniSDmJ4kk5ieZIOYmmSNeJtkiziZYLspmSCqKplg6iqd4C4qneEGK56jASuWshDqnpIgqp6yNKufsgStnZZNrJzWTmycVm4tnA==",
+      "note": "Everything that is closed on the snow day. For snow only.",
+      "fade": 0.15
+    },
+    {
+      "episode": "S04E03",
+      "seconds": 5.17,
+      "fingerprint": "roDri76Fa4meijuJjqo5mY6qGZvK6hraCis62g4pOloePOp6HwWq+h8Drvs/Q6b4PeHj+P2BEfi1gwD4taIA+LeiQPiypsD5spbA/abVwf2mfML9pnhGvbbIXr3C+B61wuh6tcKpe7RCrey0AqWs4BaVruEnhe7zJcUu8hAlLPYQISz2JCEo9iQhK3ZtAWp2fQG6dw4NmnUODZt0TsmJ9E6pmdTOrZnUzq+Z3A==",
+      "note": "A radio voice on how cold the morning is. For winter only.",
+      "fade": 0.05
+    }
+  ],
+  "snooze": [
+    {
+      "episode": "S11E06",
+      "seconds": 3.4,
+      "fingerprint": "XHiq5ox5qveMeenwjT948I4lGPCucVvwrkF78K5A+eCv0LngR/G44Afz+PAP8mjwD+Ip8B7iKfAmbinwJjpp8CYLa/DiCen0kgj4/MMI2HxDDPtZAzTqWwEgbhoRIW4aMSJtGjEibRowcmw6JOJ8OuSjTCutrQwoubgMKLu4DSi6uA8omrkLKZq9CimelQop/rMKKSqxSikr8dsoK/XZKCn82Cg5+NkoGfhaKQ==",
+      "note": "Homer begs for a little more sleep.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "phone": [
+    {
+      "episode": "S05E06",
+      "seconds": 13.4,
+      "fingerprint": "DJKo3hyeqN4svuj+KKto/2iMO//ohDr9u9Qa/Yp0Gv2aVAptrgwKba0Fym3cQppvDFKabgxiuX4IYeh+CGM4filmHH8ral5/auqGefrKh3iKRYR8ikDMfMoADDRKABw0SgU+FOovNhSuKnYQviq0EYY+lBOGApQSlhKAErYigBK2s4ASp4OAUuWDhXI1iUZyNak3YyWqJGMlqmTjLKrs4hyz7OYNsS7mH8Aq7w==",
+      "note": "Marge on the line.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E09",
+      "seconds": 7.8,
+      "fingerprint": "BPA6iDTgW8gk4JjYJKCY2GyVmNjtibrYq4mp2KqIbNmuiCDdrvgg3Jb8ItyGNTLcgiIS/OEiQXzgIoB84GaAfJDmknSAtrZ2gIe+doGF6XaTnelSsrzpdua4afZm6Gj2L+gr9g/oO/YPbTv2PWY79iQCedY0ArnR1RO7UIMRulCSAZ7U40fe1ONfX1Qi/1xUEudcVALnP1QD5z5UAccuUMPHLxDSzy8Rsss/EQ==",
+      "note": "A call about the plough.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E08",
+      "seconds": 7.7,
+      "fingerprint": "C4i+/kiguv7IoPvWiKM41piCOdaZwhrVnTIadL8mWXSuKNl0rji51C4Iq9Q+COvUDilp1A4vaNQOZijUDuLoxe6CqMatg5jGpLeJ3qS1ic/kvdjPNI87zxCnOs0QpzrNMKc61TGtOtUDvRrVw4ga1ZPJWtGz+1rRh95a04dCWvOHAnnzlRJY06UiOFPtJXhxLWhocy347HIN2O5yDajmIgWo5iIFhGYyB4B2Ng==",
+      "note": "A night call.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E16",
+      "seconds": 13.2,
+      "fingerprint": "ViC+qFdkvrgU7J64BKieuASon/wErN/9BLQW/0SFFv5ExTb+5MU39u/+N/bufn237j78t+4e3LPOB1yyjhdfsp5l2rK9YLuytHG4sbRRubCEcrm0xHL5tDRCe5QkRimUJDsolCcoaJUmKGiVFiTqlQZg6p0OwKqZTsCqmQ+Vu9s7mPj6Kah4+imoOPp7qDq6y4wqusrAL7qKQSy5ugM9/KoiHvyqIk78riKL/A==",
+      "note": "Homer calls, with no beer in the house.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E06",
+      "seconds": 12.8,
+      "fingerprint": "irI2XouR5l6pgaR+qICkf2yQpX8soOJ/HKBzXwSgMF0U4DFcFHwxXDE4MVxiOBJY4jkSWKIKQliCXsJZglbCXsJSg15CUpBeA1GQXiNw0F5jZDBe420wXsJpNlzCSn5cwsr+VMLKvlTiyphc4vuYXGJt2FwyLFhcMiwdXTIkHlsSYF5aAkFeWgLB2loi8ZhaIqOYWiOi2FsnsthZbeLYWbx+2FucGllarBtaXg==",
+      "note": "A call from the Krusty episode.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E14",
+      "seconds": 13.13,
+      "fingerprint": "IpOo1COjqPQxo6j0AKKq9ECu6rXAimuf0IorniDKO54kGjueJD4pljQjLJYMAGS2HQCltRoAp7R6QKe06synlOq4t5TqqVecWpoWnAqaHpwKvj+dC+I8vwniOL4pEni+KQV4tmkMWbbrGEu26jjLlus0ztaJII7SjCCO0YwhjtC80o9UrMJEUKSOBVCkmgRUt5kEVIaIDHGGyAx3VvwKdhZhCnUGYhp0NiJ6fA==",
+      "note": "A hotline that charges by the minute.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S02E17",
+      "seconds": 12.3,
+      "fingerprint": "4ofDvOKHVLxyjRS8UqkVvFKoB7xCqAe8AqwevQLsXr9CRH6+0kQpvuIhKb7iImm+ohJpvqIC6L+iFqi/pS+ov7Q7qL/EO6i+xOvovkzrOJYMrnqWHKZ6tjyiubYssri3JbL4tSaiaLQmsyi0ZoMotObDKqWWwSqjhhE6soYwXrKHBF2ynRxfsr0YV7PsOHezXDn3sQxbt7EN5r3xDqK88Q6ivPAOsu3wPoIrsA==",
+      "note": "The anxiety line of the town's doctor.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E14",
+      "seconds": 16.45,
+      "fingerprint": "8tSZpTL8uKcS7Li2RqT4tsfgO7KP4CqynRAqs4wUKvGcHSrgrUs64KnK+uD52rngCf6o4A3mqOEN4ejhPfBo8S1gK/AlIC7w5REu8LcHLvC3Bm7wsw6u8JNOr/CD3r/xw6a48gOm+PIFpmm2FZYptiSOKKYkryimJJVopizAaaYsQOunfQB6p9sgeqW6IFukqiVZ5KoN+eCqCfvgmgm64Iopu/CKLbxxiuX8cQ==",
+      "note": "Lisa's call about the doll.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E03",
+      "seconds": 6.78,
+      "fingerprint": "jNrEds3qRnYN6g72HW4e9i8ufJcuJ+yVLjWslCoQq5QuELmUPjCZlB5wm5QK8JuUWrCZleuEmJPpiPiTuIgYk4iIGLLIiR2yyIkfs8idHrFJpRaxO+FW9D5wdvQWEHf0MyFttCEjb5QhEu+UIAbslDAO7JRwPuiUwC7olYEu6taBbrrGgsu6wqK5ucKiqZjSoqvY0qauWNa2phjWj6Ib9s2yOvYMsiv3PLIp8Q==",
+      "note": "The recorded voice for a number that no longer answers.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

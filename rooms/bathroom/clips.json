@@ -1,0 +1,37 @@
+{
+  "about": "Homer in the shower. The sound stays with the owner.",
+  "shower": [
+    {
+      "episode": "S06E16",
+      "seconds": 3.7,
+      "fingerprint": "F2KIzDXniMw03YjPFIjIzgSISo5ErAqOdNAajvDBWo7F09qNh+OajJ7juszuwbjM7oxozK6YKMyuuSjczqkq1M6rKtTOiSl33oQ4dk6wOHZOoDtyDqAacj/gGnInYBpiJyM7YyYie2QmAvtkNgK5ZD9yuWRf8plkTa+IZc2pyOfMiEzv/IgO7vy5Du7srg7ueaJNrlniTKrb4kyr6uNNqe7j3qjuVdqs5gnbrA==",
+      "note": "The first yell, scalded.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E16",
+      "seconds": 2.4,
+      "fingerprint": "P1K5ZF/ymWRNrphlTanI58yITO/8iA/u/LkO7uyvDu55ok2uWeJMqtviTKv6402p7uPeqO5x2qzmDdus9gn5rNYp+bzWJfi9xyF5v8cBa7/HAWq/xzFqv8896p1/Keqdfzm7nx87uZsPO5mbDy+Y2h9jmNof85jaP5OY2y+R+PkvgXv4L5F7+C2gOeg9oDjoHKQY6EisGOjIvBvo2M0a7alOGu2rDhrsqg5b7A==",
+      "note": "The second yell, now cold.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E16",
+      "seconds": 5.1,
+      "fingerprint": "5gnbrPYZ+azWLfi81iV4vccxeb/HAWu/xxFqv8cxar/PPeqdfyn6nX85uZ8fO7mbDyuYmg8vmNof45jaP/OY2j+TmNsvkfj5L4F7+C+Re/g9oDnoPaAY6BykGOhIrBjoyJwb6NjPGu2pThrtqw4a7KoOWeyeFvjsjjb47J436Pz2FKj8dhSr/Fdkqv1F7Kr+Aayq/gGs+v4BtHr+EYE79nGxOfbl8zn25+M79Q==",
+      "note": "The third: he shouts at whoever is flushing.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E16",
+      "seconds": 3.43,
+      "fingerprint": "DtOF3i7zhd4u45feLkGf3y4B2d1vNHjc73x43KtMOdyb3BvcjfRZ3I2kWPyMpVzdzbVeVdy1XlXcjX71VIV98XSRPPB80y3w/NIv8NzSLvBc3m7wLMrusCRKbrEVSiyxNS8ssWdgbLPmQKWzp0CmsaZQprGmUKazthX1s7IPFJLyGheWMio2lhIrJpYGL+eWBi2lljY8pJYm3KSeJ5ysnhS87J4EtP2eRKONng==",
+      "note": "The fourth: an order about the plunger.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

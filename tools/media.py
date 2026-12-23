@@ -25,7 +25,8 @@ follows at night:
 Show clips (for easter eggs like the phone) are cut from your own episodes, so the repo never holds them:
 
     python tools/media.py clips [--pc | --no-push]          find, cut and copy every clip in rooms/*/clips.json
-    python tools/media.py cue S02E08 4:31.5 20 ["Note"]     print & self-verify a new cue fingerprint
+    python tools/media.py cue S02E08 4:31.5 20 ["Note"] [--voice]
+                                                            print & self-verify a new cue fingerprint
     python tools/media.py verify [room]                     verify rooms/*/clips.json against local episodes
 """
 from array import array
@@ -62,6 +63,15 @@ MATCH = 0.2                       # most bits that may differ for a match; copie
                                   # under 15%, unrelated audio in 30% or more
 MARGIN_SECONDS = 5.0              # minimum separation for checking a second-best match for ambiguity
 SPEEDS = (1.0, 23.976 / 25)       # as it is, then slowed back to film speed for PAL copies, which run 4% fast
+# A cue with "voice" or "fade" is finished as it is cut: faded at both ends and brought to one loudness.
+FADE_IN = 0.01                    # seconds
+FADE_OUT = 0.05                   # ...unless the cue's own "fade" says longer, for an end that is still loud
+LOUDNESS = -20.0                  # LUFS, just under the older clips
+# dBFS at most. Nothing is squeezed, so a clip with sharper peaks than this stays quieter. A little over full
+# scale does no harm: Vorbis keeps it, Godot mixes in floating point, and the older clips reach +6.
+PEAK = 1.5
+MOST_GAIN = 24.0                  # dB, so a clip that is nearly silent does not become hiss
+CENTRE = {'3.0', '3.1', '4.0', '4.1', '5.0', '5.0(side)', '5.1', '5.1(side)', '6.1', '7.1'}   # layouts with one
 
 
 def pc_userdata_dir() -> Path:
@@ -660,8 +670,68 @@ def seconds_from(time_text: str) -> float:
     return int(minutes or 0) * 60 + float(seconds)
 
 
+def finished(item: dict) -> bool:
+    """Whether the cue asks for fades and one loudness. The older cues don't, and are cut as they always were."""
+    return bool(item.get('voice')) or 'fade' in item
+
+
 def cue_stamp(item: dict) -> dict:
-    return {'episode': item['episode'], 'seconds': float(item['seconds']), 'fingerprint': item['fingerprint']}
+    stamp = {'episode': item['episode'], 'seconds': float(item['seconds']), 'fingerprint': item['fingerprint']}
+    if finished(item):
+        stamp.update(voice=bool(item.get('voice')), fade=float(item.get('fade', FADE_OUT)), loudness=LOUDNESS)
+    return stamp
+
+
+def has_centre(source: Path) -> bool:
+    """Whether the sound has a centre channel, which is where a 5.1 mix keeps its voices."""
+    return subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channel_layout',
+                           '-of', 'csv=p=0', str(source)], capture_output=True, text=True, check=True,
+                          stdin=subprocess.DEVNULL).stdout.strip() in CENTRE
+
+
+def finish_filters(source: Path, stretch: list[str], seconds: float, item: dict) -> str:
+    """The filters that finish a clip: the centre channel for a voice, the fades, then one gain for all of it."""
+    out = min(float(item.get('fade', FADE_OUT)), seconds / 2)
+    centre = item.get('voice') and has_centre(source)
+    filters = ['pan=mono|c0=FC' if centre else 'aformat=channel_layouts=mono',
+               f'afade=t=in:d={FADE_IN}', f'afade=t=out:st={seconds - out:.3f}:d={out:.3f}']
+    report = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', *stretch, '-af',
+                             ','.join([*filters, 'loudnorm=print_format=json']), '-f', 'null', '-'],
+                            capture_output=True, text=True, encoding='utf-8', errors='replace', check=True,
+                            stdin=subprocess.DEVNULL).stderr
+    heard = json.loads(report[report.rindex('{'):report.rindex('}') + 1])   # loudnorm only measures here
+    gain = min(LOUDNESS - float(heard['input_i']), PEAK - float(heard['input_tp']), MOST_GAIN)
+    return ','.join([*filters, f'volume={gain:.2f}dB'])
+
+
+def exact_start(source: Path, values: list[int], near: float, speed: float = 1.0) -> float:
+    """The fingerprint has a value only every STEP seconds, so the start it finds is up to 0.06 s off: enough to
+    clip a word. Shifted by a few hundredths at a time, the cue's own 8 seconds fit best at the right place.
+    Chromaprint moves on by whole samples (1365, not 1365.33), so a place counted in STEP also runs 0.3 s late by the
+    end of an episode. STEP stays as it is, because the older cues without a fade were chosen by ear with it."""
+    near *= 1365 / 11025 / STEP
+    first = max(0.0, near - 0.08)
+    sound = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{first:.3f}', '-t', str((CUE_SECONDS + 0.2) * speed), '-i', str(source),
+                            '-map', '0:a:0', *(['-af', f'aresample=44100,asetrate={44100 * speed}'] if speed != 1.0 else []),
+                            '-ac', '1', '-ar', '44100', '-f', 's16le', '-'],
+                           capture_output=True, check=True, stdin=subprocess.DEVNULL).stdout
+
+    def differs(shift: float) -> float:
+        at, length = round(shift / speed * 44100) * 2, CUE_SECONDS * 44100 * 2
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-f', 's16le', '-ar', '44100', '-ac', '1', '-i', '-',
+                              '-f', 'chromaprint', '-fp_format', 'raw', '-'],
+                             input=sound[at:at + length], capture_output=True, check=True).stdout
+        return find_start(values, list(struct.unpack(f'<{len(raw) // 4}I', raw)))[1]
+    shifts = [i * 0.02 for i in range(9)]
+    with ThreadPoolExecutor(9) as pool:
+        return first + min(zip(pool.map(differs, shifts), shifts))[1]
+
+
+def cut_clip(source: Path, clip: Path, start: float, seconds: float, item: dict) -> None:
+    stretch = ['-ss', f'{start:.3f}', '-t', str(seconds), '-i', str(source), '-map', '0:a:0']
+    filters = ['-af', finish_filters(source, stretch, seconds, item)] if finished(item) else []
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', *stretch, *filters, '-ac', '1', '-c:a', 'libvorbis', '-q:a', '2',
+                    str(clip)], check=True, stdin=subprocess.DEVNULL)
 
 
 def clip_cache_fresh(clip: Path, item: dict) -> bool:
@@ -679,6 +749,7 @@ def write_clip_stamp(clip: Path, item: dict) -> None:
 
 
 def cue(args: list[str]) -> None:
+    voice, args = pop_flag(args, '--voice')
     if len(args) not in (3, 4):
         sys.exit(__doc__)
     code, start, seconds = args[0].upper(), seconds_from(args[1]), float(args[2])
@@ -696,7 +767,8 @@ def cue(args: list[str]) -> None:
     if not note.strip():
         print('reminder: fill in "note" before committing (validate.py requires a non-empty note)', file=sys.stderr)
     packed = base64.b64encode(struct.pack(f'<{len(values)}I', *values)).decode()
-    print(json.dumps({'episode': code, 'seconds': seconds, 'fingerprint': packed, 'note': note}))
+    print(json.dumps({'episode': code, 'seconds': seconds, 'fingerprint': packed, 'note': note,
+                      **({'voice': True} if voice else {}), 'fade': FADE_OUT}))
 
 
 def verify(args: list[str]) -> None:
@@ -778,9 +850,9 @@ def clips(args: list[str]) -> None:
                         print(f'{room} {group} {number}: skipped, not found in your {item["episode"]} '
                               f'({differ:.0%} of the fingerprint differs)')
                         continue
-                    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{start:.3f}', '-t', str(item['seconds'] * speed),
-                                    '-i', str(source), '-map', '0:a:0', '-ac', '1', '-c:a', 'libvorbis', '-q:a', '2',
-                                    str(clip)], check=True, stdin=subprocess.DEVNULL)
+                    if finished(item):
+                        start = exact_start(source, values, start, speed)
+                    cut_clip(source, clip, start, item['seconds'] * speed, item)
                     write_clip_stamp(clip, item)
                     print(f'{room} {group} {number}: {item["episode"]} at {int(start // 60)}:{start % 60:04.1f} '
                           f'({differ:.0%} differs)')

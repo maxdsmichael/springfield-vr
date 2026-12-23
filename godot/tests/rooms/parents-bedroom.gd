@@ -7,6 +7,8 @@ extends RefCounted
 const ROOM := "parents-bedroom"
 const PhoneLift := preload("res://tests/phone_lift.gd")
 const Phone := preload("res://behaviours/phone.gd")
+const Spoken := preload("res://tests/spoken.gd")
+const ShowVoice := preload("res://lib/show_voice.gd")
 const OFFSET := Vector3(0, 2.74, 5.24)   # a room point (x, y, z) is (x, z, -y) + this in Godot
 
 
@@ -94,6 +96,70 @@ func _alarm_clock(t: Node) -> void:
 		clock._on_alarm_dial(2)
 		t.check("turning the alarm set dial programs an alarm time (%d min)" % clock.alarm_minutes, clock.alarm_minutes >= 0)
 	clock.tidy()
+	await _clock_radio(t, clock, bar)
+
+
+# With episodes it is a clock radio: one buzz, then the next piece, and the ring is over when the piece is. The
+# bar and a power cut stop it. Only the first snooze is answered from the pillow.
+func _clock_radio(t: Node, clock: Node, bar: PushButton) -> void:
+	clock.ring()
+	t.check("without episodes it only buzzes, for as long as it always did", clock.ringing and not clock.radio.talking() and clock._ring.time_left > 19.0)
+	clock.snooze()
+	t.check("and nobody answers the snooze", not clock.sleeper.talking())
+	clock.tidy()
+	clock.radio.lend([Spoken.CLIP, Spoken.CLIP, Spoken.CLIP, Spoken.CLIP, Spoken.CLIP, Spoken.CLIP])
+	clock.sleeper.lend([Spoken.CLIP])
+	await t._press(bar)
+	t.check("with them it buzzes first, and the radio is about to come on", clock.ringing and clock._beeps.playing
+			and clock.radio.talking() and not clock.radio.player.playing and clock.RADIO_AFTER > clock._beeps.stream.get_length())
+	t.check("then a piece comes from the clock", await Spoken.begins(t, clock.radio, 1)
+			and clock.radio.player.global_position.distance_to(bar.part.global_position) < 0.1)
+	await Spoken.quiet(t, clock.radio)
+	t.check("and the ring is over with the piece", not clock.ringing and not clock.snoozed and not clock._beeps.playing)
+	await t._press(bar)
+	t.check("the next alarm brings the next piece", await Spoken.begins(t, clock.radio, 2))
+	await t._press(bar)
+	t.check("the bar stops it at once", clock.snoozed and not clock.radio.talking())
+	t.check("and the first snooze is answered from the pillow", await Spoken.begins(t, clock.sleeper, 1)
+			and clock.sleeper.player.global_position.z > clock.radio.player.global_position.z + 0.4)
+	await Spoken.quiet(t, clock.sleeper)
+	clock.ring()
+	clock.snooze()
+	t.check("the next snooze is not", clock.snoozed and not clock.sleeper.talking())
+	clock.ring()
+	await Spoken.begins(t, clock.radio, 3)
+	var here: Vector3 = clock.radio.player.global_position
+	var below: AABB = t.app.house.view.rooms["kitchen"].grow(-0.4)
+	var bottle := here.clamp(below.position, below.end)   # the nearest place in there
+	ShowVoice.hush(bottle)
+	t.check("a remark over a bottle in the kitchen, %.1f m away, leaves the radio alone" % bottle.distance_to(here),
+			bottle.distance_to(here) < ShowVoice.EARSHOT and clock.ringing and clock.radio.talking())
+	ShowVoice.hush(here + Vector3(0.0, 0.3, 0.8))
+	t.check("for a call beside the bed the radio makes way, and the alarm buzzes on", clock.ringing and not clock.radio.talking()
+			and clock._beeps.playing and clock._ring.time_left > 19.0)
+	clock.snooze()
+	clock.ring()
+	t.check("ringing again,", await Spoken.begins(t, clock.radio, 4))
+	clock.supply_changed(false)
+	t.check("a power cut silences the radio", not clock.radio.talking() and not clock.ringing)
+	clock.supply_changed(true)
+	var weather: Node = t.app.weather
+	var sky := [weather.mode, weather.season]
+	var fit := []
+	for day in [["clear", "summer"], ["clear", "winter"], ["snow", "winter"]]:
+		weather.mode = day[0]
+		weather.season = day[1]
+		fit.append([1, 5, 6].map(clock.radio._suits))
+	weather.mode = sky[0]
+	weather.season = sky[1]
+	t.check("the piece about the snow waits for snow, the one about the cold for winter (%s)" % [fit],
+			fit == [[true, false, false], [true, false, true], [true, true, true]])
+	clock.ring()
+	clock.tidy()
+	t.check("tidying silences it, and the row starts again", not clock.ringing and not clock.radio.talking() and clock.radio.number == 0
+			and await Spoken.quiet(t, clock.radio))
+	clock.radio.lend([])
+	clock.sleeper.lend([])
 
 
 # Marge's bedside phone, on the half of her table by the bed: a phone like the others. Its keys lie on
@@ -128,6 +194,16 @@ func _phone(t: Node) -> void:
 			break
 	t.check("bedroom calls take priority, then the downstairs calls (%d slots)" % expected.size(),
 			phone._clips_dir == "clips/parents-bedroom/phone" and phone.slots == expected)
+	if not expected.is_empty():
+		phone._play(expected.keys()[0])
+		var by := clampf(phone.LEVEL - Media.loudness(phone.voice.stream), phone.QUIETER, phone.LOUDER)
+		t.check("a call is as loud as any other, also at the ear (%+.1f dB)" % by, absf(by) > 0.1 and absf(phone.voice.volume_db - by) < 0.1
+				and phone.voice.max_db == phone.voice.volume_db)
+		phone._hang_up()
+	var tones: Array = phone.KEYS.map(func(key: String) -> float: return Media.loudness(load("res://sounds/key_%s.wav" % key)) + phone.beep.max_db)
+	t.check("a key is as loud at the ear as a call, not louder (%.1f to %.1f dB, a call %.1f)" % [tones.min(), tones.max(), phone.LEVEL],
+			phone.beep.volume_db == phone.beep.max_db and tones.min() > phone.LEVEL - 3.0 and tones.max() < phone.LEVEL + 2.0)
+	t.check("while the handset lies there its cord does nothing", handset.body.freeze and not phone.cord.is_processing())
 
 	# The keys lie on the face that slopes up the phone's front, toward the bed, "1" at its top left.
 	var spots: Dictionary = phone.keys.points
@@ -232,6 +308,7 @@ func _phone(t: Node) -> void:
 	await t._frames(roundi(Phone.DIAL_DELAY * Engine.physics_ticks_per_second) + 10)
 	t.check("5 plays its call, or the dial tone when that slot is empty", phone.off_hook and phone.voice.playing
 			and (phone.voice.stream is AudioStreamOggVorbis if expected.has(5) else phone.voice.stream == tone))
+	await _police(t, phone, spots, expected)
 
 	# Put back: it lies in its cradle again, and the phone hangs up.
 	await t._go(hand, cradle + Vector3(0, 0.03, 0), 30)
@@ -246,6 +323,42 @@ func _phone(t: Node) -> void:
 	t.app.house.tidy()
 	await t._frames(5)
 	await _let_go_in_phone(t, phone, handset, cradle)
+
+
+# 911 on the receiver in your hand. Without clips it is three keys like any others. With them the police answer
+# in place of the last key's own call, the next one each time, and any key or hanging up ends it.
+func _police(t: Node, phone: Node, spots: Dictionary, own: Dictionary) -> void:
+	await _dial(t, spots, "911")
+	t.check("without the clips 911 is three keys like any others", not phone.emergency.talking() and phone._number == "911")
+	await t._frames(roundi(Phone.DIAL_DELAY * Engine.physics_ticks_per_second) + 10)
+	t.check("and the last of them places its call", phone.voice.playing
+			and (phone.voice.stream is AudioStreamOggVorbis if own.has(1) else phone.voice.stream == load("res://sounds/dial_tone.wav")))
+	phone.emergency.lend([Spoken.CLIP, Spoken.CLIP])
+	Phone._next_emergency = 1
+	await _dial(t, spots, "5911")
+	t.check("with them 911 reaches the police, after the last key's tone", phone.emergency.talking() and not phone.voice.playing)
+	t.check("in the receiver", await Spoken.begins(t, phone.emergency, 1) and phone.emergency.player.get_parent() == phone.handset
+			and phone.emergency.player.unit_size == phone.voice.unit_size)
+	t.check("and the last key's own call never comes", not phone.voice.playing)
+	await _dial(t, spots, "9")
+	t.check("another key ends the call", not phone.emergency.talking())
+	await _dial(t, spots, "11")
+	t.check("911 again gets the next one", await Spoken.begins(t, phone.emergency, 2))
+	phone._hang_up()
+	t.check("hanging up ends it, and forgets the number", not phone.emergency.talking() and phone._number == ""
+			and await Spoken.quiet(t, phone.emergency))
+	phone.off_hook = true   # still in the hand
+	phone.emergency.lend([])
+	Phone._next_emergency = 1
+
+
+func _dial(t: Node, spots: Dictionary, number: String) -> void:
+	for key in number:
+		await Spoken.wait(t, TouchPoints.QUIET + 0.05)   # the same key twice
+		PushButton.fake_tips = [[spots[key], spots[key]]]
+		await t._frames(3)
+		PushButton.fake_tips = []
+		await t._frames(3)
 
 
 # Let go partly inside its phone, but too far from the cradle to drop back into it (Carried.PLACE_NEAR),

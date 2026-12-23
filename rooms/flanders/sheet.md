@@ -25,11 +25,14 @@ Walk past the umbrella stand to the hearth and sofa. The opening behind the parl
 | reading floor lamp | z 1.52–1.68 | fixed | floor_lamp |
 | entry console | y 0.9–0.98, z 0.74–0.81 | fixed | entry_console |
 | fresh berry pie | x 0.26–0.3 | grabbable | berry_pie |
+| doorbell push | button 1.15 above the ground | fixed, button | built from sizes |
 | kitchen dishwasher | x 0.56–0.64, z 0.84–0.9 | fixed | dishwasher |
 
 ## Interactive
 
 Take the morning mail and pass a cocoa mug between hands. Check the pantry and kitchen drawers from both ends of the counter.
+
+**Doorbell** (`behaviours/doorbell.gd`): the push is on the street side, to the right of the opening. Its bell rings in this house only. With [clips from your own episodes](../../docs/audio-and-clips.md), each press brings the next answer from inside. Some bring their own bell, so ours keeps silent. Press again or walk in and they stop.
 
 ## Easter eggs
 

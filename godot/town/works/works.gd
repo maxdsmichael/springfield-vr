@@ -1,6 +1,7 @@
 extends Node3D
 ## Static dressing inside the existing plant. Local north runs along -Z.
 const Solids := preload("res://town/exteriors/solids.gd")
+const Vendor := preload("res://town/works/vendor.gd")
 const INK := Color("#222137")
 const IRON := Color("#393a56")
 const STEEL := Color("#647e99")
@@ -48,7 +49,7 @@ func setup(app: Node, lots: Array) -> void:
 		_mains()
 		_feed_pipes()
 		_corridor()
-		_shift_break()
+		_shift_break(app)
 		_windows()
 		_structure.bake(self, "Trusses and gallery", app.shells.paint, 62)
 		_structure = null
@@ -164,10 +165,10 @@ static func stroke(b: Solids, middle: Vector3, angle: float, from: float, to: fl
 
 # Fixtures share the existing static mesh. East wall local X points south,
 # local Z measures out from the wall toward the lunch table.
-func _shift_break() -> void:
+func _shift_break(app: Node) -> void:
 	_structure.frame = Transform3D(Basis(Vector3.UP, -PI/2), Vector3(32, 0, -12.29))
 	_structure.made = MADE_VENDOR
-	_vending_machine()
+	_vending_machine(app)
 	_structure.made = MADE_COFFEE
 	_structure.frame = Transform3D(Basis(Vector3.UP, -PI/2), Vector3(32, 0, -9.8))
 	_tea_counter()
@@ -188,7 +189,7 @@ func _shift_break() -> void:
 
 # The room draws a red box with a dark, blind pane. The rolled lid, the bezel, the stock on its shelves and everything
 # that a hand would press stand in front of that.
-func _vending_machine() -> void:
+func _vending_machine(app: Node) -> void:
 	var b := _structure
 	b.edge = .002
 	lay(b, Vector3(-.11, 1.846, .445), Vector2(1.06, .83), .03, [SILVER, Vector2(-.03, 0), Vector2(-.012, 0), Vector2(-.007, .004),
@@ -211,7 +212,12 @@ func _vending_machine() -> void:
 			Vector2(-.018, .088), Vector2(-.038, .088), SILVER, Vector2(-.04, .0895), Vector2(-.048, .0895), Vector2(-.053, .083),
 			INK, Vector2(-.056, .06), Vector2(-.06, .0385), Vector2(-9, .0385)], 4)
 	_vending_stock()
-	_vending_keys()
+	_vending_panel()
+	var vendor := Vendor.new()
+	vendor.name = "Vending machine"
+	vendor.transform = b.frame
+	add_child(vendor)
+	vendor.setup(app, _vending_keys(app.shells.paint))
 	# The flap hangs in a rolled mouth. The dark gap below it is where the hand goes in.
 	mould(b, Vector3(0, .46, .82), Vector2(.465, .325), .022, [INK, Vector2(0, 0), Vector2(0, .044), Vector2(-.006, .053),
 			Vector2(-.016, .057), Vector2(-.026, .055), Vector2(-.033, .046), Vector2(-.037, .035), Vector2(-9, .035)], 4)
@@ -223,13 +229,10 @@ func _vending_machine() -> void:
 				Vector2(-.0025, .003), INK, Vector2(-.0035, .001), Vector2(-9, .001)], 4)
 
 
-# Three keys in a steel plate, the price, the coin slot with its button, and the cup for the change.
-func _vending_keys() -> void:
+# A steel plate for the keys, the price, the coin slot with its button, and the cup for the change.
+func _vending_panel() -> void:
 	var b := _structure
 	plate(b, Vector3(-.45, 1.46, .82), Vector2(.205, .375), .008, .014, .003, SILVER)
-	for i in 3:
-		mould(b, Vector3(-.45, 1.34 + i*.12, .8275), Vector2(.178, .098), .016, [INK, Vector2(0, 0), Vector2(0, .004), Vector2(-.005, .004),
-				LAMPS[i], Vector2(-.005, .013), Vector2(-.008, .019), Vector2(-.015, .022), Vector2(-.03, .023), Vector2(-9, .023)], 4)
 	mould(b, Vector3(-.45, 1.203, .82), Vector2(.205, .108), .012, [SILVER, Vector2(0, 0), Vector2(0, .014), Vector2(-.003, .018),
 			Vector2(-.008, .018), Vector2(-.012, .012), IRON, Vector2(-9, .012)])
 	b.lettering("75c", Vector3(-.45, 1.203, .8334), .142, .06, GOLD)
@@ -240,6 +243,24 @@ func _vending_keys() -> void:
 			Vector2(.012, .004), Color("e85056"), Vector2(.0115, .009), Vector2(.009, .012), Vector2(0, .0125)], 16)
 	mould(b, Vector3(-.44, .868, .82), Vector2(.12, .078), .014, [SILVER, Vector2(0, 0), Vector2(0, .014), Vector2(-.003, .019),
 			Vector2(-.01, .019), Vector2(-.015, .012), INK, Vector2(-.017, .001), Vector2(-9, .001)])
+
+
+# The three keys go in under a finger (vendor.gd), so each has a mesh of its own.
+func _vending_keys(paint: Material) -> Array[MeshInstance3D]:
+	var keys: Array[MeshInstance3D] = []
+	for i in 3:
+		var b := Solids.new()
+		b.made = MADE_VENDOR
+		mould(b, Vector3.ZERO, Vector2(.178, .098), .016, [INK, Vector2(0, 0), Vector2(0, .004), Vector2(-.005, .004),
+				LAMPS[i], Vector2(-.005, .013), Vector2(-.008, .019), Vector2(-.015, .022), Vector2(-.03, .023), Vector2(-9, .023)], 4)
+		var key := MeshInstance3D.new()
+		key.name = "Key %d" % i
+		key.mesh = b.mesh_with(paint)
+		key.position = Vector3(-.45, 1.34 + i*.12, .8275)
+		key.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		key.visibility_range_end = 24
+		keys.append(key)
+	return keys
 
 
 func _vending_stock() -> void:

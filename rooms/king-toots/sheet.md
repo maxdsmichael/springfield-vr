@@ -1,6 +1,6 @@
 # King Toot's Music Store
 
-Press 6 in the PC town and walk right past the display window. The red door opens as you approach. The alto on the short green stand can be picked up and played like the one in Lisa's room. The other instruments are fixed displays.
+Press 6 in the PC town and walk right past the display window. The red door opens as you approach. The alto on the short green stand can be picked up and played like the one in Lisa's room. With [clips from your own episodes](../../docs/audio-and-clips.md), it has two moments of its own before her solos. The other instruments are fixed displays.
 
 ## References
 

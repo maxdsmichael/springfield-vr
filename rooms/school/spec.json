@@ -91,6 +91,9 @@
     {"name": "principal desk east", "box": [[2.04, 1.65, 0], [2.48, 2.31, 0.72]], "face": "north", "drawers": 3, "drawer_knobs": true, "colours": {"cabinet": "oak", "kick": "dark oak", "door": "cork", "knob": "brass"}}
   ],
   "boxes": [
+    {"name": "hall loudspeaker west", "colour": "oak", "surface": "wood", "box": [[8.8, 9.2, 3.0], [8.92, 9.62, 3.32]], "dots": {"step": 0.03, "size": 0.015, "colour": "#292138"}},
+    {"name": "hall loudspeaker east", "colour": "oak", "surface": "wood", "box": [[13.08, 4.2, 3.0], [13.2, 4.62, 3.32]], "dots": {"step": 0.03, "size": 0.015, "colour": "#292138"}},
+    {"name": "office loudspeaker", "colour": "oak", "surface": "wood", "box": [[5.4, 3.88, 2.4], [5.78, 3.992, 2.68]], "dots": {"step": 0.03, "size": 0.015, "colour": "#292138"}},
     {"name": "hall north w sill", "colour": "dark oak", "decoration": true, "batch": "school trim", "box": [[8.96, 14.91, 1.0], [9.72, 15.0, 1.06]]},
     {"name": "hall north w top", "colour": "sash", "decoration": true, "batch": "school trim", "box": [[8.985, 14.945, 2.3], [9.695, 15.0, 2.355]]},
     {"name": "hall north w west", "colour": "sash", "decoration": true, "batch": "school trim", "box": [[8.985, 14.945, 1.06], [9.04, 15.0, 2.3]]},
@@ -1171,6 +1174,8 @@
     },
     {
       "name": "microphone",
+      "behaviour": "microphone",
+      "has_place": true,
       "tag": "grabbable",
       "material": "metal",
       "mass": 0.45,

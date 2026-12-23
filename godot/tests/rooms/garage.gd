@@ -5,6 +5,8 @@ extends RefCounted
 
 const ROOM := "garage"
 const OFFSET := Vector2(11.12, -3.64)   # the garage's south-west corner in the house, as its spec says
+const Programme := preload("res://lib/radio_programme.gd")
+const Spoken := preload("res://tests/spoken.gd")
 const TOOLS := {"hammer": "metal", "level": "metal", "tape measure": "plastic", "small saw": "metal", "big saw": "metal",
 		"screwdriver": "metal", "big screwdriver": "metal", "drill": "plastic", "wrench": "metal"}
 
@@ -23,6 +25,8 @@ func run(t: Node) -> void:
 	await _vice_hose_and_drill_fit(t)
 	await _car_wash_drain_and_glass(t)
 	await _yard_work(t)
+	await _rakes(t)
+	await _spice_rack(t)
 	await _drivers(t)
 	await _parked_cars_rest(t)
 	await _bulb(t)
@@ -85,6 +89,134 @@ func _yard_work(t: Node) -> void:
 	t.app.house.tidy()
 
 
+# Tread on the head of a rake that lies on the lawn and its handle comes up at you, with a knock of wood. With
+# episodes the next groan of the row follows. Swung into your own head, a rake in your hand does the same.
+func _rakes(t: Node) -> void:
+	var yard: Node = t._behaviour("yard_tools (garden tool rack)")
+	var knocks := [0]
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream and "land_wood" in node.stream.resource_path:
+			knocks[0] += 1
+	t.get_tree().node_added.connect(listen)
+	var spot := Vector3(3.0, -0.34, -9.8)   # the lawn behind the house
+	var beside := spot + Vector3(-1.0, 0.02, 0)
+	for i in yard.RAKES:
+		var rake: Carried = yard.tools[i]
+		var name_it: String = rake.looks.name
+		t.app.player.spawn(beside, -PI / 2)
+		rake.body.freeze = false
+		rake.body.linear_velocity = Vector3.ZERO
+		rake.body.angular_velocity = Vector3.ZERO
+		rake.body.global_transform = Transform3D(Basis(Vector3.BACK, PI / 2), spot + Vector3(rake.box.end.y - 0.07, 0.12, 0))
+		await t._frames(100)
+		var tines: Vector3 = yard._tines(rake)
+		t.check("the %s lies on the lawn (%s)" % [name_it, tines], absf(rake.body.global_basis.y.y) < yard.LIES and rake.body.linear_velocity.length() < 0.1)
+		yard.groan.lend([])
+		var top := -1.0
+		knocks[0] = 0
+		t.app.player.spawn(Vector3(tines.x, spot.y + 0.02, tines.z), -PI / 2)
+		for f in 40:
+			await t.get_tree().physics_frame
+			top = maxf(top, yard._handle(rake).y)
+			if knocks[0] > 0:
+				break
+		t.check("trodden on, the %s comes up and knocks you (handle %.2f m over the lawn)" % [name_it, top - spot.y],
+				knocks[0] == 1 and top - spot.y > 0.9 and not yard.groan.talking())
+		await t._frames(150)
+		t.check("it falls back, and standing on it does nothing more", yard._sprung == null and absf(rake.body.global_basis.y.y) < yard.LIES)
+		yard.groan.lend([Spoken.CLIP, Spoken.CLIP])
+		for n in [1, 2]:
+			t.app.player.spawn(beside, -PI / 2)
+			await t._frames(20)
+			tines = yard._tines(rake)
+			t.app.player.spawn(Vector3(tines.x, spot.y + 0.02, tines.z), -PI / 2)
+			t.check("with episodes groan %d follows the knock of the %s" % [n, name_it], await Spoken.begins(t, yard.groan, n)
+					and yard.groan.player.global_position.distance_to(t.app.head.global_position) < 0.8)
+			if n == 1:
+				t.check("and another within a second doesn't", not yard.groan.say())
+			await Spoken.quiet(t, yard.groan)
+			await t._frames(150)
+			await Spoken.wait(t, yard.groan.pause)
+		t.app.house.tidy()
+		await t._frames(4)
+
+	# In your own hand, upright as it hung: brought to your head at a swing, and then slowly.
+	var held: Carried = yard.tools[1]
+	t.app.player.spawn(at(4, 4.65, 0), 0)
+	await t._frames(6)
+	yard.groan.lend([Spoken.CLIP, Spoken.CLIP])
+	await t._go(t.left, held.body.global_position)
+	await t._grip(t.left, true)
+	var head: Vector3 = t.app.head.global_position
+	var near := Vector3(head.x, head.y - 0.2, head.z)
+	await t._go(t.left, near + Vector3(-0.6, 0, -0.1), 40)
+	t.check("a rake in the hand is no trouble at arm's length", held.holder == t.left and not yard.groan.talking())
+	await t._go(t.left, near + Vector3(-0.08, 0, -0.1), 16)
+	t.check("swung into your own head, it gets a groan", yard.groan.talking())
+	await Spoken.quiet(t, yard.groan)
+	await Spoken.wait(t, yard.groan.pause)
+	var said: int = yard.groan.said
+	await t._go(t.left, near + Vector3(-0.12, 0, -0.1), 5)
+	await t._go(t.left, near + Vector3(-0.05, 0, -0.1), 5)
+	t.check("only once for each time it comes to it", yard.groan.said == said and not yard.groan.talking())
+	await t._go(t.left, near + Vector3(-0.6, 0, -0.1), 30)
+	await t._go(t.left, near + Vector3(-0.08, 0, -0.1), 150)
+	t.check("brought there slowly, it does nothing", yard.groan.said == said and not yard.groan.talking())
+	await t._go(t.left, near + Vector3(-0.6, 0, -0.1), 30)
+	await t._go(t.left, near + Vector3(-0.08, 0, -0.1), 16)
+	t.check("the next swing gets the next groan", await Spoken.begins(t, yard.groan, said % 2 + 1))
+	await t._grip(t.left, false)
+	t.app.house.tidy()
+	t.check("tidying ends it", not yard.groan.talking() and await Spoken.quiet(t, yard.groan))
+	yard.groan.lend([])
+	t.get_tree().node_added.disconnect(listen)
+
+
+# The crooked spice rack on the bench: with episodes, picking it up gets a word about such racks.
+func _spice_rack(t: Node) -> void:
+	var bench: Node = t._behaviour("workbench (workbench)")
+	var rack: Carried = t._holdable("Loose spice rack", ROOM)
+	t.check("the bench listens to the crooked spice rack", rack != null and bench.rack == rack and bench.rack_voice != null)
+	if rack == null or bench.rack_voice == null:
+		return
+	var voice: Node = bench.rack_voice
+	await _take_rack(t, rack)
+	t.check("without episodes it is only a rack", rack.holder == t.left and not voice.talking() and voice.said == 0)
+	await t._grip(t.left, false)
+	t.app.house.tidy()
+	await t._frames(4)
+	voice.lend([Spoken.LONG, Spoken.LONG])
+	await _take_rack(t, rack)
+	t.check("picked up, it is about to talk", rack.holder == t.left and voice.talking() and not voice.player.playing)
+	await t._go(t.left, t.left.global_position + Vector3(-0.3, 0.15, 0))
+	t.check("and does, where you hold it", await Spoken.begins(t, voice, 1)
+			and voice.player.global_position.distance_to(rack.body.global_transform * rack.box.get_center()) < 0.05)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, -0.14, 0))
+	await t._grip(t.left, false)
+	await t._frames(30)
+	t.check("put down, it talks on", rack.holder == null and voice.talking())
+	await _take_rack(t, rack)
+	t.check("picked up again, it stops", rack.holder == t.left and not voice.talking() and await Spoken.quiet(t, voice))
+	await t._grip(t.left, false)
+	await _take_rack(t, rack)
+	t.check("then it is quiet for some time", rack.holder == t.left and voice.pause >= 60.0 and not voice.talking())
+	await t._grip(t.left, false)
+	voice._quiet_until = 0.0   # that time is over
+	await _take_rack(t, rack)
+	t.check("and has the next word after it", await Spoken.begins(t, voice, 2))
+	t.app.house.tidy()
+	t.check("tidying silences it", not voice.talking() and await Spoken.quiet(t, voice) and voice.number == 0)
+	await t._grip(t.left, false)
+	voice.lend([])
+
+
+func _take_rack(t: Node, rack: Carried) -> void:
+	var middle := rack.body.global_transform * rack.box.get_center()
+	await t._go(t.left, middle + Vector3(-0.3, 0.1, 0))
+	await t._go(t.left, middle)
+	await t._grip(t.left, true)
+
+
 func _check_grade(t: Node, car: Node) -> void:
 	# Check the mesh itself, since a parked car can have a perfectly
 	# level seat and still float by one axle after the ramp changes.
@@ -107,6 +239,7 @@ func _drivers(t: Node) -> void:
 	var cars := [t._behaviour("marges_car (marges car)")]
 	if t.app.house.has_node("front-porch"):
 		cars.append(t._behaviour("homers_car (homers car)"))
+	t.check("both cars hear the same programmes", cars.all(func(car: Node) -> bool: return car.radio.sent == cars[0].radio.sent))
 	for car: Node in cars:
 		t.check("each car has four doors, two wipers and a radio", car and car.doors.size()==4 and car._blades.size()==2 and car.radio.keys.size()==3)
 		if not car:
@@ -141,29 +274,7 @@ func _drivers(t: Node) -> void:
 		await t._frames(55)
 		t.check(title + " seats the driver behind the wheel", t.app.player.seat_eye.is_equal_approx(car.frame.to_global(car.DRIVER_EYE_LOCAL)))
 		driver.tidy()
-		var radio: Node = car.radio
-		for i in 3:
-			# The normal test library has only the telephone's tone. A local media run uses real stations.
-			var files: PackedStringArray = radio._playlist(i)
-			if files.is_empty():
-				radio._lists[i] = PackedStringArray([ProjectSettings.globalize_path("res://tests/media/clips/tv-room/phone/1.ogg")])
-			await t._press(radio.keys[i])
-			t.check(title + " tunes " + radio.CALLS[i], radio.station == i and is_equal_approx(radio.frequency,radio.MHZ[i]) and radio.programme.playing and not radio.hiss.playing)
-		var knob: Knob = radio.tuning
-		var before: float = radio.needle.position.x
-		await t._go(t.right,knob.part.global_position)
-		await t._grip(t.right,true)
-		t.right.global_basis = Basis(car.frame.global_basis.z, .4)
-		await t._frames(4)
-		t.check(title + " wrist tuning moves the needle into static", knob.holder == t.right and radio.needle.position.x < before and radio.station == -1 and radio.hiss.playing)
-		var between: float = radio.frequency
-		radio.set_storm(true)
-		t.check(title + " carries distant jazz through the static during a storm",
-				radio.station == 0 and radio.hiss.playing and radio.programme.playing and radio.frequency == between)
-		radio.set_storm(false)
-		t.check(title + " returns to static as the storm passes", radio.station == -1 and not radio.programme.playing)
-		await t._grip(t.right,false)
-		t.right.global_basis = Basis.IDENTITY
+		await _radio(t, car)
 		var home: Transform3D = car._blades[0].transform
 		await t._press(car.washer_button)
 		await t._frames(12)
@@ -178,7 +289,9 @@ func _drivers(t: Node) -> void:
 		await t._frames(4)
 		_wash_outside(t,car)
 		car.tidy()
-		t.check(title + " resets to dusty and quiet", is_zero_approx(car.wash.clean_progress()) and radio.station == -1 and not radio.hiss.playing and not radio.programme.playing)
+		await _until(t, func() -> bool: return not car.radio.is_processing())
+		t.check(title + " resets to dusty and quiet", is_zero_approx(car.wash.clean_progress()) and car.radio.station == -1
+				and not car.radio.hiss.playing and not car.radio.programme.playing)
 	t.app.house.tidy()
 	t.app.player.spawn(at(4.1,3.1,0), 0)
 	await t._frames(4)
@@ -252,6 +365,122 @@ func _parked_cars_rest(t: Node) -> void:
 	await t._frames(3)
 	t.check("for good", resting.call())
 	sky.configure(was[0], was[1])
+
+
+# Waits until something is so, a few seconds at most. Says whether it is.
+func _until(t: Node, so: Callable, seconds := 5.0) -> bool:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not so.call() and Time.get_ticks_msec() < end:
+		await t._frames(1)
+	return so.call()
+
+
+# The radio, without clips and then with the project's own recordings on the air.
+func _radio(t: Node, car: Node) -> void:
+	var radio: Node = car.radio
+	var title: String = car.prop.name
+	var player: AudioStreamPlayer3D = radio.programme
+	var own: Array = radio.sent
+	var still := func() -> bool: return not radio.is_processing()
+	if not own.any(func(sent: RefCounted) -> bool: return sent.has_clips()):   # a local media run has real stations
+		await t._press(radio.keys[1])
+		await t._press(radio.keys[1])
+		await _until(t, still)
+		t.check(title + " has nothing but static without clips, and does no work",
+				radio.station == 1 and radio.hiss.playing and not player.playing and not radio.is_processing())
+		radio.tidy()
+
+	var long := ProjectSettings.globalize_path("res://sounds/cooler_hum.ogg")   # 30 s
+	var short := ProjectSettings.globalize_path("res://tests/media/clips/tv-room/phone/1.ogg")   # 0.6 s
+	radio.sent = []
+	for i in 3:
+		radio.sent.append(Programme.new([[long, short], [short], [long]]))
+	for i in 2:
+		radio.sent.append(Programme.new([[short], [], []], .5))
+	for i in 3:
+		await t._press(radio.keys[i])
+		await _until(t, func() -> bool: return player.playing and still.call())
+		t.check(title + " tunes " + radio.CALLS[i], radio.station == i and is_equal_approx(radio.frequency, radio.MHZ[i])
+				and player.playing and not radio.hiss.playing and not radio.is_processing())
+	var kbbl: RefCounted = radio.sent[2]
+	var song: Array = kbbl.piece
+	t.check(title + " knows how long its song is (%.1f s), and evens out how loud (%.1f dB)" % [song[1], song[2]],
+			absf(song[1] - 29.8) < .1 and song[2] != 0.0 and absf(song[2]) <= kbbl.TRIM)
+
+	# Its time goes on while the needle is elsewhere.
+	await t._press(radio.keys[1])
+	await _until(t, func() -> bool: return radio._sender == radio.sent[1])
+	kbbl._began -= 10.0
+	await t._press(radio.keys[2])
+	await _until(t, func() -> bool: return radio._sender == kbbl and player.playing)
+	t.check(title + " finds the song further along when it comes back (%.1f s)" % player.get_playback_position(),
+			is_same(radio._piece, song) and player.get_playback_position() > 10.0)
+	await t._press(radio.keys[1])
+	await _until(t, func() -> bool: return radio._sender == radio.sent[1])
+	kbbl._began -= 30.0
+	await t._press(radio.keys[2])
+	await _until(t, func() -> bool: return radio._sender == kbbl and player.playing)
+	t.check(title + " missed the end of the song, the call and the next song, and is in the advertisement (%.1f s)" % player.get_playback_position(),
+			is_same(kbbl.piece, kbbl._parts[2][0]) and is_same(radio._piece, kbbl.piece) and player.get_playback_position() > 8.0)
+
+	# The same key again: the next piece, from its beginning. A short one is followed by the next by itself.
+	await t._press(radio.keys[2])
+	await _until(t, func() -> bool: return is_same(radio._piece, song))
+	t.check(title + " skips to the next piece at a second press", is_same(radio._piece, song) and player.get_playback_position() < 1.0)
+	await t._press(radio.keys[2])
+	var call_ended := [false]
+	player.finished.connect(func() -> void: call_ended[0] = true, CONNECT_ONE_SHOT)
+	await _until(t, func() -> bool: return is_same(radio._piece, kbbl._parts[1][0]))
+	t.check(title + " has a station call between two songs", is_same(radio._piece, kbbl._parts[1][0]))
+	await _until(t, func() -> bool: return is_same(radio._piece, kbbl._parts[0][1]))
+	t.check(title + " goes on with the next song by itself", call_ended[0] and is_same(radio._piece, kbbl._parts[0][1]))
+
+	# The weak voices between the stations.
+	radio.tuning.turn_to(radio.tuning.high * inverse_lerp(88, 108, radio.WEAK_MHZ[0]))
+	radio._update()
+	await _until(t, func() -> bool: return not player.playing, 1.0)
+	t.check(title + " says nothing at once when the needle comes past a weak voice", radio.station == 3 and not player.playing)
+	await _until(t, func() -> bool: return player.playing)
+	await t._frames(8)
+	t.check(title + " finds a weak voice in the static when the needle stands there (%.1f dB)" % player.volume_db,
+			player.playing and radio.hiss.playing and radio._heard.x < .3 and radio._sender == radio.sent[3])
+	await _until(t, func() -> bool: return not player.playing)
+	t.check(title + " leaves the static alone for a while after it", not player.playing and radio.hiss.playing)
+	t.check(title + " hears it again if the needle stays", await _until(t, func() -> bool: return player.playing))
+	radio.tuning.turn_to(radio.tuning.high * inverse_lerp(88, 108, 106.0))
+	radio._update()
+	await _until(t, still)
+	t.check(title + " loses it when the needle moves on", radio.station == -1 and not player.playing and radio.hiss.playing)
+
+	await t._press(radio.keys[2])
+	await _until(t, func() -> bool: return player.playing)
+	var knob: Knob = radio.tuning
+	var before: float = radio.needle.position.x
+	await t._go(t.right, knob.part.global_position)
+	await t._grip(t.right, true)
+	t.right.global_basis = Basis(car.frame.global_basis.z, .3)   # to 100.6, short of the weak voice
+	await _until(t, func() -> bool: return not player.playing)
+	t.check(title + " wrist tuning moves the needle into static", knob.holder == t.right and radio.needle.position.x < before and radio.station == -1 and radio.hiss.playing)
+	var between: float = radio.frequency
+	radio.set_storm(true)
+	await _until(t, func() -> bool: return player.playing)
+	t.check(title + " carries distant jazz through the static during a storm",
+			radio.station == 0 and radio.hiss.playing and player.playing and radio.frequency == between)
+	radio.set_storm(false)
+	await _until(t, still)
+	t.check(title + " returns to static as the storm passes", radio.station == -1 and not player.playing)
+	await t._grip(t.right, false)
+	t.right.global_basis = Basis.IDENTITY
+
+	await t._press(radio.keys[2])
+	await _until(t, func() -> bool: return player.playing)
+	radio.tidy()
+	t.check(title + " fades its station out rather than cutting it", player.playing and radio.station == -1)
+	await _until(t, still)
+	t.check(title + " is silent when tidied, and does no work", not player.playing and not radio.hiss.playing and not radio.is_processing())
+	for sent: RefCounted in radio.sent:
+		sent.let_go()
+	radio.sent = own
 
 
 # Cover the parked car from outside with the same physics rays and fan the nozzle uses.

@@ -20,7 +20,13 @@
 # No sustain pedal: a note rings while its key is held, and dies away when the key comes up. The Salamander
 # recordings already carry natural studio decay, and SoundWalls muffles them between rooms, so the bus plays
 # dry with only the top brightness softened to match a living-room upright's wooden cabinet.
+#
+# The music on its desk: fold the folio shut and open it again, and the piano plays the family's own song from
+# your episodes (clips/living-room/piano), the next time the other piece. Shutting it, taking it away or
+# pressing a key ends that. Without clips the folio just opens and shuts.
 extends "res://lib/interact/keybed.gd"
+
+const ShowVoice := preload("res://lib/show_voice.gd")
 
 const WHITE := 52
 const FIRST := 21                 # the lowest key, A0, as a MIDI note number
@@ -63,6 +69,8 @@ var _leaf_angle := 0.0
 var _leaf_offset := 0.0
 const FOLIO_AXIS := Vector3(-0.119145, 0.992877, 0.0)
 const FOLIO_SHUT := deg_to_rad(167.0)
+var _folio_shut := false
+var _song: ShowVoice              # the piano's own voice, from behind the music desk
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -124,6 +132,8 @@ func _folio_setup() -> void:
 		return carried.holder != hand and (carried.holder != null or carried.body.freeze)
 	_leaf_grip.taken.connect(func(hand: XRController3D): _leaf_offset = _folio_hand(hand) - _leaf_angle)
 	_leaf.add_child(_leaf_grip)
+	_song = ShowVoice.on(prop, "living-room/piano", prop.to_local(_folio.global_position))
+	carried.taken.connect(func(_hand): _song.stop())
 
 
 func _folio_hand(hand: XRController3D) -> float:
@@ -135,6 +145,20 @@ func _fold_folio(angle_value: float) -> void:
 	_leaf_angle = angle_value
 	var turn := Basis(FOLIO_AXIS, _leaf_angle)
 	_leaf.transform = Transform3D(turn, _leaf_pivot - turn * _leaf_pivot) * _leaf_rest
+	# Not at the very middle, where a hand that wavers would open and shut it many times.
+	if _folio_shut and _leaf_angle < FOLIO_SHUT * 0.45:
+		_folio_shut = false
+		_leaf_sound()
+		if (_folio.get_meta("carried") as Carried).body.freeze:   # it stands on the desk
+			_song.say(0.7)
+	elif not _folio_shut and _leaf_angle > FOLIO_SHUT * 0.55:
+		_folio_shut = true
+		_leaf_sound()
+		_song.stop()
+
+
+func _leaf_sound() -> void:
+	Sounds.play("paper_rustle", _leaf.to_global(_leaf_edge), -8.0, randf_range(0.8, 0.95))
 
 
 func _apply_local_sheet_music() -> void:
@@ -250,6 +274,8 @@ static func sample_for(note: int) -> Array:
 # damps it). The same key struck again strikes the same string: its old note fades out quickly under the
 # new one, so quick repeats don't pile up into a roar.
 func play(k: int, speed := 0.25) -> void:
+	if _song:
+		_song.stop()
 	var note := midi[k]
 	var sample := sample_for(note)
 	var force := clampf(inverse_lerp(SOFT_SPEED, HARD_SPEED, speed), 0.0, 1.0)
@@ -419,7 +445,9 @@ func _on_lid_shut() -> void:
 func tidy() -> void:
 	_falling = false
 	if _leaf:
+		_folio_shut = false   # opened by nobody: it stays silent
 		_fold_folio(0.0)
+		_song.tidy()
 	for who in _held.keys():
 		_let_go(_held[who])
 	_held.clear()

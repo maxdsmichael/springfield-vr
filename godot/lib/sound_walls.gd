@@ -313,6 +313,14 @@ func _add_door(door: Node, wide: Vector2) -> int:
 	return _doors.size() - 1
 
 
+# A street door that opens by itself has no Door. `leaf` says how far it stands open (`opening`, 0 to 1), so
+# the hall behind it is heard from the doorstep as through any other door. After begin().
+func add_front_door(room: String, leaf: Node) -> void:
+	if on and _number.has(room):
+		_outside_doors[_number[room]].append(_add_door(leaf, DOOR_OPEN))
+		_vent_changed = true
+
+
 # What it costs to hear straight through the wall or floor two rooms share, or zero if they share none.
 func _shared(a: String, b: String) -> Vector2:
 	var one: AABB = view.rooms[a]
@@ -647,6 +655,11 @@ func _leave_car() -> void:
 
 func _in_car(point: Vector3) -> bool:
 	return _car_box.has_point(_car.global_transform.affine_inverse() * point)
+
+
+# Whether two sounds are in one room, or both out in the open.
+func together(one: Vector3, other: Vector3) -> bool:
+	return _number.is_empty() or _home_of(one) == _home_of(other)
 
 
 # Whether the head is under the open sky.

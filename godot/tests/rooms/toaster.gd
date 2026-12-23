@@ -2,12 +2,15 @@
 # to it changes the time, even after the lever has latched.
 extends RefCounted
 
+const Spoken := preload("res://tests/spoken.gd")
+
 
 func run(t: Node) -> void:
 	var toast: Node = t._behaviour("toaster (", "kitchen")
 	t.check("the toaster and paddle are fitted", toast and toast.lever)
 	if not toast:
 		return
+	await _advice(t, toast)
 	if not Settings.pc_detail:
 		t.check("standard keeps the original two-second toaster", not toast.dial and not toast.lift
 				and toast.duration == 2.0 and not toast.is_processing())
@@ -91,6 +94,64 @@ func run(t: Node) -> void:
 	t.check("tidying restores the centre mark and cancels heat immediately", toast.duration == 2.0
 			and dial.angle == 0.0 and not lever.stays and toast.heat == 0.0
 			and toast._timer.is_stopped() and not toast.is_processing() and toast.shade[0] == 0.0 and toast.shade[1] == 0.0)
+
+
+# With episodes, an empty toaster pushed down gets some advice: it pops when that is over, or when a hand takes
+# the lever to lift it. After the second piece it is just a toaster for some minutes.
+func _advice(t: Node, toast: Node) -> void:
+	var lever: PushButton = toast.lever
+	toast.voice.lend([Spoken.CLIP, Spoken.CLIP])
+	var take_out := func() -> void:   # tidying puts the bread back in
+		for i in toast.bread.size():
+			toast.bread[i].knock_free()
+			toast.bread[i].body.global_position += Vector3(-0.3, 0.5, 0.25 * i)
+	if not toast.bread.is_empty():
+		toast._on_pressed(null)
+		t.check("with bread in it, it is just a toaster", lever.stays and not toast.voice.talking() and not toast._timer.is_stopped())
+		toast.tidy()
+		take_out.call()
+	await t._press(lever)
+	t.check("empty and pushed down, somebody is about to speak", lever.stays and toast.voice.talking() and not toast.voice.player.playing)
+	t.check("from the toaster", await Spoken.begins(t, toast.voice, 1)
+			and toast.voice.player.global_position.distance_to(lever.part.global_position) < 0.1)
+	t.check("the lever stays down while he speaks", lever.stays)
+	await Spoken.quiet(t, toast.voice)
+	t.check("and pops when he has finished", not lever.stays)
+	await Spoken.wait(t, 0.3)
+	await t._press(lever)
+	t.check("the next time the other piece", await Spoken.begins(t, toast.voice, 2))
+	if lever.grip:
+		var at := lever.part.global_transform * (lever.part as MeshInstance3D).mesh.get_aabb().get_center()
+		await t._go(t.left, at + Vector3(0, 0.2, 0.2))
+		await t._go(t.left, at)
+		await t._grip(t.left, true)
+		t.check("a hand that takes the lever ends it early", lever.grip.holder == t.left and not lever.stays and not toast.voice.talking())
+		await t._go(t.left, at + Vector3(0, 0.05, 0))
+		await t._grip(t.left, false)
+		await t._go(t.left, at + Vector3(0, 0.3, 0.2))
+	toast._pop()
+	await Spoken.quiet(t, toast.voice)
+	await Spoken.wait(t, 0.3)
+	await t._press(lever)
+	t.check("then it is just a toaster again", lever.stays and not toast.voice.talking() and not toast._timer.is_stopped())
+	toast.tidy()
+	take_out.call()
+	await Spoken.wait(t, 0.3)   # the lever comes up
+	await t._press(lever)
+	t.check("a tidied one begins again", await Spoken.begins(t, toast.voice, 1))
+	toast.supply_changed(false)
+	t.check("a power cut silences him, and none comes without power", not toast.voice.talking() and not toast.voice.say())
+	toast.supply_changed(true)
+	toast.voice.say(0.0)
+	toast.tidy()
+	t.check("tidying silences it without a pop", not lever.stays and not toast.voice.talking() and await Spoken.quiet(t, toast.voice))
+	toast.voice.lend([])
+	take_out.call()
+	await Spoken.wait(t, 0.3)
+	await t._press(lever)
+	t.check("without episodes it only toasts", lever.stays and not toast.voice.talking() and not toast._timer.is_stopped())
+	toast.tidy()
+	await t._frames(6)
 
 
 func _grip_cue(t: Node, item: Carried, warm: bool) -> void:

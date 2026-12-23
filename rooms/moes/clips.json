@@ -1,0 +1,180 @@
+{
+  "tester": [
+    {
+      "episode": "S08E24",
+      "seconds": 7.52,
+      "fingerprint": "ohS13qNw7N6n4ez+p+Fs97+lLfWdnSz13bt89f2qfHX9rnx3T/Zucg5yZnIeA2ZyLkBmci5EZfImSG3yFtjt9gbY7HYG2Gh2Bs1rfgfxKj4H8Xo7F9H6OTdAung3MLt4NiD8eCYgPHhvIBx4bSAceGkiDnjYRs54+NqJeNj6iXjI+ojYiKqI2Yiq2NmImXqbiYV6m92A6pr9geqbbZH6m2Wjv5sno7ybJ6H8nw==",
+      "note": "What the machine at the bar makes of a visitor.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 34.7,
+      "fingerprint": "ub6J7qm2i+6rsovv6qJL76ryG++qEhvu6gI77moBOe4qAGjuPgC85g40vOYGLJtmBmzOdwd4TnQF2Qp0xdlKXPX9i9z094vc1eaL3Mdmj93Wdo2f5lfMlmYHTJZmBUyXNgENlAYzTsQGI8rEByKKxDQjicQgNYjEJBXIxDQAGMBEABrARHA6wET1f8Hch/zD3I/ew9ybXsL8mR7GfJwcxly0fNbYsPTW2bCl/g==",
+      "note": "Its own song, whole.",
+      "fade": 0.3
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 8.55,
+      "fingerprint": "D2rgUA/uo1AP0qZQD8KmU0/CvlLvwbxWr8C8VutQPMbqBDjGyig6xcopPkDKKj5Qyjp+UMoKuBDKDrgAihO4ApsxuQKsYaoCpGG4AqRjeALg4hhD8KcbQEC5GkAAmB5AAIg2QMCIJkCQqOVAoKGlQKOip0GmsqdTpoKs0q6D/NKugSjSbvEoUgrlL1IKby5TCm8uUAseKnAJWypwCUlqcBnJaHD4+ehwyJuoMw==",
+      "note": "A ghost says what he has come back as.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 8.45,
+      "fingerprint": "6Ryot5k86L7JNOm+yyTqnssg+p7aFP7e+gV819o1PNzKJj5MSyZeTAsS1kw9ApRELQHUBCwgFAw8YBQMDOAUDA2gFwwNnBYND4gWBg2IFh4MiTZe3IvuWpyKrVqclqxauLLsWriybNuZ8m7YmiJu3K4i6tymMOjc4jzs3CIY6JwTKHicAOh63QCoWt4AqNreAJVa3kCA+t6AgPragYC626LAq9miFehYoh0oWA==",
+      "note": "How kissing is said to have begun.",
+      "voice": true,
+      "fade": 0.3
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 13.05,
+      "fingerprint": "ZQD6+uUl+9rhK3jakyt4+pPrOPqC6zr7wss6ecKJatxCjOrcApzr3BL0adwi5DncImQ4nCIhGJwjYtmcIVK6nDDCu5hQwqiYUPaomODmaJjgxiiY8McqmIHMKpmBfGqbtSxrnpUsKJ6FHSrehQ8q34Uaat+nLvtfpi68X6YnvF7+4dxeXpBcXg6QHlYGoD5WBqQ+VgadPlX2nz5Qps87UKZPO1SmB3hUpmV4VA==",
+      "note": "He offers Moe help with romance.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 10.45,
+      "fingerprint": "LgQ49X4cOPXePHr1jgzad44V2nWOJ/p0hjP6XNYx+RzzEHgUJTB4FPUAfBS0AP4QjCy+EYRpthKE6aYShYuiEpaLoxK+hXAyrpEwMuqhMHIqoCByKqAjcyqgYXEq8GNxOlDmcSoR7vAqB+rwKQrq8OgKqvGoyqrzmIq794i6uPaIr3i2yJEotkihK7cppSq1K+d6tSonerQ6B3q0TiN5tM4jeJ2uIbmdriGqnw==",
+      "note": "A lesson in sweet talk.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 6.68,
+      "fingerprint": "4+KqxmPiqdZi4qjWZu7o1ibpaNYuiCjXbog71c6IPtRGrH7URaDd1EXAX1xFQB7cYSEf3CAlOt8gLTreMRn63kANqt7ADanewDWoxuAmqEfgJqlM4VK9TOFC/ExjRjxEI0Y0RNLtNETC7RZFgu0WVoPtFlaBz1ZSsI/BQqSnxEKkpURCZKFEUzTjRFE189REJkOVxCZDtsAmVa7BJmWuxSZUbsfWQC7HhsEuxw==",
+      "note": "He interrupts Moe feeling sorry for himself.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 11.05,
+      "fingerprint": "tyOoT7QiqE+UJuhPnAZoR6wPKEesCCkFrAgrAeg4KRFIbCgRCKAoEQmRKTEIoWkhGKNpIBi3aSA4m2sgKLprISibb2E5iSdhC4gTYwrAEmcKADJnKgAmZS4xJm0uI+btLj6m7WYOpv1WD6H/Dh+w/w/pcN8PqVCfDavRvy2+gL8shoC9LIKHnSiShp8o8t6eLEI4niwiOJ4kBiieJAwonyAI6J1xCKuU0AiqlA==",
+      "note": "Knocked about, he sings an old song.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 6.13,
+      "fingerprint": "HjuVdA5anVUP+/RVT+V0V0/xdFfdgDVX/4F2VeeBVlWno9ZUp6bHdKeuxfT1rlX0lbsV9cSZPffEnT73QI029hDFJvcgwSf3IXNk9yMj5OUiImXlIiJl9WISbffiBv338hO794IxuveCMPv3hkT497dseNfV6HnVxOnq18TZqtfUz6vW9Mes1u3j7Nbt8/yW7dN9tu2yf7b9tn63TfZ+tQf+bvUX9mz1JuVk9Q==",
+      "note": "Moe loses his patience with it.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E24",
+      "seconds": 17.6,
+      "fingerprint": "FWy50CTluNAs4bjQLbGY0C+VmNA+zVzQL80N0G9KDdDtTg7wvRYO8IwiDvCMIgzwjCLM0LgGjNH4DoyRaAmNgSgYjoEoKI+BOOiNgQm8jYMJtI+DGaSfkyuznZZqgvyW6oJtl9qCL5fatiaX/vYml+4+Jp/uLyef7iwlu+4cZbveHKa5xxSm+MU0ptjFNLfYxVTw2NXFEMn2tQPLxqUCysalAsrGpQPaXqVF2g==",
+      "note": "The closing bars.",
+      "fade": 0.5
+    }
+  ],
+  "phone": [
+    {
+      "episode": "S11E04",
+      "seconds": 13.93,
+      "fingerprint": "BiVulTY97pQ2HO/Vdhjv3HYcfdzGHD3cxkVW3cXxVt1E0/LddLKT3ySykN8kptDfZKdQ3/zlAN/c8AKX/zAW1f4AVtX+AF7V7gH31C4T9NQuMnRUGiZ0VAsmdFQJLnVQyDl3UKhI0RC8+NARjMzQE4zBQBKMgUMCjLECBvygEhUkoHJUJKBgVCGoYFQjqeBUMrnnVQK95lYCkW5WAoFuXhKBLn5mgDt+5qRY/g==",
+      "note": "A voice in the night with the wrong number.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E15",
+      "seconds": 18.65,
+      "fingerprint": "kjY43aIjON2iMX3VshG+1bNApvWzxKX3oaSk96Gl8PexpnD2xKYQ9sS2E/YVshP2NbYT9yf/MvcnXSL3NwhnsxYY77IWOO+WFjiulhYsrpZWDO6GhgTvj5YU/4zXN96MFDaejBDijYwQopyMEKKcjCCinIwglvyNYYZ8n+KOPp/ijzqe4oc6nlKVOp4S4TqeAmE6n0IlOr3WNTq85i15vOYt+Py2D+vchh+qnA==",
+      "note": "Homer complains about rocket launches.",
+      "voice": true,
+      "fade": 0.2
+    },
+    {
+      "episode": "S10E05",
+      "seconds": 5.45,
+      "fingerprint": "AOkqSgCpKkpAjWva0I/r2vSG7/tkouX5JKL0+CSiVOgsogCoLaIAqSamAKtmbwCv5igAr+YYAK6uCBeunhxqpt4UqubONKr3RzGq9wUjv3UMJrxczC7cXIwvDESM+w8EjKsOBIy6DwWNis0Wt4+EFqeFRBalgAQW0KABFkCgERYQoDEWEKUiFQC+IjQBjmJ0A47icBKG83EiktBxJqJw8yeiMfIXxjbyDUYn8g==",
+      "note": "Homer rings an old lady from a film.",
+      "voice": true,
+      "fade": 0.2
+    },
+    {
+      "episode": "S07E17",
+      "seconds": 12.45,
+      "fingerprint": "7pSMEu68jRLe+I0CXkiJAj5IixItXYoRLOXKEHziSlDc4gpQjKIJUIyyCFCJhggQu45IEL+KzTCvms8wr/nOMKnozjC5aE8xiWxPMIkkDjCIEA4wiAANEKkBDhDtAgoQLyLbMC4GqDAuKqgwHmqoEA7qqBAOqugBDr8qAk6BLgLOwW4C3sGvBiqRqAYooahGKKGoRSipqEQrqWhNC6koTwqIOk5KjDpOyqF6Tg==",
+      "note": "Homer does the voice of a very old mother.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S11E10",
+      "seconds": 20.45,
+      "fingerprint": "j+LY/Y+m2Py/psj8/q7J/C66Wf0umnj/Lrpo/h6Kaf4Ozmr+DlZq/h5Wbr4uIW+/ZhB1v6YA3762AM2+thDM/6Zkz/+VdM7dhPyO3IT8jtyEXFzUtH0c1OT9HNRg5zbUMeZ21BHWttBBxrTQ0da00PHm5NOR9mbSkUJm0pFDPtL3QT/SdtQ80yb8LNEm+CzRFuhk0Q6o5vMGvabSB4WmkgWD75I0g+ySLNPokg==",
+      "note": "Moe looks for a customer he has lost.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E02",
+      "seconds": 10.17,
+      "fingerprint": "ItxYXyLg+F0j4+lcJKKqXCSC69wUkmjYDKYo2BSqKNtEqypaRJ16fszB+n7NQPl23gB8cqogPHOqHTxwqlo6cKr6amCa2upgis7pYI7S6CCL0fghq/B8IytgHCMpIB0iKBA9cygoPnMoK25zKCqucSgqrnAICqxQSAKsUMhCrEC6gqhAqpKrwOqxqtBurGrQ7qg70K6ZO9eOviryjqYq8ouiK3KIwily+EUrcg==",
+      "note": "A wake-up call at the wrong hour.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E04",
+      "seconds": 28.1,
+      "fingerprint": "CIJscSiCfHErgt1xKqLecSqtTvEqqB3zKrgd8kqIHvLKuH72yqd69sqCOHbKwjt2zsI6dh5SKnYvcSp2L2Bobi3k6GYd5KtnDeSqZc106mSNRGs0j0QrdK8ML3SuGC90ritvfI4a52yeHqdsnh6lbN42pGTfIqBk/WKgZe1mpHetbnV/tS40f4UmEH2BJhE88yEBOCIQUDgiBPA4MgSiOAIsojgC7KIZAqyiGg==",
+      "note": "A ransom call that gets out of hand.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E03",
+      "seconds": 4.5,
+      "fingerprint": "sH2o9JBlqPTAYWj0QGEt9RFxLnQnUCZ0JhwndCYJJHQWOyB0AiogNAYaMRcHBlIWRzHSFscQkhaHQIAet9SAHresgB+HqcJdhb3CVdWf0lVth9BVLbLUVy2SdVYvwnRSLyI0UysiPFErMT5wKwx+cCsI/nAbCL5wCkiacArImXAKuNhQDrRYMQ6wGDFekDgxZrAYIWegGiFgoMohIMzKYwB4ymIAKApyADwLcg==",
+      "note": "Homer insults a dean.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E13",
+      "seconds": 13.0,
+      "fingerprint": "LPPX3Cjz1Nws2xTdDIoW3wyKFt4Nqlbef7rV3m621N5ukpTaKoGU2y6A1JoukPeaJvB2mgfgNpsBYBbbQGAe2cRRBtjURQb49FpG+N1L3vi/y9z4rtv8/L6r+f2Oyfv+isXs/orBbP7eQGz+7kBs/u8Qfv7nYf7+52H6vtfjmr+1tru9tL/5vMS7ebzFuzusxbs6rUW/L+1Fty/nVdEt5S/RJOUuISTkZiEk5A==",
+      "note": "Homer spreads news without a name.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E17",
+      "seconds": 12.8,
+      "fingerprint": "vCNFcrwxAGK8AABh7AARYOw0EmDsJHMg7C2xIP8dsCDfCbAg3wmQIM/NkCFOpZAzDqPQMgqDURYew3EXLsc3FS5pNhwuaSYcHhgmHA4IbxxOCPscjgW6HY5Bug2OwpoPrpKYT6+yiE6vpohOp7tJX6eZD1+3mB9fx5xfXcWgVlwEkPZUBJB2VDSRdlQskW5ULIFvdSzVbHcc6Wx2S+l8dtqpfneqix73qosa9w==",
+      "note": "Nobody believes Lisa any more.",
+      "voice": true,
+      "fade": 0.1
+    },
+    {
+      "episode": "S05E15",
+      "seconds": 7.15,
+      "fingerprint": "HjY68BovKvQKKe10CiisdRoorHUeOO5/DhxmXw7AY11OgOBZzoDgWf6BkFvugYNa5qeCWmauwlpyukfa8v5G2vb2Btqm1c7ep8XP36X1zf+V9cj/hNVM/oTVDf6UpQ72bKRe9iy4XXYcmDx3DLgsdQysL3QNtS5wLcH+cD/DtnAfw5ZgL8fMYC9/THQvawx0P2sMdAVvD3QFZ050BMNOdATDTnQww0j0YIXI9A==",
+      "note": "Homer asks a president for a drink powder.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E07",
+      "seconds": 21.9,
+      "fingerprint": "pFU6o7RZOqNEWf+jDFn9owzbrOMP6qTifuql4n72Z+beUifmjhIvptYyPr9mE3+/JgH9vSYBvf02Ebz9BiH8/RYs/N02KP/bNiif2/Y4n9u3VI/bhFCK2YzQytmMwFtZzMUZWejbGVno6xlZ6OtZWWnrXVl5td97SZFUfUnBFH3pwQx86OMNfKzmT3ysfs58tH7KfLR+ynWVR9l0scXbdKO02nTitFl0MpxYcA==",
+      "note": "Homer has to say sorry to the whole town.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

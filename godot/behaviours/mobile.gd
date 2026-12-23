@@ -6,6 +6,10 @@
 # it and stops where it stops. Spin it again and it carries on from there. "Tidy the room" starts it
 # again from the beginning.
 #
+# With your own episodes, somebody sings to the baby after a good long tune (clips/maggies-room/lullaby,
+# docs/audio-and-clips.md): when the mobile has come to rest, so that they never sing over it. Turn it again
+# and you hear the music box.
+#
 # What the spec gives the prop (rooms/maggies-room/spec.json):
 #   - "moving mobile": the part that turns, with a "spin" about an upright line. The shared Spin does
 #     the turning; this only listens to it.
@@ -14,8 +18,13 @@
 # It does no work while the mobile is still: it wakes when the Spin says `spun` and sleeps at `stopped`.
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
 const BEAT := TAU / 6.0   # radians the mobile turns for each beat of the tune: six beats a turn
 const LOUD := -14.0       # decibels: a music box is quiet
+const GOOD_SPIN := 1.5 * TAU   # radians it must have turned for somebody to sing: nine beats of the tune
+const AFTER := 1.4        # seconds from its rest to the first word: the last note rings out
+const REST := 90.0        # seconds of quiet after a song
+const SOFTLY := -3.0      # decibels: a baby sleeps here
 # The tune: each note is [semitones above C6, beats it lasts]. C6 is the recorded music box's own note.
 const TUNE := [
 	[4, 0.5], [4, 0.5], [7, 1.5], [4, 0.5], [4, 1.0], [7, 2.0], [4, 0.5], [7, 0.5],
@@ -33,17 +42,29 @@ var _at := 0           # the next note in the tune
 var _beats := 0.0      # beats turned since the note at _at began
 var _sounded := false  # whether the note at _at has sounded yet
 var _was := 0.0        # the mobile's angle last frame
+var voice: ShowVoice
+var _turned := 0.0     # radians it has turned since it last hung still
 
 
 func setup(prop: Node3D, _main: Node) -> void:
 	spin = prop.find_child("moving mobile", true, false).find_children("*", "Spin", false, false)[0]
+	voice = ShowVoice.on(spin.part, "maggies-room/lullaby", (spin.part as MeshInstance3D).get_aabb().get_center())
+	voice.pause = REST
+	voice.player.process_mode = Node.PROCESS_MODE_ALWAYS   # walk away and it is said to its end
+	voice.loud = SOFTLY
+	voice.player.max_db = SOFTLY
 	spin.spun.connect(func(_speed):
+		voice.stop()
 		_was = spin.angle()
 		set_process(true))
 	spin.taken.connect(func(_hand):
+		voice.stop()
 		_was = spin.angle()
 		set_process(true))
 	spin.stopped.connect(func():
+		if _turned > GOOD_SPIN:
+			voice.say(AFTER)
+		_turned = 0.0
 		if spin.holder == null:
 			set_process(false))
 	spin.released.connect(func(_hand):
@@ -56,6 +77,7 @@ func setup(prop: Node3D, _main: Node) -> void:
 # drum does when it is wound. A note sounds when its beat comes up.
 func _process(_dt: float) -> void:
 	var now := spin.angle()
+	_turned += absf(now - _was)
 	_beats += absf(now - _was) / BEAT
 	_was = now
 	if _beats >= TUNE[_at][1]:   # on to the next note
@@ -79,4 +101,6 @@ func tidy() -> void:
 	_sounded = false
 	played = 0
 	last_note = -1
+	_turned = 0.0
+	voice.tidy()   # the spin has been stopped just before this
 	set_process(false)

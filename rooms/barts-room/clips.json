@@ -1,0 +1,63 @@
+{
+  "about": "The Krusty poster. The sound stays with the owner.",
+  "krusty": [
+    {
+      "episode": "S01E12",
+      "seconds": 10.0,
+      "fingerprint": "PJQ5vjykOb804Dm9NOA6vDT1erwgVnq8IE76vCAP+bwhHXicUx15nMIFapnSDeqb4hvpm+IbqNrie6jeUuuo1kLt6dYD4CnWAeArUgCgKlJA8CpTwEAuUPBBL1CgFi3QoRrt0Kd6ndCmeozQtjqM0YYaiNKGFsjShjLK0rYjitKuYJjSrmC40q/gqNKc9GnSjJgq0YyYKtCEuSrQxKoq0NSqKvA0nmjwNLZo8A==",
+      "note": "Krusty warms up his studio audience.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E14",
+      "seconds": 8.7,
+      "fingerprint": "IRCuleMAqpWjQamVonX4laL1WJWG3QiXho8Ol4afDpbG+h7eb+oc3i/qPN4v6jzeP+573h9X6t8OUeqVDlHrlf5Q6dWu8OjVr+DolKXkaJSV/Hm0hPl7tJTa+rT0ivq0NI7qsQTWaLMEYiiSBGEokxQgK5ElMGrwJxHq8CYBq/Q2I7j0Lif41D4leNAODT3RDgw/Uw5MH1NOzF9TTtxfU86931OOnd9TioXb1Q==",
+      "note": "Krusty greets his viewers and sells a toy in the same breath.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E06",
+      "seconds": 5.53,
+      "fingerprint": "oyxZ6aE926uBBvq7gQb6u5MW+7vXJvm59ya4uGcmvJlnJrzZBnec2wb93foGi136dpkPula4Dr4GuB6eRpwensbQH52GcD28jjM9vK4SHryuMp68rjKdtK8CtLSsB6S0zE2klEzILJUM+C2VDOkulwypLpY8qG6WPJjuth2M7bYNhW+3DIdqtRyC+rQUkrq0NbK6tCXyebQlMjykLSI8pCszPKwrAT6kKQRu5A==",
+      "note": "Krusty greets the children and laughs.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E04",
+      "seconds": 3.29,
+      "fingerprint": "H3QufDdVLnwnVz58Z9JefHfC33xXwsR/xtLEfsbiRH7O4UV+7uzFfu5IxXaqGMR2myjFd4koRnWICBY1mAUXNbgDdTC4MvUwuCKdMNwinTB8IrwQJOa8ECSr/BAUifwQFK19EwSlPxMEoX5TALH+UzGBvlEngbZRJtCUUC4QXFAuABxQDhUdUA4/PkAOWn5QP8q+UG3KrFTd3qxUj56sVIqHrNeKlW7WvpQq1g==",
+      "note": "A short Krusty remark.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S01E12",
+      "seconds": 2.0,
+      "fingerprint": "wDk4vOAbKrzwCiq8wA6qvcAyqv/DIqvbgiK52aYiuJmmI7iMpieYjK5dmIy+zViMj58ZjImvGoSIrxrVyK8a18mrWvc5q9r2K7nY9iqU+PIagHjyCoA48gqAOPIqgBniasAa4uvMCuKriQrnubrL5ZiaiuSImo7syL7G7EjiFKxY4jSsaGI0rWgiN63sInOt7AbxreUPtK33DZytxg2frMZtm6zWbZitVu34rw==",
+      "note": "Krusty asks for good manners and reading.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S02E09",
+      "seconds": 2.53,
+      "fingerprint": "R45K9waCWvcGglv3NpMY9SbhGPUvIRj07zEb9O0VWvSoHdr1qA2695gPu/aIT6n2yN6p9si2qfYIsqj2GKLo9yixKPco5Cj3aOQr9+jsLrW4XC60mE3upJhH/qSZErXgnzK08P5StPAuUvXwKjJ08TomNPIOKjTyDmg38i7od/YvmL32CIy/9giw//YIsDv2CME6d1jBKnTp0Wpw6nGqcOotqXCqLKjwqgzscA==",
+      "note": "His greeting, given in the wrong place.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "krusty-dark": [
+    {
+      "episode": "S04E10",
+      "seconds": 13.8,
+      "fingerprint": "SGRutMxibrTcYm60vELutK1CubWnUri2pmW4vqZUuL5mBHi+BhA4/kYgOP5GIDv+TiA6fF4AanxORap83c+rfNi6uGwIq7hsCKlobQitKH8ItSp+CLEqfxjBKn0oQXp1LRV5dC8lOPwvLXj0L0969A/PuvRFx670xYOr9cWTq/bFs6v+X/Hrvm7xab5uNWi6ai14umopOLsqOTi5Kjl4+Tof+fkKFrr5ChK7+w==",
+      "note": "The home-made clown bed that kept little Bart awake.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

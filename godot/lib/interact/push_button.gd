@@ -457,7 +457,7 @@ func _point_fingers(dt: float) -> void:
 		var now := move_toward(was, want, dt * POINT_SPEED)
 		_pointing[c] = now
 		if now > 0.0 and was == 0.0:
-			Hands.set_pose(c, c, "Sign 1", "Grip 5")   # on the hand's own behalf: whichever button is first does this for them all, and XR Tools wants a node
+			Hands.set_pose(c, c, "Sign 1", "Grip 5")   # for the hand itself: the buttons share it, and any one of them may go
 		if now > 0.0:
 			_model(c).force_grip_trigger(maxf(c.get_float("grip"), now), 0.0)
 		elif was > 0.0:

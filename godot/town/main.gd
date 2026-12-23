@@ -468,3 +468,6 @@ func _district(block: String, powered: bool) -> void:
 			var shell := house.get_node(room) as Node3D
 			shell.set_meta("district_on", powered)
 			house._refresh_room_light(shell)
+			for script: Node in house.behaviours:   # a machine in it stops talking
+				if script.has_method("district_changed") and script.get_meta("room") == shell:
+					script.district_changed(powered)

@@ -5,6 +5,7 @@
 extends RefCounted
 
 const ROOM := "rumpus-room"
+const CLIP := "res://tests/media/clips/tv-room/phone/1.ogg"   # 0.6 s: lent to what talks, since the tests have no episodes
 const OFFSET := Vector2(11.12, 2.44)   # the room's south-west corner in the house
 
 
@@ -20,6 +21,7 @@ func run(t: Node) -> void:
 	await _ball_bounces(t)
 	await _den(t)
 	await _curtains(t)
+	await _bear(t)
 	await _switch(t)
 	await _tidy(t)
 
@@ -461,3 +463,105 @@ func _throw(t: Node, c: XRController3D, to: Vector3) -> void:
 			t.squeezing[c] = false
 		await t.get_tree().physics_frame
 	await t._frames(2)
+
+
+# The bear says its next line when the hand that holds it squeezes, sings when it is held against the chest, and
+# falls silent when it is let go.
+func _bear(t: Node) -> void:
+	var bear: Carried = t._holdable("Loose teddy bear", ROOM)
+	var inside: Node = t._behaviour("teddy_bear (teddy bear)")
+	t.check("the bear has its behaviour", bear != null and inside != null)
+	if bear == null or inside == null:
+		return
+	bear.tidy()
+	var at: Vector3 = bear.body.global_transform * bear.box.get_center()
+	t.app.player.spawn(Vector3(at.x, 0, at.z + 0.7), 0.0)
+	await t._frames(10)
+	t.check("on the carpet it does no work", not inside.is_processing())
+	await t._go(t.right, at + Vector3(0, 0.3, 0.1))
+	await t._go(t.right, at)
+	await t._grip(t.right, true)
+	t.check("a hand takes the bear", bear.holder == t.right)
+	await t._go(t.right, at + Vector3(0, 0.5, -0.2))
+	t.triggering[t.right] = true
+	await t._frames(3)
+	t.check("without episodes a squeeze only presses it in", inside._squeezed and bear.looks.scale.y < 0.95 and not inside.voice.talking())
+	t.triggering[t.right] = false
+	await t._frames(3)
+	t.check("and it springs back", is_equal_approx(bear.looks.scale.y, 1.0))
+	inside.voice.lend([CLIP, CLIP])
+	inside.song.lend([CLIP])
+	for turn in [1, 2]:
+		t.triggering[t.right] = true
+		await t._frames(3)
+		t.check("with them squeeze %d brings line %d" % [turn, turn], await _begins(t, inside.voice, turn))
+		t.triggering[t.right] = false
+		await t._frames(3)
+	t.check("quieter than a person", inside.voice.player.volume_db < -5.0)
+	await _quiet(t, inside.voice)
+	var head: Transform3D = t.app.head.global_transform
+	var chest := head.origin + Vector3(0, -inside.CHEST, -inside.AHEAD)
+	await t._go(t.right, t.right.global_position + chest - bear.body.global_transform * bear.box.get_center())
+	await t._frames(12)
+	t.check("held against the chest", inside.at_chest() and not inside.song.talking())
+	t.check("it sings after three seconds", await _until(t, func() -> bool: return inside.song.talking(), 5.0) and inside.hugged >= inside.HUG_TIME)
+	await _begins(t, inside.song, 1)
+	await _quiet(t, inside.song)
+	inside.hugged = 0.0
+	await _until(t, func() -> bool: return inside.hugged >= inside.HUG_TIME, 5.0)
+	t.check("and not again right away", not inside.song.talking())
+	t.triggering[t.right] = true
+	await t._frames(3)
+	await _until(t, func() -> bool: return inside.voice.player.playing)
+	await t._grip(t.right, false)
+	t.triggering[t.right] = false
+	await t._frames(3)
+	t.check("let go, it falls silent and does no work", not inside.voice.talking() and await _quiet(t, inside.voice) and not inside.is_processing())
+	inside.voice.lend([])
+	inside.song.lend([])
+	bear.tidy()
+	await _bear_in_hand(t, bear)
+
+
+# The hand you see closes round the bear wherever it is taken, and stays with your own hand.
+func _bear_in_hand(t: Node, bear: Carried) -> void:
+	for hand: XRController3D in [t.right, t.left]:
+		var side := 1.0 if hand == t.right else -1.0   # it comes from its own side, the palm towards the bear
+		for spot: Array in [["arm", Vector3(0.10 * side, 0.03, 0.03)], ["leg", Vector3(0.06 * side, -0.02, 0.09)], ["head", Vector3(0.02 * side, 0.18, 0.0)]]:
+			bear.tidy()
+			await t._frames(4)
+			var at: Vector3 = bear.body.to_global(spot[1])
+			await t._go(hand, at + Vector3(0.15 * side, 0.3, 0.1))
+			await t._go(hand, at)
+			await t._grip(hand, true)
+			await t._go(hand, at + Vector3(0, 0.4, 0))
+			await t._frames(40)
+			var off := Hands.collision_hand(hand).global_position.distance_to(hand.global_position)
+			var drawn := bear.looks as MeshInstance3D
+			var skin: PackedVector3Array = drawn.global_transform * drawn.mesh.get_faces()
+			var tips := ["Middle", "Ring"].map(func(finger: String) -> float:
+				var tip := Hands.seen_bone(hand, finger + "_Tip")
+				var gap := INF
+				for corner in skin:
+					gap = minf(gap, corner.distance_to(tip))
+				return gap)
+			t.check("the %s hand holds the bear by its %s: the seen hand is %.1f cm from your own, two fingertips %.1f and %.1f cm from the plush" % [
+					Hands.side(hand), spot[0], off * 100.0, tips[0] * 100.0, tips[1] * 100.0], bear.holder == hand and off < 0.02 and tips.max() < 0.02)
+			await t._grip(hand, false)
+	bear.tidy()
+
+
+# Waits for something that takes as long as the sound does.
+func _until(t: Node, ok: Callable, seconds := 4.0) -> bool:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not ok.call() and Time.get_ticks_msec() < end:
+		await t.get_tree().process_frame
+	return ok.call()
+
+
+func _begins(t: Node, voice: Node, number: int) -> bool:
+	return await _until(t, func() -> bool: return voice.player.playing and voice.talking() and not voice.is_processing()) and voice.number == number
+
+
+func _quiet(t: Node, voice: Node) -> bool:
+	return await _until(t, func() -> bool: return not voice.talking() and not voice.player.playing)

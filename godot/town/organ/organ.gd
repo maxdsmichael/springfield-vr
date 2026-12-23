@@ -4,6 +4,10 @@ extends Node3D
 const Manual = preload("res://lib/interact/keybed.gd")
 const Cabinet = preload("res://town/organ/cabinet.gd")
 const Wind = preload("res://town/organ/wind.gd")
+const ShowVoice = preload("res://lib/show_voice.gd")
+const Plate = preload("res://town/touch_plate.gd")
+const SHEET := Vector3(.204,.136,.03)
+const MIDWAY := 2   # the hymn that is cut in where the music is already loud (rooms/church/clips.json)
 const SEAT := Vector3(0,1.342,.489)
 const BENCH := Vector3(0,.623,.397)
 const AISLE := Vector3(-1.09,0.,.57)
@@ -31,6 +35,9 @@ class Grip extends Holdable:
 var wind := Wind.new()
 var cabinet := Cabinet.new()
 var recital := preload("res://town/organ/recital.gd").new()
+var singing: ShowVoice   # the congregation in the pews (town/opening/nave.gd)
+var sheet: Plate         # its hymn sheet, or null while there is nothing to sing
+var _rise: Tween
 var _autoplay := false
 var manuals: Array[Manual] = []
 var pedal_down: Array[int] = []
@@ -79,15 +86,21 @@ func setup(app: Node) -> void:
 	_controls.process_mode = PROCESS_MODE_DISABLED
 	_install_grips()
 	_proximity()
+	singing = app.get_node("Entrances/row-03/Nave").singing
+	singing.began.connect(_rise_in)
+	singing.ended.connect(func(_whole: bool):
+		if _rise:
+			_rise.kill())
+	_hymn_sheet()
 	wind.pressure_changed.connect(func(value: float): cabinet.needle.rotation.z = 1.25 - value*2.5)
 	var district: String = app.grid.block_of(site)
 	app.grid.power_changed.connect(func(block: String, on: bool):
 		if block == district:
 			wind.supply(on, wind.blower)
-			cabinet.lamps(on and wind.blower)
+			_supplied()
 			_status())
 	wind.supply(app.grid.has_power(site),true)
-	cabinet.lamps(wind.mains)
+	_supplied()
 	cabinet.needle.rotation.z = -1.25
 	cabinet.select(selected)
 	set_expression(.85)
@@ -110,6 +123,36 @@ func setup(app: Node) -> void:
 		_hint.add_theme_constant_override("outline_size", 6)
 		_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_hint.hide()
+
+
+# Without its blower the organ gives no note, and nobody sings.
+func _supplied() -> void:
+	var on := wind.mains and wind.blower
+	cabinet.lamps(on)
+	singing.powered = on
+
+
+# A sheet of its own beside the book, which turns the owner's recital. It is there only with something to sing.
+func _hymn_sheet() -> void:
+	if sheet or not singing.has_clips():
+		return
+	sheet = Plate.new()
+	cabinet.hymn_sheet(sheet)
+	sheet.setup(SHEET,singing)
+	sheet.touched.connect(_hymn)
+
+
+func _hymn() -> void:
+	recital.stop(self)
+	Sounds.play("paper_rustle",sheet.global_position,-6.)
+	singing.toggle(.5)
+
+
+func _rise_in(number: int) -> void:
+	if number == MIDWAY:
+		singing.player.volume_linear = .02
+		_rise = create_tween()
+		_rise.tween_property(singing.player,"volume_linear",db_to_linear(singing.loud),1.2)
 
 
 # Let a headset wearer choose when to sit. Desktop players can start at
@@ -327,7 +370,7 @@ func piston(i: int) -> void:
 			registration(0)
 		MOTOR:
 			wind.supply(wind.mains,not wind.blower)
-			cabinet.lamps(wind.mains and wind.blower)
+			_supplied()
 		MIDI:
 			if midi_open:
 				_close_midi()
@@ -364,6 +407,7 @@ func play(source: Variant, division: int, note: int) -> void:
 	if _owners.get(source,-1) == id:
 		return
 	release(source)
+	singing.stop()
 	_owners[source] = id
 	if division == 2:
 		var index := note-36
@@ -400,6 +444,7 @@ func release(source: Variant) -> void:
 func release_all(keep_score := false) -> void:
 	if not keep_score:
 		recital.stop(self)
+		singing.stop()
 	for source in _owners.keys():
 		if not keep_score or not source is Vector2i:
 			release(source)
@@ -537,6 +582,7 @@ func _vr_button(button: String) -> void:
 
 
 func _page(index: int) -> void:
+	singing.stop()
 	if index == 0:
 		recital.toggle(self)
 	else:
@@ -640,17 +686,25 @@ func _mouse(event: InputEventMouse) -> void:
 				event is InputEventMouseButton)
 
 
+func _on_page(page: Node3D, half: Vector2, origin: Vector3, ray: Vector3) -> bool:
+	var point: Variant = Plane(page.global_basis.z,page.global_position).intersects_ray(origin,ray)
+	if point == null:
+		return false
+	var p := page.to_local(point)
+	return absf(p.x) <= half.x and absf(p.y) <= half.y
+
+
 func _ray(origin: Vector3, ray: Vector3, first: bool) -> void:
 	if first:
 		for i in cabinet.pages.size():
-			var page := cabinet.pages[i]
-			var point: Variant = Plane(page.global_basis.z,page.global_position).intersects_ray(origin,ray)
-			if point != null:
-				var p := page.to_local(point)
-				if absf(p.x) <= .095 and absf(p.y) <= .095:
-					_page(i)
-					_mouse_down = false
-					return
+			if _on_page(cabinet.pages[i],Vector2(.095,.095),origin,ray):
+				_page(i)
+				_mouse_down = false
+				return
+		if sheet and _on_page(sheet,Vector2(SHEET.x,SHEET.y)*.5,origin,ray):
+			_hymn()
+			_mouse_down = false
+			return
 		for parts: Array in [cabinet.knobs,cabinet.pistons]:
 			for i in parts.size():
 				var node: Node3D = parts[i]
@@ -725,6 +779,7 @@ func _suspend() -> void:
 		if _hint:
 			_hint.hide()
 		recital.silence(self,true)
+		singing.stop()
 		release_all(true)
 
 

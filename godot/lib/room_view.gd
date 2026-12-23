@@ -50,7 +50,7 @@
 # its holdables and buttons stop their work each frame, and start again the moment the player comes
 # near or the room comes into view. A thing in flight wakes the room it is in, and the one it is about
 # to fly into. Behaviours keep running everywhere, because some keep time: a record playing, a tap left
-# running, a clock.
+# running, a clock. One that only waits for a hand (a telephone's keys) joins the group RESTS and rests too.
 #
 # Things that can leave their room (Holdable.roams: a loose thing, a rag) are kept apart. Each is drawn
 # with the room it lies in now, not the room it started in, and is always drawn while it is in a hand
@@ -61,6 +61,7 @@
 class_name RoomView
 extends Node
 
+const RESTS := "rests_with_room"
 const NEAR := 0.25          # metres: a point this near a room counts as in it, so a head in a doorway is in both
 const BEHIND := 0.1         # metres: the view is worked out from this far behind the eye, so it covers both eyes
 const STEREO_MARGIN := 0.04 # metres: half-IPD + frame-turn slack around portal/window jambs
@@ -674,7 +675,7 @@ func _sort_nodes() -> void:
 				mine.append(_index(vi))
 		_groups["room " + room] = mine
 		var workers := []
-		for h in get_tree().get_nodes_in_group(Holdable.GROUP) + get_tree().get_nodes_in_group(PushButton.GROUP):
+		for h in get_tree().get_nodes_in_group(Holdable.GROUP) + get_tree().get_nodes_in_group(PushButton.GROUP) + get_tree().get_nodes_in_group(RESTS):
 			var anchor: Node = h.seen() if h is Holdable and h.roams() else h   # a loose thing's body lives outside its room; what you see of it is in it
 			if _scenes[room].any(func(top: Node) -> bool: return top == anchor or top.is_ancestor_of(anchor)):
 				workers.append(h)
@@ -1583,6 +1584,12 @@ func _rest(camera: Camera3D, most_resting := 1, at_once := false) -> void:
 			most_resting -= 1
 		elif wanted == 1:
 			most_waking -= 1
+
+
+# For a room with something to touch on the outside of its wall: it wakes for a head or a hand as far out as
+# `to` as well. After begin().
+func reach_out(room: String, to: Vector3) -> void:
+	_woken[_number[room]] = _woken[_number[room]].expand(to)
 
 
 # A point of the player (the eye, the head, a hand) is in the rooms whose box grown by NEAR it is in:

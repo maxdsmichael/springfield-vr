@@ -179,6 +179,11 @@
     {"name": "kitchen wall cupboard east", "box": [[6.62, 6.74, 1.42], [6.98, 7.76, 2.22]], "face": "west", "doors": 2, "shelves": 1, "swing": 90}
   ],
   "props": [
+    {"name": "doorbell", "material": "plastic", "tag": "fixed", "behaviour": "doorbell",
+     "note": "The bell push outside, right of the street door. It rings inside this house.",
+     "source": {"model": "wall_box"}, "colour": "#6E3A70", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 4.32, "y": -0.073, "z": {"centre": 1.15}},
+     "add": [{"name": "doorbell plate", "shape": "box", "box": [[4.282, -0.094, 1.092], [4.358, -0.064, 1.208]], "colour": "#6E3A70"},
+             {"name": "moving doorbell button", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[4.295, -0.115, 1.125], [4.345, -0.094, 1.175]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]},
     {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp",
      "note": "Primary parlour frosted ceiling dome; follows the entry light switch.",
      "source": {"model": "ceiling_dome"}, "fit": {"x": 0.42}, "at": {"x": 3.5, "y": 2.65, "z": "ceiling"}},

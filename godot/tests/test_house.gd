@@ -146,6 +146,7 @@ func _record_player() -> void:
 	var over: Vector3 = pivot + Basis(Vector3.UP, -(rp.swing_first + 0.1)) * (stylus - pivot)
 	await _go(left, over, 30)
 	await _grip(left, false)
+	await _sounding(rp.players[0])
 	check("let go over the record, the needle is down and a track plays", rp.needle and rp.players[0].playing)
 	check("the display on its front names the track: \"%s\"" % rp.readout.text, rp.readout.text.begins_with("1 ") and rp.feed.outs.size() == 2)
 	await _frames(12)
@@ -166,6 +167,7 @@ func _record_player() -> void:
 	await _go(left, stylus + Vector3(0, 0.3, 0.3))
 	rp._put_on_platter(disc)
 	PushButton.on(rp._part("moving record button play")).press()
+	await _sounding(rp.players[0])
 	check("the play button starts the record", rp.needle and rp.players[0].playing)
 	PushButton.on(rp._part("moving record button stop")).press()
 	check("the stop button lifts the needle", not rp.needle)
@@ -192,6 +194,14 @@ func _record_player() -> void:
 	await _grip(left, false)
 	app.house.tidy()
 	await _frames(5)
+
+
+# A worker thread reads a recording, so it starts a moment after the needle lands.
+func _sounding(player: AudioStreamPlayer) -> void:
+	for i in 30:
+		if player.playing:
+			return
+		await get_tree().process_frame
 
 
 func _fridge() -> void:
@@ -985,6 +995,10 @@ func _room_view() -> void:
 	await _frames(3)
 	view.settle()
 	check("from the garage the upstairs hall rests", not view.awake.has("upstairs-hall") and not view.drawn.has("room upstairs-hall"))
+	var phones: Array = app.house.behaviours.filter(func(b: Node) -> bool: return b.get_script().resource_path.ends_with("/phone.gd"))
+	check("the %d telephones rest with their rooms" % phones.size(), phones.size() >= 3
+			and phones.any(func(phone: Node) -> bool: return not phone.can_process())
+			and phones.all(func(phone: Node) -> bool: return phone.can_process() == view.awake.has(String(phone.room.name))))
 	camera.look_at_from_position(at.call(6.24, -4.7, 1.6), at.call(6.24, -1.5, 3.6))
 	await get_tree().process_frame   # one frame: RoomView looked from here, then the frame was drawn
 	var asleep := []   # rooms drawn this frame that are not awake, or have a worker that can't work

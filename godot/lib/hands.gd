@@ -97,8 +97,8 @@ static func seen_bone(c: XRController3D, bone: String) -> Vector3:
 
 
 # Holds the hand in one of XR Tools' poses ("Pinch Large", "Sign 1", ...) on behalf of `owner`, until
-# clear_pose is called with the same owner. `open_animation` is the shape when nothing is squeezed.
-static func set_pose(c: XRController3D, owner: Object, animation: String, open_animation := "") -> void:
+# clear_pose is called with the same owner. The owner must be a node: XR Tools refuses anything else. `open_animation` is the shape when nothing is squeezed.
+static func set_pose(c: XRController3D, owner: Node, animation: String, open_animation := "") -> void:
 	var settings := XRToolsHandPoseSettings.new()
 	settings.closed_pose = load(POSES % [side(c), animation])
 	settings.open_pose = load(POSES % [side(c), open_animation]) if open_animation else settings.closed_pose
@@ -112,7 +112,7 @@ static func set_pose(c: XRController3D, owner: Object, animation: String, open_a
 	c.set_meta("pointing_owners", pointing_owners)
 
 
-static func clear_pose(c: XRController3D, owner: Object) -> void:
+static func clear_pose(c: XRController3D, owner: Node) -> void:
 	if model(c):
 		model(c).remove_pose_override(owner)
 	var pointing_owners: Dictionary = c.get_meta("pointing_owners", {})
@@ -151,7 +151,7 @@ static func sync_pointing_colliders(c: XRController3D, seen: XRToolsCollisionHan
 # with the part instead of the controller (the way hands lock onto things in most VR games). Returns the
 # anchor, which let_go needs. `touches` (a point in the world, how near counts) says where the thing
 # is, and the fingers shut until they touch it (lib/finger_wrap.gd).
-static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transform3D.IDENTITY, touches := Callable()) -> Node3D:
+static func hold_on(c: XRController3D, part: Node3D, owner: Node, at := Transform3D.IDENTITY, touches := Callable()) -> Node3D:
 	var hand := collision_hand(c)
 	if fingers(c):
 		fingers(c).slide()
@@ -195,7 +195,7 @@ static func add_pusher(seen: Node3D, skeleton: Skeleton3D = null) -> void:
 		seen.add_child(ball)
 
 
-static func let_go(c: XRController3D, anchor: Node3D, owner: Object) -> void:
+static func let_go(c: XRController3D, anchor: Node3D, owner: Node) -> void:
 	var hand := collision_hand(c)
 	hand.remove_target_override(anchor)
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.COLLIDE
