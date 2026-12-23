@@ -106,15 +106,18 @@ func _reach(start: Vector3, finish: Vector3, frames: int) -> void:
 
 func _open_drawer(drawer: Slide, item: Carried) -> void:
 	var box: AABB = drawer.part.global_transform * drawer.part.mesh.get_aabb()
-	var front := box.get_center()
-	front.z = box.position.z + .01
+	# Stand on the teacher's side of the desk. Reach 1 cm inside the face and pull along its runners.
+	var axis := drawer._axis
+	_check(axis.dot(Vector3.LEFT) > .99, "teacher drawer opens towards the blackboard")
+	var front := box.get_center() + axis * (box.size.dot(axis.abs()) * .5 - .01)
 	_rig.head.rotation = Vector3.ZERO
-	_rig.spawn(Vector3(front.x, GRADE, front.z - .91), PI)
+	var feet := front + axis * .91
+	_rig.spawn(Vector3(feet.x, GRADE, feet.z), atan2(axis.x, axis.z))
 	await _frames(10)
 	_rig.head.look_at(front)
 	_app.house.view.look(_rig.head)
 	_app.house.view.settle()
-	var start := front + Vector3.FORWARD*.24
+	var start := front + axis * .24
 	_hand.global_position = start
 	await _frames(8)
 	await _reach(start, front, 16)
@@ -122,7 +125,7 @@ func _open_drawer(drawer: Slide, item: Carried) -> void:
 	await _frames(8)
 	_check(drawer.holder == _hand, "teacher desk drawer grip")
 	var was := _centre(item)
-	await _reach(front, front + Vector3.FORWARD*drawer.high, 45)
+	await _reach(front, front + axis * drawer.high, 45)
 	await _frames(12)
 	_down = false
 	await _frames(6)
