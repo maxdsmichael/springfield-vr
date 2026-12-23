@@ -73,6 +73,7 @@ func setup(p: Node3D, main: Node) -> void:
 			glow.name = "Gas ring"
 			glow.omni_range = 0.43
 			glow.light_color = Color("#69bcff")
+			glow.light_specular = 0.04   # no white star in the enamel
 			glow.shadow_enabled = false
 			glow.position = BURNER_OFFSETS[i] + Vector3.UP * 0.046
 			glow.visible = false
@@ -134,6 +135,8 @@ func _build_burner_caps() -> void:
 	cap_mat.roughness = 1.0
 	cap.material_override = cap_mat
 	prop.add_child(cap)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/cooking.gd").burners(cap, BURNER_OFFSETS)
 
 
 func _build_burner_crown(local_at: Vector3) -> Node3D:
@@ -322,6 +325,7 @@ func _fit_oven_door_glass(door_mi: MeshInstance3D) -> void:
 	door_mi.mesh = new_mesh
 	for s in new_overrides.size():
 		door_mi.set_surface_override_material(s, new_overrides[s])
+	Stuff.whole(door_mi, "enamel")
 	for child in door_mi.get_children():
 		if child is MeshInstance3D and child.material_override == app.house.ink_material:
 			(child as MeshInstance3D).mesh = ink_st.commit() if has_ink else ArrayMesh.new()

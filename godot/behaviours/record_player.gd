@@ -142,6 +142,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	_measure_arm()
 	var folder := _album_folder()
 	_make_album(folder, _discs(folder))
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/records.gd").player(self)
 	_holdables()
 	tidy()
 	if Settings.pc_detail:
@@ -215,12 +217,14 @@ func _volume_knob() -> void:
 # touch wider than the box, so there is no slit to see inside through. The whole body is solid to hands.
 func _deck() -> void:
 	var deck := MeshInstance3D.new()
+	deck.name = "record deck"
 	deck.mesh = BoxMesh.new()
 	deck.mesh.size = Vector3(DECK_SIZE.x + 0.009, 0.008, DECK_SIZE.y + 0.011)
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = Color(0.09, 0.27, 0.31)
 	paint.roughness = 1.0
 	deck.material_override = paint
+	Stuff.whole(deck, "dull_plastic")
 	add_child(deck)
 	deck.global_position = _at(DECK) - Vector3(0, 0.004, 0)
 	app.house.outline(deck)
@@ -248,6 +252,7 @@ func _button_symbols() -> void:
 			"next": [[[-0.002, right]], [[0.005, 0.002]]]}
 	for key: String in symbols:
 		var face := Node3D.new()
+		face.name = "sign"
 		_part("moving record button " + key).add_child(face)   # it goes in with its button
 		face.global_position = _at(BUTTONS[key]) + Vector3(0, 0, 0.0006)
 		for tri in symbols[key][0]:
@@ -286,6 +291,7 @@ func _stand() -> void:
 		mesh.position = board[1]
 		mesh.rotation.x = board[2]
 		mesh.material_override = wood
+		Stuff.whole(mesh, "painted_wood")
 		stand.add_child(mesh)
 		app.house.outline(mesh)
 		var solid := CollisionShape3D.new()
@@ -412,7 +418,7 @@ func _item(item_name: String, kind: String, size: float, thick: float, pictures:
 	carried.within = GRAB
 	body.add_child(carried)
 	body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC   # in a pocket or on the stand it is moved by this script
-	var item := {"body": body, "kind": kind, "half": size / 2.0, "pocket": null, "slide": 0.0, "pockets": [], "tracks": [], "carried": carried, "slider": null}
+	var item := {"body": body, "kind": kind, "half": size / 2.0, "pocket": null, "slide": 0.0, "pockets": [], "tracks": [], "carried": carried, "slider": null, "window": false}
 	items.append(item)
 	return item
 
@@ -886,7 +892,8 @@ func _place_parts() -> void:
 		cover.rotation.z = cover_open
 	for it: Dictionary in items:   # things in pockets follow their pocket; containers come first in the list
 		if it.pocket != null:
-			it.body.visible = it.pocket.owner.body.visible and it.slide > 0.01
+			var bag: Dictionary = it.pocket.owner   # on the PC a sleeve has a window: a disc shows there once its sleeve is out of the album
+			it.body.visible = bag.body.visible and (it.slide > 0.01 or bag.window and (bag.pocket == null or bag.slide > 0.3))
 			var at: Transform3D = it.pocket.frame.global_transform * Transform3D(Basis.IDENTITY, it.pocket.rest + Vector3(it.slide * it.half * 2.0, 0, 0))
 			if not it.body.global_transform.is_equal_approx(at):
 				it.body.global_transform = at

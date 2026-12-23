@@ -62,7 +62,7 @@ func _collect(parent: Node, transform: Transform3D, inherited_kind: String, face
 				for i in opaque:
 					var arrays := mesh.surface_get_arrays(i)
 					var surface := ArrayMesh.new()
-					surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+					surface.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Stuff.kept(mesh, i))
 					_opaque.append_array(pose * surface.get_faces())
 		_collect(child, pose, kind, faces)
 

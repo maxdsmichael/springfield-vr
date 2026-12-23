@@ -64,8 +64,11 @@ static func make(thing: Carried, layout: Array, house: House, words := []) -> Re
 		var mark: String = b[3] if b.size() > 3 else ""
 		var face := MeshInstance3D.new()
 		face.name = "remote button " + key
-		face.mesh = _cap(b[1], mark)
-		face.material_override = _material()
+		if Settings.pc_detail:
+			load("res://lib/pc_shapes/recorder.gd").soft_key(face, b[1], mark)
+		else:
+			face.mesh = _cap(b[1], mark)
+			face.material_override = _material()
 		looks.add_child(face)
 		face.position = Vector3(b[2].x, top - SUNK + BUTTON.y / 2.0, b[2].y)
 		house.outline(face)   # it and its outline stop being drawn at the distances every small thing does (house.gd)
@@ -195,22 +198,9 @@ func thumb_controls(player: Player) -> void:
 	var face := Basis(Vector3.RIGHT, deg_to_rad(19)) * Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT)
 	carried.grip_pose = Transform3D(face, Hands.GRIP - face * Vector3(.049, .002, 0))
 	# One surface for the inset panel, finger ridges and battery door.
-	var trim := preload("res://lib/car_trim.gd").new()
-	var top := carried.box.end.y
-	trim.cushion(Vector3(-.029, top-.001, 0), Vector3(.116, .0025, .048), Color("#242031"))
-	for i in 5:
-		var distance := .046 + .005*i
-		trim.cushion(Vector3(distance, top-.0006, 0), Vector3(.0028,.0025,.029-.002*i), Color("#544C62"))
-	var bottom := carried.box.position.y
-	trim.cushion(Vector3(.041, bottom+.0002, 0), Vector3(.091,.0014,.034), Color("#201E29"))
-	trim.cushion(Vector3(.041, bottom-.0001, 0), Vector3(.088,.0018,.031), Color("#443D4B"))
-	for i in 3:
-		trim.bar(Vector3(.070 + .003*i, bottom-.001, 0), Vector3(.0014,.001,.014), Color("#282632"))
-	for label in labels:
-		label.position.y = top + .0009
-	var panel := trim.finish(carried.looks, "Rubber grip and bezel")
+	var panel: MeshInstance3D = load("res://lib/pc_shapes/recorder.gd").face(carried.looks, buttons, marks, labels)
 	panel.set_meta("no_ink", true)
-	panel.visibility_range_end = LABEL_RANGE
+	panel.visibility_range_end = LABEL_RANGE * 2.0
 
 
 func _taken(hand: XRController3D) -> void:

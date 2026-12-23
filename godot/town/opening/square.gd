@@ -28,6 +28,13 @@ const STONE_LIGHT := Color("d8dde3")
 const STONE_DARK := Color("a8b0b9")
 const TABLET := Color("e9ecef")
 const PATINA := Color("6d7f52")
+# The paving stays plain, like every walk in town.
+const MADE := {
+	IRON: "iron", GOLD: "brass", WOOD: "timber",
+	STONE: "stone", STONE_LIGHT: "stone", STONE_DARK: "stone", PATINA: "stone", TABLET: "veined_marble",
+	Color("6b4636"): "soil"
+}
+const MADE_GRATE := {STONE_DARK: "iron", Color("6b4636"): "soil"}
 
 var _landscape: Seasons
 var _mesh: Batch
@@ -131,6 +138,7 @@ func _paving() -> void:
 # tablets, a cornice and the top plinth the bronze stands on. Each course
 # sinks a little into the one below so nothing is coplanar.
 func _pedestal() -> void:
+	_mesh.made = MADE
 	_mesh.box(Vector3(0, 0.24, 0), Vector3(3.4, 0.52, 3.4), STONE_DARK)
 	_mesh.box(Vector3(0, 0.66, 0), Vector3(2.75, 0.36, 2.75), STONE)
 	_mesh.box(Vector3(0, 0.86, 0), Vector3(2.18, 0.16, 2.18), STONE_LIGHT)
@@ -165,6 +173,7 @@ func _pedestal() -> void:
 # flung high toward the horizon, left hand resting on his long musket. Every
 # limb is a sealed lathe, so the silhouette reads clean from any side.
 func _greenery() -> void:
+	_mesh.made = MADE
 	for sx: int in [-1, 1]:
 		for sz: int in [-1, 1]:
 			_lantern(sx * 3.6, sz * 3.6)
@@ -258,5 +267,7 @@ func _tree(x: float, z: float, size: float) -> void:
 	_green.add(&"maple", CENTER + root, float(seed % 628) * 0.01, size, seed)
 	_solid(root + Vector3.UP * 1.3, Vector3(grown.trunk * 1.8, 2.6, grown.trunk * 1.8))
 	# A square of iron grating round the trunk, as in any town that is proud of its trees.
+	_mesh.made = MADE_GRATE
 	_mesh.box(root + Vector3.UP * 0.006, Vector3(1.5, 0.03, 1.5), STONE_DARK)
 	_mesh.box(root + Vector3.UP * 0.012, Vector3(1.26, 0.03, 1.26), Color("6b4636"))
+	_mesh.made = MADE

@@ -1,0 +1,432 @@
+# What wheels do to the ground, for every wheel there is: the cars, the bicycle and the skateboards, in
+# play and in the opening. Snow takes a rut and gives powder, standing water splashes, a wet street sprays,
+# and a locked wheel raises dust from a dry one.
+#
+# Whoever owns a wheel calls roll() with the point where it touches the ground. Both the tracks and the
+# spray are one draw each. A mark is written once, with the moment it was made, and its shader does the
+# rest, so nothing here runs while no wheel turns. The film has a copy of its own (town/opening/director.gd):
+# it rolls every wheel through its shots before the first frame, then shows the marks at any moment.
+extends Node3D
+
+enum { DROP, CLOD, MIST, POWDER, DUST }   # the order of PAINT in shaders/wheel_spray.gdshader
+const RAIN := {"rain": .55, "storm": 1.0, "hurricane": 1.0}
+const SNOW := {"flurries": .26, "snow": .72, "blizzard": .94, "snowed_in": 1.0}   # as town/weather/ground_state.gd
+const REFILL := {"flurries": 900.0, "snow": 420.0, "blizzard": 110.0, "snowed_in": 420.0}   # seconds until new snow has filled a track
+const JUMP := 1.6         # metres: a wheel that moved further since its last call was put there
+const LOCKED := 5.6       # metres a second, each second: braking harder than this slides the tyre
+const ROAD := .009        # metres the town's streets are drawn above its ground (town/roads.gd), and a hair more
+const WALK := .019        # and its walks and kerbs
+const PUDDLE := .05       # deeper than this, water is thrown and heard
+const SHED := 200         # tracks that go at once when there is no room for more: the oldest
+
+class Trail:
+	var at := Vector3.INF
+	var metres := 0.0      # since it touched down
+	var speed := 0.0
+	var owed := 0.0        # parts of a speck not thrown yet
+	var pooled := false
+
+var mode := "clear"        # the forecast. In the house app it decides what the ground is
+var laid := 0              # tracks laid since the last clear
+var _app: Node
+var _town: Node3D          # the town's weather on the ground, if this is the town (town/seasons/landscape.gd)
+var _land: RefCounted      # and its hills
+var _drive: Node           # the snow on the plot at home, with its real depth (lib/drive_snow.gd)
+var _pools: Image          # the noise behind the drifts and the puddles there (shaders/rain_paving.gdshader)
+var _paving: Array[Rect2] = []   # the flat paving there that shows puddles
+var _dug_marks := {}       # half-metre cell at home -> the tracks in it, for when their snow is dug away
+var _cells := {}           # track -> its cell
+var _held := 0.0           # when the game was paused
+var _film := false
+var _now := 0.0
+var _base := 0.0
+var _trails := {}
+var _tracks := MultiMeshInstance3D.new()
+var _spray := MultiMeshInstance3D.new()
+var _track_paint := ShaderMaterial.new()
+var _spray_paint := ShaderMaterial.new()
+var _blank := PackedFloat32Array()
+var _top := 0              # track n lies at _top - n
+var _next_speck := 0
+var _full := 0.0           # how much snow has fallen since the last clear, in whole tracks filled
+var _since := 0.0          # up to this moment
+var _snow_end := 0.0       # when the last track in snow is full, in the same measure
+var _wet_end := 0.0        # when the last one in water has closed
+var _spray_end := 0.0
+var _fade := Timer.new()
+var _chance := RandomNumberGenerator.new()
+var _sky := PhysicsRayQueryParameters3D.new()
+
+
+func setup(app: Node, film := false) -> void:
+	_film = film
+	_app = app
+	if "landscape" in app:
+		_town = app.landscape
+		_land = app.terrain
+		_town.painted.append(_track_paint)
+	_drive = app.weather.fall.drive
+	for pair: Array in app.house.layout.get("paving", []):
+		_paving.append(Rect2(pair[0][0], pair[0][2], pair[1][0] - pair[0][0], pair[1][2] - pair[0][2]))
+	var drifts: Texture2D = _drive.paint.get_shader_parameter("drifts")
+	if drifts:
+		_pools = drifts.get_image()   # now, at load: reading a picture back is a stall
+	# On the ground, over its puddles and under everything else that is see-through.
+	_track_paint.render_priority = -1
+	_track_paint.shader = preload("res://shaders/wheel_track.gdshader")
+	_spray_paint.shader = preload("res://shaders/wheel_spray.gdshader")
+	_batch(_tracks, _track_paint, 3000 if film else 1600, Vector2(2, 1))
+	_blank.resize(_tracks.multimesh.instance_count * 12)
+	# Written once, or the first mark in play would read them all back from the graphics card.
+	_tracks.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	_batch(_spray, _spray_paint, 9000 if film else 700, Vector2(2, 2))
+	_sky.collision_mask = Layers.WORLD
+	add_child(_fade)
+	_fade.wait_time = 2.0
+	_fade.timeout.connect(_process.bind(0.0))
+	set_process(false)
+	clear()
+	if not film:
+		app.weather.cloud_cover_changed.connect(_weather.bind(app.weather))
+		app.house.tidying.connect(clear)
+		_drive.cut.connect(_dug)
+		_drive.fell.connect(func(deep: float) -> void: _track_paint.set_shader_parameter("fallen", deep))
+		_weather(app.weather)
+
+
+func _batch(on: MultiMeshInstance3D, paint: Material, count: int, size: Vector2) -> void:
+	var quad := QuadMesh.new()
+	quad.size = size
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = quad
+	batch.instance_count = count
+	batch.visible_instance_count = 0
+	on.multimesh = batch
+	on.material_override = paint
+	on.custom_aabb = AABB(Vector3.ONE * -2000, Vector3.ONE * 4000)   # the shader places them, all over town
+	on.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.set_meta("no_ink", true)
+	add_child(on)
+
+
+# While the town soaks, thaws or drifts over, its tracks go with their snow. A change that arrives finished
+# finds clean ground, and so does one that lays the blanket at home afresh.
+func _weather(weather: Node) -> void:
+	if weather.mode == mode:
+		return
+	_now = Time.get_ticks_msec() * .001 - _base
+	_full = _filled()
+	_since = _now
+	var stay: bool = _town and _town.easing and not "snowed_in" in [mode, weather.mode]
+	mode = weather.mode
+	if not stay:
+		clear()
+
+
+# How much new snow has fallen by now, in whole tracks filled.
+func _filled() -> float:
+	return _now * 1e-6 if _film else _full + (_now - _since) / REFILL.get(mode, INF)
+
+
+func clear() -> void:
+	_trails.clear()
+	_dug_marks.clear()
+	_cells.clear()
+	_chance.seed = 742
+	laid = 0
+	_next_speck = 0
+	_full = 0.0
+	_since = 0.0
+	_now = 0.0
+	_snow_end = 0.0
+	_wet_end = 0.0
+	_spray_end = 0.0
+	_base = Time.get_ticks_msec() * .001
+	_spray.multimesh.visible_instance_count = 0
+	_spray.hide()
+	_tracks.multimesh.visible_instance_count = 0
+	_tracks.hide()
+	_fade.stop()
+	set_process(false)
+
+
+# The film's moment. Marks made later are not drawn yet.
+func show_at(seconds: float) -> void:
+	_now = seconds
+	_track_paint.set_shader_parameter("clock", seconds)
+	_track_paint.set_shader_parameter("filled", _filled())
+	var air := get_world_3d().environment if is_inside_tree() else null
+	_track_paint.set_shader_parameter("haze", air.fog_density if air and air.fog_enabled else 0.0)
+	_spray_paint.set_shader_parameter("clock", seconds)
+
+
+func _notification(what: int) -> void:   # the film pauses the game: the marks wait for it
+	if what == NOTIFICATION_PAUSED:
+		_held = Time.get_ticks_msec() * .001
+	elif what == NOTIFICATION_UNPAUSED:
+		_base += Time.get_ticks_msec() * .001 - _held
+
+
+func _process(_dt: float) -> void:
+	show_at(Time.get_ticks_msec() * .001 - _base)
+	_spray.visible = _now < _spray_end
+	_tracks.visible = _now < _wet_end or _filled() < _snow_end and (not _town or _town.ground.snow > 0)
+	set_process(_spray.visible)
+	if not _spray.visible and _tracks.visible:
+		if _fade.is_stopped():
+			_fade.start()   # snow fills a track over minutes: a look now and then is enough
+	else:
+		_fade.stop()
+	if not _film and not _spray.visible and not _tracks.visible:
+		clear()   # nothing is left to see, and it must not come back with the next snow
+
+
+# How deep the snow is at a point on the ground, from none to the most there is.
+func snow_at(p: Vector3) -> float:
+	var most: float = _town.ground.snow if _town else SNOW.get(mode, 0.0)
+	if most == 0 or (not _film and _app.weather.cover.under_roof(p + Vector3.UP * .25)):
+		return 0.0
+	if _at_home(p):
+		return most * _drive.left(p) if _town else clampf(_drive.depth(p) / .04, 0, 1)
+	return most
+
+
+# How wet the ground is, from dry to a downpour. In town it stays wet for a while after the rain.
+func _damp() -> float:
+	return maxf(_town.ground.rain, _town.ground.wet * .5) if _town else RAIN.get(mode, 0.0)
+
+
+# How deep the water stands at a point on wet ground, from none to the middle of a puddle. The town knows. In
+# the house app this repeats the pattern of shaders/rain_paving.gdshader, on the flat paving that wears it.
+func puddle_at(p: Vector3) -> float:
+	if _town:
+		return _town.puddle_at(p)
+	var m := Vector2(p.x, p.z)
+	for slab in _paving:
+		if slab.has_point(m):
+			return smoothstep(.55, .66, _drift(m * Vector2(.104, .134)))
+	return 0.0
+
+
+func _at_home(p: Vector3) -> bool:
+	var plot: AABB = _drive.bounds
+	return p.x > plot.position.x and p.x < plot.end.x and p.z > plot.position.z and p.z < plot.end.z
+
+
+func _drift(at: Vector2) -> float:
+	var size := _pools.get_width()
+	return _pools.get_pixel(int(fposmod(at.x, 1.0) * size), int(fposmod(at.y, 1.0) * size)).r
+
+
+# How high a mark lies: on the ground as it is drawn, or on the snow at home, which has a real height
+# (shaders/snow_ground.gdshader, and town/home/snow.gdshader in the town).
+func _surface(p: Vector3, snow: float) -> float:
+	var high := p.y
+	if _land:
+		var road: bool = _land.on_road(p.x, p.z)
+		var paved: float = _land.G + _land.ground(p.x, p.z) + (ROAD if road else WALK)
+		if absf(paved - high) < .16:   # not up on a deck or down in a cellar
+			high = paved if road else maxf(high, paved)   # a tyre may bridge the gutter
+	if snow > .02 and _at_home(p):
+		var deep: float = _drive.heap(p)
+		high = maxf(high, _drive.ground_at(p)) + .0025 + deep + minf(deep, .15) * (_drift(Vector2(p.x * .057, p.z * .081)) - .5) * .24
+	return high
+
+
+# A shovel, a hand or the blower has been here: the tracks go with the snow.
+func _dug(p: Vector3, radius: float) -> void:
+	if _dug_marks.is_empty():
+		return
+	var reach := Vector2.ONE * (radius + .1)
+	var low := _cell(Vector2(p.x, p.z) - reach)
+	var high := _cell(Vector2(p.x, p.z) + reach)
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			var here: Dictionary = _dug_marks.get(Vector2i(x, z), {})
+			for i: int in here.keys():
+				if here[i].distance_to(Vector2(p.x, p.z)) < reach.x:
+					_tracks.multimesh.set_instance_transform(_top - i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+					_forget_cell(i)
+
+
+static func _cell(at: Vector2) -> Vector2i:
+	return Vector2i((at * 2.0).floor())
+
+
+func _forget_cell(track: int) -> void:
+	if _cells.has(track):
+		var cell: Vector2i = _cells[track]
+		_cells.erase(track)
+		_dug_marks[cell].erase(track)
+		if _dug_marks[cell].is_empty():
+			_dug_marks.erase(cell)
+
+
+# A cut in the film: every wheel starts afresh.
+func forget() -> void:
+	_trails.clear()
+
+
+# The wheel has left the ground.
+func lift(wheel: int) -> void:
+	if _trails.has(wheel):
+		_trails[wheel].at = Vector3.INF
+
+
+# A wheel on the ground: `at` is its lowest point, `width` its tyre's, `speed` in metres a second. Call it
+# as the wheel travels. `slip` is how much it slides, from 0 to 1. In the film `brakes` finds hard braking
+# from the speeds. The car you drive says so itself, and a hand that stops a skateboard locks no wheel.
+func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brakes := false) -> void:
+	if _drive == null:   # a bench with no weather
+		return
+	var trail: Trail = _trails.get(wheel)
+	if trail == null:
+		trail = Trail.new()
+		_trails[wheel] = trail
+	var along := at - trail.at
+	if not at.is_finite() or not along.is_finite() or along.length() > JUMP:
+		trail.at = at
+		trail.metres = 0.0
+		trail.speed = absf(speed)
+		trail.pooled = true   # it did not drive into this water: no splash for being put there
+		return
+	var gap := along.length()
+	speed = absf(speed)
+	if gap < clampf(width * 1.6, .06, .30):
+		if speed == 0:
+			trail.speed = 0.0   # it stopped here: pulling away is not braking
+		return
+	if brakes and trail.speed > 1.5 and (trail.speed * trail.speed - speed * speed) / (2.0 * gap) > LOCKED:
+		slip = maxf(slip, .55)
+	var from := trail.at
+	trail.at = at
+	trail.speed = speed
+	var rain := _damp()
+	var snow := snow_at(at)
+	if (rain > 0 or snow > 0) and not _film and _covered(at):
+		rain = 0.0
+		snow = 0.0
+	var pool := puddle_at(at) if rain > 0 else 0.0
+	if not _film:
+		_now = Time.get_ticks_msec() * .001 - _base
+	var rise := Vector3.UP * (_surface(at, snow) - at.y) if snow > .02 or rain > 0 else Vector3.ZERO
+	if snow > .02:
+		_mark(trail, from + rise, at + rise, width, snow)
+	elif rain > 0:
+		_mark(trail, from + rise, at + rise, width, -minf(1.0, rain * (.45 + pool)))
+	trail.metres += gap
+	var slush: bool = _town and _town.ground.slush > .5   # old snow that melts flies as water
+	_throw(trail, from + rise, at + rise, along / gap, width, speed, slip, 0.0 if slush else snow, rain, pool)
+	if pool > PUDDLE and not trail.pooled and speed > .8 and not _film:
+		Sounds.play("puddle_splash", at, linear_to_db(clampf(speed / 7.0 * sqrt(width / .19) * lerpf(.5, 1.0, pool), .1, 1.0)), 1.12 if width < .1 else .86)
+	trail.pooled = pool > PUDDLE * (.7 if trail.pooled else 1.0)
+
+
+# Under the eaves, where the rain cover keeps the paving dry, or a ceiling: a shop, the garage.
+func _covered(at: Vector3) -> bool:
+	if _app.weather.cover.under_roof(at + Vector3.UP * .25):
+		return true
+	_sky.from = at + Vector3.UP * .25
+	_sky.to = at + Vector3.UP * 9.0
+	return not get_world_3d().direct_space_state.intersect_ray(_sky).is_empty()
+
+
+func _mark(trail: Trail, from: Vector3, to: Vector3, width: float, depth: float) -> void:
+	var along := to - from
+	var across := along.cross(Vector3.UP).normalized() * width * .82   # the bed is as wide as the tyre: the rest is shoulder
+	var middle := (from + to) * .5 + Vector3.UP * .006
+	# At home the snow goes on rising, and lifts the track with it. One number holds both facts: the snowfall
+	# so far in whole millimetres, and a quarter of the share that stays here. Where some was dug away first
+	# it rises longer than this, and buries the track early.
+	across.y = -1.0
+	if depth > 0 and not _film and _at_home(middle):
+		across.y = roundf(minf(_drive.total, _drive.DEPTH[_drive.level]) * 1000.0) + clampf(_drive.share(middle) * .25, 0, .99)
+	var batch := _tracks.multimesh
+	if laid == 0:
+		batch.buffer = _blank   # the rest are nowhere until they are used
+		batch.visible_instance_count = batch.instance_count
+		_top = batch.instance_count
+	laid += 1
+	# Filled from the last to the first, so the newest is drawn first: a pixel takes one track only.
+	if laid > _top:   # full: all move up, and the oldest fall off the end
+		var kept := batch.buffer
+		if not kept.is_empty():   # headless it is
+			batch.buffer = _blank.slice(0, SHED * 12) + kept.slice(0, -SHED * 12)
+		for i in range(_top - batch.instance_count + 1, _top - batch.instance_count + SHED + 1):
+			_forget_cell(i)
+		_top += SHED
+	batch.set_instance_transform(_top - laid, Transform3D(across, Vector3(_filled() if depth > 0 else _now, depth, trail.metres + along.length() * .5), along, middle))
+	if not _film and depth > 0:
+		if _at_home(middle):
+			var spot := Vector2(middle.x, middle.z)
+			_cells[laid] = _cell(spot)
+			if not _dug_marks.has(_cells[laid]):
+				_dug_marks[_cells[laid]] = {}
+			_dug_marks[_cells[laid]][laid] = spot
+	if depth > 0:
+		_snow_end = _filled() + 1.0
+	else:   # water closes in seconds: keep the clock smooth until it has
+		_wet_end = _now + 4.0
+		_spray_end = maxf(_spray_end, _wet_end)
+	_wake(_tracks)
+
+
+func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: float, speed: float, slip: float, snow: float, rain: float, pool: float) -> void:
+	var pace := clampf(speed / 9.0, 0, 1.4)
+	var big := sqrt(width / .19)
+	var gap := from.distance_to(to)
+	if speed < .7:
+		return
+	var rate := slip * 7.0                                                  # specks for each metre
+	if snow > .02:
+		rate += snow * minf(pace, 1.0) * 6.0
+	elif rain > 0:
+		rate += rain * minf(pace, 1.0) * 3.0
+		if pool > PUDDLE:
+			rate += (24.0 + 36.0 * pool) * minf(1.0, pace * 1.5)
+	trail.owed = minf(trail.owed + gap * rate, 14.0)
+	var side := ahead.cross(Vector3.UP).normalized()
+	while trail.owed >= 1.0:
+		trail.owed -= 1.0
+		var dice := _chance.randf()
+		var out := side * (1.0 if _chance.randf() < .5 else -1.0)
+		var start := from.lerp(to, _chance.randf()) + out * width * .45 + Vector3.UP * .012
+		var up := _chance.randf()
+		if dice < slip * .8:
+			var kind := POWDER if snow > .02 else (MIST if rain > 0 else DUST)
+			_speck(kind, start, ahead * speed * .22 + out * (.3 + 1.3 * up) + Vector3.UP * (.4 + 1.5 * _chance.randf()),
+					.7 + .6 * up, (.42 + .75 * _chance.randf()) * big, .62, to.y)
+		elif snow > .02:
+			if dice > .62:
+				_speck(CLOD, start, ahead * speed * (.1 + .3 * up) + out * (.2 + .5 * pace) + Vector3.UP * (.5 + 1.9 * pace * up),
+						.7, (.008 + .016 * _chance.randf()) * big, 1.0, to.y)
+			else:
+				_speck(POWDER, start, ahead * speed * .30 + out * .4 * up + Vector3.UP * (.15 + .7 * pace * up),
+						.5 + .5 * up, (.10 + .26 * pace) * big, .20 + .35 * snow * minf(pace, 1.0), to.y)
+		elif pool > PUDDLE and dice > .62:
+			# A white sheet leaves both sides of the tyre, low and wide, and tears at once.
+			_speck(POWDER, start, ahead * speed * .12 + out * speed * (.18 + .50 * up) + Vector3.UP * (.5 + speed * .34 * up * _chance.randf()),
+					.34 + .30 * up, (.10 + .26 * pace) * big, .95, to.y)
+		elif pool > PUDDLE:
+			# Then the drops. The fastest carry furthest.
+			_speck(DROP, start, ahead * speed * (.05 + .30 * _chance.randf()) + out * speed * (.10 + .24 * up) + Vector3.UP * (.35 + speed * (.09 + .17 * up)),
+					.95, (.012 + .036 * pow(_chance.randf(), 2.0)) * big, 1.0, to.y)
+		elif rain > 0:
+			_speck(MIST, start, ahead * speed * .34 + out * .5 * up + Vector3.UP * (.2 + .9 * pace * up),
+					.35 + .4 * up, (.12 + .30 * pace) * big, .10 + .20 * rain * minf(pace, 1.0), to.y)
+
+
+func _speck(kind: int, start: Vector3, velocity: Vector3, life: float, size: float, solid: float, ground: float) -> void:
+	var batch := _spray.multimesh
+	batch.set_instance_transform(_next_speck, Transform3D(velocity, Vector3(_now, life, size), Vector3(kind + _chance.randf() * .99, ground, solid), start))
+	_next_speck = (_next_speck + 1) % batch.instance_count
+	batch.visible_instance_count = maxi(batch.visible_instance_count, _next_speck if _next_speck > 0 else batch.instance_count)
+	_spray_end = maxf(_spray_end, _now + life)
+	_wake(_spray)
+
+
+func _wake(batch: MultiMeshInstance3D) -> void:
+	batch.show()
+	if not _film:
+		set_process(true)

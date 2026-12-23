@@ -38,6 +38,7 @@ func setup(p: Node3D, main: Node) -> void:
 	prop.add_child(_lamp_panel)
 	_lamp_panel.position = Vector3(0.0, 0.008, 0.05)
 	if Settings.pc_detail:
+		load("res://lib/pc_shapes/cooking.gd").hood_lamp(_lamp_panel)
 		_work_light = SpotLight3D.new()
 		_work_light.name = "Range work light"
 		_work_light.light_color = Color(1.0, 0.91, 0.69)

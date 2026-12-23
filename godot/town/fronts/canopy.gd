@@ -1,6 +1,16 @@
 # Aluminum glazing frames the open shop wall. The lot owns the collision. The room owns the racks.
 extends RefCounted
 
+const Solids := preload("res://town/exteriors/solids.gd")
+const Grammar := preload("res://town/exteriors/grammar.gd")
+
+# Outlines are drawn flat and pushed out along +z. These turn that push another way.
+const SIDE := Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0))      # to the right. The street is at the outline's left
+const UP := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))        # up. The street is at its foot
+const DOWN := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+# Ink lies this far off its paper, and each colour of a picture this far off the one below.
+const PRINT := 0.0014
+
 # Warm ochre masonry & concrete base palette, toned to the lot's #ECAA46 side walls
 const C_WALL: Color = Color("#EBAE4A")
 const C_WALL_HI: Color = Color("#F3BE63")
@@ -60,6 +70,52 @@ const C_SNACK_YELLOW: Color = Color("#F5C838")
 const C_SNACK_GREEN: Color = Color("#3EA64E")
 const C_SHELF: Color = Color("#D8D3C8")
 
+# What the front is made of (docs/materials.md). Walls and shingles stay plain.
+const MADE := {
+	C_PLINTH: "concrete", C_PLINTH_TOP: "concrete",
+	C_FRAME: "painted_metal", C_FRAME_HI: "steel", C_CHROME: "steel", C_STEEL_DARK: "painted_metal",
+	C_FASCIA: "painted_wood", C_SOFFIT: "painted_wood", C_SOFFIT_TRIM: "painted_metal",
+	C_SIGN_COBALT: "painted_metal", C_SIGN_COBALT_HI: "painted_metal", C_SIGN_COBALT_DARK: "painted_metal",
+	# Letters and bars are matt. In gloss the sky bleaches them for everybody who stands below.
+	C_SIGN_CREAM: "laminate", C_SIGN_GREEN: "dull_plastic", C_SIGN_RED: "dull_plastic", C_SIGN_RED_SIDE: "dull_plastic",
+	C_DRAIN: "painted_metal", C_DRAIN_DARK: "iron", C_PAPER_CREAM: "plastic", C_INK: "dull_plastic",
+}
+# The sheets taped to the glass, with what is printed on them.
+const MADE_POSTERS := {
+	Color("aee47b"): "paper", Color("62445a"): "paper", Color("f68856"): "paper", Color("953223"): "paper",
+	C_PAPER_WHITE: "paper", C_TAPE: "paper", C_SNACK_RED: "paper", C_SIGN_GREEN: "paper",
+	C_SIGN_COBALT: "paper", C_INK: "paper", C_GLASS: "plastic",      # the suction cup
+}
+const MADE_RACK := {
+	C_RACK_FRAME: "painted_metal", C_RACK_RED: "painted_metal", C_PAPER_YELLOW: "painted_metal",
+	C_PAPER_WHITE: "paper", C_GLASS: "paper", C_SNACK_YELLOW: "paper", C_SNACK_ORANGE: "paper",
+	C_PAPER_PINK: "paper", C_SNACK_GREEN: "paper", C_INK: "paper", C_SNACK_RED: "paper",
+}
+const MADE_PHONES := {
+	C_PHONE_BLUE: "painted_metal", C_PHONE_BLUE_HI: "painted_metal", C_PHONE_BLUE_DARK: "painted_metal",
+	C_CHROME: "steel", C_STEEL_DARK: "painted_metal", C_INK: "dull_plastic",
+	C_PAPER_YELLOW: "paper", C_PAPER_WHITE: "plastic",      # the phone book, the lit plates
+}
+# The dark blue of the hood is plastic on the handset.
+const MADE_HANDSET := {C_PHONE_BLUE_DARK: "dull_plastic", C_INK: "dull_plastic", C_CHROME: "chrome"}
+
+# The case of the sign and the box of its big E: size, and the height of the middle
+const SIGN := Vector2(6.76, 1.02)
+const SIGN_Y := 3.56
+const TAB := Vector2(1.22, 1.36)
+const TAB_Y := 3.60
+# Every letter has its own height and lean, so the row looks set by hand: x, y, width, height, stroke, degrees.
+const LETTERS := [
+	["K", -2.86, 0.006, 0.42, 0.55, 0.104, -3.4], ["W", -2.26, 0.035, 0.54, 0.52, 0.096, 2.6],
+	["I", -1.78, 0.010, 0.1196, 0.545, 0.0, -2.2], ["K", -1.36, 0.033, 0.42, 0.53, 0.104, 3.1],
+	["-", -0.88, 0.004, 0.23, 0.108, 0.0, -2.8], ["-", 0.85, 0.034, 0.23, 0.108, 0.0, 2.7],
+	["M", 1.35, 0.008, 0.50, 0.55, 0.096, -2.9], ["A", 1.94, 0.035, 0.44, 0.52, 0.098, 2.4],
+	["R", 2.48, 0.009, 0.41, 0.545, 0.100, -2.7], ["T", 2.95, 0.034, 0.40, 0.53, 0.104, 3.5],
+]
+const BIG_E := ["E", 0.0, 0.040, 0.68, 0.92, 0.148, 5.5]
+
+var _sign: Solids      # drawn once, it hangs on three sides of the store
+
 
 func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: float) -> void:
 	var half_w: float = w * 0.5
@@ -68,6 +124,8 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 	var glass_outer: float = 4.36
 	var canopy_top: float = maxf(4.35, h + 0.85)
 
+	shell.made = MADE
+	detail.made = MADE
 	_build_masonry_shell(shell, detail, half_w, h, glass_outer)
 	_build_storefront_glazing(shell, detail, lights, door_half, door_h, glass_outer)
 	_build_window_interiors(detail, door_half, glass_outer)
@@ -75,14 +133,17 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 	var top: float = shell.eave
 	shell.eave = shell.frame.origin.y + 2.7
 	detail.eave = shell.eave
-	_build_mansard_canopy(shell, detail, half_w, h, canopy_top)
-	_build_lightbox_sign(shell, detail, lights, canopy_top)
+	_build_mansard_canopy(shell, detail, half_w, h, canopy_top, lights)
+	_build_lightbox_sign(shell, detail, lights)
 	_side_roofs(shell,detail,lights,half_w)
 	shell.eave = top
 	detail.eave = top
 	_build_left_drain_line(shell, detail, half_w)
 	_build_right_rack(shell, detail, glass_outer, half_w)
-	_build_double_payphones(shell, detail, glass_outer, half_w)
+	_build_double_payphones(shell, detail, glass_outer, half_w, lights)
+	# The next building of the block draws into the same two batches.
+	shell.made = {}
+	detail.made = {}
 
 
 # Builds the base mustard-yellow walls around the unobstructed x=-1..1, y=0..2.30 doorway and glass bays.
@@ -136,12 +197,13 @@ func _build_masonry_shell(
 	shell.box(Vector3(-glass_outer - 0.07, pil_cy, 0.026), Vector3(0.14, pil_h, 0.012), C_WALL_SHADE)
 	shell.box(Vector3(glass_outer + 0.07, pil_cy, 0.026), Vector3(0.14, pil_h, 0.012), C_WALL_SHADE)
 
-	# Subtle warm stucco mid-height reveal band & concrete plinth joint ticks (detail)
-	var mid_band_w: float = maxf(0.40, wing_w - pil_w - 0.16)
-	detail.box(Vector3(-glass_outer - 0.14 - mid_band_w * 0.5, 0.92, 0.025), Vector3(mid_band_w, 0.028, 0.010), C_WALL_SHADE)
-	detail.box(Vector3(glass_outer + 0.14 + mid_band_w * 0.5, 0.92, 0.025), Vector3(mid_band_w, 0.028, 0.010), C_WALL_SHADE)
-	detail.box(Vector3(-half_w + wing_w * 0.48, 0.065, 0.041), Vector3(0.014, 0.120, 0.010), C_INK)
-	detail.box(Vector3(half_w - wing_w * 0.48, 0.065, 0.041), Vector3(0.014, 0.120, 0.010), C_INK)
+	# Subtle warm stucco mid-height reveal band & the open joints of the concrete plinth (detail).
+	# Both ends of the band run 1 cm into the pilasters.
+	var mid_band_w: float = maxf(0.40, wing_w - pil_w - 0.12)
+	detail.box(Vector3(-glass_outer - 0.13 - mid_band_w * 0.5, 0.92, 0.025), Vector3(mid_band_w, 0.028, 0.010), C_WALL_SHADE)
+	detail.box(Vector3(glass_outer + 0.13 + mid_band_w * 0.5, 0.92, 0.025), Vector3(mid_band_w, 0.028, 0.010), C_WALL_SHADE)
+	for side: float in [-1.0, 1.0]:
+		detail.panel(side * (half_w - wing_w * 0.48), 0.065, 0.038, 0.007, 0.130, C_PLINTH.darkened(0.45))
 
 
 # Builds the floor-to-ceiling black-framed plate glass wings on both sides of the open doors,
@@ -184,8 +246,11 @@ func _build_storefront_glazing(
 	shell.box(Vector3(0.0, 2.647, frame_cz), Vector3(span_total, 0.04, frame_d), C_FRAME)
 
 	# Automatic-door motion radar sensor mounted on header bar above open doorway (y = 2.31 .. 2.37 > 2.30)
-	detail.box(Vector3(0.0, 2.342, frame_z1 + 0.024), Vector3(0.42, 0.056, 0.048), C_STEEL_DARK)
-	detail.box(Vector3(0.0, 2.342, frame_z1 + 0.052), Vector3(0.28, 0.032, 0.008), C_INK)
+	var sensor := Solids.new()
+	sensor.made = MADE
+	_slab(sensor, Vector3(0.0, 2.342, frame_z1), Vector2(0.42, 0.056), 0.048, 0.026, 0.016, C_STEEL_DARK, 5)
+	_slab(sensor, Vector3(0.0, 2.342, frame_z1 + 0.046), Vector2(0.28, 0.022), 0.006, 0.0105, 0.004, C_INK, 4)
+	sensor.stamp(detail)
 
 	# Center vertical mullion dividing the slim glazed transom above the doorway (y = 2.38 .. 2.635)
 	var tr_h: float = 2.635 - transom_bar_y1
@@ -250,13 +315,15 @@ func _build_window_interiors(detail: RefCounted, door_half: float, glass_outer: 
 	var p0: float = inner_edge + pane_w * 0.5
 	var p1: float = inner_edge + pane_w * 1.5 + mul_w
 	# The broad single sheets on the glass are the two street colour accents.
-	_build_crooked_poster(detail,Vector3(-p1,1.49,.034),Vector2(.752,1.03),6.0,
+	_build_crooked_poster(detail,Vector3(-p1,1.49,.046),Vector2(.752,1.03),6.0,
 			Color("aee47b"),Color("62445a"),"KWIK SALE","99c")
-	_build_hours_sign(detail,Vector3(p0-.216,1.244,.034),-1.8)
-	_build_crooked_poster(detail,Vector3(p0+.135,1.874,.034),Vector2(.597,.633),-8.7,
+	_build_hours_sign(detail,Vector3(p0-.216,1.244,.046),-1.8)
+	_build_crooked_poster(detail,Vector3(p0+.135,1.874,.046),Vector2(.597,.633),-8.7,
 			Color("f68856"),Color("953223"),"SPECIAL","2 FOR 1")
 
 
+# A sheet of paper on the outside of the glass. Tape holds its upper corners, and one lower corner curls up.
+# The glass is 6 mm behind the paper, so the three layers of print on its back stay within 4.2 mm of it.
 func _build_crooked_poster(
 	detail: RefCounted,
 	at: Vector3,
@@ -267,41 +334,108 @@ func _build_crooked_poster(
 	headline: String,
 	subline: String
 ) -> void:
-	var saved: Transform3D = detail.frame
-	detail.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), at)
-	# Closed 3D poster sheet (z = -0.004 .. +0.004)
-	detail.box(Vector3.ZERO, Vector3(sz.x, sz.y, 0.008), paper_col)
-	# Bold top banner & lower price block (flush on +0.004 face, front at +0.012).
+	var b := Solids.new()
+	b.made = MADE_POSTERS
+	var front := Transform3D(Basis(Vector3.BACK, deg_to_rad(tilt_deg)), at)
+	b.frame = front
+	_sheet(b, sz, -sz.y * 0.39, paper_col)
+	_upright(b, 0)
 	# Printed on both sides: shoppers see the back through the glass.
-	var front: Transform3D = detail.frame
 	for turn: float in [PI, 0.0]:
-		detail.frame = front.rotated_local(Vector3.UP, turn)
-		detail.box(Vector3(0.0, sz.y * 0.31, 0.008), Vector3(sz.x - 0.04, sz.y * 0.24, 0.008), accent_col)
-		detail.box(Vector3(0.0, -sz.y * 0.22, 0.008), Vector3(sz.x * 0.72, sz.y * 0.26, 0.008), C_PAPER_WHITE)
-		detail.lettering(headline, Vector3(0.0, sz.y * 0.31, 0.020), sz.x * 0.76, sz.y * 0.16, C_PAPER_WHITE)
-		detail.lettering(subline, Vector3(0.0, -sz.y * 0.22, 0.020), sz.x * 0.62, sz.y * 0.17, accent_col)
-	# Corner masking tape strips holding poster inside glass
-	detail.box(Vector3(-sz.x * 0.42, sz.y * 0.45, 0.0085), Vector3(0.075, 0.024, 0.009), C_TAPE)
-	detail.box(Vector3(sz.x * 0.42, sz.y * 0.45, 0.0085), Vector3(0.075, 0.024, 0.009), C_TAPE)
-	detail.frame = saved
+		b.frame = front.rotated_local(Vector3.UP, turn)
+		b.panel(0.0, sz.y * 0.31, PRINT, sz.x - 0.04, sz.y * 0.24, accent_col)
+		b.panel(0.0, sz.y * 0.17, PRINT, sz.x - 0.04, sz.y * 0.013, accent_col)
+		b.lettering(headline, Vector3(0.0, sz.y * 0.31, PRINT * 2.0), sz.x * 0.76, sz.y * 0.16, C_PAPER_WHITE)
+		if headline == "SPECIAL":
+			_print_donuts(b, Vector2(0.0, sz.y * 0.052), sz.y * 0.092, accent_col, paper_col)
+		else:
+			_print_cup(b, Vector2(0.0, sz.y * 0.050), sz.y * 0.190, accent_col)
+		var price := Vector2(0.0, -sz.y * 0.22)
+		var burst := Vector2(sz.x * 0.44, sz.y * 0.165)
+		_ink(b, _spot(price + Vector2(0.010, -0.010), burst, 36, 0.87), PRINT, accent_col)
+		_ink(b, _spot(price, burst, 36, 0.87), PRINT * 2.0, C_PAPER_WHITE)
+		b.lettering(subline, Vector3(price.x, price.y, PRINT * 3.0), sz.x * 0.60, sz.y * 0.17, accent_col)
+	for side: float in [-1.0, 1.0]:
+		b.frame = front * Transform3D(Basis(Vector3.BACK, -side * 0.72),
+				Vector3(side * (sz.x * 0.5 - 0.010), sz.y * 0.5 - 0.010, 0.0))
+		b.box(Vector3.ZERO, Vector3(0.105, 0.027, 0.0052), C_TAPE)
+	b.stamp(detail)
 
 
+# Thin paper, flat down to this height. Below it the sheet curls towards the street, most at its right corner.
+static func _sheet(b: Solids, size: Vector2, flat: float, tint: Color) -> void:
+	var half := size * 0.5
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	for k in 10:
+		var y := lerpf(-half.y, flat, clampf((k - 1) / 6.0, 0.0, 1.0)) if k < 8 else half.y
+		var bend := pow(maxf(flat - y, 0.0) / (flat + half.y), 2.0)
+		var thick := 0.0 if k in [0, 9] else 0.0007
+		var wide := 0.0 if k in [0, 9] else half.x
+		var ring := PackedVector3Array()
+		for corner: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1), Vector2(-1, 1)]:
+			var curl := bend * (flat + half.y) * (0.40 if corner.x > 0.0 else 0.11)
+			var p := Vector3(corner.x * wide, y, corner.y * thick + curl)
+			ring.push_back(p)
+			ring.push_back(p)
+		if k in [0, 9]:
+			ring.fill((ring[0] + ring[4]) * 0.5)
+		rings.push_back(ring)
+		tints.push_back(tint)
+	b.skin(rings, tints)
+
+
+# A paper cup with a lid and a straw.
+static func _print_cup(b: Solids, at: Vector2, tall: float, tint: Color) -> void:
+	var s := tall / 0.21
+	_ink(b, PackedVector2Array([at + Vector2(0.012, 0.03) * s, at + Vector2(0.024, 0.03) * s, at + Vector2(0.052, 0.112) * s,
+			at + Vector2(0.040, 0.112) * s]), PRINT, tint)
+	_ink(b, PackedVector2Array([at + Vector2(-0.046, -0.098) * s, at + Vector2(0.046, -0.098) * s, at + Vector2(0.063, 0.052) * s,
+			at + Vector2(-0.063, 0.052) * s]), PRINT, tint)
+	_ink(b, PackedVector2Array([at + Vector2(-0.053, -0.045) * s, at + Vector2(0.053, -0.045) * s, at + Vector2(0.0585, 0.010) * s,
+			at + Vector2(-0.0585, 0.010) * s]), PRINT * 2.0, C_PAPER_WHITE)
+	_ink(b, _slid(at + Vector2(0.0, 0.062) * s, Vector2(0.146, 0.022) * s, 0.009 * s), PRINT * 2.0, C_PAPER_WHITE)
+	for side: float in [-1.0, 1.0]:
+		_ink(b, _spot(at + Vector2(side * 0.150, 0.020 * side) * s, Vector2.ONE * 0.034 * s, 8, 0.36), PRINT, C_PAPER_WHITE)
+
+
+# Two iced donuts side by side.
+static func _print_donuts(b: Solids, at: Vector2, r: float, tint: Color, paper: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		var hub := at + Vector2(side * r * 1.3, side * r * 0.08)
+		_ink(b, _spot(hub, Vector2.ONE * r, 24), PRINT, tint)
+		_ink(b, _spot(hub, Vector2.ONE * r * 0.86, 24, 0.93), PRINT * 2.0, C_PAPER_WHITE)
+		_ink(b, _spot(hub, Vector2.ONE * r * 0.30, 16), PRINT * 3.0, paper)
+		for i in 7:
+			var out := Vector2.from_angle(TAU * i / 7.0 + side)
+			var half := Vector2(0.115, 0.036) * r
+			_ink(b, _tilted(PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]), i * 2.4, hub + out * r * 0.58),
+					PRINT * 3.0, tint)
+
+
+# A stiff card that hangs from a suction cup by two strings.
 func _build_hours_sign(detail: RefCounted, at: Vector3, tilt_deg: float) -> void:
-	var saved: Transform3D = detail.frame
-	detail.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), at)
-	var sw: float = 0.34
-	var sh: float = 0.44
-	detail.box(Vector3.ZERO, Vector3(sw, sh, 0.008), C_PAPER_WHITE)
-	detail.box(Vector3(0.0, 0.135, 0.008), Vector3(sw - 0.03, 0.11, 0.008), C_SNACK_RED)
-	detail.box(Vector3(0.0, 0.025, 0.008), Vector3(sw - 0.03, 0.075, 0.008), C_SIGN_GREEN)
-	detail.lettering("OPEN", Vector3(0.0, 0.135, 0.020), 0.24, 0.072, C_PAPER_WHITE)
-	detail.lettering("24 HRS", Vector3(0.0, 0.025, 0.020), 0.26, 0.050, C_PAPER_YELLOW)
-	# Printed daily hours table rows
+	var b := Solids.new()
+	b.made = MADE_POSTERS
+	var front := Transform3D(Basis(Vector3.BACK, deg_to_rad(tilt_deg)), at)
+	b.frame = front.translated_local(Vector3(0.0, 0.0, -0.0030))
+	_press(b, Solids.plate(Vector2(0.34, 0.44), 0.024, 6), 0.0036, 0.0012, C_PAPER_WHITE, true)
+	b.frame = front
+	_ink(b, _slid(Vector2(0.0, 0.135), Vector2(0.310, 0.110), 0.012, 5), PRINT, C_SNACK_RED)
+	_ink(b, _slid(Vector2(0.0, 0.025), Vector2(0.310, 0.075), 0.012, 5), PRINT, C_SIGN_GREEN)
+	b.lettering("OPEN", Vector3(0.0, 0.135, PRINT * 2.0), 0.24, 0.072, C_PAPER_WHITE)
+	b.lettering("24 HRS", Vector3(0.0, 0.025, PRINT * 2.0), 0.26, 0.050, C_PAPER_YELLOW)
+	# The days and their hours
 	for r: int in range(4):
 		var ry: float = -0.055 - float(r) * 0.038
-		detail.box(Vector3(-0.065, ry, 0.008), Vector3(0.11, 0.014, 0.008), C_INK)
-		detail.box(Vector3(0.070, ry, 0.008), Vector3(0.10, 0.014, 0.008), C_SIGN_COBALT)
-	detail.frame = saved
+		_ink(b, _slid(Vector2(-0.065, ry), Vector2(0.11, 0.014), 0.0069), PRINT, C_INK)
+		_ink(b, _slid(Vector2(0.070, ry), Vector2(0.10, 0.014), 0.0069), PRINT, C_SIGN_COBALT)
+	for side: float in [-1.0, 1.0]:
+		b.rod(Vector3(0.0, 0.297, 0.0040), Vector3(side * 0.128, 0.200, 0.0), 0.0016, C_TAPE)
+		_ink(b, _spot(Vector2(side * 0.128, 0.200), Vector2.ONE * 0.0055, 10), PRINT, C_INK)
+	b.turn(Vector3(0.0, 0.297, -0.0050), Vector3.BACK, [C_GLASS, Vector2.ZERO, Vector2(0.022, 0.0), Vector2(0.0215, 0.0015),
+			Vector2(0.013, 0.005), Vector2(0.007, 0.0075), Vector2(0.007, 0.0115), Vector2(0.009, 0.0125), Vector2(0.009, 0.0155), Vector2(0.0, 0.016)], 16)
+	b.stamp(detail)
 
 
 # Builds the chunky reddish-brown slanting shingled mansard canopy with 7 stepped 3D horizontal courses
@@ -311,7 +445,8 @@ func _build_mansard_canopy(
 	detail: RefCounted,
 	half_w: float,
 	h: float,
-	canopy_top: float
+	canopy_top: float,
+	lights: Node
 ) -> void:
 	var over_x: float = half_w + 0.11
 	var z_back: float = -0.090
@@ -333,11 +468,19 @@ func _build_mansard_canopy(
 	# Rear soffit ledger against wall (y = 2.65 .. 2.75, z = -0.09 .. 0.02)
 	shell.box(Vector3(0.0, 2.700, -0.035), Vector3(over_x * 2.0 - 0.14, 0.100, 0.110), C_FASCIA)
 
-	# 4 recessed fluorescent soffit light fixtures illuminating the entrance & glass walk (detail)
+	# 4 fluorescent light fixtures over the entrance & glass walk. The lenses burn at night.
+	var fixture := Solids.new()
+	fixture.made = MADE
+	fixture.frame = Transform3D(DOWN, Vector3.ZERO)
+	_press(fixture, Solids.plate(Vector2(1.18, 0.22), 0.030, 4), 0.022, 0.008, C_SOFFIT_TRIM)
+	_slab(fixture, Vector3(0.0, 0.0, 0.020), Vector2(1.06, 0.14), 0.016, 0.040, 0.012, C_PAPER_CREAM, 5)
 	for l_idx: int in range(4):
 		var lx: float = (float(l_idx) - 1.5) * 3.10
-		detail.box(Vector3(lx, y_soffit - 0.012, 0.48), Vector3(1.18, 0.024, 0.22), C_SOFFIT_TRIM)
-		detail.box(Vector3(lx, y_soffit - 0.028, 0.48), Vector3(1.06, 0.010, 0.14), C_PAPER_CREAM)
+		fixture.stamp(detail, Transform3D(Basis.IDENTITY, Vector3(lx, y_soffit, 0.48)))
+		if lights != null:
+			var glow := y_soffit - 0.0385
+			lights.highlight(shell.frame, Vector3(lx - 0.50, glow, 0.425), Vector3(lx + 0.50, glow, 0.425),
+					Vector3(lx + 0.50, glow, 0.535), Vector3(lx - 0.50, glow, 0.535), C_PAPER_CREAM)
 
 	# 7 stepped overlapping 3D horizontal shingle courses from y_slope_bot (2.75) up to y_slope_top (4.30)
 	var courses: int = 7
@@ -439,395 +582,524 @@ func _build_mansard_canopy(
 		detail.box(Vector3(0.0, roof_y + 0.03, z_back - 0.012), Vector3((half_w - 0.32) * 2.0, 0.060, 0.024), C_FASCIA)
 
 
-# Builds the ivory lightbox: the acrylic face runs nearly edge to edge so the pale-blue
-# cabinet reads only as slim returns, two kelly-green trim bars hug the top and bottom
-# edges, and hand-set TV-red KWIK-E-MART letters lean each their own way round the
-# oversized, subtly angled central E on its raised tab.
-func _build_lightbox_sign(
-	shell: RefCounted,
-	detail: RefCounted,
-	lights: Node,
-	canopy_top: float
-) -> void:
-	var sign_w: float = 6.76
-	var sign_h: float = 1.02
-	var sign_cy: float = minf(3.56, canopy_top - 0.78)
-	var z_back_embed: float = 0.280
-	var z_cab_front: float = 1.010
-	var cab_d: float = z_cab_front - z_back_embed
-	var cab_cz: float = (z_back_embed + z_cab_front) * 0.5
-
-	# Main cobalt-blue 3D cabinet housing embedded cleanly back into the mansard slope
-	shell.box(Vector3(0.0, sign_cy, cab_cz), Vector3(sign_w, sign_h, cab_d), C_SIGN_COBALT)
-	# Sunlit cobalt top flashing & shaded bottom drip lip on main cabinet
-	detail.box(Vector3(0.0, sign_cy + sign_h * 0.5 + 0.009, cab_cz + 0.01), Vector3(sign_w + 0.04, 0.018, cab_d + 0.02), C_SIGN_COBALT_HI)
-	detail.box(Vector3(0.0, sign_cy - sign_h * 0.5 - 0.009, cab_cz + 0.01), Vector3(sign_w + 0.03, 0.018, cab_d + 0.02), C_SIGN_COBALT_DARK)
-
-	# Main ivory acrylic face (front face at z = 1.020, +0.010 m proud of blue cabinet).
-	# Nearly edge to edge: the cabinet shows as a slim blue return, not a thick frame.
-	var cream_w: float = sign_w - 0.07
-	var cream_h: float = sign_h - 0.055
-	shell.box(Vector3(0.0, sign_cy, 1.005), Vector3(cream_w, cream_h, 0.030), C_SIGN_CREAM)
-
-	# Night glow for main cream lightbox via lights.signboard(z = 1.010 -> glow at 1.028)
+# The lightbox, once in front and once over each side wall.
+func _build_lightbox_sign(shell: RefCounted, detail: RefCounted, lights: Node) -> void:
+	if _sign == null:
+		_sign = _draw_sign()
+	_sign.stamp(shell)
+	# Flashing on top, where snow settles, and a drip edge below
+	for side: float in [-1.0, 1.0]:
+		detail.box(Vector3(side * 1.980, SIGN_Y + SIGN.y * 0.5 + 0.009, 0.660), Vector3(2.840, 0.018, 0.760), C_SIGN_COBALT_HI)
+		detail.box(Vector3(side * 1.980, SIGN_Y - SIGN.y * 0.5 - 0.009, 0.660), Vector3(2.830, 0.018, 0.760), C_SIGN_COBALT_DARK)
+	detail.box(Vector3(0.0, TAB_Y + TAB.y * 0.5 + 0.009, 0.669), Vector3(TAB.x + 0.04, 0.018, 0.778), C_SIGN_COBALT_HI)
+	# At night the acrylic is lit from behind, right up to its frame. The letters stay dark.
 	if lights != null:
-		lights.signboard(shell.frame, "KWIK-E-MART", 0.0, sign_cy, cream_w, cream_h, C_SIGN_CREAM, C_SIGN_RED, 1.010)
-
-	# Two matched kelly-green trim bars hugging the top and bottom face edges, broken
-	# only by the raised center tab (front face at z = 1.038, +0.010 m proud of night glow)
-	var bar_h: float = 0.085
-	var bar_dy: float = cream_h * 0.5 - 0.016 - bar_h * 0.5
-	var wing_strip_w: float = cream_w * 0.5 - 0.66
-	var wing_strip_cx: float = 0.64 + wing_strip_w * 0.5
-	for bar_s: int in range(2):
-		var bx: float = wing_strip_cx * (-1.0 if bar_s == 0 else 1.0)
-		shell.box(Vector3(bx, sign_cy + bar_dy, 1.029), Vector3(wing_strip_w, bar_h, 0.018), C_SIGN_GREEN)
-		shell.box(Vector3(bx, sign_cy - bar_dy, 1.029), Vector3(wing_strip_w, bar_h, 0.018), C_SIGN_GREEN)
-
-	# Large Center Tab turret housing the oversized central E (rises above main box & drops slightly below)
-	var tab_w: float = 1.22
-	var tab_h: float = 1.36
-	var tab_cy: float = sign_cy + 0.04
-	var tab_d: float = 1.030 - z_back_embed
-	var tab_cz: float = (z_back_embed + 1.030) * 0.5
-	# Cobalt 3D center tab cabinet turret + green inner bezel frame (front at z = 1.038)
-	shell.box(Vector3(0.0, tab_cy, tab_cz), Vector3(tab_w, tab_h, tab_d), C_SIGN_COBALT)
-	detail.box(Vector3(0.0, tab_cy + tab_h * 0.5 + 0.009, tab_cz + 0.01), Vector3(tab_w + 0.04, 0.018, tab_d + 0.02), C_SIGN_COBALT_HI)
-	shell.box(Vector3(0.0, tab_cy, 1.034), Vector3(tab_w - 0.08, tab_h - 0.08, 0.008), C_SIGN_GREEN)
-	# Center tab cream acrylic face (front face at z = 1.047, +0.009 m proud of green bezel)
-	var tab_cream_w: float = tab_w - 0.20
-	var tab_cream_h: float = tab_h - 0.20
-	shell.box(Vector3(0.0, tab_cy, 1.0425), Vector3(tab_cream_w, tab_cream_h, 0.009), C_SIGN_CREAM)
-
-	# Night glow for large center tab via lights.signboard(z = 1.037 -> glow at 1.055)
-	if lights != null:
-		lights.signboard(shell.frame, "E", 0.0, tab_cy, tab_cream_w, tab_cream_h, C_SIGN_CREAM, C_SIGN_RED, 1.037)
-
-	# Steel rear sign tie-back struts anchoring upper sign cabinet to mansard ridge
-	detail.box(Vector3(-2.45, sign_cy + 0.44, 0.42), Vector3(0.06, 0.06, 0.34), C_STEEL_DARK)
-	detail.box(Vector3(2.45, sign_cy + 0.44, 0.42), Vector3(0.06, 0.06, 0.34), C_STEEL_DARK)
-
-	# Hand-set TV-red 3D KWIK-E-MART letters mounted flush into ivory acrylic faces.
-	# Each glyph gets its own lean and height so the row reads hand-painted, and all
-	# stay clear of the green trim bars at +-(cream_h/2 - 0.016 band).
-	# Side letters: z = 1.018 .. 1.052 (flush in 1.020 cream face, +0.024 m proud of 1.028 night glow)
-	# Center E: z = 1.045 .. 1.084 (flush in 1.047 center tab cream face, +0.029 m proud of 1.055 night glow)
-	var lz0: float = 1.018
-	var lz1: float = 1.052
-	var ez0: float = 1.045
-	var ez1: float = 1.084
-	var side_y: float = sign_cy + 0.02
-	var side_t: float = 0.104
-
-	# Left wing: K W I K -
-	_glyph_k(shell, Vector3(-2.86, side_y - 0.014, 0.0), 0.42, 0.55, side_t, lz0, lz1, -3.4)
-	_glyph_w(shell, Vector3(-2.26, side_y + 0.015, 0.0), 0.54, 0.52, 0.096, lz0, lz1, 2.6)
-	_glyph_i(shell, Vector3(-1.78, side_y - 0.010, 0.0), side_t * 1.15, 0.545, lz0, lz1, -2.2)
-	_glyph_k(shell, Vector3(-1.36, side_y + 0.013, 0.0), 0.42, 0.53, side_t, lz0, lz1, 3.1)
-	_glyph_dash(shell, Vector3(-0.88, side_y - 0.016, 0.0), 0.23, 0.108, lz0, lz1, -2.8)
-
-	# Central oversized hero E inside large center tab, leaning a clear few degrees
-	_glyph_e(shell, Vector3(0.0, tab_cy + 0.04, 0.0), 0.68, 0.92, 0.148, ez0, ez1, 5.5)
-
-	# Right wing: - M A R T
-	_glyph_dash(shell, Vector3(0.85, side_y + 0.014, 0.0), 0.23, 0.108, lz0, lz1, 2.7)
-	_glyph_m(shell, Vector3(1.35, side_y - 0.012, 0.0), 0.50, 0.55, 0.096, lz0, lz1, -2.9)
-	_glyph_a(shell, Vector3(1.94, side_y + 0.015, 0.0), 0.44, 0.52, 0.098, lz0, lz1, 2.4)
-	_glyph_r(shell, Vector3(2.48, side_y - 0.011, 0.0), 0.41, 0.545, 0.100, lz0, lz1, -2.7)
-	_glyph_t(shell, Vector3(2.95, side_y + 0.014, 0.0), 0.40, 0.53, side_t, lz0, lz1, 3.5)
+		lights.signboard(shell.frame, "KWIK-E-MART", 0.0, SIGN_Y, SIGN.x + 0.026, SIGN.y + 0.026, C_SIGN_CREAM, C_SIGN_RED, 0.999)
+		lights.signboard(shell.frame, "E", 0.0, TAB_Y, TAB.x - 0.104, TAB.y - 0.104, C_SIGN_CREAM, C_SIGN_RED, 1.0245)
 
 
-# Integrates the scene's existing left gutter downpipe at x = -w/2 + 0.45, z = 0.185 with wall brackets
-# and canopy soffit scupper hopper, plus an auxiliary painted roof-drain downspout at x = -w/2 + 0.88.
+# A steel case with a lip all round, the acrylic set back behind it, and hand-cut letters that lean each their own
+# way. The box of the big E stands out in the middle.
+func _draw_sign() -> Solids:
+	var b := Solids.new()
+	b.made = MADE
+	var tip := Solids.plate(Vector2.ZERO, 0.0)
+	# Each half of the case ends inside the box of the E.
+	var half := Vector2(2.82, SIGN.y)
+	for side: float in [-1.0, 1.0]:
+		b.frame = Transform3D(Basis.IDENTITY, Vector3(side * (SIGN.x - half.x) * 0.5, SIGN_Y, 0.0))
+		_loft(b, [C_SIGN_COBALT, [_rim(half, 0.0, 0.022), 0.280], [_rim(half, 0.0, 0.022), 1.022], [_rim(half, 0.0035, 0.0185), 1.0305],
+				[_rim(half, 0.012, 0.011), 1.034], [_rim(half, 0.030, 0.009), 1.034], [_rim(half, 0.0335, 0.008), 1.0325],
+				[_rim(half, 0.035, 0.0075), 1.029], [_rim(half, 0.035, 0.0075), 1.008], C_SIGN_CREAM, [tip, 1.008]])
+		b.frame = Transform3D(Basis.IDENTITY, Vector3(0.0, SIGN_Y, 0.0))
+		for up: float in [-1.0, 1.0]:
+			_slab(b, Vector3(side * 1.9825, up * 0.424, 1.006), Vector2(2.685, 0.085), 0.023, 0.010, 0.006, C_SIGN_GREEN)
+		for x: float in [0.80, 1.65, 2.50, 3.30]:
+			for up: float in [-1.0, 1.0]:
+				_stud(b, Vector3(side * x, up * 0.4925, 1.0335), Vector3.BACK, 0.0085, C_SIGN_COBALT_HI)
+		# The lamps are changed through a hatch at the end of the case.
+		b.frame = Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(side * SIGN.x * 0.5, SIGN_Y + 0.06, 0.885))
+		_slab(b, Vector3(0.0, 0.0, -0.002), Vector2(0.22, 0.62), 0.010, 0.030, 0.005, C_SIGN_COBALT, 4)
+		for corner: Vector2 in [Vector2(-0.085, -0.285), Vector2(0.085, -0.285), Vector2(0.085, 0.285), Vector2(-0.085, 0.285)]:
+			_stud(b, Vector3(corner.x, corner.y, 0.007), Vector3.BACK, 0.009, C_SIGN_COBALT_HI)
+		b.frame = Transform3D(Basis.IDENTITY, Vector3(0.0, SIGN_Y, 0.0))
+	for letter: Array in LETTERS:
+		_letter(b, letter, 1.006, 1.052, 0.008)
+
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(0.0, TAB_Y, 0.0))
+	_loft(b, [C_SIGN_COBALT, [_rim(TAB, 0.0, 0.026), 0.280], [_rim(TAB, 0.0, 0.026), 1.040], [_rim(TAB, 0.0035, 0.0225), 1.0485],
+			[_rim(TAB, 0.012, 0.015), 1.052], [_rim(TAB, 0.035, 0.012), 1.052], [_rim(TAB, 0.0385, 0.011), 1.0505],
+			[_rim(TAB, 0.040, 0.010), 1.046], C_SIGN_GREEN, [_rim(TAB, 0.095, 0.012), 1.046], [_rim(TAB, 0.0985, 0.011), 1.0445],
+			[_rim(TAB, 0.100, 0.010), 1.041], [_rim(TAB, 0.100, 0.010), 1.034], C_SIGN_CREAM, [tip, 1.034]])
+	for x: float in [-0.59, 0.59]:
+		for y: float in [-0.66, 0.0, 0.66]:
+			_stud(b, Vector3(x, y, 1.0515), Vector3.BACK, 0.0085, C_SIGN_COBALT_HI)
+	_letter(b, BIG_E, 1.032, 1.084, 0.011)
+	return b
+
+
+static func _rim(size: Vector2, by: float, radius: float) -> PackedVector2Array:
+	return Solids.plate(size - Vector2.ONE * 2.0 * by, radius)
+
+
+# One letter: [which, x, y, width, height, stroke, lean in degrees]. Its back is buried in the acrylic.
+func _letter(b: Solids, letter: Array, back: float, front: float, soft: float) -> void:
+	var saved := b.frame
+	b.frame = saved * Transform3D(Basis(Vector3.BACK, deg_to_rad(letter[6])), Vector3(letter[1], letter[2], 0.0))
+	var lines: Array[PackedVector2Array] = []
+	for numbers: Array in _cut(letter[0], letter[3], letter[4], letter[5]):
+		var corners := []
+		for i in range(0, numbers.size(), 2):
+			corners.push_back(Vector2(numbers[i], numbers[i + 1]))
+		var outline := _shape(corners, [0.0])
+		var layers: Array = [C_SIGN_RED_SIDE, [outline, back]]
+		for turn in _turns(soft):
+			layers.push_back([_inset(outline, turn.x), front - turn.y])
+			layers.push_back(C_SIGN_RED)
+		_loft(b, layers)
+		# The cut edge rolls over into the flat front without a line.
+		for i in range(b._normals.size() - outline.size(), b._normals.size()):
+			b._normals[i] = b.frame.basis.z
+		lines.push_back(_inset(outline, soft - 0.0003))
+	if lines.size() == 1:
+		_ink(b, lines[0], front, C_SIGN_RED)
+	else:
+		# Divide the front through the hole, so that each half is one plain outline.
+		for side: float in [-1.0, 1.0]:
+			var half := PackedVector2Array([Vector2(0.01, -1.0), Vector2(side, -1.0), Vector2(side, 1.0), Vector2(0.01, 1.0)])
+			for part in Geometry2D.intersect_polygons(lines[0], half):
+				for piece in Geometry2D.clip_polygons(part, lines[1]):
+					_ink(b, piece, front, C_SIGN_RED)
+	b.frame = saved
+
+
+# The corners of a letter as x, y, x, y, counterclockwise, and those of its hole the other way round.
+static func _cut(letter: String, w: float, h: float, t: float) -> Array:
+	var x := w * 0.5
+	var y := h * 0.5
+	match letter:
+		"T":
+			var stem := t * 0.54
+			return [[-stem, -y, stem, -y, stem, y - t, x, y - t, x, y, -x, y, -x, y - t, -stem, y - t]]
+		"E":
+			var b := t - x
+			var arm := b + (w - t) * 0.82
+			var c := t * 0.46
+			return [[-x, -y, x, -y, x, t - y, b, t - y, b, -c, arm, -c, arm, c, b, c, b, y - t, x, y - t, x, y, -x, y]]
+		"K":
+			var b := t - x
+			var e := t * 0.25      # the arms meet the stem over this much, up and down
+			var foot := x - t * 1.12
+			var neck := b + (foot - b) * e / y
+			return [[-x, -y, b, -y, b, -e, neck, -e, foot, -y, x, -y, b + t * 1.05, 0.0, x, y, foot, y, neck, e, b, e, b, y, -x, y]]
+		"W":
+			var v := t * 0.9 - y
+			var p := h * 0.22 - t * 0.82
+			var c := t * 0.48
+			return [[-w * 0.3, -y, -w * 0.1, -y, -w * 0.1, v, 0.0, p, w * 0.1, v, w * 0.1, -y, w * 0.3, -y, w * 0.3, v, x, y,
+					x - t * 1.06, y, w * 0.19, v, c, p, c, p + t * 0.82, -c, p + t * 0.82, -c, p, -w * 0.19, v,
+					t * 1.06 - x, y, -x, y, -w * 0.3, v]]
+		"M":
+			var b := x - t
+			var q := -h * 0.22
+			var j := q + t * 0.86
+			var c := t * 0.52
+			var e := t * 0.5
+			var neck := b - (b - c) * e / (y - j)
+			return [[-x, -y, -b, -y, -b, y - e, -neck, y - e, -c, j, -c, q, c, q, c, j, neck, y - e, b, y - e, b, -y,
+					x, -y, x, y, x - t * 1.92, y, 0.0, j, t * 1.92 - x, y, -x, y]]
+		"A":
+			var top := y - t * 0.86
+			var foot := x - t * 1.1
+			var low := -h * 0.12 - t * 0.4
+			var bar := low + t * 0.8
+			var c := t * 0.72
+			var wide := foot * (top - low) / (top + y)
+			var tight := foot * (top - bar) / (top + y)
+			return [[-x, -y, -foot, -y, -wide, low, wide, low, foot, -y, x, -y, c, top, c, y, -c, y, -c, top],
+					[-tight, bar, 0.0, top, tight, bar]]
+		"R":
+			var b := t - x
+			var r := x - t * 0.04
+			var waist := -0.02
+			var low := waist + t * 0.86
+			var top := y - t * 0.88
+			return [[-x, -y, b, -y, b, waist, 0.0, waist, x - t * 1.1, -y, x, -y, t * 1.04, waist, r - 0.05, waist,
+					r, waist + 0.05, r, y - 0.05, r - 0.05, y, -x, y],
+					[b, low, b, top, -b - 0.02, top, -b, top - 0.02, -b, low + 0.02, -b - 0.02, low]]
+	return [[-x, -y, x, -y, x, y, -x, y]]      # an I or a dash
+
+
+# The roof water: a leader that bends out of the canopy into a head round the lot's own downpipe, and a second,
+# thinner pipe that ends in a cast shoe on the pavement.
 func _build_left_drain_line(shell: RefCounted, detail: RefCounted, half_w: float) -> void:
-	var exist_x: float = -half_w + 0.45
-	var exist_z: float = 0.185
+	var big := Solids.new()       # the bodies cast shadows
+	var small := Solids.new()     # straps, sleeves and screws do not
+	big.made = MADE
+	small.made = MADE
 
-	# Soffit collector hopper box (above y = 2.30) & angled canopy gutter return leader into existing downpipe
-	shell.box(Vector3(exist_x, 2.53, exist_z), Vector3(0.18, 0.22, 0.18), C_DRAIN)
-	detail.box(Vector3(exist_x, 2.62, exist_z), Vector3(0.21, 0.036, 0.21), C_DRAIN_DARK)
-	detail.box(Vector3(exist_x, 2.60, 0.53), Vector3(0.072, 0.072, 0.56), C_DRAIN)
-	detail.box(Vector3(exist_x, 2.62, 0.85), Vector3(0.13, 0.10, 0.11), C_DRAIN_DARK)
+	# exteriors.gd stands the round pipe here, with its straps (_drain). It runs up through the head.
+	var x: float = -half_w + Grammar.FACE + 0.45
+	big.frame = Transform3D(UP, Vector3(x, 0.0, 0.185))
+	_loft(big, [C_DRAIN_DARK, [_square(0.122, 0.061), 2.400], [_square(0.148, 0.074), 2.400], [_square(0.152, 0.076), 2.404],
+			[_square(0.152, 0.076), 2.426], [_square(0.144, 0.072), 2.432], C_DRAIN, [_square(0.140, 0.070), 2.446], [_square(0.204, 0.024), 2.530],
+			[_square(0.204, 0.024), 2.612], C_DRAIN_DARK, [_square(0.216, 0.028), 2.616], [_square(0.224, 0.031), 2.624],
+			[_square(0.224, 0.031), 2.642], [_square(0.216, 0.028), 2.650], [_square(0.200, 0.022), 2.652], [_square(0.122, 0.061), 2.652]])
+	big.frame = Transform3D.IDENTITY
 
-	# Three wall-tie standoff brackets & wrap collars anchoring the x = -w/2 + 0.45, z = 0.185 pipe (z <= 0.235 < 0.28)
-	var strap_heights: Array[float] = [0.56, 1.36, 2.14]
-	for sy: float in strap_heights:
-		detail.box(Vector3(exist_x, sy, 0.068), Vector3(0.044, 0.034, 0.136), C_DRAIN_DARK)
-		detail.box(Vector3(exist_x, sy, exist_z), Vector3(0.128, 0.036, 0.100), C_DRAIN_DARK)
+	var bend_at := Vector3(x, 2.566, 0.800)
+	var into_head := Vector3(x, 2.548, 0.260)
+	var leader := Solids.bend([Vector3(x, 2.668, 0.800), bend_at, into_head], 0.062, 0.2618)
+	big.sweep(leader, [C_DRAIN, Vector2(0.033, 0.0), Vector2(0.033, Solids.length(leader))], 16)
+	small.turn(Vector3(x, 2.664, 0.800), Vector3.DOWN, [C_DRAIN_DARK, Vector2(0.062, 0.0), Vector2(0.062, 0.006), Vector2(0.058, 0.010),
+			Vector2(0.042, 0.011), Vector2(0.040, 0.021), Vector2(0.0335, 0.024)], 20)
+	for i in 3:
+		_stud(small, Vector3(x, 2.655, 0.800) + Vector3(0.0, 0.0, 0.050).rotated(Vector3.UP, TAU * (i + 0.5) / 3.0), Vector3.DOWN, 0.007, C_DRAIN_DARK)
+	var along := bend_at.direction_to(into_head)
+	for far: float in [0.078, 0.408]:
+		small.turn(bend_at + along * far, along, _sleeve(0.033, 0.026), 16)
+	# A strap from the ceiling carries the middle.
+	var hang := bend_at + along * 0.250
+	small.turn(hang - along * 0.010, along, _sleeve(0.033, 0.020), 16)
+	for side: float in [-0.041, 0.041]:
+		small.rod(hang + Vector3(side, 0.0, 0.0), Vector3(hang.x + side, 2.656, hang.z), 0.0050, C_DRAIN_DARK, 8)
+		_stud(small, Vector3(hang.x + side * 1.55, 2.6535, hang.z), Vector3.DOWN, 0.007, C_DRAIN_DARK)
+	small.frame = Transform3D(DOWN, Vector3(x, 2.662, hang.z))
+	_press(small, Solids.plate(Vector2(0.158, 0.034), 0.016), 0.008, 0.002, C_DRAIN_DARK)
+	small.frame = Transform3D.IDENTITY
 
-	# Auxiliary canopy leader drainpipe on left mustard pier (x = -w/2 + 0.88, z <= 0.155 < 0.28)
-	var aux_x: float = -half_w + 0.88
-	shell.box(Vector3(aux_x, 2.56, 0.064), Vector3(0.13, 0.18, 0.092), C_DRAIN)
-	shell.box(Vector3(aux_x, 1.34, 0.058), Vector3(0.056, 2.28, 0.056), C_DRAIN)
-	# Bottom cast-iron splash elbow shoe meeting concrete plinth (y = 0.04 .. 0.22, z = 0.05 .. 0.155)
-	shell.box(Vector3(aux_x, 0.14, 0.102), Vector3(0.066, 0.16, 0.104), C_DRAIN_DARK)
-	for ay_i: int in range(3):
-		var ay: float = 0.62 + float(ay_i) * 0.72
-		detail.box(Vector3(aux_x, ay, 0.046), Vector3(0.092, 0.028, 0.092), C_DRAIN_DARK)
+	# The thin pipe on the left pier. It stands off the plinth and turns out over the pavement.
+	var ax: float = -half_w + 0.88
+	big.frame = Transform3D(UP, Vector3(ax, 0.0, 0.064))
+	_loft(big, [C_DRAIN_DARK, [_square(0.036, 0.018), 2.412], [_square(0.072, 0.036), 2.412], [_square(0.072, 0.036), 2.436],
+			[_square(0.064, 0.032), 2.440], C_DRAIN, [_square(0.064, 0.032), 2.450], [Solids.plate(Vector2(0.132, 0.084), 0.016, 5), 2.540],
+			[Solids.plate(Vector2(0.132, 0.084), 0.016, 5), 2.618], C_DRAIN_DARK, [Solids.plate(Vector2(0.144, 0.090), 0.022, 5), 2.622],
+			[Solids.plate(Vector2(0.150, 0.092), 0.025, 5), 2.630], [Solids.plate(Vector2(0.150, 0.092), 0.025, 5), 2.660]])
+	big.frame = Transform3D.IDENTITY
+	big.strut(Vector3(ax, 0.230, 0.058), Vector3(ax, 2.420, 0.058), 0.028, C_DRAIN, 16)
+	for y: float in [0.62, 1.34, 2.06]:
+		_slab(small, Vector3(ax, y, 0.018), Vector2(0.112, 0.030), 0.007, 0.014, 0.002, C_DRAIN_DARK)
+		small.turn(Vector3(ax, y - 0.013, 0.058), Vector3.UP, _sleeve(0.028, 0.026), 16)
+		for side: float in [-0.045, 0.045]:
+			_stud(small, Vector3(ax + side, y, 0.0245), Vector3.BACK, 0.006, C_DRAIN_DARK)
+	var shoe := Solids.bend([Vector3(ax, 0.252, 0.058), Vector3(ax, 0.137, 0.058), Vector3(ax, 0.1003, 0.1589)], 0.090, 0.2618)
+	var run := Solids.length(shoe)
+	big.sweep(shoe, [C_DRAIN_DARK, Vector2(0.0285, 0.0), Vector2(0.034, 0.0), Vector2(0.036, 0.003), Vector2(0.036, 0.020), Vector2(0.034, 0.024),
+			Vector2(0.0315, 0.027), Vector2(0.0315, run - 0.022), Vector2(0.034, run - 0.010), Vector2(0.0365, run - 0.004), Vector2(0.037, run),
+			Vector2(0.0355, run + 0.0025), Vector2(0.033, run + 0.001), C_INK, Vector2(0.0285, run - 0.006), Vector2(0.027, run - 0.036),
+			Vector2(0.0, run - 0.036)], 16)
+	big.stamp(shell)
+	small.stamp(detail)
 
 
-# Builds a 3-tier convenience-store periodical / newspaper / comic wire-and-steel rack on the right wall
-# between the right glass mullion and the payphones, strictly within z <= 0.245 m (< 0.28 m).
+static func _square(size: float, radius: float) -> PackedVector2Array:
+	return Solids.plate(Vector2.ONE * size, radius, 5)
+
+
+# A ring round a pipe of radius r, as wide as this, with its edges rolled down to the pipe.
+static func _sleeve(r: float, wide: float) -> Array:
+	return [C_DRAIN_DARK, Vector2(r, 0.0), Vector2(r + 0.0045, 0.0008), Vector2(r + 0.0062, 0.004), Vector2(r + 0.0062, wide - 0.004),
+			Vector2(r + 0.0045, wide - 0.0008), Vector2(r, wide)]
+
+
+# A stand for periodicals between the shop window and the telephones: two bent tubes, three sloping trays with a red
+# lip, and the NEWS sign on top. It stays within z < 0.245 m.
 func _build_right_rack(shell: RefCounted, detail: RefCounted, glass_outer: float, half_w: float) -> void:
 	var rack_cx: float = clampf(glass_outer + 0.48, glass_outer + 0.42, half_w - 1.95)
-	var rw: float = 0.68
-	var rd: float = 0.205
-	var rcz: float = 0.024 + rd * 0.5
+	var big := Solids.new()       # casts shadows
+	var small := Solids.new()
+	big.made = MADE_RACK
+	small.made = MADE_RACK
+	for x: float in [-0.324, 0.324]:
+		big.rod(Vector3(x, 0.012, 0.042), Vector3(x, 1.160, 0.042), 0.011, C_RACK_FRAME, 10)
+		var leg := Solids.bend([Vector3(x, 0.012, 0.206), Vector3(x, 1.030, 0.206), Vector3(x, 1.105, 0.044)], 0.070, 0.2618)
+		big.pipe(leg, 0.011, 0.011, C_RACK_FRAME, 10)
+		for z: float in [0.042, 0.206]:
+			small.turn(Vector3(x, 0.0, z), Vector3.UP, [C_RACK_FRAME, Vector2(0.0145, 0.0), Vector2(0.0170, 0.004), Vector2(0.0170, 0.020),
+					Vector2(0.0145, 0.026), Vector2(0.0108, 0.027)], 12)
+	for z: float in [0.042, 0.206]:
+		small.rod(Vector3(-0.324, 0.105, z), Vector3(0.324, 0.105, z), 0.007, C_RACK_FRAME, 8)
 
-	# Sturdy tubular corner uprights resting on ground (y = 0.00 .. 1.24) & wall tie-bars
-	var leg_dx: float = rw * 0.5 - 0.016
-	shell.box(Vector3(rack_cx - leg_dx, 0.62, 0.042), Vector3(0.028, 1.24, 0.028), C_RACK_FRAME)
-	shell.box(Vector3(rack_cx + leg_dx, 0.62, 0.042), Vector3(0.028, 1.24, 0.028), C_RACK_FRAME)
-	shell.box(Vector3(rack_cx - leg_dx, 0.56, 0.214), Vector3(0.028, 1.12, 0.028), C_RACK_FRAME)
-	shell.box(Vector3(rack_cx + leg_dx, 0.56, 0.214), Vector3(0.028, 1.12, 0.028), C_RACK_FRAME)
-	# Side horizontal rails & rear wall-tie brackets connecting rack solidly to wall (z = 0.020)
-	for side_s: int in range(2):
-		var sx: float = rack_cx + (-leg_dx if side_s == 0 else leg_dx)
-		detail.box(Vector3(sx, 0.22, rcz), Vector3(0.022, 0.024, rd - 0.02), C_RACK_FRAME)
-		detail.box(Vector3(sx, 0.98, rcz), Vector3(0.022, 0.024, rd - 0.02), C_RACK_FRAME)
-		detail.box(Vector3(sx, 1.05, 0.032), Vector3(0.028, 0.028, 0.024), C_RACK_FRAME)
-
-	# Top red marquee header sign on rack ("NEWS", y = 1.13 .. 1.27, flush to wall z = 0.020 .. 0.088)
-	shell.box(Vector3(rack_cx, 1.20, 0.054), Vector3(rw, 0.13, 0.068), C_RACK_RED)
-	detail.box(Vector3(rack_cx, 1.20, 0.093), Vector3(rw - 0.06, 0.094, 0.010), C_PAPER_YELLOW)
-	detail.lettering("NEWS", Vector3(rack_cx, 1.20, 0.107), rw - 0.16, 0.064, C_INK)
-
-	# Three slightly angled periodical display trays stocked with newspapers & colorful comics (z <= 0.242)
-	var tray_heights: Array[float] = [0.26, 0.58, 0.90]
-	var cover_cols: Array[Color] = [C_PAPER_WHITE, C_GLASS, C_SNACK_YELLOW, C_SNACK_ORANGE, C_PAPER_PINK, C_SNACK_GREEN]
+	var covers: Array[Color] = [C_PAPER_WHITE, C_GLASS, C_SNACK_YELLOW, C_SNACK_ORANGE, C_PAPER_PINK, C_SNACK_GREEN]
 	for t_i: int in range(3):
-		var ty: float = tray_heights[t_i]
-		var saved: Transform3D = detail.frame
-		detail.frame = saved * Transform3D(Basis(Vector3(1.0, 0.0, 0.0), deg_to_rad(14.0)), Vector3(rack_cx, ty, rcz))
-		# Steel shelf deck & front retaining lip
-		detail.box(Vector3(0.0, 0.0, 0.0), Vector3(rw - 0.04, 0.018, 0.175), C_RACK_FRAME)
-		detail.box(Vector3(0.0, 0.026, 0.082), Vector3(rw - 0.04, 0.044, 0.014), C_RACK_RED)
-		# Three stacks of papers / magazines per tier
+		var ty: float = 0.26 + 0.32 * t_i
+		var tray := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(14.0)), Vector3(0.0, ty, 0.1265))
+		big.frame = tray
+		big.edge = 0.002
+		big.box(Vector3(0.0, -0.002, 0.003), Vector3(0.640, 0.008, 0.174), C_RACK_FRAME)
+		big.edge = 0.0
+		big.frame = tray * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.019, 0.088))
+		_press(big, Solids.plate(Vector2(0.676, 0.054), 0.014, 4), 0.0125, 0.005, C_RACK_RED, true)
+		for x: float in [-0.324, 0.324]:
+			small.rod(Vector3(x, ty - 0.022, 0.206), Vector3(x, ty + 0.019, 0.042), 0.007, C_RACK_FRAME, 8)
+		if t_i > 0:
+			for up: float in [0.095, 0.180]:     # the magazines lean on these
+				small.rod(Vector3(-0.324, ty + up, 0.056), Vector3(0.324, ty + up, 0.056), 0.0042, C_RACK_FRAME, 8)
 		for col_i: int in range(3):
 			var px: float = (float(col_i) - 1.0) * 0.195
-			var c_cov: Color = cover_cols[(t_i * 2 + col_i) % 6]
-			detail.box(Vector3(px, 0.045, -0.008), Vector3(0.165, 0.068, 0.145), c_cov)
-			detail.box(Vector3(px, 0.084, 0.020), Vector3(0.130, 0.010, 0.042), C_INK if t_i == 0 else C_SNACK_RED)
-		detail.frame = saved
+			var cover: Color = covers[(t_i * 2 + col_i) % 6]
+			small.frame = tray
+			_slab(small, Vector3(px, 0.020, 0.0998), Vector2(0.052, 0.028), 0.0024, 0.005, 0.001, C_PAPER_WHITE, 2)
+			small.panel(px, 0.020, 0.1022 + PRINT, 0.032, 0.005, C_SNACK_RED)
+			small.frame = Transform3D.IDENTITY
+			if t_i == 0:
+				_draw_papers(big, small, tray * Transform3D(Basis.IDENTITY, Vector3(px, 0.0025, 0.004)), cover)
+			else:
+				_draw_magazine(big, small, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-30.0)), tray * Vector3(px, 0.003, 0.070)),
+						cover, t_i * 3 + col_i - 3)
+
+	big.frame = Transform3D.IDENTITY
+	_slab(big, Vector3(0.0, 1.200, 0.020), Vector2(0.680, 0.130), 0.068, 0.028, 0.012, C_RACK_RED, 7)
+	_slab(small, Vector3(0.0, 1.200, 0.086), Vector2(0.624, 0.092), 0.0045, 0.018, 0.002, C_PAPER_YELLOW, 6)
+	small.lettering("NEWS", Vector3(0.0, 1.200, 0.0905 + PRINT), 0.52, 0.064, C_INK)
+	var at := Transform3D(Basis.IDENTITY, Vector3(rack_cx, 0.0, 0.0))
+	big.stamp(shell, at)
+	small.stamp(detail, at)
 
 
-# Builds the wall-mounted subdued navy double payphones in a twin acoustic hood near x = 6.0 on the right wall.
-# Strictly bounded within z = 0.00 .. 0.270 m (< 0.28 m clearance limit below 2.3 m).
-func _build_double_payphones(shell: RefCounted, detail: RefCounted, glass_outer: float, half_w: float) -> void:
-	var hood_w: float = 1.22
-	var cx: float = clampf(6.00, glass_outer + 1.48, half_w - hood_w * 0.5 - 0.26)
-	var y_bot: float = 0.94
-	var y_top: float = 1.98
-	var hood_h: float = y_top - y_bot
-	var hood_cy: float = (y_bot + y_top) * 0.5
-
-	# Heavy steel wall backplate (z = 0.020 .. 0.036) & overhead telephone conduit up to canopy soffit
-	shell.box(Vector3(cx, hood_cy, 0.028), Vector3(hood_w - 0.04, hood_h - 0.04, 0.016), C_PHONE_BLUE_DARK)
-	detail.box(Vector3(cx + 0.44, 2.32, 0.038), Vector3(0.034, 0.70, 0.034), C_CHROME)
-	detail.box(Vector3(cx + 0.44, 2.28, 0.032), Vector3(0.072, 0.024, 0.046), C_STEEL_DARK)
-
-	# Blue acoustic hood outer side cheeks & central privacy divider fin (z = 0.036 .. 0.246)
-	var cheek_d: float = 0.210
-	var cheek_cz: float = 0.036 + cheek_d * 0.5
-	shell.box(Vector3(cx - hood_w * 0.5 + 0.020, hood_cy - 0.02, cheek_cz), Vector3(0.040, hood_h - 0.08, cheek_d), C_PHONE_BLUE)
-	shell.box(Vector3(cx + hood_w * 0.5 - 0.020, hood_cy - 0.02, cheek_cz), Vector3(0.040, hood_h - 0.08, cheek_d), C_PHONE_BLUE)
-	shell.box(Vector3(cx, hood_cy - 0.03, cheek_cz - 0.012), Vector3(0.036, hood_h - 0.10, cheek_d - 0.024), C_PHONE_BLUE_DARK)
-
-	# Overhead blue marquee brow (y = 1.86 .. 2.00, z = 0.020 .. 0.250)
-	shell.box(Vector3(cx, 1.93, 0.135), Vector3(hood_w + 0.02, 0.14, 0.230), C_PHONE_BLUE)
-	detail.box(Vector3(cx, 2.005, 0.135), Vector3(hood_w + 0.04, 0.014, 0.236), C_PHONE_BLUE_HI)
-
-	# Stainless steel directory writing shelf across both bays (y = 0.94 .. 0.976, z = 0.036 .. 0.232)
-	shell.box(Vector3(cx, 0.958, 0.134), Vector3(hood_w - 0.08, 0.036, 0.196), C_CHROME)
-	# Hanging yellow directory binder sleeve attached solidly under left bay shelf
-	detail.box(Vector3(cx - 0.30, 0.888, 0.123), Vector3(0.24, 0.106, 0.174), C_STEEL_DARK)
-	detail.box(Vector3(cx - 0.30, 0.886, 0.135), Vector3(0.20, 0.084, 0.170), C_PAPER_YELLOW)
-
-	# Twin payphone bays: left (cx - 0.30) and right (cx + 0.30)
-	for b_i: int in range(2):
-		var px: float = cx + (-0.30 if b_i == 0 else 0.30)
-		# Modest "PHONE" plaque on hood brow (flush at 0.250, front at z = 0.259, lettering at z = 0.268 < 0.28)
-		detail.box(Vector3(px, 1.93, 0.2545), Vector3(0.33, 0.060, 0.009), C_PAPER_WHITE)
-		detail.lettering("PHONE", Vector3(px, 1.93, 0.268), 0.25, 0.040, C_PHONE_BLUE_DARK)
-
-		# Heavy charcoal cast-metal payphone housing box (y = 1.15 .. 1.67, z = 0.036 .. 0.142)
-		shell.box(Vector3(px + 0.025, 1.41, 0.089), Vector3(0.21, 0.52, 0.106), C_STEEL_DARK)
-		# Brushed chrome faceplate (z = 0.142 .. 0.152) & angled keypad console
-		detail.box(Vector3(px + 0.025, 1.44, 0.147), Vector3(0.18, 0.42, 0.010), C_CHROME)
-		# Coin slot block, instruction card & recessed coin-return bucket flap (all flush on 0.152, >= 0.008 m proud)
-		detail.box(Vector3(px + 0.065, 1.59, 0.157), Vector3(0.056, 0.068, 0.010), C_INK)
-		detail.box(Vector3(px - 0.015, 1.57, 0.156), Vector3(0.074, 0.086, 0.008), C_PAPER_WHITE)
-		detail.box(Vector3(px + 0.025, 1.43, 0.157), Vector3(0.105, 0.115, 0.010), C_STEEL_DARK)
-		detail.box(Vector3(px + 0.025, 1.43, 0.166), Vector3(0.078, 0.088, 0.008), C_CHROME)
-		detail.box(Vector3(px + 0.035, 1.24, 0.157), Vector3(0.068, 0.074, 0.010), C_INK)
-
-		# Chrome cradle hook & sculpted blue/charcoal handset on left of phone box
-		var hx: float = px - 0.105
-		detail.box(Vector3(hx, 1.48, 0.130), Vector3(0.044, 0.054, 0.095), C_CHROME)
-		detail.box(Vector3(hx, 1.55, 0.172), Vector3(0.056, 0.064, 0.068), C_PHONE_BLUE_DARK)
-		detail.box(Vector3(hx, 1.44, 0.184), Vector3(0.036, 0.180, 0.036), C_INK)
-		detail.box(Vector3(hx, 1.33, 0.172), Vector3(0.056, 0.064, 0.068), C_PHONE_BLUE_DARK)
-		# Armored metal handset cord looping cleanly from mouthpiece down to bottom of housing (both ends attached)
-		detail.box(Vector3(hx + 0.012, 1.21, 0.166), Vector3(0.022, 0.20, 0.022), C_CHROME)
-		detail.box(Vector3(hx + 0.055, 1.12, 0.128), Vector3(0.105, 0.022, 0.088), C_CHROME)
-		detail.box(Vector3(hx + 0.098, 1.14, 0.092), Vector3(0.024, 0.044, 0.024), C_CHROME)
+# A pile of folded newspapers. The top one shows its headline, a picture and a few lines.
+func _draw_papers(big: Solids, small: Solids, at: Transform3D, cover: Color) -> void:
+	big.edge = 0.0040
+	for i in 5:
+		big.frame = at * Transform3D(Basis(Vector3.UP, [0.02, -0.03, 0.015, -0.01, 0.0][i]), Vector3([0.002, -0.002, 0.003, 0.0, 0.0][i], 0.0062 + 0.0126 * i, 0.0))
+		big.box(Vector3.ZERO, Vector3(0.166, 0.0122, 0.142), cover if i % 2 == 0 else cover.darkened(0.08))
+	big.edge = 0.0
+	small.frame = at * Transform3D(UP, Vector3(0.0, 0.0627 + PRINT, 0.0))
+	small.panel(0.0, 0.049, 0.0, 0.136, 0.022, C_INK)
+	small.panel(-0.036, -0.003, 0.0, 0.064, 0.056, C_INK.lightened(0.45))
+	for line in 5:
+		small.panel(0.036, 0.022 - line * 0.0125, 0.0, 0.060, 0.0046, C_INK)
+	small.frame = Transform3D.IDENTITY
 
 
-# Helper: watertight 6-face sheared 3D prism stroke with flat horizontal top and bottom ends.
-func _slant_bar(
-	batch: RefCounted,
-	xb0: float,
-	xb1: float,
-	yb: float,
-	xt0: float,
-	xt1: float,
-	yt: float,
-	z0: float,
-	z1: float,
-	c_front: Color,
-	c_side: Color
-) -> void:
-	var f_bl: Vector3 = Vector3(xb0, yb, z1)
-	var f_br: Vector3 = Vector3(xb1, yb, z1)
-	var f_tr: Vector3 = Vector3(xt1, yt, z1)
-	var f_tl: Vector3 = Vector3(xt0, yt, z1)
-	var b_bl: Vector3 = Vector3(xb0, yb, z0)
-	var b_br: Vector3 = Vector3(xb1, yb, z0)
-	var b_tr: Vector3 = Vector3(xt1, yt, z0)
-	var b_tl: Vector3 = Vector3(xt0, yt, z0)
-
-	batch.face(f_bl, f_br, f_tr, c_front, f_tl)
-	batch.face(b_br, b_bl, b_tl, c_side, b_tr)
-	batch.face(f_br, b_br, b_tr, c_side, f_tr)
-	batch.face(b_bl, f_bl, f_tl, c_side, b_tl)
-	batch.face(f_tl, f_tr, b_tr, c_side, b_tl)
-	batch.face(b_bl, b_br, f_br, c_side, f_bl)
-
-
-# --- Hand-set bold 3D cartoon block letter glyphs for KWIK-E-MART ---
-
-func _glyph_i(batch: RefCounted, center: Vector3, gw: float, gh: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	batch.box(Vector3(0.0, 0.0, (z0 + z1) * 0.5), Vector3(gw, gh, z1 - z0), C_SIGN_RED)
-	batch.frame = saved
-
-
-func _glyph_dash(batch: RefCounted, center: Vector3, gw: float, gh: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	batch.box(Vector3(0.0, 0.0, (z0 + z1) * 0.5), Vector3(gw, gh, z1 - z0), C_SIGN_RED)
-	batch.frame = saved
+# Three copies of a magazine, leaning back. The front one shows its cover: a red masthead and one large picture.
+func _draw_magazine(big: Solids, small: Solids, at: Transform3D, cover: Color, art: int) -> void:
+	var drawn := [big._normals.size(), small._normals.size()]
+	for copy in 3:
+		big.frame = at * Transform3D(Basis(Vector3.BACK, [0.0, 0.022, -0.030][copy]), Vector3([0.0, 0.004, -0.003][copy], 0.002 * copy, -0.0064 * copy))
+		big.box(Vector3(0.0, 0.1175, 0.0), Vector3(0.162, 0.2325, 0.0048), C_PAPER_WHITE)
+		big.box(Vector3(0.0, 0.1175, 0.0028), Vector3(0.165, 0.2350, 0.0010), cover)
+	small.frame = at
+	var z := 0.0033 + PRINT
+	_ink(small, _slid(Vector2(0.0, 0.204), Vector2(0.148, 0.040), 0.006), z, C_SNACK_RED)
+	small.panel(0.0, 0.030, z, 0.120, 0.007, C_INK)
+	small.panel(0.0, 0.017, z, 0.080, 0.006, C_INK)
+	var mid := Vector2(0.0, 0.110)
+	match art:
+		0:      # a planet and its ring
+			_ink(small, _tilted(_spot(Vector2.ZERO, Vector2(0.070, 0.015), 24), 0.35, mid), z, C_PAPER_WHITE)
+			_ink(small, _spot(mid, Vector2.ONE * 0.042, 32), z + PRINT, C_GLASS)
+			_ink(small, _tilted(_spot(Vector2(0.0, -0.007), Vector2(0.044, 0.0055), 16), 0.35, mid), z + PRINT * 2.0, C_PAPER_WHITE)
+		1:      # a bang
+			_ink(small, _spot(mid, Vector2(0.070, 0.062), 24, 0.70), z, C_PAPER_WHITE)
+			_ink(small, _spot(mid, Vector2(0.042, 0.037), 24, 0.70), z + PRINT, C_SNACK_RED)
+		2:      # hills and a low sun
+			_ink(small, _spot(mid + Vector2(0.034, 0.030), Vector2.ONE * 0.021, 28), z, C_SNACK_YELLOW)
+			_ink(small, PackedVector2Array([mid + Vector2(-0.066, -0.045), mid + Vector2(0.034, -0.045), mid + Vector2(-0.016, 0.043)]), z, C_SNACK_GREEN)
+			_ink(small, PackedVector2Array([mid + Vector2(-0.012, -0.045), mid + Vector2(0.066, -0.045), mid + Vector2(0.028, 0.012)]), z + PRINT, C_GLASS)
+		3:      # a heart
+			var heart := PackedVector2Array()
+			for i in 44:
+				var a := TAU * i / 44.0
+				heart.push_back(mid + Vector2(16.0 * pow(sin(a), 3.0), 13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)) * 0.0033)
+			_ink(small, heart, z, C_SNACK_RED)
+		4:      # the sun
+			_ink(small, _spot(mid, Vector2.ONE * 0.058, 24, 0.74), z, C_SNACK_YELLOW)
+			_ink(small, _spot(mid, Vector2.ONE * 0.031, 32), z + PRINT, C_SNACK_ORANGE)
+		_:      # a sailing boat
+			_ink(small, PackedVector2Array([mid + Vector2(0.004, -0.020), mid + Vector2(0.054, -0.020), mid + Vector2(0.004, 0.056)]), z, C_SNACK_ORANGE)
+			_ink(small, PackedVector2Array([mid + Vector2(-0.036, -0.020), mid + Vector2(-0.003, -0.020), mid + Vector2(-0.003, 0.040)]), z, C_SNACK_YELLOW)
+			_ink(small, PackedVector2Array([mid + Vector2(-0.038, -0.050), mid + Vector2(0.040, -0.050), mid + Vector2(0.060, -0.027), mid + Vector2(-0.058, -0.027)]), z, C_GLASS)
+	small.frame = Transform3D.IDENTITY
+	_upright(big, drawn[0])
+	_upright(small, drawn[1])
 
 
-func _glyph_t(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	var cz: float = (z0 + z1) * 0.5
-	var d: float = z1 - z0
-	var stem_h: float = gh - t
-	batch.box(Vector3(0.0, gh * 0.5 - t * 0.5, cz), Vector3(gw, t, d), C_SIGN_RED)
-	batch.box(Vector3(0.0, -gh * 0.5 + stem_h * 0.5, cz), Vector3(t * 1.08, stem_h, d), C_SIGN_RED)
-	batch.frame = saved
+# Two telephones under one steel hood near x = 6.0 on the right wall. Everything stays within z < 0.27 m.
+func _build_double_payphones(shell: RefCounted, detail: RefCounted, glass_outer: float, half_w: float, lights: Node) -> void:
+	var at := Transform3D(Basis.IDENTITY, Vector3(clampf(6.00, glass_outer + 1.48, half_w - 0.87), 0.0, 0.0))
+	var big := Solids.new()       # casts shadows
+	var small := Solids.new()
+	big.made = MADE_PHONES
+	small.made = MADE_PHONES
+	_draw_hood(big, small)
+	big.stamp(shell, at)
+	small.stamp(detail, at)
+	big = Solids.new()
+	small = Solids.new()
+	big.made = MADE_PHONES
+	small.made = MADE_PHONES
+	_draw_phone(big, small)
+	for x: float in [-0.30, 0.30]:
+		var bay := at.translated(Vector3(x, 0.0, 0.0))
+		big.stamp(shell, bay)
+		small.stamp(detail, bay)
+		if lights != null:
+			# The plates and the lamps under the brow burn at night.
+			lights.signboard(shell.frame, "PHONE", bay.origin.x, 1.93, 0.422, 0.152, C_PAPER_WHITE, C_PHONE_BLUE_DARK, 0.2416)
+			var lamp := Rect2(bay.origin.x - 0.140, 0.112, 0.280, 0.046)
+			lights.highlight(shell.frame, Vector3(lamp.position.x, 1.849, lamp.position.y), Vector3(lamp.end.x, 1.849, lamp.position.y),
+					Vector3(lamp.end.x, 1.849, lamp.end.y), Vector3(lamp.position.x, 1.849, lamp.end.y), C_PAPER_CREAM)
 
 
-func _glyph_e(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	var cz: float = (z0 + z1) * 0.5
-	var d: float = z1 - z0
-	var arm_w: float = gw - t
-	var arm_cx: float = -gw * 0.5 + t + arm_w * 0.5
-	var mid_w: float = arm_w * 0.82
-	var mid_cx: float = -gw * 0.5 + t + mid_w * 0.5
-	batch.box(Vector3(-gw * 0.5 + t * 0.5, 0.0, cz), Vector3(t, gh, d), C_SIGN_RED)
-	batch.box(Vector3(arm_cx, gh * 0.5 - t * 0.5, cz), Vector3(arm_w, t, d), C_SIGN_RED)
-	batch.box(Vector3(mid_cx, 0.0, cz), Vector3(mid_w, t * 0.92, d), C_SIGN_RED)
-	batch.box(Vector3(arm_cx, -gh * 0.5 + t * 0.5, cz), Vector3(arm_w, t, d), C_SIGN_RED)
-	batch.frame = saved
+# Folded sheet steel: two cheeks, a fin between the bays, a brow with the lit plates, and a shelf with a rolled edge.
+# The middle of the hood is x = 0.
+func _draw_hood(big: Solids, small: Solids) -> void:
+	big.box(Vector3(0.0, 1.42, 0.028), Vector3(1.17, 0.94, 0.016), C_PHONE_BLUE_DARK)
+	var cheek := _shape([Vector2(-0.246, 0.938), Vector2(-0.024, 0.938), Vector2(-0.024, 1.880), Vector2(-0.246, 1.880)], [0.045, 0.0, 0.0, 0.0])
+	for x: float in [-0.61, 0.57]:
+		big.frame = Transform3D(SIDE, Vector3(x, 0.0, 0.0))
+		_press(big, cheek, 0.040, 0.012, C_PHONE_BLUE, true)
+	big.frame = Transform3D(SIDE, Vector3(-0.018, 0.0, 0.0))
+	_press(big, _shape([Vector2(-0.222, 0.970), Vector2(-0.034, 0.970), Vector2(-0.034, 1.870), Vector2(-0.222, 1.870)], [0.0]),
+			0.036, 0.010, C_PHONE_BLUE_DARK, true)
+	big.frame = Transform3D(SIDE, Vector3(-0.575, 0.0, 0.0))
+	_press(big, _shape([Vector2(-0.226, 0.940), Vector2(-0.034, 0.940), Vector2(-0.034, 0.976), Vector2(-0.226, 0.976)],
+			[0.0179, 0.0, 0.0, 0.0179]), 1.150, 0.0, C_CHROME.darkened(0.16), false, Vector3.BACK)
+	big.frame = Transform3D(UP, Vector3(0.0, 1.860, 0.0))
+	_press(big, _shape([Vector2(0.620, -0.250), Vector2(0.620, -0.020), Vector2(-0.620, -0.020), Vector2(-0.620, -0.250)],
+			[0.036, 0.0, 0.0, 0.036]), 0.140, 0.010, C_PHONE_BLUE, true)
+	big.frame = Transform3D(UP, Vector3(0.0, 1.996, 0.0))
+	_press(big, _shape([Vector2(0.631, -0.259), Vector2(0.631, -0.020), Vector2(-0.631, -0.020), Vector2(-0.631, -0.259)],
+			[0.045, 0.0, 0.0, 0.045]), 0.016, 0.006, C_PHONE_BLUE_HI, true)
+	big.frame = Transform3D.IDENTITY
+
+	for x: float in [-0.30, 0.30]:
+		_slab(small, Vector3(x, 1.930, 0.246), Vector2(0.356, 0.086), 0.0095, 0.022, 0.004, C_CHROME, 4)
+		_slab(small, Vector3(x, 1.930, 0.252), Vector2(0.330, 0.060), 0.0070, 0.013, 0.003, C_PAPER_WHITE, 4)
+		small.lettering("PHONE", Vector3(x, 1.930, 0.259 + PRINT), 0.25, 0.040, C_PHONE_BLUE_DARK)
+		# A pierced lining keeps the street out of the call.
+		_slab(small, Vector3(x * 0.985, 1.772, 0.034), Vector2(0.500, 0.128), 0.009, 0.018, 0.004, C_PHONE_BLUE, 4)
+		for row in 3:
+			for i in 13 - row % 2:
+				_ink(small, _spot(Vector2(x * 0.985 + (i - 6.0 + 0.5 * (row % 2)) * 0.0355, 1.772 + (row - 1) * 0.0355), Vector2.ONE * 0.0092, 10), 0.043 + PRINT, C_PHONE_BLUE_DARK)
+		small.frame = Transform3D(DOWN, Vector3(x, 1.862, 0.135))
+		_press(small, Solids.plate(Vector2(0.310, 0.066), 0.032, 5), 0.011, 0.006, C_PAPER_WHITE)
+		small.frame = Transform3D.IDENTITY
+
+	# The line comes down from the canopy in a steel conduit.
+	small.strut(Vector3(0.44, 2.005, 0.044), Vector3(0.44, 2.664, 0.044), 0.016, C_CHROME, 14)
+	small.frame = Transform3D(UP, Vector3(0.44, 2.010, 0.044))
+	_press(small, _shape([Vector2(0.0, -0.027), Vector2(0.0234, -0.0135), Vector2(0.0234, 0.0135), Vector2(0.0, 0.027), Vector2(-0.0234, 0.0135), Vector2(-0.0234, -0.0135)], [0.0]),
+			0.022, 0.004, C_CHROME)
+	small.frame = Transform3D.IDENTITY
+	small.turn(Vector3(0.44, 2.664, 0.044), Vector3.DOWN, [C_CHROME, Vector2(0.036, 0.0), Vector2(0.036, 0.004), Vector2(0.032, 0.008), Vector2(0.021, 0.010), Vector2(0.0162, 0.016)], 16)
+	_slab(small, Vector3(0.44, 2.280, 0.018), Vector2(0.094, 0.026), 0.007, 0.012, 0.002, C_STEEL_DARK)
+	small.turn(Vector3(0.44, 2.267, 0.044), Vector3.UP, [C_STEEL_DARK, Vector2(0.016, 0.0), Vector2(0.0195, 0.0006), Vector2(0.0205, 0.003), Vector2(0.0205, 0.023),
+			Vector2(0.0195, 0.0254), Vector2(0.016, 0.026)], 14)
+	for side: float in [-0.036, 0.036]:
+		_stud(small, Vector3(0.44 + side, 2.280, 0.0245), Vector3.BACK, 0.006, C_CHROME)
+
+	# The phone book lies in an open sleeve under the left shelf, its back to the street.
+	small.edge = 0.002
+	small.box(Vector3(-0.30, 0.8385, 0.122), Vector3(0.240, 0.007, 0.172), C_STEEL_DARK)
+	for x: float in [-0.4165, -0.1835]:
+		small.box(Vector3(x, 0.8890, 0.122), Vector3(0.007, 0.106, 0.172), C_STEEL_DARK)
+	small.edge = 0.0
+	small.rod(Vector3(-0.420, 0.8405, 0.208), Vector3(-0.180, 0.8405, 0.208), 0.0060, C_STEEL_DARK, 10)
+	small.frame = Transform3D(SIDE, Vector3(-0.402, 0.0, 0.0))
+	_press(small, _shape([Vector2(-0.213, 0.848), Vector2(-0.045, 0.848), Vector2(-0.045, 0.914), Vector2(-0.213, 0.914)], [0.016, 0.0, 0.0, 0.016]),
+			0.204, 0.004, C_PAPER_YELLOW, true, Vector3.BACK)
+	small.frame = Transform3D.IDENTITY
+	_ink(small, _slid(Vector2(-0.300, 0.881), Vector2(0.120, 0.028), 0.005), 0.213 + PRINT, C_PAPER_WHITE)
+	small.panel(-0.300, 0.886, 0.213 + PRINT * 2.0, 0.088, 0.0050, C_STEEL_DARK)
+	small.panel(-0.300, 0.876, 0.213 + PRINT * 2.0, 0.056, 0.0044, C_STEEL_DARK)
 
 
-func _glyph_k(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	var cz: float = (z0 + z1) * 0.5
-	var d: float = z1 - z0
-	var x_stem_r: float = -gw * 0.5 + t
-	batch.box(Vector3(-gw * 0.5 + t * 0.5, 0.0, cz), Vector3(t, gh, d), C_SIGN_RED)
-	_slant_bar(batch, x_stem_r, x_stem_r + t * 1.05, 0.0, gw * 0.5 - t * 1.12, gw * 0.5, gh * 0.5, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	_slant_bar(batch, gw * 0.5 - t * 1.12, gw * 0.5, -gh * 0.5, x_stem_r, x_stem_r + t * 1.05, 0.0, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	batch.frame = saved
+# One telephone: a cast body with a brushed plate, the coin box behind its own door below, and the receiver on a fork
+# at its left. The middle of the bay is x = 0.
+func _draw_phone(big: Solids, small: Solids) -> void:
+	const MID := 0.025
+	_slab(big, Vector3(MID, 1.4100, 0.036), Vector2(0.210, 0.520), 0.100, 0.030, 0.016, C_STEEL_DARK, 4)
+	_slab(big, Vector3(MID, 1.4825, 0.130), Vector2(0.186, 0.325), 0.018, 0.018, 0.005, C_CHROME.darkened(0.14), 4)
+	_slab(big, Vector3(MID, 1.2320, 0.130), Vector2(0.186, 0.138), 0.016, 0.018, 0.006, C_STEEL_DARK.lightened(0.12), 4)
+
+	# How to pay: a card in a frame, with a blue bar and a few lines
+	_slab(small, Vector3(-0.015, 1.575, 0.146), Vector2(0.086, 0.098), 0.0050, 0.009, 0.002, C_STEEL_DARK)
+	_slab(small, Vector3(-0.015, 1.575, 0.149), Vector2(0.074, 0.086), 0.0030, 0.005, 0.001, C_PAPER_WHITE, 2)
+	small.panel(-0.015, 1.606, 0.152 + PRINT, 0.062, 0.014, C_PHONE_BLUE)
+	for i in 4:
+		small.panel(-0.015 - (0.009 if i == 3 else 0.0), 1.588 - i * 0.0125, 0.152 + PRINT, 0.040 if i == 3 else 0.058, 0.0044, C_STEEL_DARK.lightened(0.3))
+	# The coin slot
+	_slab(small, Vector3(0.068, 1.590, 0.146), Vector2(0.054, 0.074), 0.0090, 0.015, 0.004, C_STEEL_DARK)
+	_slab(small, Vector3(0.068, 1.594, 0.153), Vector2(0.018, 0.048), 0.0060, 0.0082, 0.003, C_CHROME, 4)
+	_ink(small, _slid(Vector2(0.068, 1.594), Vector2(0.0050, 0.032), 0.0024), 0.159 + PRINT, C_INK)
+	# Twelve keys
+	small.made = MADE_HANDSET
+	_slab(small, Vector3(MID, 1.425, 0.146), Vector2(0.112, 0.126), 0.0070, 0.014, 0.003, C_INK)
+	for row in 4:
+		for i in 3:
+			_slab(small, Vector3(MID + (i - 1) * 0.0325, 1.425 + (1.5 - row) * 0.0280, 0.151), Vector2(0.0255, 0.0210), 0.0095, 0.0065, 0.003, C_CHROME, 2)
+	small.made = MADE_PHONES
+	# The coin return under its flap, and the lock of the coin box
+	_slab(small, Vector3(-0.016, 1.232, 0.144), Vector2(0.070, 0.064), 0.0070, 0.014, 0.004, C_CHROME)
+	_ink(small, _slid(Vector2(-0.016, 1.231), Vector2(0.052, 0.046), 0.008), 0.151 + PRINT, C_INK)
+	small.frame = Transform3D(Basis(Vector3.RIGHT, -0.34), Vector3(-0.016, 1.254, 0.1530))
+	_slab(small, Vector3(0.0, -0.0165, 0.0), Vector2(0.048, 0.033), 0.0032, 0.006, 0.0012, C_CHROME)
+	small.frame = Transform3D.IDENTITY
+	small.rod(Vector3(-0.041, 1.254, 0.1535), Vector3(0.009, 1.254, 0.1535), 0.0032, C_CHROME, 8)
+	small.turn(Vector3(0.078, 1.232, 0.144), Vector3.BACK, [C_CHROME, Vector2(0.021, 0.0), Vector2(0.021, 0.005), Vector2(0.0190, 0.008), Vector2(0.0145, 0.0085),
+			Vector2(0.0135, 0.0068), Vector2(0.0, 0.0068)], 18)
+	_ink(small, _slid(Vector2(0.078, 1.232), Vector2(0.0038, 0.0140), 0.0018), 0.1508 + PRINT, C_INK)
+
+	# The receiver is one moulded piece: from the rim of each cup it swings round into a grip with a slight bow.
+	const HX := -0.1025
+	big.made = MADE_HANDSET
+	small.made = MADE_HANDSET
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	for i in 21:
+		var end := 1.0 if i < 10 else -1.0
+		var k := mini(i, 20 - i) - 1      # 0 is the rim, 7 the end of the bend, 9 the middle of the grip
+		var t := clampf(k / 7.0, 0.0, 1.0)
+		var bend := pow(sin(t * PI * 0.5), 2.0)
+		var out := Vector2.from_angle(lerpf(-0.168, PI * 0.5, t))
+		var near := lerpf(0.0200, 0.0148, bend)
+		var far := 1.0 / sqrt((1.0 - bend) / pow(0.083, 2.0) + bend / pow(0.0464, 2.0))
+		var mid := Vector2(0.0598, 0.1829) + out * (near + far) * 0.5 + Vector2(-0.0299, 0.00175) * maxi(k - 7, 0)
+		var half := Vector2(lerpf(0.0315, 0.0178, bend), (far - near) * 0.5) - Vector2.ONE * (0.0017 if k < 0 else 0.0)
+		rings.push_back(Solids._ring(Vector3(HX, 1.44 + end * mid.x, mid.y), Basis(Vector3.RIGHT, Vector3(0.0, end * out.x, out.y), Vector3.ZERO), half, 20))
+		tints.push_back(C_INK)
+	big.skin(rings, tints, Vector3.UP)
+	for end: float in [-1.0, 1.0]:
+		big.turn(Vector3(HX, 1.44 + end * 0.1106, 0.1743), Vector3(0.0, -end * 0.17, -1.0), [C_PHONE_BLUE_DARK, Vector2(0.0298, 0.0), Vector2(0.0298, 0.0095),
+				Vector2(0.0288, 0.0160), Vector2(0.0248, 0.0200), Vector2(0.0, 0.0200)], 20)
+	# The fork holds the neck. The upper cup sits on it.
+	small.turn(Vector3(-0.074, 1.516, 0.100), Vector3.LEFT, [C_CHROME, Vector2(0.0165, 0.0), Vector2(0.0165, 0.010), Vector2(0.0140, 0.0135), Vector2(0.0080, 0.0140),
+			Vector2(0.0080, 0.0260), Vector2(0.0050, 0.0285)], 14)
+	small.pipe(Solids.bend([Vector3(HX - 0.031, 1.526, 0.212), Vector3(HX - 0.028, 1.516, 0.200), Vector3(HX - 0.028, 1.516, 0.100), Vector3(HX + 0.028, 1.516, 0.100),
+			Vector3(HX + 0.028, 1.516, 0.200), Vector3(HX + 0.031, 1.526, 0.212)], 0.014, 0.2618), 0.0052, 0.0052, C_CHROME, 8)
+	for side: float in [-0.031, 0.031]:
+		small.ball(Vector3(HX + side, 1.5266, 0.2127), Vector3.ONE * 0.0070, C_CHROME, 10, 5)
+
+	# The cord is steel hose. It hangs in one loop and goes back into the body from below.
+	big.turn(Vector3(HX, 1.306, 0.180), Vector3.DOWN, [C_CHROME, Vector2(0.0090, 0.0), Vector2(0.0102, 0.003), Vector2(0.0102, 0.013), Vector2(0.0085, 0.017), Vector2(0.0, 0.017)], 12)
+	_hose(big, [Vector3(HX, 1.294, 0.180), Vector3(HX - 0.006, 1.215, 0.184), Vector3(HX - 0.004, 1.135, 0.180), Vector3(HX + 0.022, 1.068, 0.166), Vector3(HX + 0.070, 1.036, 0.146),
+			Vector3(HX + 0.118, 1.052, 0.120), Vector3(HX + 0.142, 1.098, 0.098), Vector3(HX + 0.146, 1.150, 0.088)], 0.0068, C_CHROME.darkened(0.2))
+	big.turn(Vector3(HX + 0.146, 1.158, 0.088), Vector3.DOWN, [C_CHROME, Vector2(0.0160, 0.0), Vector2(0.0160, 0.006), Vector2(0.0125, 0.012), Vector2(0.0088, 0.015), Vector2(0.0, 0.015)], 14)
 
 
-func _glyph_w(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	var cz: float = (z0 + z1) * 0.5
-	var d: float = z1 - z0
-	var y_val: float = -gh * 0.5 + t * 0.90
-	var y_peak: float = gh * 0.22 - t * 0.82
-	batch.box(Vector3(-gw * 0.20, -gh * 0.5 + t * 0.45, cz), Vector3(gw * 0.20, t * 0.90, d), C_SIGN_RED)
-	batch.box(Vector3(gw * 0.20, -gh * 0.5 + t * 0.45, cz), Vector3(gw * 0.20, t * 0.90, d), C_SIGN_RED)
-	batch.box(Vector3(0.0, y_peak + t * 0.41, cz), Vector3(t * 0.96, t * 0.82, d), C_SIGN_RED)
-	_slant_bar(batch, -gw * 0.30, -gw * 0.19, y_val, -gw * 0.5, -gw * 0.5 + t * 1.06, gh * 0.5, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	_slant_bar(batch, -gw * 0.19, -gw * 0.10, y_val, -t * 0.48, 0.0, y_peak, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	_slant_bar(batch, gw * 0.10, gw * 0.19, y_val, 0.0, t * 0.48, y_peak, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	_slant_bar(batch, gw * 0.19, gw * 0.30, y_val, gw * 0.5 - t * 1.06, gw * 0.5, gh * 0.5, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	batch.frame = saved
-
-
-func _glyph_m(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	var cz: float = (z0 + z1) * 0.5
-	var d: float = z1 - z0
-	var y_vbot: float = -gh * 0.22
-	var y_vjoin: float = y_vbot + t * 0.86
-	batch.box(Vector3(-gw * 0.5 + t * 0.5, 0.0, cz), Vector3(t, gh, d), C_SIGN_RED)
-	batch.box(Vector3(gw * 0.5 - t * 0.5, 0.0, cz), Vector3(t, gh, d), C_SIGN_RED)
-	batch.box(Vector3(0.0, y_vbot + t * 0.43, cz), Vector3(t * 1.04, t * 0.86, d), C_SIGN_RED)
-	_slant_bar(batch, -t * 0.52, 0.0, y_vjoin, -gw * 0.5 + t, -gw * 0.5 + t * 1.92, gh * 0.5, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	_slant_bar(batch, 0.0, t * 0.52, y_vjoin, gw * 0.5 - t * 1.92, gw * 0.5 - t, gh * 0.5, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	batch.frame = saved
-
-
-func _glyph_a(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	var cz: float = (z0 + z1) * 0.5
-	var d: float = z1 - z0
-	var y_apex: float = gh * 0.5 - t * 0.86
-	batch.box(Vector3(0.0, gh * 0.5 - t * 0.43, cz), Vector3(t * 1.44, t * 0.86, d), C_SIGN_RED)
-	_slant_bar(batch, -gw * 0.5, -gw * 0.5 + t * 1.10, -gh * 0.5, -t * 0.72, 0.0, y_apex, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	_slant_bar(batch, gw * 0.5 - t * 1.10, gw * 0.5, -gh * 0.5, 0.0, t * 0.72, y_apex, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	# End the crossbar exactly on the two sloping stems.
-	var bottom := -gh * 0.12 - t * 0.40
-	var top := bottom + t * 0.80
-	var lower := (gw * 0.5 - t * 1.10) * (y_apex - bottom) / (y_apex + gh * 0.5)
-	var upper := (gw * 0.5 - t * 1.10) * (y_apex - top) / (y_apex + gh * 0.5)
-	_slant_bar(batch, -lower, lower, bottom, -upper, upper, top, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	batch.frame = saved
-
-
-func _glyph_r(batch: RefCounted, center: Vector3, gw: float, gh: float, t: float, z0: float, z1: float, tilt_deg: float) -> void:
-	var saved: Transform3D = batch.frame
-	batch.frame = saved * Transform3D(Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(tilt_deg)), center)
-	var cz: float = (z0 + z1) * 0.5
-	var d: float = z1 - z0
-	var x_stem_r: float = -gw * 0.5 + t
-	var bowl_r: float = gw * 0.44
-	var top_w: float = bowl_r - x_stem_r
-	var top_cx: float = x_stem_r + top_w * 0.5
-	var y_mid0: float = -0.02
-	var y_mid1: float = y_mid0 + t * 0.86
-	var y_top0: float = gh * 0.5 - t * 0.88
-	var cheek_h: float = y_top0 - y_mid1
-	batch.box(Vector3(-gw * 0.5 + t * 0.5, 0.0, cz), Vector3(t, gh, d), C_SIGN_RED)
-	batch.box(Vector3(top_cx, gh * 0.5 - t * 0.44, cz), Vector3(top_w, t * 0.88, d), C_SIGN_RED)
-	batch.box(Vector3(top_cx, (y_mid0 + y_mid1) * 0.5, cz), Vector3(top_w, t * 0.86, d), C_SIGN_RED)
-	batch.box(Vector3(gw * 0.5 - t * 0.52, y_mid1 + cheek_h * 0.5, cz), Vector3(t * 0.96, cheek_h, d), C_SIGN_RED)
-	_slant_bar(batch, gw * 0.5 - t * 1.10, gw * 0.5, -gh * 0.5, 0.0, t * 1.04, y_mid0, z0, z1, C_SIGN_RED, C_SIGN_RED_SIDE)
-	batch.frame = saved
+# Armoured hose along a smooth line. The wound strip shows as a fine ripple.
+static func _hose(b: Solids, points: Array, r: float, tint: Color) -> void:
+	var line := Solids.flow(points, 10)
+	var run := Solids.length(line)
+	var count := roundi(run / 0.006)
+	var path := PackedVector3Array()
+	var i := 0
+	var gone := 0.0
+	for k in count + 1:
+		var want := run * k / count
+		while i < line.size() - 2 and gone + line[i].distance_to(line[i + 1]) < want:
+			gone += line[i].distance_to(line[i + 1])
+			i += 1
+		path.push_back(line[i].lerp(line[i + 1], (want - gone) / line[i].distance_to(line[i + 1])))
+	var frames := Solids._frames(path, Vector3.ZERO)
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	for k in path.size():
+		rings.push_back(Solids._ring(path[k], frames[k], Vector2.ONE * r * (1.1 if k % 2 else 0.9), 7))
+		tints.push_back(tint)
+	b.skin(rings, tints)
 
 
 # The pitched shingle courses continue above the side wall. Keep the drip line
@@ -881,7 +1153,161 @@ func _side_roofs(shell: RefCounted,detail: RefCounted,lights: Node,half_w: float
 			shell.face(e0,b0,a0,C_FASCIA)
 			shell.face(d0,c0,f0,C_FASCIA_CAP)
 		shell.frame = xf
-		_build_lightbox_sign(shell,detail,lights,4.35)
+		_build_lightbox_sign(shell,detail,lights)
 		detail.box(Vector3(0,.254,.034),Vector3(10.88,.49,.08),C_WALL_SHADE)
 	shell.frame = saved
 	detail.frame = saved
+
+
+# --- Shapes: flat outlines pushed out of their plane ---
+
+# An outline through these corners, counterclockwise. A corner with a radius is round. One without is in there
+# twice, which keeps its edge sharp.
+static func _shape(corners: Array, radii: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in corners.size():
+		var p: Vector2 = corners[i]
+		var r: float = radii[i % radii.size()]
+		if r <= 0.0:
+			out.push_back(p)
+			out.push_back(p)
+			continue
+		var back := p.direction_to(corners[i - 1])
+		var on := p.direction_to(corners[(i + 1) % corners.size()])
+		var turn := PI - absf(back.angle_to(on))
+		var side := signf((-back).cross(on))
+		var start := p + back * r * tan(turn * 0.5)
+		var hub := start + Vector2(back.y, -back.x) * r * side
+		var steps := maxi(2, ceili(turn / (0.53 if r < 0.025 else 0.27)))
+		for j in steps + 1:
+			out.push_back(hub + (start - hub).rotated(side * turn * j / steps))
+	return out
+
+
+# The same outline, this much smaller all round.
+static func _inset(outline: PackedVector2Array, by: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := outline.size()
+	for i in n:
+		var p := outline[i]
+		var a := i
+		while outline[a].is_equal_approx(p):
+			a = (a + n - 1) % n
+		var c := i
+		while outline[c].is_equal_approx(p):
+			c = (c + 1) % n
+		var back := outline[a].direction_to(p)
+		var on := p.direction_to(outline[c])
+		var lean := back + on
+		out.push_back(p + Vector2(-lean.y, lean.x) / (1.0 + back.dot(on)) * by)
+	return out
+
+
+# A quarter round, as (how far the edge has come in, how far it is from the end).
+static func _turns(soft: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var steps := 0 if soft <= 0.0 else clampi(ceili(soft / 0.006), 2, 4)
+	for i in steps + 1:
+		var a := PI * 0.5 * i / maxi(steps, 1)
+		out.push_back(Vector2(1.0 - cos(a), 1.0 - sin(a)) * soft)
+	return out
+
+
+# One body from outlines of equal count, each with its height. A Color in between changes the paint.
+static func _loft(b: Solids, layers: Array, grain := Vector3.RIGHT) -> void:
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	var tint := Color.WHITE
+	for item: Variant in layers:
+		if item is Color:
+			tint = item
+			continue
+		var ring := PackedVector3Array()
+		for p: Vector2 in item[0]:
+			ring.push_back(Vector3(p.x, p.y, item[1]))
+		rings.push_back(ring)
+		tints.push_back(tint)
+	b.skin(rings, tints, grain)
+
+
+# Push an outline without dents out of its plane. The far edge is soft, and the near one too if it shows.
+static func _press(b: Solids, outline: PackedVector2Array, deep: float, soft: float, tint: Color, both := false,
+		grain := Vector3.RIGHT) -> void:
+	var middle := Vector2.ZERO
+	for p in outline:
+		middle += p / outline.size()
+	var tip := PackedVector2Array()
+	tip.resize(outline.size())
+	tip.fill(middle)
+	var turns := _turns(soft)
+	var layers: Array = [tint]
+	if both:
+		layers.push_back([tip, 0.0])
+		for i in range(turns.size() - 1, -1, -1):
+			layers.push_back([_inset(outline, turns[i].x), turns[i].y])
+	else:
+		layers.push_back([outline, 0.0])
+	for turn in turns:
+		layers.push_back([_inset(outline, turn.x), deep - turn.y])
+	layers.push_back([tip, deep])
+	var first := b._normals.size()
+	_loft(b, layers, grain)
+	# A flat face stays flat right up to its round edge.
+	var last := b._normals.size() - 1
+	for i in outline.size() * 2:
+		b._normals[last - i] = b.frame.basis.z
+		if both:
+			b._normals[first + i] = -b.frame.basis.z
+
+
+# A plate with round corners that grows from `at` towards the street.
+static func _slab(b: Solids, at: Vector3, size: Vector2, deep: float, radius: float, soft: float, tint: Color,
+		steps := 3) -> void:
+	var saved := b.frame
+	b.frame = saved.translated_local(at)
+	_press(b, Solids.plate(size, radius, steps), deep, soft, tint)
+	b.frame = saved
+
+
+# Print on a flat front, in any outline without a hole.
+static func _ink(b: Solids, outline: PackedVector2Array, z: float, tint: Color) -> void:
+	var line := PackedVector2Array()
+	for p in outline:
+		if line.is_empty() or not p.is_equal_approx(line[-1]):
+			line.push_back(p)
+	var ids := Geometry2D.triangulate_polygon(line)
+	for i in range(0, ids.size(), 3):
+		var p := line[ids[i]]
+		var q := line[ids[i + 1]]
+		var r := line[ids[i + 2]]
+		if (q - p).cross(r - p) < 0.0:
+			q = line[ids[i + 2]]
+			r = line[ids[i + 1]]
+		b.face(Vector3(p.x, p.y, z), Vector3(q.x, q.y, z), Vector3(r.x, r.y, z), tint)
+
+
+# A round spot, or a burst if every second point stays further in.
+static func _spot(at: Vector2, reach: Vector2, points: int, inner := 1.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in points:
+		out.push_back(at + reach * Vector2.from_angle(TAU * i / points) * (inner if i % 2 else 1.0))
+	return out
+
+
+# Snow does not know of the canopy, so it would settle on paper that leans. What faces the street like a wall stays clean.
+static func _upright(b: Solids, first: int) -> void:
+	for i in range(first, b._normals.size()):
+		b._normals[i] = (b._normals[i] * Vector3(1.0, 0.25, 1.0)).normalized()
+
+
+# The round head of a screw.
+static func _stud(b: Solids, at: Vector3, out: Vector3, r: float, tint: Color) -> void:
+	b.turn(at, out, [tint, Vector2(r, 0.0), Vector2(r * 0.86, r * 0.4), Vector2(r * 0.5, r * 0.64), Vector2(0.0, r * 0.7)], 10)
+
+
+static func _slid(at: Vector2, size: Vector2, radius: float, steps := 3) -> PackedVector2Array:
+	return Transform2D(0.0, at) * Solids.plate(size, radius, steps)
+
+
+static func _tilted(outline: PackedVector2Array, angle: float, at: Vector2) -> PackedVector2Array:
+	return Transform2D(angle, at) * outline

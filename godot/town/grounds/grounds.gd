@@ -16,6 +16,25 @@ const STEEL := Color("96b2b9")
 const RUBBER := Color("46465a")
 const ORANGE := Color("ed8d36")
 
+# What is not in a table stays plain on purpose: walls, signs, paving, hedges, lamps.
+const MADE_ESTATE := {
+	STONE: "stone", TRIM: "stone", IRON: "iron", GOLD: "brass", SLATE: "painted_metal",
+	Color("704831"): "bark/y", Color("72533e"): "bark/y", Color("74513d"): "bark/y",      # the stems of the topiary
+}
+const MADE_PLINTH := {STONE: "stone", TRIM: "stone", SLATE: "stone", CREAM: "stone", GOLD: "brass"}
+# Green bronze is dull like a casting. The other rings are gilded.
+const MADE_RINGS := {SLATE: "iron", GOLD: "brass", Color("ed9b34"): "brass", Color("a06a36"): "brass", Color("ffc13d"): "brass"}
+const MADE_BOOTH := {SLATE: "painted_metal", BLUE: "painted_metal", CREAM: "painted_wood", GOLD: "brass"}
+# On the guard's desk: a radio, a logbook, a thermos, and the chair behind it.
+const MADE_DESK := {IRON: "dull_plastic", STEEL: "steel", RED: "painted_metal", BLUE: "card", CREAM: "paper",
+	RUBBER: "vinyl", SLATE: "vinyl"}
+const MADE_PLAY := {RED: "painted_metal", BLUE: "painted_metal", GOLD: "painted_metal", CREAM: "painted_metal",
+	STEEL: "steel", RUBBER: "rubber", IRON: "iron", Color("4c7a5c"): "painted_metal"}
+const MADE_BENCH := {STONE: "timber", SLATE: "iron"}      # as every other bench in town
+const MADE_PLANT := {IRON: "iron", STEEL: "galvanised", ORANGE: "painted_metal", BLUE: "painted_metal",
+	RED: "painted_metal", CREAM: "painted_metal"}
+const MADE_FOOTING := {STEEL: "concrete"}      # under a post
+
 var _mesh: Batch
 var _glass: Batch
 var _solid: StaticBody3D
@@ -94,12 +113,16 @@ func _post(x: float, z: float, y: float, h: float, diameter: float, tint: Color,
 
 func _sign(words: String, x: float, y: float, z: float, w: float, h: float,
 		paint: Color, ink: Color) -> void:
+	var others := _mesh.made
+	_mesh.made = {}
 	_box(x,y,z,w,h,.075,ink)
 	_box(x,y,z+.04,w-.09,h-.09,.026,paint)
 	_mesh.lettering(words, Vector3(x,y,z+.058), w-.23, h-.18, ink)
+	_mesh.made = others
 
 
 func _estate(drain: float) -> void:
+	_mesh.made = MADE_ESTATE
 	# Leave an inspection gap above the underground run in the west section.
 	_rail(-153,-77,drain-.84,-77)
 	_rail(drain+.84,-77,-128.67,-77)
@@ -163,6 +186,7 @@ func _rear_garden() -> void:
 		_cypress(-125 + side * 4.94, -116.81, 6.85)
 		_cypress(-125 + side * 2.71, -116.85, 4.16)
 		_cypress(-125 + side * 7.17, -116.66, 5.62)
+	_mesh.made = {}      # The compass rose is paving.
 	var rose := center + Vector3.UP * .018
 	for i in 16:
 		var a := Vector3.BACK.rotated(Vector3.UP, i * TAU / 16)
@@ -269,6 +293,7 @@ func _armillary(base: Vector3) -> void:
 		Vector2(.92, 0), Vector2(.92, .19), Vector2(.78, .26), Vector2(.78, .39),
 		Vector2(.53, .52), Vector2(.43, 1.07), Vector2(.63, 1.17), Vector2(.63, 1.29),
 		Vector2(.33, 1.29), Vector2(.23, 1.49), Vector2(0, 1.49)])
+	_mesh.made = MADE_PLINTH
 	var finishes := [STONE, TRIM, SLATE, TRIM, STONE, TRIM, CREAM, STONE, SLATE, GOLD]
 	for i in 12:
 		var a := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12)
@@ -289,6 +314,7 @@ func _armillary(base: Vector3) -> void:
 	var axis := Vector3(.56, .82, .11).normalized()
 	var across := axis.cross(Vector3.BACK).normalized()
 	var bronze := Color("a06a36")
+	_mesh.made = MADE_RINGS
 	_orbit(hub, Vector3.RIGHT, Vector3.UP, 1.27, .132, SLATE)
 	_orbit(hub, axis, across.rotated(axis, 1.13), 1.14, .093, GOLD)
 	_orbit(hub, across, axis.cross(across), 1.25, .122, Color("ed9b34"))
@@ -348,6 +374,8 @@ func _rail(x: float, z: float, ex: float, ez: float) -> void:
 func _booth(x: float, z: float, trim: Color, wall: Color, label: String) -> void:
 	# The locked hut keeps its original collision envelope.
 	_block(Vector3(x,1.37,z),Vector3(3.08,2.74,2.55))
+	var others := _mesh.made
+	_mesh.made = MADE_BOOTH
 	_box(x,.575,z,3.08,1.15,2.55,wall)
 	_box(x,2.48,z,3.08,.40,2.55,wall)
 	_box(x,.16,z,3.18,.32,2.65,trim)
@@ -370,6 +398,7 @@ func _booth(x: float, z: float, trim: Color, wall: Color, label: String) -> void
 	_sign(label,x,.73,z+1.30,2.63,.56,trim,CREAM)
 	# The sill doubles as the guard's desk. A radio, logbook and thermos
 	# give a sense of depth even when looking straight through the hut.
+	_mesh.made = MADE_DESK
 	_box(x-.63,1.34,z+.93,.46,.272,.18,IRON)
 	_box(x-.63,1.384,z+1.025,.39,.098,.018,STEEL)
 	_box(x-.49,1.388,z+1.038,.014,.076,.012,RED)
@@ -381,8 +410,10 @@ func _booth(x: float, z: float, trim: Color, wall: Color, label: String) -> void
 	_post(x+.74,z+.94,1.524,.055,.122,STEEL)
 	_box(x-.24,1.45,z-.48,.51,.48,.12,RUBBER)
 	_box(x-.24,1.46,z-.405,.46,.39,.045,SLATE)
+	_mesh.made = {}      # the lamp over it
 	_box(x,2.16,z+.12,1.06,.11,.29,IRON)
 	_box(x,2.098,z+.12,.99,.045,.22,CREAM)
+	_mesh.made = others
 
 
 func _playground() -> void:
@@ -395,6 +426,7 @@ func _playground() -> void:
 			_box(x,.023,-25+s*8.17,11.42,.008,.075,CREAM)
 		_bench(x,-35.32)
 		_bench(x,-15.1)
+	_mesh.made = MADE_PLAY
 	# Climbing frame with alternating blue and yellow horizontal bars.
 	for i in 5:
 		for j in 4:
@@ -438,6 +470,7 @@ func _playground() -> void:
 		_box(-97.75,.93,z,.05,.05,.72,STEEL)
 		for s: int in [-1,1]:
 			_box(-97.94,.065,z+s*.46,.13,.13,.07,RUBBER)
+	_mesh.made = {}
 	# Hopscotch tiles, facing a child approaching from the school doors.
 	var count := 1
 	for row in 7:
@@ -490,6 +523,8 @@ func _slide(x: float, z: float) -> void:
 
 
 func _bench(x: float, z: float) -> void:
+	var others := _mesh.made
+	_mesh.made = MADE_BENCH
 	for side: int in [-1,1]:
 		_box(x+side*.92,.22,z,.125,.44,.49,SLATE)
 		_box(x+side*.92,.56,z-.22,.085,.89,.081,SLATE)
@@ -497,11 +532,13 @@ func _bench(x: float, z: float) -> void:
 		_box(x,.46,z-.18+j*.12,2.48,.069,.104,STONE)
 	for j in 3:
 		_box(x,.66+j*.137,z-.17,2.48,.117,.062,STONE)
+	_mesh.made = others
 	_block(Vector3(x,.241,z),Vector3(2.48,.48,.49))
 	_block(Vector3(x,.75,z-.18),Vector3(2.48,.51,.112))
 
 
 func _works(drain: float) -> void:
+	_mesh.made = MADE_PLANT
 	# Short fence sections on the street side leave the two warehouse drives usable.
 	_wire(144.55,104,144.55,164.22)
 	_wire(209.48,104,209.48,164.22)
@@ -548,7 +585,9 @@ func _works(drain: float) -> void:
 	for z: float in [114.1,120.24,126.38]:
 		for x: float in [148.27,152.91]:
 			_box(x,1.47,z,.234,2.94,.234,IRON,true)
+			_mesh.made = MADE_FOOTING
 			_box(x,.24,z,.63,.48,.62,STEEL,true)
+			_mesh.made = MADE_PLANT
 		_box(150.59,2.94,z,4.93,.18,.26,IRON,true)
 
 
@@ -560,7 +599,9 @@ func _wire(x: float, z: float, ex: float, ez: float) -> void:
 	for i in range(bays+1):
 		var base := a + run*i/bays
 		_box(base.x,1.32,base.z,.116,2.64,.116,IRON)
+		_mesh.made = MADE_FOOTING
 		_box(base.x,.162,base.z,.264,.324,.264,STEEL)
+		_mesh.made = MADE_PLANT
 		if i == bays:
 			break
 		var end := base+run/bays

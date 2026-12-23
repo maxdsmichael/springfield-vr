@@ -42,9 +42,7 @@ void vertex() {
 		if (INSTANCE_CUSTOM.z < .5 && part < 4.5) {      // a hen is brown all over
 			COLOR.rgb = vec3(.98, .74, .50) * min(dot(COLOR.rgb, vec3(.3, .5, .2)), .72);
 		}
-		if (part < 2.5 && part > 1.5) {      // the head nods a little with every stroke
-			p.z += .018 * sin(t * 3.1);
-		}
+		p.z += .018 * UV.y * sin(t * 3.1);      // the head nods a little with every stroke, and the neck bends with it
 	} else {
 		float lap = 6.0 + 7.0 * INSTANCE_CUSTOM.z;
 		float n = floor(t / lap);
@@ -120,5 +118,5 @@ void fragment() {
 void light() {
 	float lit = dot(NORMAL, LIGHT);
 	lit = LIGHT_IS_DIRECTIONAL ? mix(.5, .94, smoothstep(-.04, .04, lit)) : clamp(lit * .5 + .5, 0.0, 1.0);
-	DIFFUSE_LIGHT += lit * mix(.3, 1.0, ATTENUATION) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += lit * (LIGHT_IS_DIRECTIONAL ? mix(.3, 1.0, ATTENUATION) : ATTENUATION) * LIGHT_COLOR / PI;
 }

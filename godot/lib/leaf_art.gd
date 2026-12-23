@@ -142,6 +142,7 @@ func season(chosen: String) -> void:
 		var base := _autumn[i] if chosen == "autumn" else _foliage(_green[i], chosen)
 		_paints[i].set_meta("lit", base)
 		_paints[i].albedo_color = base * tint
+		Stuff.follow(_paints[i], base)
 
 
 func sunlight(hour: float) -> void:

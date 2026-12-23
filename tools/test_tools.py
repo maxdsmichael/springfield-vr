@@ -2,6 +2,7 @@
 
     python -m unittest discover tools
 """
+import ast
 import fnmatch
 import json
 import math
@@ -752,6 +753,29 @@ class ClipCues(unittest.TestCase):
         self.assertGreater(differ, media.MATCH)
 
 
+class PropDrawings(unittest.TestCase):
+    def test_every_drawing_is_of_a_prop_that_exists(self):
+        root = Path(__file__).resolve().parent
+        def names(value):  # a prop's moving parts have names of their own, deeper in the spec
+            if isinstance(value, dict):
+                yield from [value['name']] if isinstance(value.get('name'), str) else []
+                value = value.values()
+            for inner in value if not isinstance(value, (str, int, float, type(None))) else []:
+                yield from names(inner)
+        parts = {f'{spec.parent.name}/{name}' for spec in (root.parent / 'rooms').glob('*/spec.json')
+                 for name in names(json.loads(spec.read_text(encoding='utf-8')))}
+        seen = {}
+        for path in (root / 'blender' / 'pc_props').glob('*.py'):
+            marks = [mark for node in ast.walk(ast.parse(path.read_text(encoding='utf-8')))
+                     for mark in getattr(node, 'decorator_list', []) if getattr(mark, 'func', None) and mark.func.id == 'draw']
+            for name in [ast.literal_eval(arg) for mark in marks for arg in mark.args]:
+                with self.subTest(module=path.stem, name=name):
+                    self.assertNotIn(name, seen)
+                    seen[name] = path.stem
+                    self.assertTrue(name in parts or (root.parent / 'models' / f'{name}.glb').is_file())
+        self.assertTrue(seen)
+
+
 class Pull(unittest.TestCase):
     """Placing by hand: what was moved in Blender goes into the spec's text, and nothing else changes."""
     SPEC = """{
@@ -839,6 +863,48 @@ class Pull(unittest.TestCase):
         edits, _ = pull.plan(json.loads(self.SPEC), self.PLACED, self.now(**moved))
         once = pull.rewrite(self.SPEC, pull.located(self.SPEC, edits))
         self.assertEqual(pull.rewrite(once, pull.located(once, edits)), once)
+
+
+class Stuffs(unittest.TestCase):
+    """What things are made of on the PC (docs/materials.md)."""
+    @classmethod
+    def setUpClass(cls):
+        try:
+            import stuff
+        except ImportError:
+            raise unittest.SkipTest('needs numpy and Pillow')
+        cls.stuff = stuff
+        cls.sheets = {name: stuff.draw((name, size))[0] for name, size in {
+            (look[key], tuple(look['size']) if key == 'tile' else (look['size'][1],) * 2)
+            for look in stuff.shared()['stuffs'].values() for key in ('tile', 'end') if key in look}}
+
+    def test_every_rule_names_a_stuff(self):
+        base = self.stuff.shared()
+        lists = [base['paints'], base['matter'], base['kinds_of_part'], {'otherwise': base['otherwise']}]
+        lists += [json.loads(f.read_text(encoding='utf-8')) for f in [*self.stuff.ROOMS.glob('*/stuff.json'), self.stuff.ROOMS / 'stuff-fittings.json']]
+        for rules in lists:
+            for part, rule in rules.items():
+                for name in rule.values() if isinstance(rule, dict) else [rule]:
+                    stuff, _, axis = name.partition('/')
+                    self.assertIn(stuff, base['stuffs'], part)
+                    self.assertIn(axis, ('', 'x', 'y', 'z'), part)
+
+    def test_patterns_repeat_and_keep_the_colour(self):
+        for name, sheet in self.sheets.items():
+            with self.subTest(name):
+                sheet = sheet * 127.5      # as steps of the picture, the slopes made as deep as it can hold
+                sheet[..., :2] /= max(self.stuff.np.abs(sheet[..., :2]).max() / 127.5, 1e-6)
+                self.assertLess(abs(sheet[..., 2].mean()), 3, 'it makes things lighter or darker')
+                for axis in (0, 1):    # the step over the edge is no bigger than the biggest step inside
+                    steps = self.stuff.np.abs(sheet - self.stuff.np.roll(sheet, 1, axis)).mean(axis=(1 - axis, 2))
+                    self.assertLess(steps[0], steps[1:].max() * 1.1 + 2, 'a seam where it repeats')
+
+    def test_grain_runs_along_a_leg(self):
+        leg = self.stuff.np.array([[x, y, z] for x in (0, .04) for y in (0, .7) for z in (0, .03)], float)
+        self.assertAlmostEqual(abs(self.stuff.frame(leg, None)[0] @ [0, 1, 0]), 1)
+        lean = leg @ self.stuff.np.array([[.8, -.6, 0], [.6, .8, 0], [0, 0, 1]])
+        self.assertAlmostEqual(abs(self.stuff.frame(lean, None)[0] @ [.6, .8, 0]), 1, 2)
+        self.assertAlmostEqual(self.stuff.frame(leg, 0)[0] @ [1, 0, 0], 1)
 
 
 class ProgramDefaults(unittest.TestCase):

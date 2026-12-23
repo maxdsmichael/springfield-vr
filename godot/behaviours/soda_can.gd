@@ -65,6 +65,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_open_hole.position = Vector3(box.get_center().x + 0.010, top_y - 0.0012, box.get_center().z)
 	_open_hole.visible = false
 	prop.add_child(_open_hole)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/bottles.gd").mouth(_open_hole)
 
 	# Off-hand tab pinch target on top of the lid:
 	var tab_spot := Node3D.new()

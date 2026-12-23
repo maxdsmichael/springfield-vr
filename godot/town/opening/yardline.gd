@@ -11,6 +11,15 @@ const COPPER := Color("bd5b37")
 const METAL := Color("515765")
 const STEEL := Color("83919b")
 const RUBBER := Color("1c243c")
+# What the colours are painted on (docs/materials.md). The yard has a fence of old zinc sheets and a painted sheet-metal
+# shed. Walls, roofs, the signs and the dark openings stay plain, and so does the prison above its walls.
+const MADE_YARD := {
+	Color("5e646e"): "galvanised", Color("6e7580"): "galvanised", Color("70666a"): "galvanised", STEEL: "galvanised",
+	METAL: "painted_metal", INK: "painted_metal", Color("853833"): "painted_metal", Color("893a32"): "painted_metal",
+	Color("a54b34"): "painted_metal", RUBBER: "rubber"
+}
+const MADE_PRISON := {BRICK: "brick", SAND: "stone", METAL: "iron", STEEL: "painted_metal"}
+const MADE_GATE := {INK: "iron", SAND: "stone", METAL: "iron", STEEL: "steel"}
 
 var _s: Batch
 var _d: Batch
@@ -26,11 +35,18 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 	_base = _s.frame
 	_rng.seed = 7113
 	if lot.id == "row-21":
+		_made(MADE_YARD)
 		_salvage()
+		_made({})      # the next building draws into the same two batches
 	else:
 		var footprint: Rect2 = lot.rect
 		_prison(footprint.size.x, footprint.size.y)
 	_zone()
+
+
+func _made(table: Dictionary) -> void:
+	_s.made = table
+	_d.made = table
 
 
 func _zone(origin := Vector3.ZERO, yaw := 0.0) -> void:
@@ -139,6 +155,8 @@ func _tire(center: Vector3, axis: Vector3, radius: float, sides: int) -> void:
 	var rubber := RUBBER.lightened(_rng.randf_range(.016,.074))
 	var sidewall := Color("394c68").lightened(_rng.randf_range(.0,.091))
 	var colors := [rubber, rubber, rubber, sidewall.darkened(.17), sidewall, Color("10152b")]
+	# Every tire is another shade, so each brings a table of its own.
+	_s.made = {rubber: "rubber", sidewall: "rubber", Color("10152b"): "rubber"}
 	for i in sides:
 		var a := right.rotated(axis, TAU*i/sides)*radius
 		var b := right.rotated(axis, TAU*(i+1)/sides)*radius
@@ -148,6 +166,7 @@ func _tire(center: Vector3, axis: Vector3, radius: float, sides: int) -> void:
 			var lo := center + axis*(p.y*radius)
 			var hi := center + axis*(q.y*radius)
 			_s.face(lo+a*p.x, lo+b*p.x, hi+b*q.x, colors[j], hi+a*q.x)
+	_s.made = MADE_YARD
 
 
 func _prison(width: float, depth: float) -> void:
@@ -184,6 +203,7 @@ func _prison(width: float, depth: float) -> void:
 func _cell_block(span: float, gate: bool, count: int) -> void:
 	var cuts: Array[Rect2] = []
 	var pitch := (span-.9)/count
+	_made(MADE_PRISON)
 	for row in 3:
 		for i in count:
 			var x := (i-(count-1)*.5)*pitch
@@ -204,6 +224,7 @@ func _cell_block(span: float, gate: bool, count: int) -> void:
 		_s.panel(x,2.38,.102,.656,.14,INK)
 		_d.panel(x,2.394,.111,.537,.041,STEEL)
 	if not gate:
+		_made({})
 		return
 	# The yellow lettering field is readable above the dark perimeter.
 	_s.box(Vector3(0,8.504,.069),Vector3(17.83,1.256,.156),INK)
@@ -211,6 +232,7 @@ func _cell_block(span: float, gate: bool, count: int) -> void:
 	_s.lettering("SPRINGFIELD STATE PRISON",Vector3(0,8.504,.181),16.94,.806,Color("552439"))
 	_s.box(Vector3(0,1.533,.082),Vector3(4.81,3.066,.222),BRICK)
 	_s.panel(0,1.512,.205,4.314,2.888,INK)
+	_made(MADE_GATE)      # from here on the dark colour is iron, no longer the dark behind the bars
 	for i in 18:
 		var x := (i-8.5)*.232
 		_d.box(Vector3(x,1.505,.246),Vector3(.103,2.88,.074),METAL)
@@ -220,6 +242,7 @@ func _cell_block(span: float, gate: bool, count: int) -> void:
 		_s.box(Vector3(side*2.283,1.548,.189),Vector3(.241,3.096,.302),SAND)
 		_s.box(Vector3(side*2.28,2.603,.391),Vector3(.179,.228,.102),Color("ffbd63"))
 	_s.box(Vector3(0,1.56,.323),Vector3(.131,3.11,.164),INK)
+	_made({})
 
 
 func _attic(span: float, count: int) -> void:

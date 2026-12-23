@@ -54,6 +54,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	stick.name = "lipstick stick"
 	stick.mesh = stick_mesh()
 	stick.material_override = stick_paint()
+	Stuff.whole(stick, "wax")
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/bottles.gd").lipstick(prop, cap_mesh)
 	prop.add_child(stick)
 	_place_stick()
 	app.house.outline(stick)
@@ -199,6 +202,8 @@ func _align_pen_grip(hand: XRController3D) -> void:
 
 # The stick: a cylinder with a slanted face, peaking on the -z side. Made once for every lipstick.
 static func stick_mesh() -> ArrayMesh:
+	if _stick_mesh == null and Settings.pc_detail:
+		_stick_mesh = load("res://lib/pc_shapes/bottles.gd").stick()
 	if _stick_mesh != null:
 		return _stick_mesh
 	const SEGS := 16
@@ -223,10 +228,10 @@ static func stick_mesh() -> ArrayMesh:
 		var j := (i + 1) % SEGS
 		var n0 := Vector3(ring_bot[i].x, 0.0, ring_bot[i].z).normalized()
 		var n1 := Vector3(ring_bot[j].x, 0.0, ring_bot[j].z).normalized()
-		for corner: Array in [[n0, ring_bot[i]], [n0, ring_top[i]], [n1, ring_top[j]], [n0, ring_bot[i]], [n1, ring_top[j]], [n1, ring_bot[j]]]:
+		for corner: Array in [[n0, ring_bot[i]], [n1, ring_top[j]], [n0, ring_top[i]], [n0, ring_bot[i]], [n1, ring_bot[j]], [n1, ring_top[j]]]:
 			st.set_normal(corner[0])
 			st.add_vertex(corner[1])
-		for v: Vector3 in [top_middle, ring_top[j], ring_top[i]]:
+		for v: Vector3 in [top_middle, ring_top[i], ring_top[j]]:
 			st.set_normal(slant)
 			st.add_vertex(v)
 	_stick_mesh = st.commit()

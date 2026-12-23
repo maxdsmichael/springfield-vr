@@ -10,6 +10,7 @@ const WOOD := Color("#8e3d38")
 const BRASS := Color("#efb04a")
 const IVORY := Color("#fff2c5")
 const GREEN := Color("#218572")
+const CALLED := Color("#6effb9")
 const KEYS := ["GAME", "RACK", "SKILL", "GUIDE", "SPIN", "RETRY"]
 var board := Scoreboard.new()
 var buttons := {}
@@ -31,12 +32,15 @@ func build() -> void:
 	mesh.material_override.vertex_color_use_as_albedo = true
 	add_child(mesh)
 	_batch.clear()
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/poolroom.gd").table(self, mesh)
 
 
 func paint(colour: Color) -> StandardMaterial3D:
 	if not _materials.has(colour):
 		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if not Settings.pc_detail or colour == CALLED:
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = colour
 		_materials[colour] = mat
 	return _materials[colour]
@@ -135,7 +139,8 @@ func _rail(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 
 func calls(enabled: bool, called: int) -> void:
 	for i in 6:
-		rings[i].material_override = paint(Color("#6effb9") if i == called else (BRASS if enabled else INK))
+		rings[i].material_override = paint(CALLED if i == called else (BRASS if enabled else INK))
+		Stuff.again_whole(rings[i], false)
 
 
 func _lamp() -> void:

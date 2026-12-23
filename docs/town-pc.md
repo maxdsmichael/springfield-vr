@@ -96,7 +96,8 @@ Click **Seasons** or press **F10** on desktop. You can also start with `python t
 
 Try these trips.
 
-- Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
+- Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The faint ruts in the lanes are scenery. The tracks behind your own wheels are real and new snow fills them. You can still shovel snow at home.
+- Drive through a puddle in **Spring** or a **Hurricane**. The faster you go, the wider the splash. After the rain the street dries slowly, and your tyres still throw spray. Roll the skateboard along the wet front walk and it leaves a thinner line.
 - Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
 - Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Festive** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
 - Look for signs of life. In spring and summer butterflies and bees visit the flowers, and on summer nights fireflies light up over the lawns. Sparrows sit on the wires, dark flocks wheel over the roofs and pigeons peck on the square. Walk up to a squirrel and it winds its way up the nearest oak. Chimneys smoke on cold mornings, leaves gather at the kerbs in autumn and the washing comes in before it gets wet. In the evening the porch lamps and the windows light up one by one.
@@ -116,19 +117,38 @@ Put down anything you’re holding and get out of the car. On desktop, press **F
 | Return to the shot | F or Reset view | Point at Reset view |
 | Start over | R | Point at the button and pull the trigger |
 | Leave | Esc or F9 | B |
-| Recentre the screen | | X |
+| Sit back in the middle, or bring the screen in front of you | | X |
+| Change between the ride and the flat screen | | Point at **Screen** or **Ride** and pull the trigger |
 
-The controls hide after a few seconds. Move the mouse or point at the screen to see them again.
+The controls hide after a few seconds. Move the mouse to see them again. In the headset, pull the trigger.
 
 Choose **Seasons** during the opening to change the season, weather, time or decorations while the music continues. The changes last for this showing, including replays. The town's own streets keep their water and snow. The first song keeps playing. **Done** closes the picker. The desktop weather shortcuts F1 through F7 also work.
 
-**Explore** pauses on the current shot. The props, weather and music wait while you fly the camera. Press **H** for a clear view on desktop and again to bring back the controls. **Resume** returns to the shot and carries on from the same moment. In a headset only the picture on the cinema screen moves. Esc or B closes the picker first, then returns a moved camera to the shot, then leaves the film.
+**Explore** pauses on the current shot. The props, weather and music wait while you fly the camera. Press **H** for a clear view on desktop and again to bring back the controls. **Resume** returns to the shot and carries on from the same moment. On the ride the left stick flies your cloud where you look, and the right stick lifts it. On the cinema screen only the picture moves. Esc or B closes the picker first, then returns a moved camera to the shot, then leaves the film.
 
-Play Intro and F9 start with the current season, hour, weather and holiday. The remix borrows the town's outdoor sounds. Both versions use the same screen and controls.
+Play Intro and F9 start with the current season, hour, weather and holiday. The remix borrows the town's outdoor sounds. Both versions use the same controls.
+
+### On a wide monitor
+
+The film keeps its height and shows more at the sides, up to 32:9. A 16:9 frame hides mistakes there, so check the sides when you change a shot. Things must drive, roll or float into the frame and out of it. Nothing may appear or vanish inside a shot. While the film runs, the front windows show the house's real rooms from across the street (`"film"` in `WINDOW_TIERS`, `godot/lib/room_view.gd`).
+
+### In a headset
+
+You ride through the film on a small cloud. It goes where the film's camera goes. Turn your head and lean as you like: the town is there all the way round.
+
+These rules keep it easy on the stomach. Keep them when you change a shot:
+
+- The cloud never turns, tips or rolls. It has one heading for each piece of the film. The next piece starts behind a short blink.
+- Starts and stops are soft.
+- Your eyes stay at least 1 m above the ground, and clear of walls and cars.
+- The cloud stays still around you.
+- You can look up and behind you. Nothing may come through a ceiling or a wall. In the shop, the second bag drops in from above the picture. On the ride it jumps from the checkout instead.
+
+`PIECES` in `godot/town/opening/ride.gd` lists where the pieces start. `SHIFT` moves the cloud aside where the film's camera is too near to something.
+
+For the flat screen, choose **Screen** on the bar. The game remembers your choice. The screen stays in one place and never moves your view. It is drawn once for each film frame, and your own view draws only the cinema.
 
 ### Classic intro
-
-In the headset the opening plays on a flat cinema screen that stays in one place, so your head is always free to turn. The film's camera never moves your view. The screen is drawn once for each film frame and your own view draws only the cinema.
 
 For the matching soundtrack run `python tools/media.py intro` with your own S03E03 in the configured episode folder. You can also pass `--folder` and the folder containing the episode. The tool checks the opening and credits, then installs only the sound in the PC town's local user folder. It leaves an existing intro recording alone.
 
@@ -150,14 +170,14 @@ Press **/** for the control guide. Press it again to tuck it away. Press **H** t
 - Hold Space or the right mouse button to aim. Release on a valid landing to travel. The number keys above the letters jump to the stops in the table.
 - Hold the left mouse button to grab. Scroll for reach or to turn a held dial. F uses a held item. Q presses a button.
 - At the table, hold C on the cloth behind the white ball. Hold the left button for the back hand. Move sideways to aim, draw back and stroke forward. Release both to reset the stance.
-- Press E by the sedan to enter. Steer with A and D, accelerate with W and brake or reverse with S. Stop before using E to leave. R returns the car to the start.
+- Press E by the sedan to enter. Steer with A and D, accelerate with W and brake or reverse with S. Stop before using E to leave. R returns the car to the start. The body squats, dips and leans on its springs. Your seat stays level.
 - Tab shows the meters. F1 clears the sky. F2 brings rain, F3 a storm, F4 snow and F7 a hurricane. F5 switches day and night. F6 selects twilight. F8 toggles the nearest building’s district power.
 
 ## Headset
 
 Use the house movement, turn and grip controls. With the right hand free, hold A to aim and release to travel. B cycles through the destinations and A confirms. At the sedan use left X to get in or out. Centre the left stick, then use it to drive. Right B resets the car while driving.
 
-The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Measure the school from its hall, the playground and the commons stage, where it draws the most. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. A desktop run cannot assess these.
+The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Measure the school from its hall, the playground and the commons stage, where it draws the most. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. Take the whole intro ride, sitting and standing. A desktop run cannot assess these.
 
 ### Check desktop frame times
 
@@ -235,6 +255,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | --- | --- | --- |
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `terrain.gd` | | Steepest street, level places, roof water running downhill, and flat meshes laid over the hills without gaps |
+| `materials.gd` | | What the town's shapes are made of: every corner knows its place in its piece, also in a copy and on a slope, and every table names a stuff that exists. Prints how many corners carry it |
 | `standing.gd` | | Every drawn piece and every solid in town: nothing floats, the far bank and its farms included, no step or front walk is too steep, no lawn is a cliff, and no garden wall stops beside a drop. Add `--grades` to skip the slow search for floating pieces |
 | `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps and their reflections follow night and power, the picnic waits for dry grass, and the water freezes |
 | `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night and the power, and nothing running every frame |
@@ -255,8 +276,9 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `life.gd` | | Which creatures are out in each season, hour and weather, how many, none inside a building, ducks on the water, and nothing running when they have gone |
 | `festivals.gd` | | Decorations, mounting points, lights and power |
 | `daylight.gd` | | The sun and moon never jump while they shine, no hour or weather is black, every room keeps its own light, lamps go dark with their district, and clouds and lightning give the light back |
+| `wheels.gd` | | Turning wheels, snow tracks, spray and splashes, in play and in the film, and the sedan's springs. Use a window to check where the marks lie, and add `--views` with an existing private folder to save pictures. |
 | `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
-| `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
+| `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. The frame at 16:9, 21:9 and 32:9, and each half frame of the headset's ride. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `shop.gd` | | Door bell and doors, till sounds, machine hum and power loss |
 | `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |

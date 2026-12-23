@@ -1,0 +1,34 @@
+{
+ "floor": "carpet",
+ "threshold *": "carpet",
+ "rug": "carpet",
+ "doormat": "carpet",
+
+ "moving patio door": "oak/y",
+ "patio door": "painted_wood/y",
+ "doorknob*": "brass",
+ "window frame and curtains": {"#ECEDEE": "glass", "*": "painted_wood"},
+ "lounge curtain bracket *": "brass",
+ "moving curtain *": "linen",
+
+ "portrait *": {"#994F00": "oak", "*": "glass"},
+ "sailboat picture": {"picture_bartboat": "linen", "#4B5C7C": "steel", "#181A1D": "steel", "*": "oak"},
+
+ "record deck top": "painted_metal",
+ "record lid *": "dull_plastic",
+ "moving record lid": "dull_plastic",
+ "tone arm rest": "dull_plastic",
+ "shelf book *": {"#DBDCDD": "paper", "*": "card"},
+ "phone keypad": "dull_plastic",
+ "tv remote": "dull_plastic",
+
+ "moving tv antenna *": "painted_metal",
+ "magazine rack": {"#000000": "rubber", "*": "painted_wood"},
+ "rack magazine *": {"#FFFFFF": "paper", "*": "card"},
+ "plant": {"#7F3D00": "soil", "*": "clay"},
+ "moving plant *": "leaf",
+ "walker": {"#033D77": "denim", "#FEF3AB": "plastic", "#B7D855": "painted_metal", "*": "rubber"},
+
+ "light switch": "dull_plastic",
+ "outlet *": "dull_plastic"
+}

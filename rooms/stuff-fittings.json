@@ -1,0 +1,82 @@
+{
+ "cabinet": {
+  "#545292": "painted_metal", "#6865AA": "painted_metal",
+  "#25213F": "plastic", "#29204D": "plastic", "#322D60": "plastic", "#362158": "plastic", "#5687B7": "plastic", "#763E71": "plastic",
+  "#655A96": "chrome", "#CE89B5": "chrome", "#E4AC59": "brass", "#F0BB8A": "brass",
+  "*": "dull_plastic"
+ },
+ "glass": "glass",
+ "tuner": {"#9BC6DC": "chrome", "*": "plastic"},
+ "volume": {"#9BC6DC": "chrome", "*": "plastic"},
+ "key": "plastic",
+
+ "console": {
+  "#8C436F": "mahogany", "#793A6D": "mahogany", "#752263": "mahogany", "#632E58": "mahogany", "#BC698E": "mahogany", "#8E246E": "mahogany", "#693067": "mahogany",
+  "#BD6192": "brass", "#E4AC59": "brass", "rough 0.30": "brass", "#B3C8DE": "chrome",
+  "#378192": "painted_metal", "#235369": "painted_metal", "#1E424C": "glass", "#1A3141": "glass",
+  "#313244": "rubber", "#484858": "rubber",
+  "*": "plastic"
+ },
+ "push": {"#B3C8DE": "chrome", "*": "plastic"},
+ "dial": {"#B3C8DE": "chrome", "*": "plastic"},
+ "pickup": {"#B3C8DE": "chrome", "#E4AC59": "brass", "#FFE2A0": "brass", "*": "plastic"},
+ "speaker": {
+  "#8C186D": "mahogany/y", "#561951": "mahogany/y", "#693067": "plastic",
+  "#635266": "paper", "#413948": "rubber", "#2D243A": "rubber",
+  "#B58769": "brass", "#B3C8DE": "chrome",
+  "*": "dull_plastic"
+ },
+
+ "standard": {"#693067": "painted_metal", "*": "brass"},
+ "crook": {"#E4AC59": "brass", "*": "painted_metal"},
+ "shade": {"#E4AC59": "brass", "#FFE2A0": "brass", "*": "linen"},
+ "bulb": "glass",
+ "pull": "brass",
+ "chain": {"#935D3B": "linen", "*": "brass"},
+ "dome": {"#FFE4B0": "glass", "*": "brass"},
+
+ "nightstand": {
+  "#834A84": "painted_wood", "#945E94": "painted_wood", "#995F99": "painted_wood", "#693067": "painted_wood", "#BC78AC": "painted_wood", "#B58CC4": "painted_wood",
+  "#A45532": "china", "#2463AF": "china", "#28549A": "china", "#FFF1C6": "glass",
+  "#BC61AD": "linen", "#963E85": "linen", "#FFDCA0": "linen",
+  "#6AA77D": "dull_plastic", "#231B38": "rubber", "#B3C8DE": "chrome",
+  "rough 0.56": "card", "*": "brass"
+ },
+ "receiver": "dull_plastic",
+
+ "oak": {"#A44726": "oak", "#E4AC59": "brass", "*": "linen"},
+ "single": {"#B85A87": "painted_wood", "#456EC2": "painted_wood", "*": "linen"},
+ "double": {"#BC7A7D": "painted_wood", "#545ABC": "painted_wood", "#AE66BB": "painted_wood", "#E4AC59": "brass", "*": "linen"},
+ "club": "velvet",
+ "easy": "velvet",
+ "breakfast": {"#9B5431": "oak", "#A35832": "oak", "#E4AC59": "brass", "*": "linen"},
+ "supper": {"#99522A": "mahogany", "#E4AC59": "brass", "*": "linen"},
+
+ "cistern": {
+  "#F4F1E6": "china", "#D2DFE1": "china", "#ABC9D5": "china",
+  "#3C344B": "rubber", "#D65958": "rubber", "#231B38": "rubber", "#E4AC59": "brass",
+  "*": "plastic"
+ },
+ "cistern-cap": "china",
+ "cistern_float": "plastic",
+ "cistern_feed": {"#7F92AC": "steel", "#7787A4": "rubber", "#231B38": "rubber", "#E4AC59": "brass", "*": "chrome"},
+ "cistern_key": {"#DEE7E6": "chrome", "*": "plastic"},
+
+ "toaster": {
+  "#A69ADC": "enamel", "#8178B5": "enamel", "#D6CEFF": "enamel", "#8177B0": "enamel", "#8074A8": "enamel",
+  "#CDD7E8": "chrome", "#B3C8DE": "chrome", "#99A1B7": "steel",
+  "#342638": "iron", "#733038": "iron", "#30253F": "rubber", "#B6441D": "glass",
+  "*": "plastic"
+ },
+ "toast-dial": {"#CDD7E8": "chrome", "*": "plastic"},
+ "toast-lever": {"#CDD7E8": "chrome", "*": "plastic"},
+ "toast-lift": {"#43464C": "iron", "*": "chrome"},
+ "bread-slice": {"#BB6329": "food", "*": "bread"},
+
+ "washer-tank": {
+  "#312D40": "rubber", "#BFC3D2": "steel", "#65627B": "painted_metal",
+  "*": "plastic"
+ },
+ "washer-level": "plastic",
+ "washer-cap": {"#BFC3D2": "steel", "*": "plastic"}
+}

@@ -48,6 +48,7 @@ var line_nodes: Array[Node3D] = []
 var behaviours: Array[Node] = []
 var view := RoomView.new()      # draws only the rooms that can be seen, and lets far rooms rest (lib/room_view.gd)
 var walls := SoundWalls.new()   # muffles sounds through walls, doors and floors (lib/sound_walls.gd)
+var wheel_marks := preload("res://lib/wheel_marks.gd").new()   # tracks and spray behind every wheel (main.gd sets it up)
 var _solids: Node3D             # collision, kept apart from what you see
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 var _lawns: Array[Rect2] = []   # yards a step below the house, with ground of their own
@@ -166,6 +167,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 	if layout.has("town_rooms"):
 		view.set_window_tiers("street")
 	walls.begin(view)
+	Stuff.dress(self)
 	_prewarm_shaders()
 	finished_loading.emit()
 
@@ -379,6 +381,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	out.append(Water.surface_paint())
 	if Settings.pc_detail:
 		out.append(VesselIce.paint())
+		out.append_array(Stuff.warm())
 		out.append(_crown_paint())
 		out.append(preload("res://lib/basement_sump.gd").material())
 		var flood := ShaderMaterial.new()
@@ -396,7 +399,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 				"valley/river", "valley/country", "valley/spill",
 				"lights/night", "life/sway", "life/critter"]:
 			var paint := ShaderMaterial.new()
-			paint.shader = load("res://town/" + path + ".gdshader")
+			paint.shader = Stuff.version(load("res://town/" + path + ".gdshader"))
 			out.append(paint)
 	out.append(Water.drain_paint())
 	out.append(Water.puddle_paint())
@@ -414,7 +417,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
 			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader"]:
 		if ResourceLoader.exists(path):
-			var sh: Shader = load(path)
+			var sh := Stuff.version(load(path))
 			_warm_keep.append(sh)
 			var sm := ShaderMaterial.new()
 			sm.shader = sh
@@ -462,7 +465,7 @@ func _warm_extra_copies() -> Array[Material]:
 		for path: String in ["seasons/festivals/ornament", "seasons/landscape/understory", "seasons/landscape/outdoors",
 				"flora/foliage"]:
 			var paint := ShaderMaterial.new()
-			paint.shader = load("res://town/" + path + ".gdshader")
+			paint.shader = Stuff.version(load("res://town/" + path + ".gdshader"))
 			out.append(paint)
 		for path: String in ["banks", "splash", "mist"]:
 			var paint := ShaderMaterial.new()
@@ -472,6 +475,9 @@ func _warm_extra_copies() -> Array[Material]:
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://town/life/" + path + ".gdshader")
 			out.append(paint)
+		var finish := ShaderMaterial.new()
+		finish.shader = load("res://shaders/finish.gdshader")
+		out.append(finish)
 	if Settings.pc_detail:
 		out.append_array(preload("res://lib/bath_spray.gd").materials())
 		out.append(preload("res://lib/window_rain.gd").material())
@@ -481,6 +487,10 @@ func _warm_extra_copies() -> Array[Material]:
 	var breath := ShaderMaterial.new()
 	breath.shader = preload("res://shaders/scorchbug.gdshader")
 	out.append(breath)
+	for shader: Shader in [preload("res://shaders/wheel_track.gdshader"), preload("res://shaders/wheel_spray.gdshader")]:
+		var mark := ShaderMaterial.new()
+		mark.shader = shader
+		out.append(mark)
 	var rain := ShaderMaterial.new()
 	rain.shader = preload("res://shaders/rain.gdshader")
 	out.append(rain)
@@ -719,7 +729,7 @@ func _apply_picture_to_mesh(mi: MeshInstance3D, room_node: Node3D, hint: String,
 	var new_overrides: Array[Material] = []
 	for s in am.get_surface_count():
 		if s != target_s:
-			new_mesh.add_surface_from_arrays(am.surface_get_primitive_type(s), am.surface_get_arrays(s))
+			new_mesh.add_surface_from_arrays(am.surface_get_primitive_type(s), am.surface_get_arrays(s), [], {}, Stuff.kept(am, s))
 			new_mesh.surface_set_name(new_mesh.get_surface_count() - 1, am.surface_get_name(s))
 			new_mesh.surface_set_material(new_mesh.get_surface_count() - 1, am.surface_get_material(s))
 			new_overrides.append(prev_overrides[s])
@@ -776,7 +786,8 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 	if layout.has("town_rooms") and room in ["front-porch", "back-yard"]:
 		folder = GENERATED + "town-" + room + "/"
 		lot = load("res://town/home/home.gd")
-	var scene: Node3D = load(folder + "room.glb").instantiate()
+	var dressed := Stuff.model(folder.trim_prefix(GENERATED).trim_suffix("/"))   # the same room, with what it is made of
+	var scene: Node3D = load(dressed if dressed else folder + "room.glb").instantiate()
 	scene.name = room
 	var shift: Array = layout.get("shifts", {}).get(room, [0, 0, 0])
 	var yaw := deg_to_rad(float(shift[3])) if shift.size() > 3 else 0.0
@@ -826,6 +837,10 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 			add_child(script)
 			node.set_meta("behaviour", script)
 			script.set_meta("room", scene)
+			if Settings.pc_detail:   # a script may build its part again: lib/pc_detail.gd still needs the paints it had
+				for part in [node] + node.find_children("*", "MeshInstance3D", true, false):
+					if part is MeshInstance3D and part.mesh:
+						part.set_meta("paints", range(part.mesh.get_surface_count()).map(part.get_active_material))
 			script.setup(node, app)
 			if Settings.pc_detail and script.has_method("supply_changed"):
 				appliance_power_changed.connect(script.supply_changed)
@@ -840,8 +855,13 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 func _tavern_scenery(room: Node3D, path: String) -> void:
 	if not ResourceLoader.exists(path):
 		return
-	var scene: Node3D = load(path).instantiate()
+	# The PC has a copy that knows what things are made of. It stands in the light of the room, except its own lamps.
+	var dressed := Stuff.model(path.get_base_dir().get_file() + "-tavern")
+	var scene: Node3D = load(dressed if dressed else path).instantiate()
 	room.add_child(scene)
+	var lit := StandardMaterial3D.new()
+	lit.vertex_color_use_as_albedo = true
+	lit.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.vertex_color_use_as_albedo = true
@@ -851,7 +871,10 @@ func _tavern_scenery(room: Node3D, path: String) -> void:
 			mesh.visible = false
 			continue
 		mesh.set_meta("no_ink", true)
-		mesh.material_override = paint
+		if dressed and mesh.name == &"Tavern":
+			mesh.set_surface_override_material(0, lit)     # Stuff.dress lays the grain over it
+		else:
+			mesh.material_override = paint
 		var body := StaticBody3D.new()
 		body.collision_layer = Layers.FURNITURE | Layers.HAND_WORLD
 		body.collision_mask = 0
@@ -933,6 +956,7 @@ func _add_interactions(node: Node3D) -> void:
 	elif _loose(info):
 		var carried := Carried.make(node as MeshInstance3D, _solids, info)
 		node.set_meta("carried", carried)
+		preload("res://lib/interact/wheels.gd").fit(carried, wheel_marks)
 		if node.get_parent().has_meta("carried"):   # a loose part of a loose prop sits on it
 			carried.sit_on(node.get_parent().get_meta("carried"))
 	if info.has("vessel"):   # it holds water, whatever else it is
@@ -1469,6 +1493,8 @@ func _apply_distance_lod() -> void:
 				if info.get("behaviour") == "doorbell" or extras(parent).get("behaviour") == "doorbell" \
 						or parent.name == &"mailbox" or parent.name == &"moving mailbox flag":
 					mesh_end = 0.0
+			if info.has("wheel"):
+				mesh_end = 0.0   # a wheel is seen as far off as the prop it carries
 			# A fixed mesh without its own silhouette is inked in the room bake.
 			# It must stay with that ink or we leave a floating outline behind.
 			var own_ink := false
@@ -1586,6 +1612,7 @@ func _batch_static_rooms() -> void:
 						"uvs": PackedVector2Array(),
 						"cols": PackedColorArray(),
 						"idx": PackedInt32Array(),
+						"stuff": PackedFloat32Array(),
 					}
 					bucket_order.append(bkey)
 				var bucket: Dictionary = buckets[bkey]
@@ -1600,6 +1627,7 @@ func _batch_static_rooms() -> void:
 				var src_cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 				var src_idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 				var tint_col := bm.albedo_color
+				var linear := bm.vertex_color_use_as_albedo and not bm.vertex_color_is_srgb   # a prop drawn for the PC
 				# Keep just the colour ranges of the trees. The rest of the yard
 				# stays in the same draw when autumn changes their leaves.
 				if crown:
@@ -1613,13 +1641,20 @@ func _batch_static_rooms() -> void:
 					if tex != null:
 						b_uvs.append(src_uvs[vi] if vi < src_uvs.size() else Vector2.ZERO)
 					if use_vcol:
-						b_cols.append((src_cols[vi] * tint_col) if vi < src_cols.size() else tint_col)
+						var own := src_cols[vi] if vi < src_cols.size() else Color.WHITE
+						b_cols.append((own.linear_to_srgb() if linear else own) * tint_col)
 				if not src_idx.is_empty():
 					for ii in src_idx:
 						b_idx.append(base + ii)
 				else:
 					for vi in src_verts.size():
 						b_idx.append(base + vi)
+				if Settings.pc_detail:
+					var b_stuff: PackedFloat32Array = bucket.stuff
+					if arrays[Mesh.ARRAY_CUSTOM0] != null:
+						b_stuff.append_array(arrays[Mesh.ARRAY_CUSTOM0])
+					b_stuff.resize(b_verts.size() * 4)   # nothing to show: zeros
+					bucket.stuff = b_stuff
 				bucket.verts = b_verts
 				bucket.norms = b_norms
 				bucket.uvs = b_uvs
@@ -1651,6 +1686,9 @@ func _batch_static_rooms() -> void:
 				var crown_surfaces: Array = batch_mesh.get_meta("crowns", [])
 				crown_surfaces.append([batch_mesh.get_surface_count(), bucket.crowns])
 				batch_mesh.set_meta("crowns", crown_surfaces)
+			elif Settings.pc_detail:
+				out_arr[Mesh.ARRAY_CUSTOM0] = bucket.stuff
+				flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 			batch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr, [], {}, flags)
 			if Settings.pc_detail and bucket.has("crowns"):
 				var leaves := _crown_paint()
@@ -2445,6 +2483,8 @@ func _paint_one(paint: Material, kind: int, tint: Color, lamps: Color, sky_colou
 		want = bm.get_meta("lit") * tint
 	if bm.albedo_color != want:
 		bm.albedo_color = want
+	if bm.has_meta("stuff"):
+		bm.get_meta("stuff").set_shader_parameter("tint", tint)
 
 
 # The meshes _paint colours in a room: its own, and what its behaviours made themselves (records, a power

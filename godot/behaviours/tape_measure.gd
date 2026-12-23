@@ -232,6 +232,8 @@ func _build_parts() -> void:
 	_blade_mesh.material_override = _blade_mat
 	_blade_mesh.visible = false
 	prop.add_child(_blade_mesh)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/toolbox.gd").tape(slit_mesh, _lock_mesh, hook_plate, rivet_tab, _blade_mesh)
 
 
 func _on_blade_taken(hand: XRController3D) -> void:

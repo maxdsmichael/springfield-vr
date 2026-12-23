@@ -1,0 +1,31 @@
+{
+ "piano keys": "ivory",
+ "piano bench": {"#D64F90": "velvet", "*": "mahogany"},
+ "piano": {"#283DB3": "mahogany/y", "#7583E7": "brass", "#555BCB": "brass", "*": "mahogany"},
+ "piano *": "mahogany",
+ "moving piano lid": "mahogany",
+ "sheet music": {"#7A2432": "card"},
+ "moving folio front": {"#7A2432": "card"},
+
+ "fireplace": "painted_wood",
+ "clock face": "enamel",
+ "clock *": "mahogany",
+ "moving clock *": "painted_metal",
+ "photo piano *": {"picture_*": "glass", "#000000": "glass", "*": "oak"},
+ "photo *": {"#8A5A2B": "oak", "*": "card"},
+ "fireplace tools": {"#93321A": "oak", "#523B2A": "straw", "*": "iron"},
+ "poker": {"#792925": "oak", "*": "iron"},
+ "iron tool rest": "iron",
+ "mantel lighter": {"#D2DADF": "chrome", "#4A5058": "chrome"},
+
+ "armchair": "velvet",
+ "bay curtains": "linen",
+ "moving curtain *": "linen",
+ "lamp shade": "linen",
+ "standing lamp": {"#F4F1E6": "glass", "#A27E44": "brass"},
+ "moving lamp chain*": "brass",
+ "ceiling lamp": {"#C9A43A": "brass", "*": "china"},
+ "light switch": "dull_plastic",
+ "floor": "carpet",
+ "threshold *": "carpet"
+}

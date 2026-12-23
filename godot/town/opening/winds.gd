@@ -16,6 +16,18 @@ const PEARL := Color("f6a1c3")
 const TEAL := Color("5bada6")
 const REED := Color("ffda80")
 const SILVER := Color("b1b3bd")
+# What each colour is painted on (docs/materials.md). The coloured horns are lacquered brass, and their
+# buttons are pearl. The dark at the bottom of a bell or a hole is not a thing and stays plain.
+const MADE := {BRASS: "brass", VALVE: "brass", SHINE: "brass", AQUA: "brass", PALE: "brass", KEY: "brass",
+		PEARL: "ivory", PAPER: "ivory", REED: "pine"}
+# The bare end of the saxophone's neck is cork.
+const MADE_NECK := {AQUA: "brass", PALE: "brass", REED: "cork"}
+# On a flute and on a brass mouthpiece the cream is silver plate.
+const MADE_SILVER := {PAPER: "chrome", SHINE: "brass", TEAL: "brass"}
+const MADE_CLARINET := {INK: "mahogany", SILVER: "chrome", REED: "pine"}
+const MADE_RECORDER := {PAPER: "plastic", TEAL: "plastic"}
+# Hard rubber on the reed instruments, polished as smooth as plastic.
+const MADE_BEAK := {INK: "plastic", PAPER: "plastic"}
 
 
 # A padded cup standing on its tone hole, with an optional finger pearl.
@@ -42,7 +54,10 @@ static func _beak(b: Solids, stops: Array, tint: Color) -> void:
 			ring.push_back(Vector3(cos(a) * stop.y, stop.x, lerpf(stop.w, stop.z, .5 - .5 * sin(a))))
 		rings.push_back(ring)
 		tints.push_back(tint)
+	var made := b.made
+	b.made = MADE_BEAK
 	b.skin(rings, tints)
+	b.made = made
 
 
 static func _post(b: Solids, foot: Vector3, top: Vector3, r: float, tint: Color) -> void:
@@ -59,6 +74,7 @@ const BOW := .080
 
 static func saxophone() -> Solids:
 	var b := Solids.new()
+	b.made = MADE
 	var lean := Vector3(.40, .84, .36).normalized()
 	var knee := Vector3(BOW * 2, .345, 0)
 	var path := Solids.bend([Vector3(0, BODY_TOP, 0), Vector3(0, BOW - .010, 0),
@@ -88,9 +104,11 @@ static func _sax_neck(b: Solids) -> void:
 			Vector3(-.024, .938, 0), Vector3(-.082, .966, 0), Vector3(-.152, .950, 0),
 			Vector3(-.212, .912, 0)], 3)
 	var end := Solids.length(neck)
+	b.made = MADE_NECK
 	b.sweep(neck, [PALE, Vector2(.0315, .012), Vector2(.0315, .022), Vector2(.0260, .026), AQUA,
 			Vector2(.0250, .027), Vector2(.0175, end - .036), PALE, Vector2(.0205, end - .034),
 			Vector2(.0205, end - .026), REED, Vector2(.0170, end - .025), Vector2(.0170, end)], 12)
+	b.made = MADE
 	# The mouthpiece slides over the cork. Its top slopes down to a flat tip
 	# while the reed keeps the underside straight.
 	var tip := neck[-1].direction_to(Vector3(-.36, .812, 0))
@@ -231,6 +249,7 @@ const VALVES := [-.069, -.031, .007]
 
 static func trumpet() -> Solids:
 	var b := Solids.new()
+	b.made = MADE
 	var bell := Solids.bend([Vector3(.010, -.046, -.069), Vector3(.021, -.046, -.212), Vector3(.021, .048, -.212),
 			Vector3(.021, .048, .275)], .047, .53)
 	var end := Solids.length(bell)
@@ -249,9 +268,11 @@ static func trumpet() -> Solids:
 			SHINE, Vector2(.0108, slide + .001), Vector2(.0108, slide + .010), VALVE, Vector2(.0086, slide + .011),
 			Vector2(.0086, run - .118), SHINE, Vector2(.0108, run - .117), Vector2(.0108, run - .108),
 			BRASS, Vector2(.0088, run - .107), Vector2(.0088, run)], 7)
+	b.made = MADE_SILVER
 	b.turn(Vector3(-.022, .044, -.238), Vector3.FORWARD, [PAPER, Vector2(.0068, 0), Vector2(.0088, .028),
 			Vector2(.0130, .040), Vector2(.0146, .056), Vector2(.0172, .060), Vector2(.0160, .067),
 			Vector2(.0120, .065), INK, Vector2(0, .050)], 10)
+	b.made = MADE
 	for z: float in VALVES:
 		b.turn(Vector3(0, -.087, z), Vector3.UP, [BRASS, Vector2(0, 0), Vector2(.0080, .001),
 				Vector2(.0174, .011), Vector2(.0174, .024), VALVE, Vector2(.0156, .025), Vector2(.0156, .144),
@@ -294,6 +315,7 @@ static func _slide(b: Solids, from: Vector3, to: Vector3, gap: float) -> void:
 # top, down the player's side and round the big bow at the bottom.
 static func tuba() -> Solids:
 	var b := Solids.new()
+	b.made = MADE
 	var lean := Vector3(.07, .99, .13).normalized()
 	var outer := Solids.bend([Vector3(-.080, .540, .012), Vector3(-.080, .752, .008), Vector3(-.184, .752, 0),
 			Vector3(-.184, .076, 0), Vector3(.166, .076, 0), Vector3(.166, .600, 0),
@@ -337,9 +359,11 @@ static func tuba() -> Solids:
 			Vector3(-.256, .696, .008), Vector3(-.232, .730, -.066), Vector3(-.152, .752, -.114)], 3)
 	b.pipe(lead, .0138, .0108, BRASS, 7)
 	var blow := lead[-2].direction_to(lead[-1])
+	b.made = MADE_SILVER
 	b.turn(lead[-1] - blow * .012, blow, [SHINE, Vector2(.0100, -.001), Vector2(.0140, 0), Vector2(.0140, .020),
 			PAPER, Vector2(.0100, .021), Vector2(.0130, .050), Vector2(.0235, .072), Vector2(.0265, .092),
 			Vector2(.0310, .098), Vector2(.0270, .109), Vector2(.0205, .105), INK, Vector2(0, .080)], 11)
+	b.made = MADE
 	# A wear plate wraps the outside of the bottom bow, and three feet hold it level.
 	var bow: Array[Vector3] = []
 	for p in outer:
@@ -388,6 +412,7 @@ static func _loop(b: Solids, points: Array) -> void:
 # Along X with the embouchure at the left end, keys up.
 static func flute() -> Solids:
 	var b := Solids.new()
+	b.made = MADE_SILVER
 	var r := .0126
 	b.turn(Vector3(-.335, 0, 0), Vector3.RIGHT, [PAPER, Vector2(0, -.006), Vector2(.0085, -.004),
 			Vector2(.0135, .002), Vector2(.0135, .011), TEAL, Vector2(r, .012), Vector2(r, .205),
@@ -427,6 +452,7 @@ static func flute() -> Solids:
 # Upright on its bell, reed at the back, keys towards +Z.
 static func clarinet() -> Solids:
 	var b := Solids.new()
+	b.made = MADE_CLARINET
 	b.turn(Vector3.ZERO, Vector3.UP, [INK, Vector2(0, .060), Vector2(.018, .050), Vector2(.0375, .002), SILVER,
 			Vector2(.0410, 0), Vector2(.0432, .004), Vector2(.0410, .010), INK,
 			Vector2(.0340, .026), Vector2(.0268, .050), Vector2(.0215, .080), Vector2(.0200, .098),
@@ -474,6 +500,7 @@ static func clarinet() -> Solids:
 # Every school has a drawer of these. Upright on its foot, finger holes to +Z.
 static func recorder() -> Solids:
 	var b := Solids.new()
+	b.made = MADE_RECORDER
 	b.turn(Vector3.ZERO, Vector3.UP, [INK, Vector2(0, .010), Vector2(.0070, .001), PAPER, Vector2(.0125, 0),
 			Vector2(.0138, .006), Vector2(.0108, .018), Vector2(.0104, .040), Vector2(.0140, .048),
 			Vector2(.0146, .060), TEAL, Vector2(.0128, .061), Vector2(.0128, .065), PAPER, Vector2(.0104, .066),

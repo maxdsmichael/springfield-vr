@@ -61,6 +61,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		s.material_override = smat
 		s.transform = Transform3D(Basis(Vector3.BACK, PI * 0.5), SCREW_OFFSETS[i])
 		prop.add_child(s)
+		if Settings.pc_detail:
+			load("res://lib/pc_shapes/housefittings.gd").vent_screw(s)
 		app.house.outline(s)
 		screws.append(s)
 

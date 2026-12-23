@@ -7,11 +7,19 @@
 # renders cleanly from every angle, including underneath and close up in VR.
 extends RefCounted
 
+const Soft := preload("res://lib/soft_shapes.gd")
 const SURF_OPAQUE := 0
 const SURF_LANTERN := 1
 const SURF_GLASS := 2
 const SURF_COUNT := 3
 
+# What each colour is painted on, as in town/exteriors/batch.gd. Set it before drawing.
+var made := {}:
+	set(table):
+		made = table if Stuff.on() else {}
+# Cuts back the edges of every box from now on, as in town/exteriors/batch.gd.
+var edge := 0.0
+var _own: Array[PackedFloat32Array] = []
 var _verts: Array[PackedVector3Array] = []
 var _norms: Array[PackedVector3Array] = []
 var _cols: Array[PackedColorArray] = []
@@ -27,11 +35,13 @@ func clear() -> void:
 	_norms.clear()
 	_cols.clear()
 	_idx.clear()
+	_own.clear()
 	for _i in SURF_COUNT:
 		_verts.append(PackedVector3Array())
 		_norms.append(PackedVector3Array())
 		_cols.append(PackedColorArray())
 		_idx.append(PackedInt32Array())
+		_own.append(PackedFloat32Array())
 
 
 func is_empty() -> bool:
@@ -46,6 +56,21 @@ func triangle_count() -> int:
 	for s in SURF_COUNT:
 		total += _idx[s].size() / 3
 	return total
+
+
+## Everything drawn on this surface since it had `first` corners (corners()) is one piece of what `raw` is painted
+## on, with its grain along this axis of the frame. The boxes, lathes and tubes below do this themselves. Call it
+## after a shape of your own quads.
+func piece(first: int, raw: Color, frame: Basis, along := Vector3.UP, surf := SURF_OPAQUE) -> void:
+	if made and _verts[surf].size() > first:
+		var word := Stuff.find(made, raw)
+		if word:
+			Stuff.mark(_own[surf], _verts[surf], first, _verts[surf].size(), Stuff.kind(word.get_slice("/", 0)),
+					frame, along, _verts[surf][first], false)
+
+
+func corners(surf := SURF_OPAQUE) -> int:
+	return _verts[surf].size()
 
 
 # Subtle cartoon directional & ambient-occlusion shading baked into vertex colors
@@ -181,6 +206,23 @@ func add_box(
 	ao_low := 0.92, ao_high := 1.0,
 	surf := SURF_OPAQUE
 ) -> void:
+	var first := corners(surf)
+	if edge > 0.0:
+		var rounded: Array = Soft.corners(size.abs() * .5, edge)
+		for corner: Array in rounded:
+			var up: Vector3 = corner[2]
+			var ao := ao_high if up.y > 0.0 else ao_low * 0.94 if up.y < 0.0 else ao_high if corner[1].y > 0.0 else ao_low
+			var normal := (xf.basis * up).normalized()
+			_verts[surf].append(xf * (corner[1] as Vector3))
+			_norms[surf].append(normal)
+			_cols[surf].append(shade(col, normal, ao))
+		var triangles: PackedInt32Array = Soft.triangles.duplicate()
+		if xf.basis.determinant() < 0.0:
+			triangles.reverse()
+		for i in triangles:
+			_idx[surf].append(first + i)
+		piece(first, col, xf.basis, Basis.IDENTITY[size.abs().max_axis_index()], surf)
+		return
 	var hx := size.x * 0.5
 	var hy := size.y * 0.5
 	var hz := size.z * 0.5
@@ -203,6 +245,7 @@ func add_box(
 	add_flat_quad(p000, p001, p011, p010, -nx, col, ao_low, ao_high, surf)
 	add_flat_quad(p010, p110, p111, p011, ny, col, ao_high, ao_high, surf)
 	add_flat_quad(p001, p101, p100, p000, -ny, col, ao_low * 0.94, ao_low * 0.94, surf)
+	piece(first, col, xf.basis, Basis.IDENTITY[size.max_axis_index()], surf)
 
 
 # Closed box spanning y0..y1 in xf's local Y, centered on local X and Z.
@@ -224,6 +267,7 @@ func add_bevel_box_y(
 	if b <= 0.001:
 		add_box_y(xf, width, y0, y1, depth, side_col, ao_low, surf)
 		return
+	var first := corners(surf)
 	var hx := width * 0.5
 	var hz := depth * 0.5
 	var ihx := hx - b
@@ -265,6 +309,7 @@ func add_bevel_box_y(
 	# Top cap & closed bottom cap.
 	add_flat_quad(t0, t1, t2, t3, ny, top_col, 1.02, 1.02, surf)
 	add_flat_quad(b3, b2, b1, b0, -ny, side_col, ao_low * 0.92, ao_low * 0.92, surf)
+	piece(first, side_col, xf.basis, Basis.IDENTITY[Vector3(width, y1 - y0, depth).max_axis_index()], surf)
 
 
 # Closed rotational lathe along local +Y.
@@ -298,6 +343,12 @@ func add_lathe(
 		sin_t.append(sin(ang))
 
 	var up_w := (xf.basis * Vector3.UP).normalized()
+	# A post is turned from a length of wood. A lid or a seat is wider than it is high, and cut flat.
+	var widest := 0.0
+	for r in rs:
+		widest = maxf(widest, r)
+	var grain := Vector3.UP if absf(ys[-1] - ys[0]) > widest * 2.0 else Vector3.RIGHT
+	var first := corners(surf)
 
 	for r in n_rings - 1:
 		var y0 := ys[r]
@@ -353,6 +404,8 @@ func add_lathe(
 					var cf0 := col0 if raw0 else shade(col0, n_mid)
 					var cf1 := col1 if raw1 else shade(col1, n_mid)
 					add_quad(p00, p10, p11, p01, n_mid, n_mid, n_mid, n_mid, cf0, cf0, cf1, cf1, surf)
+		piece(first, col0, xf.basis, grain, surf)
+		first = corners(surf)
 
 	if cap_bottom and rs[0] > 0.0004:
 		var bc := xf * Vector3(0.0, ys[0], 0.0)
@@ -363,6 +416,8 @@ func add_lathe(
 			var p0 := xf * Vector3(cos_t[s] * rs[0], ys[0], sin_t[s] * rs[0])
 			var p1 := xf * Vector3(cos_t[sn] * rs[0], ys[0], sin_t[sn] * rs[0])
 			add_tri(bc, p0, p1, bn, bn, bn, bcol, bcol, bcol, surf)
+		piece(first, rcols[0], xf.basis, grain, surf)
+		first = corners(surf)
 
 	var last := n_rings - 1
 	if cap_top and rs[last] > 0.0004:
@@ -374,6 +429,7 @@ func add_lathe(
 			var p0 := xf * Vector3(cos_t[s] * rs[last], ys[last], sin_t[s] * rs[last])
 			var p1 := xf * Vector3(cos_t[sn] * rs[last], ys[last], sin_t[sn] * rs[last])
 			add_tri(tc, p1, p0, tn, tn, tn, tcol, tcol, tcol, surf)
+		piece(first, rcols[last], xf.basis, grain, surf)
 
 
 # Sweeps a closed tube with parallel-transported frames along a 3D curve (tree trunks,
@@ -388,6 +444,7 @@ func add_tube(
 	if count < 2 or radii.size() < count or sides < 3:
 		return
 
+	var first := corners(surf)
 	var tangents := PackedVector3Array()
 	tangents.resize(count)
 	for i in count:
@@ -497,6 +554,8 @@ func add_tube(
 		for s in sides:
 			var sn := (s + 1) % sides
 			add_tri(points[last], pls[sn], pls[s], enl, enl, enl, ecol, ecol, ecol, surf)
+	var along := points[last] - points[0]
+	piece(first, col_start, Basis.IDENTITY, along if along.length() > .001 else tangents[0], surf)
 
 
 # Sculpted 3D cartoon foliage puff with deterministic organic harmonic bulges,
@@ -601,7 +660,12 @@ func commit(opaque_mat: Material, lantern_mat: Material = null, glass_mat: Mater
 		arr[Mesh.ARRAY_NORMAL] = _norms[s]
 		arr[Mesh.ARRAY_COLOR] = _cols[s]
 		arr[Mesh.ARRAY_INDEX] = _idx[s]
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var kept := 0
+		if _own[s]:
+			_own[s].resize(_verts[s].size() * 4)
+			arr[Mesh.ARRAY_CUSTOM0] = _own[s]
+			kept = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, kept)
 		var slot := mesh.get_surface_count() - 1
 		mesh.surface_set_name(slot, names[s])
 		if mats[s] != null:

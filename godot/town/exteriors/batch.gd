@@ -1,10 +1,23 @@
 extends RefCounted
 ## One static surface. Local +Z points out of the current facade.
 
+const Soft := preload("res://lib/soft_shapes.gd")
+
 var frame := Transform3D.IDENTITY
 var land: RefCounted      # set to app.terrain to lay the finished mesh over the hills
 var streets := false       # the mesh is the roadway and its kerbs
 var eave := INF    # Only building batches mark exposed roof faces.
+## What each colour is painted on: {OAK: "oak", BRASS: "brass"} (docs/materials.md). Set it before drawing.
+## "oak/y": where a single face shows it, the grain runs along the frame's y. A box or a tube knows its own way.
+var made := {}:
+	set(table):
+		made = table if Stuff.on() else {}
+		_known.clear()
+var _known := {}          # colour -> its word in `made`
+## Cuts back the edges of every box from now on by this many metres, so that they catch the light. A box keeps its 24
+## corners. It is for things that stand free: where boxes lie side by side as one wall, the cut would show as a groove.
+var edge := 0.0
+var _own := PackedFloat32Array()   # four a corner: where in its piece it is, and of which stuff (lib/pc_stuff.gd)
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -18,8 +31,13 @@ func mesh_with(paint: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colors
 	arrays[Mesh.ARRAY_INDEX] = _indices
+	var kept := 0
+	if _own:
+		_own.resize(_points.size() * 4)
+		arrays[Mesh.ARRAY_CUSTOM0] = _own
+		kept = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, kept)
 	mesh.surface_set_material(0, paint)
 	return mesh
 
@@ -28,11 +46,14 @@ func bake(parent: Node, label: String, paint: Material, distance: float, cast_sh
 	if _points.is_empty():
 		return
 	if land:
-		var laid: Array = land.drape([_points, _normals, _colors, _indices], streets)
+		if _own:
+			_own.resize(_points.size() * 4)
+		var laid: Array = land.drape([_points, _normals, _colors, _indices, _own], streets)
 		_points = laid[0]
 		_normals = laid[1]
 		_colors = laid[2]
 		_indices = laid[3]
+		_own = laid[4]
 	var mesh := mesh_with(paint)
 	var instance := MeshInstance3D.new()
 	instance.name = label
@@ -54,6 +75,30 @@ func bake(parent: Node, label: String, paint: Material, distance: float, cast_sh
 
 # Specify faces counterclockwise from outside. Reverse for Godot's front face.
 func face(a: Vector3, b: Vector3, c: Vector3, tint: Color, d := Vector3.INF) -> void:
+	_face(a, b, c, tint, d)
+	if made:
+		_piece(_points.size() - (3 if d == Vector3.INF else 4), Vector3.RIGHT, true)
+
+
+# The corners from `first` on are one piece, with its grain along this axis of the frame.
+func _piece(first: int, along: Vector3, stays := false) -> void:
+	var middle := frame.origin if stays else _points[first]
+	while first < _points.size():
+		var tint := _colors[first]
+		var end := first + 1
+		while end < _points.size() and _colors[end] == tint:
+			end += 1
+		if not _known.has(tint):
+			_known[tint] = Stuff.find(made, tint)
+		var word: String = _known[tint]
+		if word:
+			var way := "xyz".find(word.get_slice("/", 1)) if "/" in word else -1
+			Stuff.mark(_own, _points, first, end, Stuff.kind(word.get_slice("/", 0)), frame.basis,
+					Basis.IDENTITY[way] if stays and way >= 0 else along, middle, stays)
+		first = end
+
+
+func _face(a: Vector3, b: Vector3, c: Vector3, tint: Color, d: Vector3) -> void:
 	var i := _points.size()
 	var normal := frame.basis * (b - a).cross(c - a).normalized()
 	var start := frame * a
@@ -84,7 +129,9 @@ func panel(x: float, y: float, z: float, w: float, h: float, tint: Color) -> voi
 	var corner := Vector3(x - w * 0.5, y - h * 0.5, z)
 	var right := Vector3(w, 0, 0)
 	var up := Vector3(0, h, 0)
-	face(corner, corner + right, corner + right + up, tint, corner + up)
+	_face(corner, corner + right, corner + right + up, tint, corner + up)
+	if made:
+		_piece(_points.size() - 4, Vector3.RIGHT if w >= h else Vector3.UP, true)
 
 
 # The wall and its trim can have different extents. Clip each independently
@@ -111,17 +158,36 @@ func pierced(x: float, y: float, z: float, w: float, h: float, tint: Color, hole
 
 
 func box(at: Vector3, size: Vector3, tint: Color) -> void:
+	if edge > 0.0:
+		_soft_box(at, size.abs() * .5, tint)
+		return
 	var a := at - size * 0.5
 	var x := Vector3(size.x, 0, 0)
 	var y := Vector3(0, size.y, 0)
 	var z := Vector3(0, 0, size.z)
 	var b := a + x + y + z
-	face(a, a + y, a + x + y, tint, a + x)
-	face(a, a + z, a + y + z, tint, a + y)
-	face(a, a + x, a + x + z, tint, a + z)
-	face(b, b - x, b - x - y, tint, b - y)
-	face(b, b - y, b - y - z, tint, b - z)
-	face(b, b - z, b - z - x, tint, b - x)
+	_face(a, a + y, a + x + y, tint, a + x)
+	_face(a, a + z, a + y + z, tint, a + y)
+	_face(a, a + x, a + x + z, tint, a + z)
+	_face(b, b - x, b - x - y, tint, b - y)
+	_face(b, b - y, b - y - z, tint, b - z)
+	_face(b, b - z, b - z - x, tint, b - x)
+	if made:
+		_piece(_points.size() - 24, Basis.IDENTITY[size.abs().max_axis_index()])
+
+
+func _soft_box(at: Vector3, half: Vector3, tint: Color) -> void:
+	var first := _points.size()
+	for corner in Soft.corners(half, edge):
+		var n := first + corner[0] as int
+		_points.push_back(frame * (at + corner[1]))
+		_normals.push_back(frame.basis * corner[2])
+		var top: bool = _points[n].y >= eave and _normals[n].y > .1
+		_colors.push_back(Color(tint, .93) if top else tint)
+	for i in Soft.triangles:
+		_indices.push_back(first + i)
+	if made:
+		_piece(first, Basis.IDENTITY[half.max_axis_index()])
 
 
 # Flatten the font outlines into the same batch as their signboard.
@@ -137,5 +203,5 @@ func lettering(words: String, at: Vector3, width: float, height: float, tint: Co
 	var triangles := text.get_faces()
 	var offset := at - bounds.get_center() * scale
 	for i in range(0, triangles.size(), 3):
-		face(offset + triangles[i] * scale, offset + triangles[i+2] * scale,
-				offset + triangles[i+1] * scale, tint)
+		_face(offset + triangles[i] * scale, offset + triangles[i+2] * scale,
+				offset + triangles[i+1] * scale, tint, Vector3.INF)

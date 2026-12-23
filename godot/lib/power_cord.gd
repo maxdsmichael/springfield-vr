@@ -5,7 +5,8 @@ class_name PowerCord
 extends Node3D
 
 const DEFAULT_CORD := 1.4
-const BITS := 10
+static var BITS := 24 if Settings.pc_detail else 10     # pieces of a hanging cord, and the sides of each
+static var SIDES := 10 if Settings.pc_detail else 5
 const PLUG := Vector3(0.03, 0.028, 0.028)
 const PLUG_IN := 0.05
 const PLUG_CLEAR := 0.12
@@ -85,6 +86,8 @@ func setup_to_nearest_outlet(owner_node: Node3D, main: Node, jack_local: Vector3
 	bm.size = PLUG
 	look.mesh = bm
 	look.material_override = _cord_paint(cord_color)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/cords.gd").plug(look, cord_color)
 	body.add_child(look)
 	(solids if solids != null else self).add_child(body)
 	_cord_socket = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), socket)
@@ -187,7 +190,6 @@ func _rebuild_cable(pts: Array[Vector3]) -> void:
 	var n := pts.size()
 	if n < 2:
 		return
-	const SIDES := 5
 	const RAD := 0.0042
 	var rings: Array = []
 	var prev_side := Vector3.RIGHT

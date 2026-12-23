@@ -11,6 +11,7 @@ const WALL := 0.035                  # thickness of the cabinet around the liner
 const LINER_LIT := Color(0.98, 0.96, 0.84)   # warm bulb glow when the fridge door opens
 const LINER_OFF := Color(0.82, 0.89, 0.88)
 const SHELF := Color(0.72, 0.86, 0.90)
+const BULB := 0.8                    # how bright the light in it is on the PC, in a kitchen with its lamps on
 
 var app: Node
 var fridge: Node3D
@@ -29,6 +30,7 @@ var _freezer_box := AABB()
 var _cooler_box := AABB()
 var _bulb_switch := false
 var _bulb: OmniLight3D
+var _drawn: GDScript   # its rounder look on the PC (lib/pc_shapes/coldstore.gd). Null on the Quest
 var _frame_st: SurfaceTool
 # The liner as it looks with the bulb on, never shown. While it lives, Godot keeps the lit liner's shader;
 # with nothing else using that shader, it was thrown away at every shut and built again at every open.
@@ -38,6 +40,8 @@ var _lit_keeper: StandardMaterial3D
 func setup(prop: Node3D, main: Node) -> void:
 	app = main
 	fridge = prop
+	if Settings.pc_detail:
+		_drawn = load("res://lib/pc_shapes/coldstore.gd")
 	assert(fridge.global_basis.is_equal_approx(Basis.IDENTITY), "fridge: must not be rotated for now (it faces west)")
 	var front := fridge.find_child("fridge front", true, false) as Node3D
 	if front:
@@ -99,25 +103,38 @@ func setup(prop: Node3D, main: Node) -> void:
 	frame_mi.mesh = _frame_st.commit()
 	frame_mi.material_override = _paint(LINER_OFF)
 	add_child(frame_mi)
+	if _drawn:
+		_drawn.front(frame_mi, x + 0.001, face, openings)
 	# This is exterior trim too. The middle band fills the gap between the shut doors.
 	_frame_st = null
 	_stock_fridge(openings[0], all_shelves[0], openings[1], all_shelves[1])
 	for item in _stock_items:
 		if not item.allowed.is_valid():
 			item.allowed = func(_hand): return item.looks.visible
-	_sync_interior_visibility()
-	if Settings.pc_detail:
+	if _drawn:
 		_bulb = OmniLight3D.new()
 		_bulb.name = "Fridge bulb"
 		_bulb.light_color = Color(1.0, 0.91, 0.73)
-		_bulb.light_energy = 0.32
-		_bulb.omni_range = 1.05
-		_bulb.shadow_enabled = false
+		_bulb.omni_range = 1.5
+		_bulb.omni_attenuation = 0.6
+		_bulb.light_specular = 0.4
+		_bulb.shadow_enabled = true   # or it would shine through the floor of the freezer
+		_bulb.shadow_blur = 1.8
+		_bulb.shadow_bias = 0.06
+		_bulb.shadow_normal_bias = 0.4
+		_bulb.shadow_caster_mask &= ~app.house.view.camera_exclusions
 		_bulb.visible = _bulb_switch and app.house.mains_on
 		fridge.add_child(_bulb)
-		_bulb.global_position = Vector3(_cooler_box.position.x, _cooler_box.end.y - 0.09, _cooler_box.get_center().z)
+		_bulb.global_position = Vector3(_cooler_box.position.x + 0.02, _cooler_box.end.y - 0.09, _cooler_box.get_center().z)
+		var lamp := MeshInstance3D.new()
+		add_child(lamp)
+		lamp.global_position = Vector3(_cooler_box.position.x + 0.08, _cooler_box.end.y, _cooler_box.get_center().z)
+		_drawn.lamp(lamp, _bulb)
+		_inside_fridge.append(lamp)
 		app.house.mains_changed.connect(func(_powered: bool): _set_bulb(_bulb_switch))
-	if _fridge_liner_mat:
+		app.house.lit.connect(func(_room: Node3D, _on: bool): _set_bulb(_bulb_switch))
+	_sync_interior_visibility()
+	if _fridge_liner_mat and not _drawn:
 		_lit_keeper = _fridge_liner_mat.duplicate()
 		_lit_keeper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_lit_keeper.get_rid()   # builds its shader now
@@ -170,11 +187,19 @@ func _set_bulb(on: bool) -> void:
 	if _bulb:
 		on = on and app.house.mains_on
 		_bulb.visible = on
-	if _fridge_liner_mat:
+	var colour := LINER_LIT if on else LINER_OFF
+	if _drawn:   # a real light shines here, so the liner keeps its shading. The house darkens it with the room
+		var dark: Color = _fridge_liner_mat.albedo_color / _fridge_liner_mat.get_meta("lit", _fridge_liner_mat.albedo_color)
+		_fridge_liner_mat.set_meta("lit", colour)
+		_fridge_liner_mat.albedo_color = colour * dark
+		Stuff.follow(_fridge_liner_mat, colour)
+	elif _fridge_liner_mat:
 		_fridge_liner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		_fridge_liner_mat.albedo_color = LINER_LIT if on else LINER_OFF
+		_fridge_liner_mat.albedo_color = colour
 	if app and app.house:
 		app.house.set_glow(get_meta("room", null), "fridge", Color(0.18, 0.15, 0.08) if on else Color.BLACK)
+	if _bulb:   # a dark room has dark paints. The bulb makes up for that, or it would be dim at night
+		_bulb.light_energy = BULB * minf(colour.get_luminance() / maxf(_fridge_liner_mat.albedo_color.get_luminance(), 0.01), 3.0)
 
 
 func _slab(low: Vector3, high: Vector3) -> void:
@@ -189,6 +214,14 @@ func _fit_door_liner(door_node: MeshInstance3D, main_compartment: bool) -> void:
 	# (projects 10 mm inward, well clear of the 32 mm-recessed interior shelves).
 	var inside := _inside_fridge if main_compartment else _inside_freezer
 	var dbox := door_node.mesh.get_aabb()
+	if _drawn:
+		var lining := MeshInstance3D.new()
+		lining.name = "door lining"
+		door_node.add_child(lining)
+		_drawn.door(lining, dbox.end.x, door_node.global_transform.affine_inverse() * (_cooler_box if main_compartment else _freezer_box), main_compartment)
+		app.house.outline(lining)
+		inside.append(lining)
+		return
 	var x_back := dbox.end.x
 	var y0 := dbox.position.y + 0.024
 	var y1 := dbox.end.y - 0.024
@@ -252,7 +285,8 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 	liner.material_override = mat
 	add_child(liner)
 	liner.global_position = (low + high) / 2.0
-	app.house.box_lines(liner, AABB(-liner.mesh.size / 2.0, liner.mesh.size))
+	if not _drawn:
+		app.house.box_lines(liner, AABB(-liner.mesh.size / 2.0, liner.mesh.size))
 	inside.append(liner)
 	# Five solid walls (back, floor, ceiling, south side, north side), leaving the west doorway open.
 	_add_wall_collider(Vector3(high.x, low.y, low.z), Vector3(high.x + WALL, high.y, high.z))
@@ -275,11 +309,25 @@ func _inside(door: AABB, cabinet: AABB, shelves: int, main_compartment: bool) ->
 		shelf.material_override = _paint(SHELF)
 		add_child(shelf)
 		shelf.global_position = Vector3((low.x + high.x + recess) * 0.5, sy, (low.z + high.z) / 2.0)
+		if _drawn:
+			_drawn.shelf(shelf, sz, main_compartment and i == 0)
+		else:
+			app.house.box_lines(shelf, AABB(-sz / 2.0, sz))
 		app.house.outline(shelf)
-		app.house.box_lines(shelf, AABB(-sz / 2.0, sz))
 		inside.append(shelf)
 		_add_wall_collider(shelf.global_position - sz * 0.5, shelf.global_position + sz * 0.5, "glass")
 		shelf_tops.append(sy + sz.y * 0.5)
+	if _drawn:
+		_drawn.lining(liner, high - low, shelf_tops.map(func(y: float) -> float: return y - (low.y + high.y) * 0.5), main_compartment)
+		if main_compartment:   # the drawers hang behind the cartons, below the lowest shelf
+			var drawers := Node3D.new()
+			drawers.name = "crisper"
+			add_child(drawers)
+			var from := Vector3(low.x + 0.185, low.y + 0.012, low.z)
+			var to := Vector3(high.x - 0.035, shelf_tops[1] - 0.026, high.z)
+			drawers.global_position = (from + to) * 0.5
+			_drawn.crisper(drawers, to - from)
+			inside.append(drawers)
 	return [low, high, shelf_tops]
 
 
@@ -348,12 +396,15 @@ func _make_carton(room_scene: Node3D, solids: Node3D, item_name: String, at: Vec
 	spout.position = Vector3(0, sz.y * 0.5 + 0.018, 0)
 	spout.set_meta("extras", {"tag": "fixed"})
 	mi.add_child(spout)
-	app.house.outline(mi)
-	app.house.box_lines(mi, AABB(-sz * 0.5, sz))
 	var info := {"tag": "grabbable", "kind": "prop", "material": mat_kind, "mass": kg}
 	mi.set_meta("extras", info)
 	var c := Carried.make(mi, solids, info)
 	mi.set_meta("carried", c)
+	if _drawn:   # after its solid shape was taken from the plain one
+		_drawn.carton(mi, band, spout, sz, base, stripe_col, item_name == "orange juice")
+	else:
+		app.house.box_lines(mi, AABB(-sz * 0.5, sz))
+	app.house.outline(mi)
 	return c
 
 
@@ -382,11 +433,13 @@ func _make_tub(room_scene: Node3D, solids: Node3D, item_name: String, at: Vector
 	lid.position = Vector3(0, height * 0.5 + 0.004, 0)
 	lid.set_meta("extras", {"tag": "fixed"})
 	mi.add_child(lid)
-	app.house.outline(mi)
 	var info := {"tag": "grabbable", "kind": "prop", "material": "plastic", "mass": 0.45}
 	mi.set_meta("extras", info)
 	var c := Carried.make(mi, solids, info)
 	mi.set_meta("carried", c)
+	if _drawn:
+		_drawn.tub(mi, lid, radius, height, base, lid_col)
+	app.house.outline(mi)
 	return c
 
 

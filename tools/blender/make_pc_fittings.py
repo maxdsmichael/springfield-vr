@@ -15,6 +15,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).parent))
 from make_hero_models import clear_scene, export_glb, lathe, make_mat, srgb_to_linear, sweep_tube
 from make_pc_detail import pad, piping
+from pc_props.kit import oblong, soft
 
 X = Matrix.Rotation(pi / 2, 3, 'Y')
 FRONT = Matrix.Rotation(pi / 2, 3, 'X')
@@ -109,6 +110,17 @@ class Part:
                     k = (j + 1) % n
                     self.polys.append((prev+j, prev+k, start+k, start+j))
 
+    def skin(self, rings, colour, gloss=.4):
+        # A closed body over rings with the same number of points each.
+        bm = bmesh.new()
+        rows = [[bm.verts.new(v) for v in ring] for ring in rings]
+        for a, b in zip(rows, rows[1:]):
+            for j in range(len(a)):
+                bm.faces.new((a[j-1], a[j], b[j], b[j-1]))
+        bm.faces.new(rows[0][::-1])
+        bm.faces.new(rows[-1])
+        self.add(bm, (0, 0, 0), colour, gloss)
+
     def save(self, picture=False):
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata([v * .001 for v in self.points], [], self.polys)
@@ -202,9 +214,10 @@ def television():
     for y in (194, 277):
         tv.box((8, y, -22), (12, 62, 44), 6, '#29204D')
     tv.frame()
-    tv.turn((23, -41, 0), [(0, 771), (103, 771), (106, 774), (106, 781), (99, 784),
-                           (92, 804), (76, 823), (53, 840), (31, 848), (0, 851)], '#362158', .52, n=64)
-    tv.band((23, -41, 0), 100, 783, 2, '#655A96')
+    dome = [(99*cos(i*pi/40), 784+67*sin(i*pi/40)) for i in range(20)] + [(0, 851)]
+    tv.turn((23, -41, 0), [(0, 771), (103, 771), (105, 772), (106, 774), (106, 781), (105, 783),
+                           (102, 784)] + dome, '#362158', .52, n=80)
+    tv.band((23, -41, 0), 100, 783, 2, '#655A96', n=80)
     for y, z in [(-71, 844), (-10, 818)]:
         tv.ball((23, y, z), 23, '#362158', .58)
     tv.save()
@@ -344,22 +357,21 @@ def pleats(part, bottom, top, height, silk, trim, folds):
             r = radius + depth*cos(folds*angle)
             pts.append((r*cos(angle), r*sin(angle), z))
         return pts
-    rings = [row(bottom-6, 0, 0), row(bottom-6, 8, 1), row(bottom-8, 15, 5),
-             row(bottom*.68+top*.32-9, height*.3, 6), row(top+1, height-16, 4),
-             row(top, height-8, 1), row(top, height, 0)]
+    cloth = [(bottom-6, 0, 0), (bottom-6, 8, 1), (bottom-8, 15, 5),
+             (bottom*.68+top*.32-9, height*.3, 6), (top+1, height-16, 4),
+             (top, height-8, 1), (top, height, 0)]
+    rings = [row(*level) for level in cloth]
     part.loft(rings, silk, .24, .74)
     for i in range(len(rings) * len(rings[0])):
         row_index, fold = divmod(i, len(rings[0]))
         lit = (.49, .54, .63, .91, .64, .55, .50)[row_index]
         part.finish[i - len(rings)*len(rings[0])] = (.76, 1 - lit * (.89+.11*cos(tau*fold/6)))
-    part.loft([row(top-2, height, 0), row(top-2, height-12, 0),
-               row(bottom-15, 13, 0), row(bottom-10, 0, 0)], '#FFDCA0', .15, .94)
+    # The lining bends in with the cloth and stays behind its deepest folds,
+    # so no fold comes through it.
+    part.loft([row(radius-depth-3, z, 0) for radius, z, depth in reversed(cloth)], '#FFDCA0', .15, .94)
     for z, radius in [(5, bottom-6), (height-5, top)]:
         part.band((0, 0, 0), radius-1, z, 6, trim, n=80)
         part.band((0, 0, 0), radius+4, z, 1.4, GOLD, n=80)
-    for i in range(3):
-        t = tau*i/3
-        part.wire([(0, 0, height-29), (top*cos(t), top*sin(t), height-7)], 2.5, BRASS)
 
 
 def lamps():
@@ -444,25 +456,67 @@ def end_table():
     t.ball((0, 0, 363), 32, '#FFF1C6')
     t.frame((95, 62, 749))
     pleats(t, 155, 100, 234.5, '#BC61AD', '#963E85', 28)
-    # The dial pad is a separate working part. Slope the case clear of its keys.
+    for i in range(3):              # what holds it. The shade of the standard lamp hangs on a plate instead
+        a = tau*i/3
+        t.wire([(0, 0, 205.5), (100*cos(a), 100*sin(a), 227.5)], 2.5, BRASS)
     t.frame()
-    green = '#6AA77D'
-    t.box((-91, -79, 482), (226, 149, 32), 11, green, segments=5)
-    t.box((-51, -79, 522), (145, 147, 74), 14, green, segments=5)
-    t.box((-150, -79, 511), (125, 147, 45), 11, green, .45, Matrix.Rotation(-.62, 3, 'Y'))
-    for y in (-123, -36):
-        t.box((-84, y, 564), (19, 19, 40), 9, green)
+    telephone(t)
     t.save()
+
+
+def telephone(t):
+    """A soft shell on a flat base, with two saddles for the handset. The keys, the cord and
+    the hands have their places already: see TV_STUB and TV_END in pc_shapes/records.gd."""
+    green, dark, middle = '#6AA77D', '#41765B', Vector((-49.5, -79.5, 592))    # the middle of the resting grip
+
+    def slope(z):                   # the front lies 5 mm behind the plate of the keys
+        return -163.1 + (z-529.3)*1.401
+
+    # Each level: height, front, half its width. The back draws in as far as the sides. The line around the middle parts shell and base.
+    levels = soft([(468, -190, 56), (468, -208, 74), (484, -208.5, 74.5), (484.5, -207, 73), (486.5, -207, 73),
+                   (487, -208.5, 74.5), (496.5, -209, 74), (572, slope(572), 57), (572, slope(572)+24, 33)],
+                  [0, 5, 0, 0, 0, 0, 14, 9, 0], 5)
+    shell = []
+    for z, a, y in levels:
+        b = y - 53
+        lean = .135 * min(1, max(0, (z-497)/60))        # the top falls away under the grip, so that fingers fit there
+        shell.append([(x+(a+b)/2, q-79.5, z - lean*(x+(b-a)/2)) for x, q in oblong(b-a, 2*y, .3*y, 7)])
+    t.skin(shell, green, .45)
+    for x in (-180, -4):
+        for y in (-134, -25):
+            t.turn((x, y, 466), [(0, -1), (11, -1), (12, 1), (12, 4), (0, 4)], INK, .2, n=24)
+
+    # The saddles have the shape of the grip, one millimetre away from it.
+    bed = [(middle.x + s*22.5*abs(cos(a))**.8, middle.z - 19.5*sin(a)**.8)
+           for s, a in [(-1, k*pi/20) for k in range(3, 11)] + [(1, k*pi/20) for k in range(9, 2, -1)]]
+    saddle = soft([(-93, 545), (-93, 584), (bed[0][0]-1, 584), *bed, (bed[-1][0]+1, 584), (-6, 584), (-6, 545)],
+                  [0, 9, 3, *[0]*len(bed), 3, 9, 0], 5)
+    for y in (-123, -36):
+        t.skin([[(middle.x + (x-middle.x)*k, y+q, 545 + (z-545)*k) for x, z in saddle]
+                for q, k in ((-9.5, .88), (-9, .93), (-7.5, .97), (-5, .995), (-2, 1), (2, 1), (5, .995), (7.5, .97), (9, .93), (9.5, .88))], green, .45)
+    for y in (-98, -61):            # the handset holds these two pins down
+        t.turn((middle.x, y, 560), [(0, 0), (7, 0), (7, 5.5), (6, 7), (4.4, 7.4), (4.4, 11.4), (3, 12.8), (0, 13)], STEEL, .8, n=20)
+
+    # The handset is one sweep: a cup, a bend, the grip, and the same again.
+    def ring(y, z, way, wide, deep, square):
+        out = Vector((0, cos(way), sin(way)))
+        return [Vector((wide*copysign(abs(cos(a))**square, cos(a)), y, z)) + out*deep*copysign(abs(sin(a))**square, sin(a))
+                for a in (k*tau/40 for k in range(40))]
+    half = [ring(108, z, 0, r, r, 1) for z, r in ((-35, 25), (-34, 28.6), (-24, 28.4), (-14, 27.8))]
+    for k in range(11):
+        way, s = k*pi/20, k/10
+        s = s*s*(3-2*s)
+        half.append(ring(74+34*cos(way), -8+34*sin(way), way, 27.4-5.9*s, 27.4-8.9*s, 1-.2*s))
+    half += [ring(y, 26, pi/2, 21.5, 18.5, .8) for y in (56, 24)]
     phone = Part('receiver')
-    phone.box((0, 0, 26), (43, 223, 37), 17, '#77B58C', .56, segments=6)
+    phone.skin(half + [[Vector((v.x, -v.y, v.z)) for v in row] for row in reversed(half)], green, .5)
     for y in (-108, 108):
-        phone.turn((0, y, 0), [(0, -44), (29, -44), (34, -40), (34, -35), (29, -30),
-                              (29, 23), (26, 34), (20, 40), (0, 44)], green, .5)
-        phone.band((0, y, 0), 30, -31, 1.6, '#41765B')
+        # A cap to unscrew, with a dish and holes for the sound.
+        phone.turn((0, y, 0), [(0, -42.4), (12, -42.6), (22, -43.6), (27, -44.8), (30, -45), (32.4, -44.2), (33.8, -42.4),
+                              (34, -40), (34, -35), (33.4, -32.6), (31.6, -31.4), (27, -31), (0, -31)], dark, .5)
         for j in range(9):
             a = j*tau/9
-            phone.turn((17*cos(a), y+17*sin(a), -44), [(0, -.45), (2.5, -.45),
-                       (2.5, .5), (0, .5)], INK, .23, n=10)
+            phone.turn((17*cos(a), y+17*sin(a), -43.2), [(0, -.4), (2.2, -.4), (2.5, .5), (0, .5)], INK, .23, n=12)
     phone.save()
 
 

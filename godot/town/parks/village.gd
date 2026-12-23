@@ -2,6 +2,14 @@ extends "res://town/parks/garden.gd"
 ## Market Square. A village green between the backs of two rows of shops: old trees with seats round
 ## them, a bandstand strung with lights, and more ways to cross it than the paving allows for.
 
+const MADE_CHAIR := {WOOD: "oak", OAK: "oak"}
+const MADE_PICNIC := {
+	Color("#fff4e2"): "linen", Color("#e98d84"): "linen", Color("#d8473f"): "linen",      # the checks of the cloth
+	Color("#c98d4b"): "wicker", Color("#a86d35"): "wicker", Color("#fffaf0"): "china", Color("#d8a050"): "food",
+	# A bottle with its stopper, and a ball with its stripe.
+	Color("#7fc0dd"): "glass", Color("#e8574a"): "rubber", IVORY: "rubber",
+}
+
 
 func lay_out() -> void:
 	_ground()
@@ -136,6 +144,7 @@ func _picnic(x: float, z: float, yaw: float) -> void:
 	mesh.frame = saved * _pose(x, z, yaw)
 	var things := Solids.new()
 	things.land = land
+	things.made = MADE_PICNIC
 	things.frame = mesh.frame
 	var park := mesh
 	mesh = things
@@ -160,8 +169,10 @@ func _picnic(x: float, z: float, yaw: float) -> void:
 
 func _bandstand(x: float, z: float) -> void:
 	var at := Vector3(x, 0, z)
-	# The alpha marks a floor that stays dry to its edge (outdoors.gdshader).
+	# The floor is paving, plain like the walk round it. The alpha marks a floor that stays dry to its edge (outdoors.gdshader).
+	mesh.made = {}
 	mesh.turn(at, Vector3.UP, [Color(EDGING, 0.92), Vector2(4.55, 0.0), Vector2(4.55, 0.030), Color(IVORY, 0.92), Vector2(4.40, 0.034), Vector2(0.0, 0.034)], 32)
+	mesh.made = MADE
 	# The roof: a scalloped fascia, a bell curve of copper and a little lantern on top.
 	mesh.turn(at, Vector3.UP, [IVORY, Vector2(0.0, 3.52), Vector2(4.62, 3.46), BRICK, Vector2(4.80, 3.46), Vector2(4.80, 3.70), GOLD, Vector2(4.90, 3.72), Vector2(4.90, 3.79),
 			COPPER, Vector2(4.80, 3.82), Vector2(3.70, 4.12), Vector2(2.50, 4.62), Vector2(1.50, 5.26), Vector2(0.92, 5.92), IVORY, Vector2(0.80, 5.92), Vector2(0.80, 6.58),
@@ -215,12 +226,14 @@ func _chair(x: float, z: float, yaw: float) -> void:
 	var at := _pose(x, z, yaw)
 	var saved := mesh.frame
 	mesh.frame = saved * at
+	mesh.made = MADE_CHAIR
 	for side: float in [-0.18, 0.18]:
 		mesh.rod(Vector3(side, 0.03, 0.18), Vector3(side, 0.45, 0.15), 0.016, OAK)
 		mesh.pipe(PackedVector3Array([Vector3(side, 0.03, -0.21), Vector3(side, 0.45, -0.17), Vector3(side, 0.88, -0.24)]), 0.016, 0.014, OAK, 6)
 	_slat(mesh, Vector3(-0.215, 0.462, 0), Vector3(0.215, 0.462, 0), 0.40, 0.035, WOOD)
 	for y: float in [0.66, 0.82]:
 		_slat(mesh, Vector3(-0.19, y, -0.20 - (y - 0.6) * 0.14), Vector3(0.19, y, -0.20 - (y - 0.6) * 0.14), 0.024, 0.08, WOOD)
+	mesh.made = MADE
 	mesh.frame = saved
 	_solid(at * _pose(0, 0, 0, 0.24), Vector3(0.42, 0.48, 0.42))
 
@@ -230,7 +243,9 @@ func _chair(x: float, z: float, yaw: float) -> void:
 # because the view has to stay shut in winter too.
 func _blossom_bed(x: float, z: float) -> void:
 	var p := Vector3(x, 0, z)
+	mesh.made = MADE_MASONRY
 	mesh.turn(p, Vector3.UP, [BRICK, Vector2(1.62, 0.0), Vector2(1.62, 0.32), IVORY, Vector2(1.72, 0.33), Vector2(1.75, 0.38), Vector2(1.72, 0.44), Vector2(1.48, 0.45), SOIL, Vector2(1.44, 0.38), Vector2(0.0, 0.46)], 32)
+	mesh.made = MADE
 	_solid_round(x, z, 1.70, 0.45)
 	_solid_round(x, z, 1.35, 2.0)
 	var raised := spot(x, z, 0.40)

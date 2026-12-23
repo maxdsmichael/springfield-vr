@@ -11,6 +11,18 @@ const GOLD := Color("ffbe44")
 const BLUE := Color("456786")
 const GLINT := Color("a8d6e1")
 const CREAM := Color("fff5d6")
+# What the colours are painted on (docs/materials.md). Walls, roofs, letters, lamps and the dials of the clock stay plain.
+const MADE := {
+	IVORY: "stone", STONE: "stone", CREAM: "stone", SHADE: "stone",
+	BLUE: "painted_wood", BRONZE: "brass", GOLD: "brass"
+}
+const MADE_DOOR := {
+	IVORY: "stone", STONE: "stone", EDGE: "oak", BRONZE: "oak", SHADE: "oak",
+	BLUE: "glass", GLINT: "glass", GOLD: "brass"
+}
+const MADE_LANTERN := {EDGE: "iron"}
+const MADE_CROWN := {BRONZE: "brass", GOLD: "brass"}
+const MADE_FLAG := {BLUE: "linen", CREAM: "linen", Color("c64151"): "linen"}
 
 var _b: RefCounted
 var _d: RefCounted
@@ -31,6 +43,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 	var depth: float = lot.rect.size.y
 	var h: float = lot.height
 	var bay := 10.8 if _hall else 9.52
+	_made(MADE)
 	for i in range(1,4):
 		var normal := Vector3.BACK.rotated(Vector3.UP,i*PI*.5)
 		var side := i != 2
@@ -56,11 +69,17 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 		_hip(h,w,depth)
 	_b.frame = front
 	_d.frame = previous
+	_made({})      # the next building draws into the same two batches
 
 
 func _frame(f: Transform3D) -> void:
 	_b.frame = f
 	_d.frame = f
+
+
+func _made(table: Dictionary) -> void:
+	_b.made = table
+	_d.made = table
 
 
 func _box(x: float,y: float,z: float,w: float,h: float,d: float,tint: Color) -> void:
@@ -102,6 +121,7 @@ func _wall_face(x: float, span: float, h: float, count: int) -> void:
 
 
 func _door() -> void:
+	_made(MADE_DOOR)
 	_box(0,2.984,-2.655,3.62,4.18,.201,IVORY)
 	_box(0,2.978,-2.532,3.34,3.91,.066,EDGE)
 	for s: int in [-1,1]:
@@ -111,8 +131,10 @@ func _door() -> void:
 		_d.panel(x,3.665,-2.424,1.207,.594,GLINT)
 		_box(x,1.521,-2.442,1.284,.648,.058,SHADE)
 		_box(s*.184,2.261,-2.389,.069,.549,.122,GOLD)
+		_made(MADE_LANTERN)
 		_box(s*2.297,3.331,-2.574,.294,.932,.34,EDGE)
 		_box(s*2.297,3.357,-2.374,.231,.664,.108,CREAM)
+		_made(MADE_DOOR)
 	_box(0,4.565,-2.475,3.166,.511,.109,GLINT)
 	_box(0,5.132,-2.562,4.001,.209,.438,STONE)
 	if _hall:
@@ -126,6 +148,7 @@ func _door() -> void:
 		_b.lettering("EQUAL JUSTICE UNDER LAW",Vector3(0,5.71,-2.687),4.981,.29,EDGE)
 	for i in range(-2,3):
 		_box(.6*i,4.565,-2.41,.055,.532,.035,BRONZE)
+	_made(MADE)
 
 # Rings share the facade frame. Consecutive sides alternate in depth on a fluted shaft.
 func _drum(x: float,z: float,y: float,top: float,r: float,rt: float,tint: Color,flute := false) -> void:
@@ -175,8 +198,10 @@ func _portico(bay: float,h: float) -> void:
 	var back := Vector3.FORWARD*3.076
 	_b.face(a,b,crest,SHADE)
 	_b.face(b+back,a+back,crest+back,STONE)
+	_b.made = {}      # these two are the roof
 	_b.face(a,crest,crest+back,IVORY,a+back)
 	_b.face(crest,b,b+back,IVORY,crest+back)
+	_b.made = MADE
 	_b.face(a+Vector3(.851,.15,.018),b+Vector3(-.851,.15,.018),crest+Vector3(0,-.174,.018),_wall)
 	for side: int in [-1,1]:
 		_line(Vector2(side*extent,y),Vector2(0,crest.y),.318+.003*side,.144,IVORY)
@@ -230,6 +255,7 @@ func _hip(h: float,w: float,depth: float) -> void:
 
 func _crown(h: float,depth: float) -> void:
 	var z := -depth*.5
+	_made(MADE_CROWN)
 	_drum(0,z,h+.025,h+.271,3.669,3.588,SHADE)
 	_drum(0,z,h+.255,h+.986,3.532,3.438,IVORY)
 	for i in 6:
@@ -273,6 +299,7 @@ func _clock() -> void:
 
 func _flag(top: float,z: float) -> void:
 	# A folded silhouette from both sides of the tower, without cloth simulation.
+	_made(MADE_FLAG)
 	for i in 8:
 		var start := Vector3(i*.316,top-.135*sin(i*.78)-.026*i,z+.252*sin(i*1.16))
 		var finish := Vector3((i+1)*.316,top-.135*sin((i+1)*.78)-.026*(i+1),z+.252*sin((i+1)*1.16))

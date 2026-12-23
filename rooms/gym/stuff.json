@@ -1,0 +1,25 @@
+{
+ "floor": "lino",
+ "beyond gym floor": "lino",
+ "beyond gym *": "plaster",
+ "steps": {"shell floor": "dull_plastic", "*": "painted_wood"},
+ "gym door": "painted_wood/y",
+ "gym knob*": "china",
+ "gym lock": "china",
+
+ "* door [1-9]": {"fitted knob": "china", "*": "painted_wood/y"},
+ "* drawer [1-9]": {"fitted knob": "china", "*": "painted_wood/x"},
+ "block": "painted_wood",
+ "drawer block": "painted_wood",
+ "brick": "brick",
+
+ "floor lamp": "painted_metal",
+ "lamp shade": {"*#2b2830": "painted_metal", "*": "linen"},
+ "lamp bulb": "glass",
+ "ceiling lamp": {"*#f4efe2": "glass", "*": "brass"},
+ "lamp switch": "brass",
+ "moving lamp button": "plastic",
+ "moving pull chain*": "brass",
+ "moving wheel": "painted_wood",
+ "wheel*": "brass"
+}

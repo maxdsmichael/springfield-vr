@@ -1,5 +1,10 @@
-"""Bake the player's Classic tavern scenery into one local vertex-coloured mesh."""
+"""Bake the player's Classic tavern scenery into one local vertex-coloured mesh.
+
+A second copy goes beside the report, for tools/stuff.py: the plain colours, smooth sides, and in its texture
+coordinates which thing of the study every corner belongs to. The PC lights that one itself.
+"""
 import json
+from math import radians
 from pathlib import Path
 import sys
 
@@ -118,10 +123,17 @@ def refit(part, name, collection):
     bm.free()
 
 
+# Things that shine by themselves. They keep their colour in the dark.
+GLOWS = {'01 Lens', '01 Exit plate', '01 Exit', '07 Record window', '10 Marquee face', '10 Letter', '10 Lamp', '10 Dial face', '10 Strip',
+         '10 Reading', '10 Red beacon', '10 Beacon glint', '12 Header face', '12 Vending', '13 Beer sign face', '13 Sign', '17 Tube',
+         '17 Neon', '37 Lamp', '40 Strip', '40 Reflector'}
+
+
 # The standalone pool scene still sees the study's original windows.
 # Keep them separate so the PC town can supply its actual street instead.
-fixtures = ([], [], [])
-windows = ([], [], [])
+fixtures = ([], [], [], [], [])
+windows = ([], [], [], [], [])
+names = {}
 lintels = set()
 for obj in scene.objects:
     if obj.type not in ('MESH', 'CURVE', 'FONT') or obj.hide_render:
@@ -149,7 +161,9 @@ for obj in scene.objects:
     glazing = bar and name in ('Window divider', 'Window frame', 'Diamond', 'Lintel',
                              'Door', 'Door casing', 'Door knob', 'Porthole rim', 'Round glass',
                              'Fastener', 'Glass glint')
-    positions, faces, colours = windows if glazing else fixtures
+    positions, faces, colours, plain, things = windows if glazing else fixtures
+    thing = f'{obj.users_collection[0].name.split()[0]} {name}'
+    names.setdefault(thing, len(names))
     base = len(positions)
     positions.extend(v.co + offset for v in part.vertices)
     survey.add(positions[base:], (p.vertices for p in part.polygons), material(obj.name))
@@ -161,10 +175,13 @@ for obj in scene.objects:
             shade = 1.0
         faces.append(tuple(base + i for i in poly.vertices))
         colours.extend([tuple(min(1, c * shade) for c in rgb[:3]) + (1.0,)] * len(poly.vertices))
+        plain.extend([tuple(rgb[:3]) + (1.0,)] * len(poly.vertices))
+        things.append(thing)
     evaluated.to_mesh_clear()
 
 if not fixtures[1]:
     output.unlink(missing_ok=True)
+    report_path.with_name('tavern.glb').unlink(missing_ok=True)
     print('BAKED empty scenery for', spec['room'])
     sys.exit(0)
 
@@ -179,10 +196,7 @@ report = json.loads(report_path.read_text(encoding='utf-8'))
 report['acoustics'] = survey.measure(spec)
 report_path.write_text(json.dumps(report, indent=1), encoding='utf-8')
 
-bpy.ops.object.select_all(action='DESELECT')
-for label, (positions, faces, colours) in [('Tavern', fixtures), ('StudyWindows', windows)]:
-    if not faces:
-        continue
+def add(label, positions, faces, colours):
     mesh = bpy.data.meshes.new(label)
     mesh.from_pydata(positions, [], faces)
     paint = mesh.color_attributes.new(name='Color', type='BYTE_COLOR', domain='CORNER')
@@ -191,7 +205,37 @@ for label, (positions, faces, colours) in [('Tavern', fixtures), ('StudyWindows'
     scene.collection.objects.link(scenery)
     scenery.select_set(True)
     bpy.context.view_layer.objects.active = scenery
-bpy.ops.export_scene.gltf(filepath=str(output), export_format='GLB', use_selection=True,
-                          export_materials='NONE', export_vertex_color='ACTIVE',
-                          export_normals=False, export_texcoords=False, export_cameras=False)
+    return scenery
+
+
+def write(path, **more):
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB', use_selection=True, export_materials='NONE',
+                              export_vertex_color='ACTIVE', export_cameras=False, **more)
+
+
+bpy.ops.object.select_all(action='DESELECT')
+baked = [add(label, *kind[:3]) for label, kind in [('Tavern', fixtures), ('StudyWindows', windows)] if kind[1]]
+write(output, export_normals=False, export_texcoords=False)
+
+for scenery in baked:
+    bpy.data.objects.remove(scenery)
+for label, kind, glow in [('Tavern', fixtures, False), ('TavernLights', fixtures, True), ('StudyWindows', windows, None)]:
+    positions, faces, _, plain, things = kind
+    corners, start, some = [], 0, []
+    for face, thing in zip(faces, things):
+        if glow is None or glow == (thing in GLOWS):
+            some.append((face, thing))
+            corners.extend(plain[start:start + len(face)])
+        start += len(face)
+    if not some:
+        continue
+    used = sorted({v for face, _ in some for v in face})
+    number = {v: i for i, v in enumerate(used)}
+    scenery = add(label, [positions[v] for v in used], [tuple(number[v] for v in face) for face, _ in some], corners)
+    scenery.data.polygons.foreach_set('use_smooth', [True] * len(some))
+    scenery.data.set_sharp_from_angle(angle=radians(40))
+    which = scenery.data.uv_layers.new(name='thing')
+    which.data.foreach_set('uv', [n for face, thing in some for _ in face for n in (names[thing], 0)])
+    scenery['names'] = list(names)
+write(report_path.with_name('tavern.glb'), export_normals=True, export_texcoords=True, export_extras=True)
 print('BAKED tavern:', len(fixtures[1]) + len(windows[1]), 'faces')

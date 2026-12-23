@@ -1,5 +1,5 @@
 # Play Intro from start to finish: starting, pausing, starting over, skipping, being refused and being
-# interrupted, on a window and on the headset's screen. After each, the town must be exactly as it was.
+# interrupted, on a window, on the headset's screen and on its cloud. After each, the town must be exactly as it was.
 # With "--media <empty folder>" it also checks timing with a temporary copy of a shipped recording.
 # With "--views <folder>" it saves what it saw.
 extends Node
@@ -54,7 +54,8 @@ func _state() -> Dictionary:
 	var env: Environment = _app._env
 	var sky: ShaderMaterial = _app.house.sky_materials.back()
 	var eye: Camera3D = _app.player.head
-	return {"camera": get_viewport().get_camera_3d(), "eye": eye.global_transform, "mask": eye.cull_mask,
+	return {"camera": get_viewport().get_camera_3d(), "eye": eye.global_transform,
+			"hands": _app.player.right.get_children().filter(func(n: Node) -> bool: return n is XRToolsCollisionHand)[0].top_level, "mask": eye.cull_mask,
 			"eye air": eye.environment, "feet": _app.player.body.global_position, "mouse": Input.mouse_mode,
 			"hud": _app.travel._hud.visible, "car": _app.car.visible,
 			"menu": _app.menu.visible, "paused": get_tree().paused, "weather": _app.weather.mode,
@@ -117,7 +118,9 @@ func run(app: Node) -> void:
 	await _refusals()
 	await _sound()
 	await _ending()
+	await _wide()
 	await _cinema()
+	await _ride()
 	_app.house.set_time_of_day("day")
 	print("INTRO CHECKS ", _count, " failures ", _errors)
 	if _errors:
@@ -318,6 +321,22 @@ func _sound() -> void:
 	_play.skip()
 	await _wait(_resting)
 	_same(was, "after sound")
+	# From the cloud to the screen, and the picture goes on with the sound.
+	_play.cinema = true
+	_play.ride = true
+	_play.start()
+	await _wait(func() -> bool: return _rolling() and _play.seconds > .8)
+	_play._choose(&"screen")
+	var late := 0.0
+	for i in 30:
+		await get_tree().process_frame
+		if _play._music.playing and i > 1:
+			late = maxf(late, _play._music.get_playback_position() + AudioServer.get_time_since_last_mix() - _play._late - _play.seconds)
+	_check(late < .1, "the picture does not wait for the light to come up (%.2f s)" % late)
+	_play.stop()
+	_play.cinema = false
+	_app.settings.ride = true
+	_same(was, "after the change")
 	DirAccess.remove_absolute(track)
 
 
@@ -344,10 +363,265 @@ func ray_at(target: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(target - from), from)
 
 
+# The film fills a wider monitor: nothing of its own starts, ends or vanishes inside the frame.
+func _wide() -> void:
+	var window := get_window()
+	var size := window.size
+	var cards: Node3D = _pilot._cards
+	_pilot.begin(true)
+	for shape: Vector2i in [Vector2i(1280, 720), Vector2i(1260, 540), Vector2i(1280, 360)]:
+		window.size = shape
+		await _frames(3)
+		var name := "%d:%d" % [shape.x, shape.y]
+		var camera: Camera3D = _pilot.camera
+		var spread := func() -> Array:   # how far each card reaches left and right, in halves of the frame
+			var half := tan(deg_to_rad(camera.fov * .5)) * float(shape.x) / shape.y
+			var found := []
+			for i in cards._clouds.multimesh.visible_instance_count:
+				var at: Transform3D = camera.global_transform.affine_inverse() * cards._clouds.global_transform * cards._clouds.multimesh.get_instance_transform(i)
+				var reach := absf(at.basis.x.x)
+				found.append(Vector2(at.origin.x - reach, at.origin.x + reach) / (-at.origin.z * half))
+			return found
+		_pilot.pose(40)
+		var bank: Array = spread.call()
+		_check(bank.any(func(c: Vector2) -> bool: return c.x < -1.0) and bank.any(func(c: Vector2) -> bool: return c.y > 1.0), name + " the clouds cover the frame")
+		_pilot.pose(161)
+		_check(spread.call().any(func(c: Vector2) -> bool: return c.x < -1.1 and c.y > 1.1), name + " one cloud fills it at the cut")
+		_pilot.pose(cards.CLEAR - .1)
+		_check(spread.call().all(func(c: Vector2) -> bool: return c.y < -1.0 or c.x > 1.0), name + " all have left it before they go")
+		_pilot.pose(1800)
+		var wall: AABB = cards.get("_set").get_node("Tube").get_aabb()
+		_check(wall.end.x > tan(deg_to_rad(camera.fov * .5)) * (6.57 + 2.4) * shape.x / shape.y, name + " the last wall runs past the edge")
+	_pilot.pose(490)
+	_check(_pilot._lesson.is_visible_in_tree(), "the writing stays on the board outside")
+	var shown := func(frame: float) -> Array:
+		_pilot.pose(frame)
+		return [_pilot._cues._cycle.visible, _pilot._board.visible, _pilot._drive._wagon.body.visible]
+	_pilot.pose(1629)
+	for prop: Node3D in _pilot._cues._group:
+		_check(prop.position.z < -5.5, "the sofa's props are still outside at the cut")
+	_pilot.pose(1454)
+	var sedan: Vector3 = _pilot._drive._saloon.body.position
+	_pilot.pose(1455)
+	_check(sedan.distance_to(_pilot._drive._saloon.body.position) > .3, "the sedan is moving when the drive shot begins")
+	for frame in range(1454, 1589, 6):
+		_check(shown.call(frame) == [true, true, true], "nothing appears in the drive shot (%d)" % frame)
+	_pilot.finish()
+	window.size = size
+	await _frames(3)
+
+
+# The ride: your own eyes, on a cloud that never turns under you except behind a blink.
+func _ride() -> void:
+	var was := _state()
+	var eye: Camera3D = _app.player.head
+	var kept: bool = _app.settings.ride
+	_play.cinema = true
+	_play.ride = true
+	_play.start()
+	_check(await _wait(_rolling), "the ride starts")
+	var ride: Node3D = _play._screen
+	_check(ride == _play._ride and get_viewport().get_camera_3d() == eye and _app.house.view.film == null, "through your own eyes, and the rooms follow them")
+	_check(eye.cull_mask & 1 == 1, "the town is drawn for them")
+	_play.set_process(false)
+	_check(not ride._desk_quad.visible or ride._desk.render_target_update_mode != SubViewport.UPDATE_DISABLED, "no empty bar in the dark")
+	ride.fade(0.0)
+	_check(ride._path.size() == _pilot.FRAMES and ride._headings.size() == ride.PIECES.size(), "it knows the whole way")
+	var before := Transform3D.IDENTITY
+	for step in _pilot.FRAMES * 2:
+		var frame: float = step * .5
+		_play.seconds = (frame + .0001) / _pilot.RATE
+		_play._show_frame()
+		var now := eye.global_transform
+		var closed: bool = ride._blink > .55
+		if frame > 0 and not closed and not frame - .5 in ride.PIECES:
+			_check(now.basis.is_equal_approx(before.basis), "the view turns only behind a blink (%.1f)" % frame)
+			_check(now.origin.distance_to(before.origin) < .65, "and never jumps (%.1f: %.2f m)" % [frame, now.origin.distance_to(before.origin)])
+		_check(absf(ride.global_basis.y.y - 1.0) < .0001 and now.origin.y > .80, "level, and clear of the street (%.1f)" % frame)
+		before = now
+	for piece: int in ride.PIECES.slice(1):
+		for side: float in [-.25, .25]:
+			_play.seconds = (piece + side) / _pilot.RATE
+			_play._show_frame()
+			_check(ride._blink > .99 and eye.get_node("Fade")._faders.has(ride), "a blink hides the cut at %d (%+.2f)" % [piece, side])
+	_play.seconds = 158.8 / _pilot.RATE   # leave in the middle of the white blink
+	_play._show_frame()
+	var seen := -1.0
+	var step_most := 0.0
+	for i in 37:
+		ride.fade(smoothstep(0, 1, i / 36.0))
+		var over: Color = eye.get_node("Fade")._faders.get(ride, Color(0, 0, 0, 0))
+		var bright := lerpf(.4, over.r, over.a)
+		step_most = maxf(step_most, absf(bright - seen) if i else 0.0)
+		seen = bright
+	_check(step_most < .1 and seen < .01, "a white blink goes dark smoothly (%.2f)" % step_most)
+	ride.fade(0.0)
+	var highest := 0.0
+	for frame in range(747, 775):
+		_play.seconds = (frame + .0001) / _pilot.RATE
+		_play._show_frame()
+		var bag: AABB = _pilot._bag.global_transform * _pilot._bag.get_aabb()
+		highest = maxf(highest, bag.end.y)
+		if frame == 750:
+			_check(absf(bag.position.y - .605) < .01, "the second bag waits on the checkout (%.3f)" % bag.position.y)
+	_check(highest < 3.0, "the shopping does not come through the ceiling (%.2f m)" % highest)
+	for frame in [100, 700, 1390, 1505, 1800]:
+		_play.seconds = (frame + .0001) / _pilot.RATE
+		_play._show_frame()
+		await _frames(3)
+		if frame == 1505:
+			ride.show_bar(true)
+			ride.bar.show_time(_play.seconds, _play.length(), true)
+			ride.draw_bar()
+			await _frames(2)
+		await _shot("ride-%d" % frame)
+		ride.show_bar(false)
+	_play.seconds = 5.0001 / _pilot.RATE
+	_play._show_frame()
+	_check(ride._blink == 1.0 and ride._tint == Color.BLACK, "it is dark before the title, not white")
+	_play.seconds = 210.0 / _pilot.RATE
+	_play._show_frame()
+	_check(_pilot._cards._clouds.is_visible_in_tree(), "the clouds you passed stay in the sky behind you")
+	_play.seconds = 647.0001 / _pilot.RATE
+	_play._show_frame()
+	_play.pause(true)
+	for i in 30:
+		ride.fade(0.0)
+	_check(ride._blink == 0.0, "a pause never holds you in the dark")
+	_play.pause(false)
+	_play._show_frame()
+	_check(ride._blink > .99, "and the blink goes on after it")
+	_play._choose(&"screen")
+	_check(not eye.get_node("Fade")._faders.has(ride), "no blink is left over the flat screen")
+	_play._choose(&"ride")
+	ride.fade(0.0)
+	_play.seconds = 1800.0 / _pilot.RATE
+	_play._show_frame()
+	_check(_app.travel._blocked(), "the film's buttons do not work the town's travel")
+	# Turning and leaning are yours. X brings the cloud under you again.
+	var seat := ride.global_transform
+	eye.rotation.y += .8
+	eye.position.x += .3
+	_play._show_frame()
+	_check(ride.global_transform.is_equal_approx(seat) and eye.global_position.distance_to(seat.origin) > .29, "it stays put when you lean")
+	_play.recenter()
+	var hand: Node3D = _app.player.right.get_children().filter(func(n: Node) -> bool: return n is XRToolsCollisionHand)[0]
+	_check(hand.global_transform.is_equal_approx(_app.player.right.global_transform), "your hands come along")
+	_check(eye.global_position.distance_to(seat.origin) < .001 and eye.global_basis.is_equal_approx(seat.basis), "X puts you back in the middle")
+	await _ride_waits(ride, eye)
+	# On to the flat screen at the same moment, and back.
+	_play.set_process(true)
+	var at: float = _play.seconds
+	_play._choose(&"screen")
+	_check(_play._screen == _play._theater and _app.house.view.film == _pilot.camera and absf(_play.seconds - at) < .1, "Screen changes to the picture house, mid-film")
+	_check(_play._theater.picker._values.weather.text != "" and _play._theater.picker._active.text == ride.picker._active.text, "and its seasons are filled in")
+	_check(eye.cull_mask & 1 == 0 and not ride.visible and not _app.settings.ride, "and is remembered")
+	await _frames(3)
+	_play._choose(&"ride")
+	_check(_play._screen == ride and ride.visible and eye.cull_mask & 1 == 1 and _app.settings.ride and get_viewport().get_camera_3d() == eye, "Ride changes back")
+	await _frames(3)
+	eye.rotation.y -= .8
+	eye.position.x -= .3
+	_play.replay()
+	_check(await _wait(func() -> bool: return _rolling() and _play.seconds < 1.0), "it starts over")
+	_play.skip()
+	_check(await _wait(_resting), "and leaves")
+	_same(was, "after the ride")
+	_play.start()
+	await _wait(_rolling)
+	_play.stop()
+	_same(was, "cut short")
+	# The headset's centre moves during the film. Your eyes still come back to where they were.
+	var feet: Vector3 = _app.player.body.global_position
+	var yaw := eye.global_rotation.y
+	var home := eye.transform
+	_play.start()
+	await _wait(_rolling)
+	eye.position += Vector3(.5, 0, .4)
+	eye.rotation.y += .7
+	_play.recenter(true)
+	await _frames(4)
+	_check(eye.global_position.distance_to(ride.global_position) < .001, "a recentred headset sits in the middle")
+	_play.stop()
+	_check(eye.global_position.distance_to(was.eye.origin) < .001 and absf(angle_difference(eye.global_rotation.y, yaw)) < .001, "and is put back where it was (%.2f m)" % eye.global_position.distance_to(was.eye.origin))
+	eye.transform = home
+	_app.player.spawn(feet, yaw)
+	await _frames(3)
+	_play.cinema = false
+	_app.settings.ride = kept
+	_app.settings.save()
+
+
+# Paused, the sticks fly the cloud, the seasons change round it, and Resume goes back to the shot.
+func _ride_waits(ride: Node3D, eye: Camera3D) -> void:
+	var was_at: float = _play.seconds
+	_play.seconds = 1100.0001 / _pilot.RATE
+	_play._show_frame()
+	_play.pause(true)
+	_play._process(.01)
+	var seat := ride.global_transform
+	var car: Transform3D = _pilot._drive._saloon.body.global_transform
+	var hands: Array[XRControllerTracker] = [_tracker(_app.player.left), _tracker(_app.player.right)]
+	await _frames(2)
+	hands[0].set_input("primary", Vector2(0, .9))
+	hands[1].set_input("primary", Vector2(0, .5))
+	for i in 12:
+		_play._process(.02)
+	hands[0].set_input("primary", Vector2.ZERO)
+	hands[1].set_input("primary", Vector2.ZERO)
+	var away := ride.global_transform
+	_check(away.origin.distance_to(seat.origin) > .4 and away.origin.y > seat.origin.y and away.basis.is_equal_approx(seat.basis), "the sticks fly the cloud and never turn it (%.2f m)" % away.origin.distance_to(seat.origin))
+	_check(eye.global_position.distance_to(_pilot.camera.global_position) < .001 and not ride.bar.explore.disabled, "you go with it, and Reset view waits")
+	_check(_pilot._marks.laid == 0, "a dry street has no tracks")
+	hands[0].set_input("by_button", true)
+	hands[0].set_input("by_button", false)
+	_play._process(.01)
+	await _frames(3)
+	_check(ride._panel.visible and ride.picker.is_visible_in_tree(), "Y opens the seasons beside you")
+	await _shot("ride-seasons")
+	var preset: Button = ride.picker._buttons.blizzard
+	var share: Vector2 = preset.get_global_transform_with_canvas() * (preset.size * .5) / Vector2(ride._choices.size)
+	var extent: Vector2 = ride._panel.mesh.size
+	_check(ride.point(ray_at(ride._panel.to_global(Vector3((share.x - .5) * extent.x, (.5 - share.y) * extent.y, 0)))), "the laser reaches them")
+	ride.press(true)
+	ride.press(false)
+	_check(_app.landscape.ground.snow > .9 and _pilot._marks.laid > 300 and ride._skin.get_shader_parameter("snow") > 0, "a blizzard: tracks behind the car, snow on your cloud (%d)" % _pilot._marks.laid)
+	_check(ride.global_transform.is_equal_approx(away) and eye.global_position.distance_to(_pilot.camera.global_position) < .001, "and you stay where you flew to")
+	_check(_pilot._drive._saloon.body.global_transform.is_equal_approx(car), "the car too")
+	await _frames(3)
+	await _shot("ride-blizzard")
+	ride.picker._buttons.hurricane.pressed.emit()
+	_play._reset_view()
+	_play.seconds = 58.0
+	for i in 2:   # your cloud follows the sky one picture later
+		_play._show_frame()
+	_check(is_equal_approx(ride._skin.get_shader_parameter("overcast"), _app.squalls._sky.get_shader_parameter("overcast")), "your cloud clears with the hurricane's eye")
+	_play.seconds = 182.0001 / _pilot.RATE
+	_play._show_frame()
+	for i in 12:
+		hands[0].set_input("primary", Vector2(0, .9))
+		_play._process(.02)
+	hands[0].set_input("primary", Vector2.ZERO)
+	var parting: Transform3D = _pilot._cards._clouds.global_transform
+	ride.picker._buttons.christmas.pressed.emit()
+	_check(_pilot._cards._clouds.global_transform.is_equal_approx(parting), "the title's clouds stay where they part")
+	_play._reset_view()
+	_play.seconds = 1100.0001 / _pilot.RATE
+	_play._show_frame()
+	_play.toggle_picker()
+	_play.pause(false)
+	_check(ride.global_transform.is_equal_approx(seat), "Resume brings the cloud back to the shot")
+	for tracker in hands:
+		XRServer.remove_tracker(tracker)
+	_play.seconds = was_at
+	_play._show_frame()
+
+
 func _cinema() -> void:
 	var was := _state()
 	var eye: Camera3D = _app.player.head
 	_play.cinema = true
+	_play.ride = false
 	_play.start()
 	_check(await _wait(_rolling), "the picture house opens")
 	var screen: Node3D = _play._screen

@@ -77,7 +77,8 @@ func _prepare_wood() -> void:
 			var colour := own.albedo_color
 			if not paints.has(colour):
 				var paint := ShaderMaterial.new()
-				paint.shader = preload("res://shaders/lantern_wood.gdshader")
+				paint.shader = Stuff.version(preload("res://shaders/lantern_wood.gdshader"))
+				Stuff.give(paint)
 				paint.set_shader_parameter("wood", colour)
 				paint.set_shader_parameter("tint", Color.WHITE)
 				paints[colour] = paint

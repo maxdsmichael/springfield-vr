@@ -27,6 +27,8 @@ var _cap := true
 
 
 static func wool(ink: Material) -> StandardMaterial3D:
+	if Settings.pc_detail:
+		return load("res://lib/pc_shapes/toolbox.gd").wool(ink)
 	var knit := Image.create(64, 64, false, Image.FORMAT_RGB8)
 	knit.fill(RED)
 	for y in range(-9, 10):
@@ -63,6 +65,14 @@ func sew(wrap: FingerWrap, material: Material) -> MeshInstance3D:
 	for finger: String in saved:
 		wrap._put_back(finger, saved[finger])
 
+	var mitten := MeshInstance3D.new()
+	mitten.mesh = load("res://lib/pc_shapes/toolbox.gd").mitten(_hand, _side, material) if Settings.pc_detail else _shell(material)
+	mitten.skin = skin
+	mitten.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mitten
+
+
+func _shell(material: Material) -> ArrayMesh:
 	_cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_cloth.set_material(material)
 	# Sizes here are millimetres in the collision hand's frame. Each row
@@ -94,11 +104,7 @@ func sew(wrap: FingerWrap, material: Material) -> MeshInstance3D:
 	_row(Vector3(-33, 80, -52), 12, 12, "Thumb_Distal", RED, .43)
 	_row(Vector3(-36, 82, -58), 0, 0, "Thumb_Distal", RED, .43)
 	_cloth.generate_normals()
-	var mitten := MeshInstance3D.new()
-	mitten.mesh = _cloth.commit()
-	mitten.skin = skin
-	mitten.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mitten
+	return _cloth.commit()
 
 
 func _row(centre: Vector3, depth: float, width: float, joint: String, yarn := RED, tilt := 0.0) -> void:

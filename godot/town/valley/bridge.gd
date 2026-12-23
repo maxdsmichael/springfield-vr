@@ -19,6 +19,16 @@ const IRON := Color("#35344b")
 const WOOD := Color("#a96a41")
 const ROAD := Color("#63668b")
 const WHITE := Color(1.0, 0.949, 0.784, 0.5)      # road paint, as in roads.gd
+# What each colour is painted on (docs/materials.md). STEEL is the dull structure under the deck and its joints.
+const MADE := {
+	NEW: "painted_metal", OLD: "painted_metal", STONE: "stone", PALE: "stone", STEEL: "iron", IRON: "iron",
+	WOOD: "timber", Color("#fff6e4"): "painted_wood", Color("#dd5a34"): "painted_wood",    # the striped boards
+}
+# Among the painters PALE is a pot of paint, and a shade of it the sheet.
+const MADE_CRADLE := {
+	WOOD: "timber", IRON: "iron", STEEL: "galvanised", NEW: "painted_metal", OLD: "painted_metal",
+	PALE: "painted_metal", Color("#dbcfc3"): "denim",
+}
 const BRUSH := 27.0       # the new paint has come this far
 
 var lamps := PackedVector3Array()      # world positions, for their light on the water
@@ -33,6 +43,7 @@ func build(valley: Node3D, lit: Solids) -> void:
 	_far = valley.shape.height(AT + Vector2(LONG, 0)) + 0.16
 	var place := Transform3D(Basis.IDENTITY, Vector3(AT.x, _g, AT.y))
 	_b.frame = place
+	_b.made = MADE
 	lit.frame = place
 	_approach(valley, town)
 	_deck(valley, place)
@@ -206,8 +217,10 @@ func _arches() -> void:
 	var board := _arch(name_at) - 0.05
 	var saved := _b.frame
 	_b.frame = saved * Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(name_at - 0.16, board, 0))
+	_b.made = {}      # a painted sign, not stone like the piers
 	_b.box(Vector3.ZERO, Vector3(4.4, 0.62, 0.08), PALE)
 	_b.lettering("EASTERN BRIDGE", Vector3(0, 0, 0.045), 3.9, 0.36, IRON)
+	_b.made = MADE
 	_b.frame = saved
 
 
@@ -253,6 +266,7 @@ static func post(_b: Solids, lit: Solids, foot: Vector3, tall: float) -> Vector3
 
 # A cradle hangs from each arch where the new paint stops.
 func _painters() -> void:
+	_b.made = MADE_CRADLE
 	for s: float in [-1.0, 1.0]:
 		var x := BRUSH + (0.9 if s > 0.0 else -0.6)
 		var hook := _arch(x) + 0.35
@@ -270,6 +284,7 @@ func _painters() -> void:
 					Color(NEW).lightened(0.1), Vector2(0, 0.32)], 9)
 		# A sheet hangs over the rail to keep the river clean.
 		_b.box(Vector3(x + 0.4, floor_at + 0.42, z + s * 0.37), Vector3(1.5, 1.06, 0.03), PALE.lightened(0.2))
+	_b.made = MADE
 
 
 # Striped boards across both lanes, and a sign that says why.

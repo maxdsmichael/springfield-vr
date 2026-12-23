@@ -17,6 +17,7 @@ const float VEIL = 3.0;        // the overflow of a bowl: UV.x metres round it, 
 const float KOI = 4.0;         // UV along and across the fish, UV2.x the size of its rounds
 const float SWING = 5.0;       // UV the line it hangs from
 const float LAMP = 6.0;        // UV2.x which park
+const float STILL = 7.0;       // stands still, and takes the snow and the rain
 
 const vec3 DEEP = vec3(.045, .225, .33);
 const vec3 SHALLOW = vec3(.10, .37, .45);

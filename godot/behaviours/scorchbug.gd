@@ -37,8 +37,8 @@ func setup(p: Node3D, main: Node) -> void:
 	# The feet lower the middle of the model. Centre the effect on the round end face.
 	_mouth.y = bounds.end.y - bounds.size.z * 0.5
 	var tube := CylinderMesh.new()
-	tube.radial_segments = 8
-	tube.rings = 14
+	tube.radial_segments = 18 if Settings.pc_detail else 8
+	tube.rings = 21 if Settings.pc_detail else 14
 	tube.height = 1.0
 	tube.top_radius = 1.0
 	tube.bottom_radius = 1.0

@@ -15,10 +15,14 @@ const DAMP := Color("#a68d69")
 const CONCRETE := Color("#bdb6b1")
 const DARK := Color("#33313f")
 const IRON := Color("#5b5d74")
+const MADE := {CONCRETE: "concrete", DARK: "concrete", IRON: "iron"}
+const MADE_STONES := {STONES[0]: "stone", STONES[1]: "stone", STONES[2]: "stone", SHINGLE: "soil", DAMP: "soil"}
 # Bars of shingle in the stream: x, z, half the length, half the width.
 const BARS := [Vector4(351, 62, 15, 3.6), Vector4(343, 268, 13, 3.2), Vector4(196, 389, 17, 4.0), Vector4(28, 393, 14, 3.4), Vector4(-142, 396, 18, 4.6)]
 const APART := 72.0          # metres of bank between two outfalls
 enum { WAKE, POUR, LANDING } # what spill.gdshader draws, in quarters of red
+# The sides and the rings of a stone: far off, near, and near and large. The first three are for the PC.
+const FINE: Array[Vector2i] = [Vector2i(12, 5), Vector2i(20, 7), Vector2i(36, 11), Vector2i(10, 4), Vector2i(14, 5), Vector2i(20, 7)]
 
 var _valley: Node3D
 var _town: Node
@@ -29,6 +33,7 @@ var _rng := RandomNumberGenerator.new()
 var _spill: RefCounted       # a Sheet of valley.gd
 var _streets: Array[Vector2] = []     # where the streets run out
 var _outfalls: Array[Vector2] = []
+static var _shapes := {}       # the worn stones, by shape and fineness
 
 
 func build(valley: Node3D, green: RefCounted, country: Country) -> void:
@@ -191,36 +196,115 @@ func _far_trees() -> void:
 
 # --- stones ------------------------------------------------------------------------------------------
 
-# A rounded lump. `level` is how fine it is.
-func _lump(at: Vector3, size: Vector3, turn: float, tint: Color, level := 2) -> void:
+# How far a stone with six soft sides reaches in this direction.
+static func _reach(way: Vector2, pick: int) -> float:
+	var sum := 0.0
+	for k in 6:
+		var luck := fposmod(sin(pick * 12.9 + k * 78.2) * 437.5, 1.0)
+		sum += pow(maxf(way.dot(Vector2.from_angle(TAU * (k + 0.3 * luck) / 6.0)), 0.0) / (0.84 + 0.20 * fposmod(luck * 7.0, 1.0)), 6.0)
+	return pow(sum, -1.0 / 6.0)
+
+
+# A stone as a river wears it: broad sides that run into each other, and a crown that leans over one of them.
+# Its rings lie level, so that the wet line can follow one. Each shape is drawn once: [rings, normals, heights].
+static func _worn(pick: int, sides: int, bands: int) -> Array:
+	var key := Vector3i(pick, sides, bands)
+	if _shapes.has(key):
+		return _shapes[key]
+	var rings: Array[PackedVector3Array] = []
+	var normals: Array[PackedVector3Array] = []
+	var heights := PackedFloat32Array()
+	var crown := Vector2.from_angle(pick * 2.1 + 0.4)
+	for j in bands + 1:
+		var tilt := PI * (pow(j / float(bands), 0.8) - 0.5)      # closer together towards the top
+		var high := signf(tilt) * pow(absf(sin(tilt)), 0.83)
+		var wide := pow(maxf(cos(tilt), 0.0), 0.83)
+		var ring := PackedVector3Array()
+		for i in sides:
+			var way := Vector2.from_angle(TAU * i / sides)
+			var p := way * wide * lerpf(_reach(way, pick), _reach(way, pick + 7), smoothstep(-0.1, 0.9, high)) + crown * 0.20 * high * maxf(high, 0.0)
+			ring.push_back(Vector3(p.x, high - 0.18 * p.dot(crown) * smoothstep(0.35, 0.9, high), -p.y))
+		rings.push_back(ring)
+		heights.push_back(high)
+	for j in bands + 1:
+		var row := PackedVector3Array()
+		var all := Vector3.ZERO
+		var k := clampi(j, 1, bands - 1)
+		for i in sides:
+			row.push_back((rings[k][(i + 1) % sides] - rings[k][i - 1]).cross(rings[k + 1][i] - rings[k - 1][i]).normalized())
+			all += row[i]
+		if j != k:      # the two ends face along the axis of the stone
+			row.fill((all + Vector3.UP * (3.0 * sides if j else -3.0 * sides)).normalized())
+		normals.push_back(row)
+	_shapes[key] = [rings, normals, heights]
+	return _shapes[key]
+
+
+# Lays down one of those stones. As high as the river splashes it, it is dark. `fine`: 0 to 2.
+func _lay(at: Vector3, size: Vector3, turn: float, tint: Color, pick: int, fine: int) -> void:
 	var batch: Solids = _valley.patch(Vector2(at.x, at.z))
-	var ball: Array = Growth._balls[Vector2i(level, _rng.randi() % 4)]
+	batch.made = MADE_STONES
+	var sides := FINE[fine if Stuff.on() else fine + 3].x
+	var bands := FINE[fine if Stuff.on() else fine + 3].y
+	var stone := _worn(pick, sides, bands)
+	var rings: Array[PackedVector3Array] = stone[0]
+	var normals: Array[PackedVector3Array] = stone[1]
+	var heights: PackedFloat32Array = stone[2]
 	var pose := Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), at)
-	var normals := Transform3D(pose.basis.inverse().transposed(), Vector3.ZERO)
+	var upright := Transform3D(pose.basis.inverse().transposed(), Vector3.ZERO)
+	var wet := (_g + Shape.WATER + 0.09 - at.y) / size.y
+	var line := -1 if wet < -0.8 else bands      # the ring that the wet line runs along
+	if line == bands and wet < 0.95:
+		line = 1
+		for j in range(2, bands):
+			if absf(heights[j] - wet) < absf(heights[line] - wet):
+				line = j
+	var dry := PackedColorArray()
+	dry.resize(sides)
+	var damp := dry.duplicate()
+	dry.fill(tint)
+	damp.fill(tint.darkened(0.20))
 	var first := batch._points.size()
-	for i in ball[0].size():
-		batch._points.push_back(pose * (ball[0][i] as Vector3))
-		batch._normals.push_back((normals * (ball[1][i] as Vector3)).normalized())
-		batch._colors.push_back(tint)
-	# The balls run counterclockwise and the engine wants the front clockwise.
-	for f in range(0, ball[2].size(), 3):
-		batch._indices.append_array([first + ball[2][f], first + ball[2][f + 2], first + ball[2][f + 1]])
+	var low := first
+	for j in bands + 1:
+		var ring := rings[j]
+		if j == line and line < bands:
+			ring = ring.duplicate()
+			for i in sides:
+				ring[i].y = wet
+		var here := batch._points.size()
+		for twice in (2 if j == line and line < bands else 1):
+			batch._points.append_array(pose * ring)
+			batch._normals.append_array(upright * normals[j])
+			batch._colors.append_array(damp if j <= line and twice == 0 else dry)
+		for i in (sides if j else 0):
+			var k := (i + 1) % sides
+			if j > 1:
+				batch._indices.append_array([low + i, here + k, low + k])
+			if j < bands:
+				batch._indices.append_array([low + i, here + i, here + k])
+		low = batch._points.size() - sides
+	if batch.made:
+		batch._piece(first, Vector3.RIGHT)
 
 
+# Bars of shingle: long low backs, bent like the stream and thin at the lower end.
 func _bars() -> void:
 	for bar: Vector4 in BARS:
 		var p := Vector2(bar.x, bar.y)
 		var way := _shape.flow(p)
-		var turn := -way.angle()
 		var side := way.orthogonal()
-		# Several low mounds that run into each other, bent like the stream and thin at the lower end.
+		var middles := PackedVector2Array()
+		var widths := PackedFloat32Array()
 		for k in 7:
 			var t := k / 3.0 - 1.0
-			var wide := bar.w * (1.0 - 0.75 * t * t) * _rng.randf_range(0.75, 1.15)
-			var q := p + way * t * bar.z + side * (1.6 * sin(t * 2.4 + bar.x) + _rng.randf_range(-0.8, 0.8))
-			_lump(Vector3(q.x, _g + Shape.WATER - 0.10 - 0.05 * absf(t), q.y), Vector3(bar.z * 0.30, 0.42, wide), turn + _rng.randf_range(-0.25, 0.25),
-					SHINGLE.darkened(0.03 * (k % 3)), 3)
-			_lump(Vector3(q.x, _g + Shape.WATER - 0.20 - 0.05 * absf(t), q.y), Vector3(bar.z * 0.31, 0.40, wide + 0.9), turn, DAMP, 2)
+			widths.push_back(bar.w * (1.0 - 0.75 * t * t) * _rng.randf_range(0.75, 1.15))
+			middles.push_back(p + way * t * bar.z + side * (1.6 * sin(t * 2.4 + bar.x) + _rng.randf_range(-0.8, 0.8)))
+			# Three numbers that nothing needs any more. Without them the whole valley would look different.
+			_rng.randf_range(-0.25, 0.25)
+			_rng.randi()
+			_rng.randi()
+		_shingle(bar, way, middles, widths)
 		for k in 6:
 			var q := p + way * _rng.randf_range(-0.85, 0.7) * bar.z + side * _rng.randf_range(-0.5, 0.5) * bar.w
 			_stone(q, _rng.randf_range(0.25, 0.75), Shape.WATER + 0.12)
@@ -228,13 +312,47 @@ func _bars() -> void:
 		_wake(p - way * bar.z * 0.98, 1.35)
 
 
+# One bar through its seven middles, dark along the rim where the river wets it, with pebbles at the water's edge.
+func _shingle(bar: Vector4, way: Vector2, middles: PackedVector2Array, widths: PackedFloat32Array) -> void:
+	const RIM := 0.45      # metres that stay wet, in from the water
+	var around := 128 if Stuff.on() else 64
+	var side := way.orthogonal()
+	# A place on it: how far round, and how many metres in from the water.
+	var spot := func(turn: float, inset: float) -> Vector3:
+		var t := -cos(turn) * (1.28 - inset / bar.z)
+		var u := clampf(t * 3.0 + 3.0, 0.0, 5.999)
+		var k := int(u)
+		var middle := middles[k].cubic_interpolate(middles[k + 1], middles[maxi(k - 1, 0)], middles[mini(k + 2, 6)], u - k)
+		var wide := lerpf(widths[k], widths[k + 1], smoothstep(0.0, 1.0, u - k))
+		var p := middle + way * (t - clampf(t, -1.0, 1.0)) * bar.z - side * wide * (1.0 - inset / bar.w) * signf(sin(turn)) * pow(absf(sin(turn)), 0.6)
+		var high := inset * 0.16 if inset < 0.6 else 0.096 + 0.224 * (1.0 - pow(1.0 - (inset - 0.6) / (bar.w - 0.6), 2.0))
+		return Vector3(p.x, _g + Shape.WATER + high * (0.6 + 0.4 * minf(wide / bar.w, 1.0) if inset > 0.0 else 1.6), p.y)
+	var rings: Array[PackedVector3Array] = []
+	for inset: float in [-0.9, -0.3, RIM, 1.0, 1.7, bar.w * 0.72, bar.w]:
+		var ring := PackedVector3Array()
+		for i in around:
+			var a := TAU * i / around
+			ring.push_back(spot.call(a, inset + ((0.15 * sin(a * 5.0 + bar.x) + 0.08 * sin(a * 13.0)) * absf(sin(a)) if inset == RIM else 0.0)))
+		rings.push_back(ring)
+	var batch: Solids = _valley.patch(Vector2(bar.x, bar.y))
+	batch.made = MADE_STONES
+	batch.skin(rings, PackedColorArray([DAMP, DAMP, DAMP, SHINGLE, SHINGLE, SHINGLE, SHINGLE]), Vector3.RIGHT)
+	for n in 30:
+		# They lie in families, a large one and a few small ones.
+		var luck := func(k: int) -> float: return hash(Vector3i(int(bar.x), n, k)) % 997 / 997.0
+		var a: float = TAU * (n / 5 + 0.4 * sin(bar.x + n / 5)) / 6.0 + 0.09 * (n % 5) * (luck.call(0) + 0.4)
+		var r: float = 0.17 + 0.07 * luck.call(1) if n % 5 == 0 else 0.06 + 0.06 * luck.call(1)
+		_lay(spot.call(a, 0.25 + 1.3 * luck.call(2)) + Vector3.UP * r * 0.12, Vector3(r * 1.25, r * 0.6, r), TAU * luck.call(3), STONES[n % 3], n % 4, 0)
+
+
 static func _flat(p: Vector2) -> Vector3:
 	return Vector3(p.x, 0, p.y)
 
 
-func _stone(p: Vector2, size: float, high: float) -> void:
-	_lump(Vector3(p.x, _g + high + size * 0.12, p.y), Vector3(size * _rng.randf_range(0.9, 1.35), size * _rng.randf_range(0.55, 0.8), size), _rng.randf() * TAU,
-			STONES[_rng.randi() % STONES.size()], 2 if size > 0.6 else 1)
+# `close`: on the town's side, where people stand.
+func _stone(p: Vector2, size: float, high: float, close := false) -> void:
+	_lay(Vector3(p.x, _g + high + size * 0.12, p.y), Vector3(size * _rng.randf_range(0.9, 1.35), size * _rng.randf_range(0.55, 0.8), size), _rng.randf() * TAU,
+			STONES[_rng.randi() % STONES.size()], _rng.randi() % 4, 2 if close and size > 0.4 else 1 if close or size > 0.6 else 0)
 
 
 # In families of one large stone and a few small ones, at the water's edge and out in the stream.
@@ -257,7 +375,7 @@ func _boulders() -> void:
 				var d := _shape.shore(q).x
 				if d > 4.0 or d < -7.5:
 					continue
-				_stone(q, size, maxf(_shape.height(q), Shape.WATER - size * 0.15))
+				_stone(q, size, maxf(_shape.height(q), Shape.WATER - size * 0.15), side > 0.0)
 				if d < -0.8 and size > 0.45:
 					_wake(q, size * 1.05)
 
@@ -279,6 +397,7 @@ func _wake(p: Vector2, r: float) -> void:
 # The drains run out under the edge of the town. Every so often a pipe in the bank lets them into the river.
 func _drains(green: RefCounted) -> void:
 	var town := Shape.TOWN
+	var mouth := _mouth()
 	for inlet: RefCounted in Drains.of(_town.terrain, _town.lots).inlets:
 		var at: Vector2 = inlet.at
 		var way := Vector2.ZERO
@@ -296,35 +415,154 @@ func _drains(green: RefCounted) -> void:
 		if wet > 60.0 or not _room(_outfalls, foot, APART) or not _clear(foot, 14.0):
 			continue
 		_outfalls.append(foot)
-		_outfall(foot, way, green)
+		_outfall(foot, way, mouth, green)
+
+
+# A cast block with round edges. It stands on `foot`.
+static func _block(b: Solids, foot: Vector3, size: Vector3, r: float, tint: Color) -> void:
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	for step: Vector2 in [Vector2(0, 0), Vector2(0, size.y - r), Vector2(r * 0.3, size.y - r * 0.3), Vector2(r, size.y), Vector2(minf(size.x, size.z) * 0.5, size.y)]:
+		var ring := PackedVector3Array()
+		for p in Solids.plate(Vector2(size.x, size.z) - Vector2.ONE * step.x * 2.0, maxf(r - step.x, 0.0), 1):
+			ring.push_back(foot + Vector3(p.x, step.y, -p.y))
+		rings.push_back(ring)
+		tints.push_back(tint)
+	b.skin(rings, tints, Vector3.RIGHT if size.x > size.z else Vector3.BACK)
+
+
+# The mouth of a drain, drawn once: x along the bank, y up from the water, z out over the river. A wall under a
+# coping, wings that hold the bank back, an apron against the scour, and a pipe behind a grille.
+static func _mouth() -> Solids:
+	const LONG := 1.56          # of a wing
+	const PIPE := Vector3(0, 1.10, -0.31)
+	var sides := 44 if Stuff.on() else 28      # round the pipe, on the PC and on the Quest
+	var pale := CONCRETE.lightened(0.18)
+	var damp := CONCRETE.darkened(0.12)
+	var b := Solids.new()
+	b.made = MADE
+	# The wall is cast in lifts. The cut edges leave a joint between two of them.
+	b.edge = 0.014
+	b.box(Vector3(0, -0.13, -0.55), Vector3(3.06, 0.94, 0.56), damp)
+	for k in 2:
+		b.box(Vector3(0, 0.68 + 0.68 * k, -0.55), Vector3(3.0, 0.68, 0.5), CONCRETE)
+	_block(b, Vector3(0, 1.70, -0.55), Vector3(3.3, 0.14, 0.7), 0.035, pale)
+	for s: float in [-1.0, 1.0]:
+		var along := Vector3(0.928, 0, 0.374 * s)
+		b.frame = Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), Vector3(s * 1.46, 0, -0.55))
+		var top := func(x: float) -> float: return lerpf(1.64, 0.60, absf(x) / LONG)
+		var low := minf(s * LONG, 0.0)
+		var high := maxf(s * LONG, 0.0)
+		b.box(Vector3(s * LONG * 0.5, -0.13, 0), Vector3(LONG, 0.94, 0.40), damp)
+		b.face(Vector3(low, 0.3, 0.15), Vector3(high, 0.3, 0.15), Vector3(high, top.call(high), 0.15), CONCRETE, Vector3(low, top.call(low), 0.15))
+		b.face(Vector3(high, 0.3, -0.15), Vector3(low, 0.3, -0.15), Vector3(low, top.call(low), -0.15), CONCRETE, Vector3(high, top.call(high), -0.15))
+		var rake: Array[PackedVector3Array] = []
+		for x: float in [low - 0.08 * float(s > 0.0), high + 0.08 * float(s < 0.0)]:
+			var ring := PackedVector3Array()
+			for p in Solids.plate(Vector2(0.40, 0.13), 0.035, 2):
+				ring.push_back(Vector3(x, top.call(clampf(x, low, high)) + p.y, -p.x))
+			rake.push_back(ring)
+		b.skin(rake, PackedColorArray([pale, pale]))
+		b.box(Vector3(s * LONG, -0.13, 0), Vector3(0.50, 0.94, 0.50), damp)
+		_block(b, Vector3(s * LONG, 0.30, 0), Vector3(0.44, 0.34, 0.44), 0.03, CONCRETE)
+		_block(b, Vector3(s * LONG, 0.62, 0), Vector3(0.56, 0.13, 0.56), 0.05, pale)
+		_weep(b, Vector3(s * 0.86, 0.56, 0.15))
+		b.frame = Transform3D.IDENTITY
+		_block(b, Vector3(s * 1.68, 0.08, 0.38), Vector3(0.18, 0.17, 1.40), 0.045, CONCRETE)
+	_weep(b, Vector3(-1.18, 0.60, -0.30))
+	# The apron, with teeth that break the rush of the water.
+	_block(b, Vector3(0, -0.21, 0.35), Vector3(3.6, 0.32, 1.6), 0.05, damp)
+	for k in 3:
+		_block(b, Vector3(0.62 * (k - 1), 0.09, 0.90), Vector3(0.27, 0.19, 0.22), 0.045, CONCRETE)
+
+	# A short length of pipe with a collar. It gets darker the further one looks in.
+	b.turn(PIPE, Vector3.BACK, [CONCRETE.lightened(0.10), Vector2(0.80, 0), Vector2(0.775, 0.04), Vector2(0.70, 0.065), Vector2(0.69, 0.16),
+			Vector2(0.735, 0.185), Vector2(0.745, 0.21), Vector2(0.745, 0.345), Vector2(0.727, 0.377), Vector2(0.70, 0.385), Vector2(0.595, 0.385), Vector2(0.565, 0.365),
+			DARK, Vector2(0.55, 0.05), Vector2(0, 0.045)], sides)
+	var last := b._points.size() - 4 * sides
+	for i in 4 * sides:
+		b._colors[last + i] = CONCRETE.darkened(0.30) if i < sides else DARK.darkened(0.55)
+	# The grille: round bars in a ring that four ears hold to the collar.
+	var front := PIPE + Vector3(0, 0, 0.385)
+	b.turn(front, Vector3.BACK, [IRON, Vector2(0.658, 0), Vector2(0.656, 0.024), Vector2(0.644, 0.032), Vector2(0.618, 0.032), Vector2(0.606, 0.024), Vector2(0.604, 0)], sides)
+	for k in range(-2, 3):
+		var up := Vector3(0, sqrt(0.61 * 0.61 - 0.04 * k * k), 0)
+		b.strut(front + Vector3(k * 0.20, 0, 0.012) - up, front + Vector3(k * 0.20, 0, 0.012) + up, 0.022, IRON, 10)
+	for y: float in [-0.23, 0.23]:
+		b.strut(front + Vector3(-0.565, y, -0.012), front + Vector3(0.565, y, -0.012), 0.014, IRON, 8)
+	b.edge = 0.004
+	for k in 4:
+		b.frame = Transform3D(Basis(Vector3.BACK, TAU * (k + 0.5) / 4.0), front)
+		b.box(Vector3(0.678, 0, 0.009), Vector3(0.075, 0.080, 0.018), IRON)
+		b.turn(Vector3(0.692, 0, 0.016), Vector3.BACK, [IRON, Vector2(0.021, 0), Vector2(0.021, 0.012), Vector2(0.012, 0.018), Vector2(0, 0.019)], 8)
+	b.frame = Transform3D.IDENTITY
+	# Steps for whoever clears the grille.
+	for k in 4:
+		var y := 0.50 + 0.31 * k
+		b.pipe(Solids.bend([Vector3(1.00, y, -0.31), Vector3(1.00, y, -0.17), Vector3(1.34, y, -0.17), Vector3(1.34, y, -0.31)], 0.045, 0.8), 0.014, 0.014, IRON, 6)
+	return b
+
+
+# The end of a small pipe that lets the water out of the bank behind the wall.
+static func _weep(b: Solids, at: Vector3) -> void:
+	b.turn(at, Vector3.BACK, [CONCRETE.lightened(0.10), Vector2(0.060, 0), Vector2(0.060, 0.022), Vector2(0.052, 0.030), Vector2(0.038, 0.030), DARK, Vector2(0.034, 0.004), Vector2(0, 0.004)], 12)
+
+
+# Turf is heaped over the pipe behind the wall, in the lawn's own green. It rises out of the bank, so it has no rim of its own.
+func _heap(batch: Solids, place: Transform3D, green: RefCounted) -> void:
+	const ACROSS := 17
+	const DEEP := 9
+	var points: Array[Vector3] = []
+	var feet := PackedInt32Array()      # in each column, the first row where the bank is the higher one again
+	feet.resize(ACROSS)
+	feet.fill(DEEP - 1)
+	for j in DEEP:
+		for i in ACROSS:
+			var x := lerpf(-3.8, 3.8, i / (ACROSS - 1.0))
+			var out := absf(x)
+			var z := -0.62 + 0.40 * clampf(out - 1.46, 0.0, 1.45) - 0.55 * j
+			var at := place * Vector3(x, 0, z)
+			var bank := _shape.height(Vector2(at.x, at.z)) - Shape.WATER - 0.03
+			var heap := lerpf(1.60, 0.52, clampf((out - 1.35) / 1.55, 0.0, 1.0)) - 1.1 * smoothstep(2.9, 3.8, out)
+			heap = lerpf(heap, -0.4, smoothstep(0.35, 1.0, j / (DEEP - 1.0)))
+			if bank > heap:
+				feet[i] = mini(feet[i], j)
+			var k := clampf(0.5 + 0.5 * (bank - heap) / 0.35, 0.0, 1.0)
+			points.push_back(place * Vector3(x, lerpf(heap, bank, k) + 0.35 * k * (1.0 - k), z))
+	var first := batch._points.size()
+	for j in DEEP:
+		for i in ACROSS:
+			var across := points[j * ACROSS + mini(i + 1, ACROSS - 1)] - points[j * ACROSS + maxi(i - 1, 0)]
+			var back := points[mini(j + 1, DEEP - 1) * ACROSS + i] - points[maxi(j - 1, 0) * ACROSS + i]
+			batch._points.push_back(points[j * ACROSS + i])
+			batch._normals.push_back(across.cross(back).normalized())
+			batch._colors.push_back(_valley.TURF.lerp(_valley.BANK, 0.55))
+	for j in DEEP - 1:
+		for i in ACROSS - 1:
+			var a := first + j * ACROSS + i
+			batch._indices.append_array([a, a + ACROSS, a + 1, a + 1, a + ACROSS, a + ACROSS + 1])
+	# Long grass round its foot, where a mower does not reach.
+	for k in 9:
+		var i := 2 + roundi(k * 1.5)
+		var tuft := points[feet[i] * ACROSS + i] - place.basis.z * 0.4 * absf(sin(k * 2.4))
+		tuft.y = maxf(tuft.y, _at(Vector2(tuft.x, tuft.z)).y) - 0.02
+		green.add(&"tuft", tuft, k * 2.4, 0.9 + 0.25 * sin(k * 1.7), k)
 
 
 # x along the bank, y up from the water, z out over the river.
-func _outfall(foot: Vector2, way: Vector2, green: RefCounted) -> void:
+func _outfall(foot: Vector2, way: Vector2, mouth: Solids, green: RefCounted) -> void:
 	var batch: Solids = _valley.patch(foot)
 	var place := Transform3D(Basis(Vector3(way.y, 0, -way.x), Vector3.UP, _flat(way)), Vector3(foot.x, _g + Shape.WATER, foot.y))
-	batch.frame = place
-	batch.box(Vector3(0, 0.55, -0.55), Vector3(3.0, 2.3, 0.5), CONCRETE)
-	batch.box(Vector3(0, 1.77, -0.55), Vector3(3.3, 0.14, 0.7), CONCRETE.lightened(0.18))
-	for s: float in [-1.0, 1.0]:
-		for k in 3:
-			batch.box(Vector3(s * (1.75 + 0.55 * k), 0.55 - 0.28 * k, -0.95 + 0.42 * k), Vector3(0.62, 2.3 - 0.56 * k, 0.9), CONCRETE.darkened(0.05))
-	batch.box(Vector3(0, -0.05, 0.35), Vector3(3.6, 0.32, 1.6), CONCRETE.darkened(0.12))
-	# A short length of pipe with a collar, dark inside, and bars across the mouth.
-	batch.turn(Vector3(0, 1.10, -0.4), Vector3.BACK, [CONCRETE.lightened(0.10), Vector2(0.74, 0), Vector2(0.74, 0.42), Vector2(0.70, 0.48), Vector2(0.56, 0.48), DARK, Vector2(0.54, 0.20), Vector2(0, 0.18)], 16)
-	for k in range(-2, 3):
-		var x := k * 0.20
-		var half := sqrt(0.56 * 0.56 - x * x)
-		batch.strut(Vector3(x, 1.10 - half, 0.03), Vector3(x, 1.10 + half, 0.03), 0.022, IRON, 5)
-	batch.frame = Transform3D.IDENTITY
-	# Turf is heaped over the pipe behind the wall: a low rise in the lawn's own green, with long grass
-	# round its foot, where a mower does not reach.
-	var heap := place * Vector3(0, -0.15, -2.7)
-	_lump(heap, Vector3(3.4, 1.85, 2.2), place.basis.get_euler().y, _valley.TURF.lerp(_valley.BANK, 0.55), 3)
-	for k in 9:
-		var round_it := PI * (k + 0.35 * sin(k * 2.4)) / 8.0
-		var tuft := place * Vector3(2.35 * cos(round_it), 0, -2.5 - 1.7 * sin(round_it))
-		green.add(&"tuft", _at(Vector2(tuft.x, tuft.z)) - Vector3.UP * 0.02, k * 2.4, 0.9 + 0.25 * sin(k * 1.7), k)
+	mouth.stamp(batch, place)
+	_heap(batch, place, green)
+	_rng.randi()      # the heap was a lump of its own luck once, and the stones after it keep theirs
+	# Stones at the feet of the wings, where the river would eat into the bank.
+	const TOE: Array[Vector3] = [Vector3(2.22, 0.62, 0.42), Vector3(3.36, 0.30, 0.34)]
+	for n in 4:
+		var toe := TOE[n % 2]
+		var dice := hash(Vector2i(foot)) / (n + 1)
+		var at := place * Vector3(toe.x * (1.0 if n < 2 else -1.0) + 0.0016 * (dice % 100), toe.z * 0.05, toe.y + 0.002 * (dice / 100 % 100))
+		_lay(at, toe.z * Vector3(1.25, 0.70, 1.0), dice % 628 * 0.01, STONES[dice % 3], dice % 4, 1)
 	# The pour leaves the lip and falls in a curve to the river.
 	const STEPS := 7
 	var first: int = _spill.points.size()

@@ -7,6 +7,8 @@ const Windows := preload("res://town/lights/windows.gd")
 const WARM := Color("ffcb8b")
 const COOL := Color("cdefff")
 const SODIUM := Color("ffbd6e")
+# What each colour is painted on (docs/materials.md): the hangers, the housing and the reflector. What glows stays plain.
+const MADE := {Color("424156"): "painted_metal", Color("464662"): "painted_metal", Color("9295ac"): "painted_metal"}
 var _groups := {}
 var _grid: Node
 var _lots: Array
@@ -23,6 +25,7 @@ func setup(app: Node, lots: Array) -> void:
 	_lots = lots
 	_site = app.index.plant
 	var grade: float = lots[_site].floor
+	_trim.made = MADE
 	# Recessed flanges and hangers give the light source a real thickness
 	# when seen in stereo. Fixtures span the floor, between the cable trays.
 	for x: float in [169,175,179,186,190]:
@@ -144,6 +147,8 @@ func _after_dark(app: Node) -> void:
 		_site = app.index[door[1]]
 		_light(door[0], WARM, 4.2, 1.0, true, door[2])
 	for pane: Array in app.shells.lights.spills:
+		if pane.size() < 4:      # the candy shop lights its own window and leaves the group to us. windows.gd counts the same way
+			pane.append(4 + posmod(hash(pane[1]), 10))
 		_site = app.index[pane[1]]
 		_light(pane[0], WARM, 3.2 + .5 * minf(pane[2], 4.0), 1.2, true, pane[3])
 	_home(app.house, app.index.home)

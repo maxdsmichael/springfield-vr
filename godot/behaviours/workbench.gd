@@ -100,6 +100,8 @@ func _setup_drill() -> void:
 	dark_mat.roughness = 0.7
 	sleeve.material_override = dark_mat
 	_chuck_spinner.add_child(sleeve)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/toolbox.gd").chuck(sleeve)
 	app.house.outline(sleeve)
 
 	# The forward/reverse selector: a bolt right through the barrel over the trigger, a little
@@ -114,6 +116,8 @@ func _setup_drill() -> void:
 	_dir_bolt.material_override = bmat
 	_dir_bolt.position = SELECTOR_LOCAL + Vector3(0.008 * direction, 0, 0)
 	drill_mesh.add_child(_dir_bolt)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/toolbox.gd").selector(_dir_bolt, bm.size.x)
 	app.house.outline(_dir_bolt)
 
 	_whir = AudioStreamPlayer3D.new()
@@ -386,9 +390,7 @@ func _on_drill_released(_hand: XRController3D) -> void:
 func toggle_direction(hand: XRController3D = null) -> void:
 	direction = -direction
 	direction_toggles += 1
-	if _dir_bolt:
-		_dir_bolt.position.x = SELECTOR_LOCAL.x + 0.008 * direction
-		(_dir_bolt.material_override as StandardMaterial3D).albedo_color = Color("#D93B2B") if direction > 0 else Color("#3FB964")
+	_show_direction()
 	if drill_carried:
 		drill_carried.body.set_meta("drill_direction", direction)
 	if drill_mesh:
@@ -396,6 +398,19 @@ func toggle_direction(hand: XRController3D = null) -> void:
 	var h := hand if hand != null else (drill_carried.holder if drill_carried else null)
 	if h != null:
 		Haptics.tick(h, 0.62)
+
+
+# Red forwards, green backwards, as dark as the lamps of the garage make it.
+func _show_direction() -> void:
+	if _dir_bolt == null:
+		return
+	_dir_bolt.position.x = SELECTOR_LOCAL.x + 0.008 * direction
+	var colour := Color("#D93B2B") if direction > 0 else Color("#3FB964")
+	var paint := _dir_bolt.material_override as StandardMaterial3D
+	var dark: Color = paint.albedo_color / paint.get_meta("lit", paint.albedo_color)
+	paint.set_meta("lit", colour)
+	paint.albedo_color = colour * dark
+	Stuff.follow(paint, colour)
 
 
 func _read_trigger_analog(hand: XRController3D) -> float:
@@ -472,9 +487,7 @@ func _physics_process(dt: float) -> void:
 func tidy() -> void:
 	_stop_drill()
 	direction = 1
-	if _dir_bolt:
-		_dir_bolt.position.x = SELECTOR_LOCAL.x + 0.008
-		(_dir_bolt.material_override as StandardMaterial3D).albedo_color = Color("#D93B2B")
+	_show_direction()
 	_let_go(false)
 	vice_knob.turn_to(0.0)
 	vice_jaw.set_offset(0.0)

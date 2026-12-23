@@ -17,6 +17,19 @@ const TIN := Color("8996a6")
 const MINT := Color("95d2c2")
 const TEAL := Color("166565")
 const BLUE := Color("3e6784")
+# What each colour is painted on (docs/materials.md). Most colours stand for several things in here, so a prop
+# often has a table of its own. The signs, the printed notes and the lamp covers stay plain.
+const MADE := {WOOD: "mahogany", MAPLE: "maple", GOLD: "brass", TIN: "steel", Color("a75431"): "mahogany"}
+# The steps, the sill, the price cards and the open score.
+const MADE_WINDOW := {TEAL: "painted_wood", MINT: "painted_wood", BLUE: "painted_wood", PAPER: "card",
+		Color("fff5dc"): "paper"}
+const MADE_STAND := {INK: "painted_metal", TIN: "chrome", GOLD: "brass"}
+const MADE_BELLOWS := {INK: "linen", PAPER: "linen", WOOD: "linen"}
+const MADE_ACCORDION := {Band.RED: "plastic", INK: "plastic", PAPER: "ivory", GOLD: "brass"}
+# The glass front of the counter, with the light drawn across it.
+const MADE_CASE := {MINT: "glass", Color("d5efe0"): "glass", Color("639e98"): "painted_metal"}
+const MADE_COVERS := {BLUE: "card", TEAL: "card", Band.RED: "card", WOOD: "card", MAPLE: "card", PAPER: "card"}
+const MADE_TILL := {BLUE: "enamel", INK: "glass", TIN: "steel", PAPER: "dull_plastic", GOLD: "dull_plastic"}
 const RIGHT_WALL := Transform3D(Basis(Vector3.UP,-PI/2),Vector3(9,0,0))
 const LEFT_WALL := Transform3D(Basis(Vector3.UP,PI/2),Vector3.ZERO)
 
@@ -30,7 +43,9 @@ func setup(lot: Dictionary, paint: Material) -> void:
 	_stock.collision_layer = Layers.HAND_WORLD | Layers.FURNITURE
 	_stock.collision_mask = 0
 	add_child(_stock)
+	b.made = MADE_WINDOW
 	_window()
+	b.made = MADE
 	_floor()
 	_counter()
 	_walls()
@@ -60,7 +75,8 @@ func _put(model: Callable, at: Vector3, yaw := 0., tilt := 0.) -> void:
 
 
 # The window features a gold sax and a turquoise snare. Change the
-# finishes on these two copies only, keeping the band's parts intact.
+# finishes on these two copies only, keeping the band's parts intact. Each part
+# stays made of what it was: a key in another lacquer is still brass.
 static func _finish(item: Solids, colour: Dictionary) -> Solids:
 	for i in item._colors.size():
 		var original := item._colors[i]
@@ -91,10 +107,12 @@ func _window() -> void:
 	_cymbals(Vector3(4.42,.39,-.773))
 	# Low stand with two splayed supports for the guitar.
 	var foot := Vector3(5.024,.39,-.508)
+	b.made = MADE_STAND
 	for s in [-1,1]:
 		b.rod(foot+Vector3(s*.19,0,.093), foot+Vector3(0,.63,-.204),.017,INK)
 		b.rod(foot+Vector3(s*.19,0,-.247),foot+Vector3(0,.63,-.204),.014,INK)
 		b.rod(foot+Vector3(s*.112,.115,-.205),foot+Vector3(s*.112,.115,.082),.018,INK)
+	b.made = MADE_WINDOW
 	_put(Guitars.acoustic,foot+Vector3(0,.098,0),-.18,-.136)
 	_accordion(Vector3(5.691,.39,-.456),-.24)
 	b.box(Vector3(3.43,.417,-1.163),Vector3(5.677,.054,.034),BLUE)
@@ -106,21 +124,27 @@ func _window() -> void:
 
 func _cradle(at: Vector3, yaw: float) -> void:
 	var base := b.frame
+	var made := b.made
 	b.frame = base * Transform3D(Basis(Vector3.UP,yaw),at)
+	b.made = MADE_STAND
 	for s in [-1,1]:
 		b.rod(Vector3(-.07,.32,-.126),Vector3(.104*s,.01,-.138),.011,INK)
 		b.rod(Vector3(.104*s,.01,-.138),Vector3(.105*s,.01,.108),.012,INK)
 		b.rod(Vector3(-.07,.32,-.126),Vector3(s*.054,.32,.003),.009,INK)
 		b.rod(Vector3(.084*s,.036,-.136),Vector3(.084*s,.036,.076),.01,INK)
 	b.frame = base
+	b.made = made
 
 
 func _accordion(at: Vector3, yaw: float) -> void:
 	var base := b.frame
+	var made := b.made
 	b.frame = base * Transform3D(Basis(Vector3.UP,yaw),at)
+	b.made = MADE_BELLOWS
 	b.box(Vector3(0,.207,0),Vector3(.374,.345,.188),INK)
 	for i in 15:
 		b.box(Vector3((i-7)*.022,.207,0),Vector3(.012,.359,.229),PAPER if i%4 == 0 else WOOD)
+	b.made = MADE_ACCORDION
 	for s in [-1,1]:
 		var x: float = s*.233
 		b.box(Vector3(x,.207,0),Vector3(.151,.411,.251),Band.RED)
@@ -135,6 +159,7 @@ func _accordion(at: Vector3, yaw: float) -> void:
 		for k in 9:
 			b.ball(Vector3(.205+.028*j,.08+.031*k+.009*j,.144),Vector3.ONE*.008,PAPER,6,3)
 	b.frame = base
+	b.made = made
 
 
 func _score(at: Vector3, yaw: float) -> void:
@@ -155,10 +180,13 @@ func _bass(at: Vector3, yaw: float) -> void:
 
 
 func _cymbals(at: Vector3) -> void:
+	var made := b.made
+	b.made = MADE_STAND
 	for j in 3:
 		var foot := Vector3.BACK.rotated(Vector3.UP,TAU*j/3)*.203
 		b.rod(at+foot,at+Vector3.UP*.155,.011,TIN)
 	b.rod(at+Vector3.UP*.105,at+Vector3.UP*1.10,.013,INK)
+	b.made = made
 	_put(Drums.cymbal,at+Vector3.UP*.98,0,-.16)
 	_put(Drums.cymbal,at+Vector3.UP*1.038,0,-.16)
 
@@ -168,9 +196,11 @@ func _floor() -> void:
 	_put(Winds.tuba,Vector3(4.095,.581,-7.78),1.14)
 	_put(Winds.saxophone,Vector3(4.094,.58,-6.99),1.51,-.17)
 	_cradle(Vector3(4.094,.57,-6.99),1.51)
+	b.made = MADE_STAND
 	for x in [3.89,4.27]:
 		_put(Winds.trumpet,Vector3(x,.845,-6.361),.65,PI/2)
 		b.rod(Vector3(x,.57,-6.361),Vector3(x,.701,-6.361),.036,INK)
+	b.made = MADE
 	# The rear riser is a percussion display. Leave the end of the counter clear.
 	for i in 2:
 		var center := 3.046 + 2.555*i
@@ -199,6 +229,7 @@ func _floor() -> void:
 func _counter() -> void:
 	# The counter's mint panels are backed, with reflections and inset rails.
 	b.frame = RIGHT_WALL
+	b.made = MADE_CASE
 	for i in 4:
 		var x := -3.965-i*1.25
 		b.panel(x,.584,2.216,1.16,.704,INK)
@@ -209,6 +240,7 @@ func _counter() -> void:
 			var d := Vector3.RIGHT*(.032 if j else .09)
 			b.face(a,a+d,c+d,Color("d5efe0"),c)
 		b.box(Vector3(x,.578,2.231),Vector3(1.114,.027,.035),Color("639e98"))
+	b.made = MADE
 	for y in [.185,.961]:
 		b.box(Vector3(-5.84,y,2.217),Vector3(5,.058,.04),MAPLE)
 	for i in 6:
@@ -216,11 +248,14 @@ func _counter() -> void:
 		b.panel(x,.643,.408,.752,.88,MAPLE)
 		b.box(Vector3(x,.832,.444),Vector3(.19,.038,.058),GOLD)
 		# Sheet music bins behind the till.
+		b.made = MADE_COVERS
 		for j in 5:
 			var height := .235+.041*((i+j*3)%4)
 			var cover: Color = [BLUE,TEAL,Band.RED,WOOD,MAPLE][(i+j)%5]
 			b.box(Vector3(x-.241+.108*j,1.16+height*.5,.209),Vector3(.1,height,.255),cover)
 			b.panel(x-.241+.108*j,1.261,.338,.071,.082,PAPER)
+		b.made = MADE
+	b.made = MADE_TILL
 	b.box(Vector3(-7.59,1.437,1.732),Vector3(.488,.143,.243),BLUE)
 	b.panel(-7.59,1.445,1.858,.391,.084,INK)
 	b.lettering("0.00",Vector3(-7.54,1.445,1.862),.257,.071,MINT)
@@ -235,8 +270,10 @@ func _counter() -> void:
 	b.frame = Transform3D.IDENTITY
 	_put(Band.metronome,Vector3(7.118,1.064,-4.071),-1.11)
 	_put(Drums.triangle,Vector3(7.26,1.072,-5.229),.12)
+	b.made = MADE_COVERS
 	for i in 3:
 		b.box(Vector3(7.247,1.084+.037*i,-6.648),Vector3(.343,.037,.415),[WOOD,PAPER,TEAL][i])
+	b.made = MADE
 	b.panel(7.22,.571,-3.331,.74,.674,MINT)
 	b.panel(7.22,.57,-3.328,.687,.62,TEAL)
 	b.lettering("REEDS",Vector3(7.22,.691,-3.321),.536,.104,PAPER)
@@ -293,6 +330,7 @@ func _walls() -> void:
 		b.box(at,Vector3(1.95,.054,.59),TIN)
 		b.box(at-Vector3.UP*.038,Vector3(1.86,.022,.528),PAPER)
 	# High suspension points keep the sales floor clear of instruments at head height.
+	b.made = MADE_STAND
 	for i in 4:
 		var p := Vector3(2.75+i*1.127,2.48,-5.033)
 		var yaw := .88 if i%2 else -.69

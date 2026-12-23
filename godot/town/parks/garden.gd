@@ -25,6 +25,21 @@ const STRIPE := Color("#77b965d9")
 const LUSH := Color("#5c9d50d9")
 const WORN := Color("#a89868")
 
+# What stands up. The ground needs no table, except its worn paths: walks, beds and lawns stay as they are.
+const MADE := {
+	IRON: "iron", GOLD: "brass", STONE: "stone", SOIL: "soil", WOOD: "timber", OAK: "timber",
+	# Copper that has gone green is dull. It looks like a casting and not like a kettle. The rose arches are iron too.
+	COPPER: "iron",
+	# The paint on the bandstand and the water tank.
+	IVORY: "painted_wood", BRICK: "painted_wood",
+	# A notice board with its sheets, and the music on the stands.
+	Color("#d6a468"): "cork", Color("#fff8e6"): "paper", Color("#bfe0f2"): "paper", Color("#ffd9e2"): "paper",
+	Color("#fff0a8"): "paper", Color("#d8efc8"): "paper",
+}
+const MADE_BIN := {IRON: "iron", COPPER: "painted_wood"}
+# A plinth, a coping, a low wall round a bed.
+const MADE_MASONRY := {BRICK: "brick", IVORY: "stone", IRON: "stone", Color("#a67b6d"): "stone", SOIL: "soil"}
+
 # Heights above the lawn. Everything of one kind lies at one height, so walks that meet become one walk.
 const MOWN := 0.0
 const PATCH := 0.004
@@ -65,6 +80,7 @@ func _init(town: Node, parent: Node3D, label: String, x: float, z: float, number
 	for shape: Solids in [mesh, ground]:
 		shape.land = land
 		shape.frame.origin = _origin
+	mesh.made = MADE
 	body.name = label + " fixtures"
 	body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	body.collision_mask = 0
@@ -184,7 +200,9 @@ func worn(points: Array) -> void:
 	for i in path.size():
 		path[i].z *= 1.0 + 0.22 * sin(i * 1.9) + 0.12 * sin(i * 4.3)
 	_ribbon(path, PATCH, _thin(0.45), 0.16)
+	ground.made = {WORN: "soil"}      # a bare colour on flat ground is paving
 	_ribbon(path, PATCH + 0.003, WORN)
+	ground.made = {}
 	ways.append(path)
 
 
@@ -381,16 +399,19 @@ func _slat(shape: Solids, a: Vector3, b: Vector3, wide: float, thick: float, tin
 	var x := (across - way * across.dot(way)).normalized()
 	var y := way.cross(x)
 	var ends := [PackedVector3Array(), PackedVector3Array()]
+	var first := shape._points.size()
 	for p in Solids.plate(Vector2(wide, thick), minf(wide, thick) * 0.24, 1):
 		var out := x * p.x + y * p.y
 		ends[0].push_back(a + out)
 		ends[1].push_back(b + out)
 	for i in 8:
 		var j := (i + 1) % 8
-		shape.face(ends[0][i], ends[0][j], ends[1][j], tint, ends[1][i])
+		shape._face(ends[0][i], ends[0][j], ends[1][j], tint, ends[1][i])
 	for i in [1, 3, 5]:
-		shape.face(ends[0][0], ends[0][i + 2], ends[0][i + 1], tint, ends[0][i])
-		shape.face(ends[1][0], ends[1][i], ends[1][i + 1], tint, ends[1][i + 2])
+		shape._face(ends[0][0], ends[0][i + 2], ends[0][i + 1], tint, ends[0][i])
+		shape._face(ends[1][0], ends[1][i], ends[1][i + 1], tint, ends[1][i + 2])
+	if shape.made:      # one piece of wood, with its grain from a to b
+		shape._piece(first, way)
 
 
 static var _bench: Solids
@@ -400,6 +421,7 @@ static var _bench: Solids
 func bench(x: float, z: float, yaw: float) -> void:
 	if _bench == null:
 		_bench = Solids.new()
+		_bench.made = MADE
 		for side: float in [-0.72, 0.72]:
 			var post := Solids.flow([Vector3(side, 0.0, 0.24), Vector3(side, 0.24, 0.19), Vector3(side, 0.41, 0.20)], 3)
 			_bench.pipe(post, 0.034, 0.026, IRON, 7)
@@ -439,6 +461,7 @@ static var _post: Solids
 func lantern(x: float, z: float) -> void:
 	if _post == null:
 		_post = Solids.new()
+		_post.made = MADE
 		_post.turn(Vector3.ZERO, Vector3.UP, [IRON, Vector2(0.21, -0.04), Vector2(0.20, 0.10), Vector2(0.13, 0.20), Vector2(0.10, 0.52), Vector2(0.115, 0.56),
 				GOLD, Vector2(0.115, 0.60), IRON, Vector2(0.075, 0.66), Vector2(0.050, 2.0), Vector2(0.046, 2.92), GOLD, Vector2(0.085, 2.95), Vector2(0.085, 2.99),
 				IRON, Vector2(0.13, 3.04), Vector2(0.15, 3.09), Vector2(0.0, 3.10)], 10)
@@ -485,11 +508,13 @@ func festoon(a: Vector3, b: Vector3, sag: float) -> void:
 
 func bin(x: float, z: float) -> void:
 	var at := Vector3(x, 0, z)
+	mesh.made = MADE_BIN
 	mesh.turn(at, Vector3.UP, [IRON, Vector2(0.0, 0.05), Vector2(0.24, 0.05), Vector2(0.255, 0.60), Vector2(0.22, 0.60), IRON.darkened(0.4), Vector2(0.20, 0.45), Vector2(0.0, 0.45)], 12)
 	for i in 12:
 		var out := Vector3(sin(TAU * i / 12), 0, cos(TAU * i / 12))
 		_slat(mesh, at + out * 0.262 + Vector3.UP * 0.03, at + out * 0.285 + Vector3.UP * 0.68, 0.115, 0.03, COPPER.lightened(0.05 * (i % 2)), Vector3.UP.cross(out))
 	mesh.hoop(at + Vector3.UP * 0.69, Vector3.UP, 0.275, 0.028, IRON, 16, 6)
+	mesh.made = MADE
 	_solid_round(x, z, 0.30, 0.72)
 
 
@@ -549,7 +574,10 @@ func picnic_table(x: float, z: float, yaw: float) -> void:
 
 
 func boulder(x: float, z: float, size: Vector3, tint := STONE) -> void:
+	var others := mesh.made
+	mesh.made = {tint: "stone"}      # each stone of the rain garden has a colour of its own
 	mesh.ball(Vector3(x, size.y * 0.30, z), size, tint, 9, 5)
+	mesh.made = others
 	if size.y > 0.25:
 		_solid(_pose(x, z, 0.0, size.y * 0.5), Vector3(size.x * 1.4, size.y * 1.4, size.z * 1.4))
 
@@ -593,9 +621,11 @@ func _block(at: Vector3, size: Vector3, color: Color) -> void:
 
 
 func plinth(p: Vector3, words: String) -> void:
+	mesh.made = MADE_MASONRY
 	_block(p + Vector3.UP * 0.25, Vector3(3.2, 0.5, 2.25), IRON)
 	_block(p + Vector3.UP * 1.03, Vector3(2.5, 1.1, 1.75), Color("#a67b6d"))
 	mesh.box(p + Vector3.UP * 1.6, Vector3(2.7, 0.18, 1.86), IVORY)
+	mesh.made = MADE
 	mesh.panel(p.x, 1.04, p.z + 0.9, 1.94, 0.65, IRON)
 	mesh.lettering(words, p + Vector3(0, 1.04, 0.912), 1.78, 0.33, GOLD)
 

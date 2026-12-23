@@ -21,6 +21,23 @@ varying flat float shed;        // the share of its snow that somebody shook off
 varying float skyward;          // how far above itself a leaf asks for the sun
 varying vec2 weave;             // UV2, except that a lobe's lightness may shift
 
+#ifdef STUFF
+// On the PC bark and sawn boards show their grain from close by (docs/materials.md). They need two patterns out of
+// all those in shaders/pc_stuff.gdshaderinc, so the tiles are read here and the rest of it is left out.
+#include "res://shaders/speck.gdshaderinc"
+uniform sampler2DArray tiles : filter_linear_mipmap_anisotropic, repeat_enable;   // slope, slope, tone, gloss
+uniform sampler2D looks : filter_nearest, repeat_disable;   // the numbers of each stuff (rooms/stuff.json)
+uniform float bark = 0.0;       // which of them the trees are
+uniform float timber = 0.0;     // and the fences and sheds
+const float STEEP = .5;         // the steepest slope a tile holds (tools/stuff.py)
+const float BUMP = .6;          // how much of it to use: a full slope would break up the line between the two steps of light()
+const float PLANK = .2;         // how wide the boards of a wall are. growth.gd counts across them in the same step
+const vec2 SEEN = vec2(9.0, 18.0);   // metres: where the grain starts to fade, and where it is gone. Beyond that no tile is read
+
+varying vec2 still;             // where a corner is, from the root, before the wind moves it
+varying flat vec2 lot;          // no two plants are cut from the same place in the wood
+#endif
+
 const vec3 GOLD = vec3(1.0, .796, .286);
 const vec3 ORANGE = vec3(.929, .447, .20);
 const vec3 RED = vec3(.847, .275, .176);
@@ -51,6 +68,10 @@ void vertex() {
 	mine = merged ? fract(CUSTOM0.w) : INSTANCE_CUSTOM.x;
 	swatch = merged ? CUSTOM0.z : INSTANCE_CUSTOM.y;
 	part = COLOR.a;
+#ifdef STUFF
+	still = VERTEX.xz - root.xz;
+	lot = fract(root.xz * vec2(.713, .391));
+#endif
 	float high = merged ? UV2.y : UV2.y * length(MODEL_MATRIX[1].xyz);
 	float away = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xz, root.xz);
 	// Z selects a detail range for flowers and grass. Only W changes when snow slides off.
@@ -143,6 +164,35 @@ float cut(float at, float value) {
 	return smoothstep(at - soft, at + soft, value);
 }
 
+#ifdef STUFF
+// Lays a pattern over the paint: its dark and light, and a small change of the normal, which is in the eye's frame.
+// `at`: metres along the grain, and across it. `girth`: metres round a limb, 0 for a flat side. `much`: 0 to 1.
+void grain(inout vec3 paint, inout vec3 normal, vec3 eye, float stuff, vec2 at, float girth, vec2 shift, float much) {
+	int row = int(stuff + .5);
+	vec4 a = texelFetch(looks, ivec2(0, row), 0);    // layer . unevenness, the sawn end, sheets a metre along and across
+	vec4 b = texelFetch(looks, ivec2(1, row), 0);    // relief, tone, gloss, how much pieces differ
+	vec4 d = texelFetch(looks, ivec2(3, row), 0);    // sheen, width of a board, how far the dark grain keeps its hue, lacquer
+	vec2 sheets = a.zw;
+	if (girth > 0.0) {
+		sheets.y = max(round(girth * a.w), 1.0) / girth;    // a whole number round a trunk, or there would be a seam
+	}
+	vec2 dx = dFdx(at);
+	vec2 dy = dFdy(at);
+	vec4 t = textureGrad(tiles, vec3(at * sheets + shift, floor(a.x)), dx * sheets, dy * sheets) * 2.0 - 1.0;
+	float tone = t.z * b.y * much;
+	vec3 hue = paint / max(max(paint.r, max(paint.g, paint.b)), .02);
+	paint *= max(1.0 + tone, .05) * mix(vec3(1.0), hue, clamp(-tone * d.z, 0.0, .8));
+	// How the height changes from pixel to pixel gives the slope on any surface, without knowing which way it lies.
+	vec2 slope = t.xy * STEEP * BUMP * b.x * much;
+	vec3 ex = dFdx(eye);
+	vec3 ey = dFdy(eye);
+	vec3 rx = cross(ey, normal);
+	vec3 ry = cross(normal, ex);
+	float area = dot(ex, rx);
+	normal = normalize(normal - sign(area) * (dot(slope, dx) * rx + dot(slope, dy) * ry) / (abs(area) + 1e-12));
+}
+#endif
+
 void fragment() {
 	vec3 n = normalize(up);
 	vec3 paint = COLOR.rgb;
@@ -167,6 +217,40 @@ void fragment() {
 	} else if (part > .3 && part < .7) {
 		paint *= part < .5 ? mix(.62, 1.1, weave.x) : mix(.78, 1.08, cut(.1, n.y));
 	}
+#ifdef STUFF
+	vec3 smoothed = NORMAL;
+	if (part > .7 && part < .9) {
+		float close_by = 1.0 - smoothstep(SEEN.x, SEEN.y, length(VERTEX));
+		if (close_by > 0.0) {
+			vec3 bumpy = NORMAL;
+			if (UV.x < -.5) {
+				if (part > .82) {    // SAWN. Painted boards are smooth
+					// A fence board lies inside one plank's width. A wall of the shed runs across many.
+					float plank = floor(weave.x / PLANK);
+					vec2 own = vec2(speck(vec2(plank, 11.0)), speck(vec2(plank, 17.0)));
+					float gap = .0016 + fwidth(weave.x) * .6;
+					float to_edge = (.5 - abs(fract(weave.x / PLANK) - .5)) * PLANK;
+					grain(paint, bumpy, VERTEX, timber, vec2(UV.y, weave.x), 0.0, lot + own, close_by);
+					paint *= 1.0 - .55 * close_by * .0016 / gap * (1.0 - smoothstep(gap * .3, gap, to_edge));
+				}
+			} else if (COLOR.b < .5) {    // a birch has its dashes
+				if (UV.x > -.1) {
+					float girth = max(weave.x, .06);
+					grain(paint, bumpy, VERTEX, bark, vec2(UV.y, UV.x * girth), girth, lot, close_by);
+				} else {
+					// Three trunks of 742 (town/home/garden.gd) do not say how far round a corner is. Each side takes
+					// the bark from the way it faces.
+					float side = smoothstep(.35, .65, abs(n.x) / (abs(n.x) + abs(n.z) + .001));
+					grain(paint, bumpy, VERTEX, bark, vec2(UV.y, still.x), 0.0, lot, close_by * (1.0 - side));
+					grain(paint, bumpy, VERTEX, bark, vec2(UV.y, still.y), 0.0, lot + .37, close_by * side);
+				}
+			}
+			// The sunlight here has two steps and shows no small bumps, so the paint draws them, lit from the same side as above.
+			paint *= 1.0 + .6 * dot(bumpy - smoothed, mat3(VIEW_MATRIX) * vec3(.70, .41, .58));
+			NORMAL = bumpy;
+		}
+	}
+#endif
 	// Snow sits on whatever faces up, with a scalloped blue rim below it.
 	float laid = snow * (1.0 - shed);
 	if (part > .3 && part < .5 && abs(UV.x - .5) < .001) {
@@ -181,6 +265,9 @@ void fragment() {
 		float line = 1.02 - .74 * laid + .3 * (1.0 - smoothstep(0.0, .2, laid));
 		paint = mix(paint, vec3(.45, .62, .84), cut(line - .12, lie));
 		paint = mix(paint, vec3(.86, .93, 1.0), cut(line + .06, lie));
+#ifdef STUFF
+		NORMAL = normalize(mix(NORMAL, smoothed, cut(line - .12, lie)));
+#endif
 	}
 	ALBEDO = paint * (1.0 - .30 * rain);
 	if (part < .3) {

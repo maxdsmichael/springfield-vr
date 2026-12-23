@@ -130,6 +130,8 @@ func _build_flame_meshes() -> void:
 	inner_mat.albedo_color = Color(0.32, 0.72, 1.0)
 	_inner_flame.material_override = inner_mat
 	_flame_root.add_child(_inner_flame)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").small_flame(_outer_flame, _inner_flame, Vector3.ZERO, 0.042, outer_mat.albedo_color, inner_mat.albedo_color)
 
 
 static func _make_teardrop_flame_mesh(max_r: float, h: float) -> ArrayMesh:

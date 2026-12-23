@@ -55,6 +55,8 @@ func setup(p: Node3D, main: Node) -> void:
 	wick.material_override = wmat
 	prop.add_child(wick)
 	wick.position = _wick_local - Vector3(0.0, 0.003, 0.0)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").wick(wick)
 
 	_flame_root = Node3D.new()
 	_flame_root.visible = false
@@ -88,6 +90,8 @@ func setup(p: Node3D, main: Node) -> void:
 	imat.albedo_color = Color(0.32, 0.68, 1.0)
 	inner.material_override = imat
 	_flame_root.add_child(inner)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").small_flame(outer, inner, Vector3(0, -0.002, 0), 0.036, omat.albedo_color, imat.albedo_color)
 
 
 func wick_world() -> Vector3:

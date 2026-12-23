@@ -11,6 +11,17 @@ const GREEN := Color("34724b")
 const TIN := Color("79829b")
 const INK := Color("25233d")
 
+# What the colours are painted on (docs/materials.md): in the cooler, on the roof and in the yards. Leaves stay plain.
+const MADE_COLD := {INK: "painted_metal", TIN: "steel", Color("a32136"): "card", Color("5395bd"): "card", Color("d4ad49"): "card",
+	BARK: "glass", Color("475798"): "enamel", Color("bbc1d7"): "chrome"}
+const MADE_DECK := {Color("9d7d79"): "concrete", Color("af88ac"): "stone", Color("4a5694"): "painted_metal", CREAM: "stone",
+	TIN: "galvanised", Color("ffdead"): "timber", Color("eecba1"): "timber", BARK: "timber", Color("bc7954"): "timber"}
+const MADE_PALM := {BARK: "clay", Color("b85539"): "clay", Color("ae6a61"): "bark/y"}
+const MADE_YARD := {Color("827f82"): "concrete", TIN: "galvanised", INK: "iron", Color("35584d"): "painted_metal",
+	Color("233448"): "painted_metal", Color("343792"): "plastic"}
+const MADE_DRIVE_IN := {TIN: "galvanised", INK: "painted_metal", Color("748999"): "painted_metal", Color("ae3826"): "painted_metal",
+	Color("715e54"): "soil"}
+
 var lot: Node
 var b: RefCounted
 var trim: RefCounted
@@ -20,10 +31,17 @@ func build(site: Node, glass: Node) -> void:
 	lot = site
 	b = lot._mesh
 	trim = lot._fine
+	b.made = MADE_COLD
 	_chiller(glass)
+	b.made = MADE_DECK
 	_deck()
+	b.made = MADE_YARD
+	trim.made = MADE_YARD      # the slats of the crates
 	_yard()
+	trim.made = {}
+	b.made = MADE_DRIVE_IN
 	_drive_in()
+	b.made = {}
 	lot = null
 
 
@@ -82,7 +100,9 @@ func _deck() -> void:
 	lot._box(Vector3(5.7,DECK+1.15,-4.2),Vector3(1.94,2.3,2.54),Color("994c54"))
 	b.box(Vector3(5.71,DECK+2.34,-4.2),Vector3(2.16,.14,2.8),Color("613852"))
 	b.box(Vector3(4.716,DECK+1.04,-4.14),Vector3(.065,2.08,1.16),Color("4a5694"))
+	b.made = {CREAM: "painted_metal"}    # the handle. The other cream things up here are stone
 	b.box(Vector3(4.655,DECK+1,-4.56),Vector3(.067,.33,.072),CREAM)
+	b.made = MADE_DECK
 	var pipe := Vector3(-4.02,DECK,-3.1)
 	_turbine(pipe)
 	var bowl := Vector3(-1.19,DECK,-7.937)
@@ -203,6 +223,7 @@ func _bloom(h: Vector3,out: Vector3,color: Color,size: float) -> void:
 
 
 func _palm(a: Vector3) -> void:
+	b.made = MADE_PALM
 	lot._rod(a,a+UP*.65,.35,BARK,1.53)
 	lot._rod(a+UP*.6,a+UP*.69,.55,Color("b85539"))
 	lot._solid(a+UP*.54,Vector3(.91,1.08,.91))
@@ -224,15 +245,18 @@ func _palm(a: Vector3) -> void:
 				b.face(p,q,tip,tint,edge)
 				b.face(edge,tip,q,tint.darkened(.19),p)
 			p=q
+	b.made = MADE_DECK
 
 
 func _flowers(a: Vector3, i: int) -> void:
 	var height := .416+.097*sin(i*1.68)
 	var pot := BARK.lerp(Color("cf5a37"),.24*(i%5))
 	var rim := a+UP*height
+	b.made = {pot: "clay", Color("492237"): "soil"}
 	lot._rod(a,rim,.228,pot,1.454)
 	lot._rod(rim-UP*.035,rim+UP*.042,.35,pot.lightened(.175))
 	lot._rod(rim+UP*.039,rim+UP*.051,.299,Color("492237"))
+	b.made = MADE_DECK
 	lot._solid(a+UP*height*.5,Vector3(.612,height,.612))
 	_tuft(rim+UP*.052,i,.653+.172*cos(i))
 	if i%3 == 1:
@@ -274,8 +298,8 @@ func _yard() -> void:
 					lot._rod(p+Vector3((foot-offset)*s,.9+foot,.011*s),
 							p+Vector3((head-offset)*s,.9+head,.011*s),.007,TIN,1.,4)
 		var bin_pos := p+Vector3(.26*side,.016,-1.292)
-		lot._rod(bin_pos,bin_pos+UP*.878,.317,Color("35584d"),1.168)
-		lot._rod(bin_pos+UP*.87,bin_pos+UP*.967,.395,Color("233448"),.89)
+		lot._rod(bin_pos,bin_pos+UP*.878,.317,Color("35584d"),1.168,24)
+		lot._rod(bin_pos+UP*.87,bin_pos+UP*.967,.395,Color("233448"),.89,24)
 		b.box(bin_pos+UP*.991,Vector3(.27,.063,.099),TIN)
 		lot._solid(bin_pos+UP*.49,Vector3(.714,.98,.714))
 	for i in 3:

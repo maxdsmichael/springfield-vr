@@ -64,6 +64,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	cone_mesh.size = Vector3(0.038, 0.088, 0.024)
 	var core_mesh := PrismMesh.new()
 	core_mesh.size = Vector3(0.024, 0.056, 0.028)
+	var tubes: Array[MeshInstance3D] = []
 
 	for i in 4:
 		var x_off := -0.15 + float(i) * 0.10
@@ -72,6 +73,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		tube.material_override = pipe_mat
 		tube.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x_off, base_y + 0.21, 0.16))
 		prop.add_child(tube)
+		tubes.append(tube)
 
 		var f_root := Node3D.new()
 		f_root.name = "burner flame %d" % (i + 1)
@@ -86,6 +88,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		f_root.add_child(inner)
 		prop.add_child(f_root)
 		flame_roots.append(f_root)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").furnace(prop, chamber, tubes, flame_roots, app.house)
 	add_to_group(Fire.GROUP)
 	set_physics_process(false)
 
@@ -158,6 +162,7 @@ func _fit_sight_glass(door_mi: MeshInstance3D) -> void:
 	door_mi.mesh = carved
 	if base_mat != null:
 		door_mi.set_surface_override_material(0, base_mat)
+		Stuff.whole(door_mi, "painted_metal")
 	for child in door_mi.get_children():
 		if child is MeshInstance3D and app and "house" in app and child.material_override == app.house.ink_material:
 			(child as MeshInstance3D).mesh = carved

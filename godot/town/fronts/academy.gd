@@ -2,6 +2,7 @@
 # classroom envelope wraps around its existing roof and rain hardware.
 extends RefCounted
 
+const Solids := preload("res://town/exteriors/solids.gd")
 const WALL := Color("#e8bda9")
 const PEACH := Color("#f1c7b0")
 const PIER := Color("#b99bbc")
@@ -18,6 +19,16 @@ const BRASS_DARK := Color("#82522a")
 const CLOCK_FACE := Color("#fff9e6")
 const SWEEP_RED := Color("#d94426")
 
+# What the front is made of (docs/materials.md). Walls, the roof, milk glass and the dial stay plain.
+const MADE := {
+	BASE: "concrete", PIER: "stone", CAP: "stone", LIP: "stone", PLUM: "painted_wood", BLUE: "painted_wood",
+	IRON_DARK: "iron", BRASS_GOLD: "brass", BRASS_LIGHT: "brass", BRASS_DARK: "brass",
+	Color("#f5dfbf"): "linen", Color("#c8988b"): "painted_wood",      # the roller blinds and the lath in their hem
+}
+
+const SOFT := .01      # how far a sill or a frame is cut back at its edges
+# The glass pillow of a wall lamp, as layers for Solids.raise().
+const MILK := [Vector2(.28, .082), Vector2(.33, .098), Vector2(.45, .111), Vector2(.65, .119), Vector2(1, .122)]
 const DEPTH := 15.13
 const CENTER := 3.82
 const NAME := "SPRINGFIELD ELEMENTARY SCHOOL"
@@ -29,6 +40,9 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 	var half_w := w * 0.5
 	var roof := h + 2.66
 	var front: Transform3D = shell.frame
+	shell.made = MADE
+	detail.made = MADE
+	shell.edge = SOFT
 	for side: float in [-1.0, 1.0]:
 		var span := half_w - CENTER
 		var x := side * (CENTER + span * 0.5)
@@ -44,8 +58,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 			_classrooms(shell, detail, lights, center, y, span - 1.16, row + int(side + 1))
 		shell.pierced(x, roof * .5, .08, span, roof, WALL, _holes)
 		# Close the return to the side skin, including the lower floor.
-		shell.box(Vector3(side*(half_w+.04), roof*.5, .04), Vector3(.08,roof,.08), WALL)
-		_hedge(shell, center, side)
+		_flush(shell, Vector3(side*(half_w+.04), roof*.5, .04), Vector3(.08,roof,.08), WALL)
 
 		# The school sits 65 mm in from this frame on each face.
 		var basis := Basis(Vector3.UP, side * PI * 0.5)
@@ -65,6 +78,10 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		shell.box(Vector3(x, roof + 0.15, -8), Vector3(1.6, 0.30, 1.35), CAP)
 		shell.box(Vector3(x, roof + 0.33, -8), Vector3(1.72, 0.06, 1.47), PIER)
 	_entry(shell, detail, lights, roof)
+	# The next building of the block draws into the same two batches.
+	shell.made = {}
+	detail.made = {}
+	shell.edge = 0
 
 
 func _upper_wall(shell: RefCounted, detail: RefCounted, lights: Node,
@@ -81,7 +98,7 @@ func _upper_wall(shell: RefCounted, detail: RefCounted, lights: Node,
 	shell.pierced(0, (h+.26+roof)*.5, .08, w, roof-h-.26, WALL, _holes)
 	if not is_equal_approx(w, DEPTH):
 		for side: float in [-1.0, 1.0]:
-			shell.box(Vector3(side*(edge+.04),(h+.26+roof)*.5,.04),Vector3(.08,roof-h-.26,.08),WALL)
+			_flush(shell, Vector3(side*(edge+.04),(h+.26+roof)*.5,.04),Vector3(.08,roof-h-.26,.08),WALL)
 
 
 func _classrooms(shell: RefCounted, detail: RefCounted, lights: Node,
@@ -128,23 +145,28 @@ func _window(shell: RefCounted, detail: RefCounted, lights: Node,
 
 func _entry(shell: RefCounted, detail: RefCounted, lights: Node, roof: float) -> void:
 	_holes.clear()
+	var lamp := _bulkhead()
 	# Keep the full two-metre opening and the swing of both glazed leaves.
 	for side: float in [-1.0, 1.0]:
 		var x := side * 2.41
 		shell.box(Vector3(side * 3.03, 0.16, 0.17), Vector3(1.58, 0.32, 0.1), BASE)
 		shell.box(Vector3(side * 2.02, 1.49, 0.19), Vector3(0.44, 2.98, 0.14), PIER)
+		shell.box(Vector3(side * 2.02, .16, .195), Vector3(.484, .32, .19), BASE)
+		shell.box(Vector3(side * 2.02, 2.92, .195), Vector3(.484, .12, .19), PIER)
 		shell.box(Vector3(side * 1.40, 0.35, 0.155), Vector3(0.80, 0.70, 0.07), BLUE)
 		_window(shell, detail, lights, side * 1.40, 1.505, 0.80, 1.61, 0.12, 1, -1, BLUE)
 		_window(shell, detail, lights, side * 3.02, 1.55, 1.14, 1.35, 0.12, 2, 1)
 		shell.pierced(x, 1.155, .12, CENTER-1.0, 2.31, PEACH, _holes)
 		shell.box(Vector3(side * 3.02, 0.815, 0.19), Vector3(1.26, 0.12, 0.14), LIP)
-		shell.box(Vector3(side * 2.02, 2.54, 0.30), Vector3(0.23, 0.40, 0.08), PLUM)
-		detail.box(Vector3(side * 2.02, 2.54, 0.365), Vector3(0.16, 0.31, 0.05), CLOCK_FACE)
+		lamp.stamp(detail, Transform3D(Basis.IDENTITY, Vector3(side * 2.02, 2.54, .26)))
+		if lights:
+			_burn(lights, shell.frame, Vector3(side * 2.02, 2.54, .264))
 	_window(shell, detail, lights, 0, 2.645, 3.60, 0.67, 0.12, 5, -1, BLUE)
 	shell.pierced(0, 2.715, .12, CENTER*2, .81, PEACH, _holes)
-	_box_span(shell, -2.46, 2.46, 2.98, 3.12, 0.12, 0.95, PLUM)
-	_box_span(shell, -2.52, 2.52, 3.12, 3.29, 0.235, 1.01, PIER)
-	_box_span(shell, -CENTER, CENTER, roof, roof + 1.02, -3.50, 0.235, PEACH)
+	shell.edge = .022
+	_box_span(shell, -2.46, 2.46, 2.98, 3.12, 0.09, 0.95, PLUM)      # both start inside the wall
+	_box_span(shell, -2.52, 2.52, 3.12, 3.29, 0.2, 1.01, PIER)
+	_flush(shell, Vector3(0, roof + .51, -1.6325), Vector3(CENTER * 2, 1.02, 3.735), PEACH)
 	_box_span(shell, -CENTER - 0.08, CENTER + 0.08, roof + 1.02, roof + 1.20, -3.58, 0.33, CAP)
 	for side: float in [-1.0, 1.0]:
 		_window(shell, detail, lights, side * 2.34, roof - 1.35, 1.98, 1.54, 0.235, 2, 2)
@@ -152,10 +174,10 @@ func _entry(shell: RefCounted, detail: RefCounted, lights: Node, roof: float) ->
 	shell.pierced(0, (3.12+roof)*.5, .235, CENTER*2, roof-3.12, PEACH, _holes)
 	# Side cheeks close the step between the clock bay and the wings.
 	for side: float in [-1.0, 1.0]:
-		shell.box(Vector3(side*CENTER, 1.56, .10), Vector3(.012,3.12,.046), PEACH)
-		shell.box(Vector3(side*CENTER, (3.12+roof)*.5, .1575), Vector3(.012,roof-3.12,.161), PEACH)
-	_box_span(shell, -CENTER, CENTER, 3.105, 3.12, .12, .235, PEACH)
-	_box_span(shell, -1, 1, 2.30, 2.31, .002, .12, PEACH)
+		_flush(shell, Vector3(side*CENTER, 1.56, .10), Vector3(.012,3.12,.046), PEACH)
+		_flush(shell, Vector3(side*CENTER, (3.12+roof)*.5, .1575), Vector3(.012,roof-3.12,.161), PEACH)
+	_flush(shell, Vector3(0, 3.1125, .1775), Vector3(CENTER * 2, .015, .115), PEACH)
+	_flush(shell, Vector3(0, 2.305, .061), Vector3(2, .01, .118), PEACH)
 	_build_school_clock(shell, detail, 0.0, roof - 1.35)
 	var sign_y := roof + 0.46
 	shell.lettering(NAME, Vector3(0, sign_y, 0.264), 7.08, 0.35, INK)
@@ -163,119 +185,109 @@ func _entry(shell: RefCounted, detail: RefCounted, lights: Node, roof: float) ->
 		lights.signboard(shell.frame, NAME, 0, sign_y, 7.48, 0.74, PEACH, INK, 0.235)
 
 
-# Low scalloped foliage against the walls. Leave the drain clear at the
-# west end and the bicycle racks and notice board clear on the lawn.
-func _hedge(shell: RefCounted, center: float, side: float) -> void:
-	var greens: Array[Color] = [Color("#326254"), Color("#39654b"), Color("#275949")]
-	for i in 8:
-		var x := center + side * (i - 3.5) * 0.71
-		var z := 0.55 + 0.05 * cos(i * 2.5)
-		var height := 0.81 + 0.18 * sin(i * 1.93 + side)
-		var tint := greens[i % 3]
-		var origin := Vector3(x, 0.0, z)
-		var apex := origin + Vector3(-0.07, height, 0.04)
-		for j in 8:
-			var a := Vector3.BACK.rotated(Vector3.UP, PI * j / 4)
-			var b := Vector3.BACK.rotated(Vector3.UP, PI * (j + 1) / 4)
-			var p := origin + a * Vector3(0.59, 0, 0.42)
-			var q := origin + b * Vector3(0.59, 0, 0.42)
-			var u := p.lerp(apex, 0.27) + Vector3.UP * height * 0.47
-			var v := q.lerp(apex, 0.27) + Vector3.UP * height * 0.47
-			shell.face(p, q, v, tint, u)
-			shell.face(u, v, apex, tint.lightened(0.12))
+# Wall that goes on level with its neighbour keeps sharp edges, or the joint would show as a groove.
+func _flush(shell: RefCounted, at: Vector3, size: Vector3, tint: Color) -> void:
+	shell.edge = 0
+	shell.box(at, size, tint)
+	shell.edge = SOFT
 
 
+# A bulkhead lamp: a cast housing, a pillow of milk glass, and a bent wire guard over it.
+func _bulkhead() -> Solids:
+	var b := Solids.new()
+	b.made = {PLUM: "iron"}    # no window frame here
+	b.raise(Solids.plate(Vector2(.23, .4), .07, 5), Vector2(-.085, .085), [PLUM, Vector2(0, -.01), Vector2(0, .062),
+			Vector2(.03, .072), Vector2(.1, .077), Vector2(.2, .077), Vector2(.25, .073), Vector2(.27, .064), CLOCK_FACE] + MILK)
+	for wire: Array in [[Vector3(.099, -.07, .066), Vector3(0, 0, .077)], [Vector3(.099, .07, .066), Vector3(0, 0, .077)],
+			[Vector3(0, .184, .066), Vector3(0, 0, .069)]]:
+		var from: Vector3 = wire[0]
+		var to := Vector3(-from.x, from.y, from.z) if from.x else Vector3(0, -from.y, from.z)
+		b.pipe(Solids.bend([from, from + wire[1], to + wire[1], to], .05, PI / 12), .0065, .0065, PLUM, 10)
+	return b
+
+
+# The glass of a wall lamp shines from dusk to dawn, like the porch lamps of the town (lights/night.gdshader).
+func _burn(lights: Node, frame: Transform3D, at: Vector3) -> void:
+	var outline := Solids.plate(Vector2(.23, .4), .07, 4)
+	var on := func(i: int, layer: Vector2) -> Vector3:
+		var p := outline[i % outline.size()]
+		p = p.lerp(Vector2(0, clampf(p.y, -.085, .085)), layer.x)
+		return at + Vector3(p.x, p.y, layer.y)
+	for k in MILK.size() - 1:
+		for i in outline.size():
+			lights.highlight(frame, on.call(i, MILK[k]), on.call(i + 1, MILK[k]), on.call(i + 1, MILK[k + 1]),
+					on.call(i, MILK[k + 1]), Color(Color("fff2b4"), 252 / 255.0))
+
+
+# A spun iron case with a brass bezel, bolted to the bay. The dial lies 33 mm behind the bezel.
 func _build_school_clock(shell: RefCounted, detail: RefCounted, cx: float, cy: float) -> void:
-	var saved_shell: Transform3D = shell.frame
-	var saved_detail: Transform3D = detail.frame
-
-	# Build the dial and stepped rim from the same sixteen spokes. Rectangular
-	# strips around a circle used to overlap at every corner and leave gaps
-	# between the glass and the bezel when viewed from below.
-	var center := Vector3(cx, cy, 0.375)
-	var hub := Vector3(cx, cy, 0.0)
-	var profile: Array[Vector2] = [
-		Vector2(0.874, 0.235), Vector2(0.874, 0.412), Vector2(0.811, 0.412),
-		Vector2(0.795, 0.430), Vector2(0.758, 0.430), Vector2(0.745, 0.44),
-		Vector2(0.713, 0.44), Vector2(0.703, 0.430), Vector2(0.703, 0.375)
-	]
-	var colors: Array[Color] = [
-		IRON_DARK, IRON_DARK, BRASS_DARK, BRASS_GOLD,
-		BRASS_GOLD, BRASS_LIGHT, BRASS_GOLD, BRASS_DARK
-	]
+	var dial := Solids.new()
+	var fine := Solids.new()
+	dial.made = MADE
+	fine.made = MADE
+	var case := [IRON_DARK, Vector2(.874, .235), Vector2(.874, .396), Vector2(.871, .404), Vector2(.862, .408),
+			Vector2(.8, .408), BRASS_GOLD]
+	for k in range(1, 9):
+		var a := PI * k / 8
+		case.append(Vector2(.7515 + .0485 * cos(a), .408 + .036 * sin(a)))
+	case.append_array([BRASS_DARK, Vector2(.703, .375), CLOCK_FACE, Vector2(0, .375)])
+	dial.turn(Vector3.ZERO, Vector3.BACK, case, 64)
 	for i in 16:
-		var a := Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 16)
-		var b := Vector3.RIGHT.rotated(Vector3.BACK, TAU * (i + 1) / 16)
-		shell.face(center, center + a * profile[-1].x, center + b * profile[-1].x, CLOCK_FACE)
-		for j in colors.size():
-			var start := profile[j]
-			var end := profile[j + 1]
-			var p := hub + Vector3.BACK * start.y
-			var q := hub + Vector3.BACK * end.y
-			shell.face(p + a * start.x, p + b * start.x, q + b * end.x, colors[j], q + a * end.x)
-		var radial := (a + b).normalized()
-		var tangent := Vector3.BACK.cross(radial)
-		detail.frame = saved_detail * Transform3D(Basis(radial, tangent, Vector3.BACK), hub)
-		detail.box(Vector3(0.826, 0, 0.42), Vector3(0.031, 0.033, 0.016), BRASS_GOLD)
+		fine.turn(Vector3.RIGHT.rotated(Vector3.BACK, TAU * (i + .5) / 16) * .831 + Vector3.BACK * .407, Vector3.BACK,
+				[BRASS_GOLD, Vector2(.017, 0), Vector2(.0155, .006), Vector2(.009, .011), Vector2(0, .0125)], 10)
 
-	# A 13 mm minute tick was narrower than a pixel from across the road.
-	# Broader, softer painted marks keep the 48 minor divisions distinct
-	# without tiny dark side faces flashing between pixels on approach.
-	for tick: int in range(60):
-		var angle := PI * 0.5 - TAU * tick / 60
-		var axis := Transform3D(Basis(Vector3.BACK, angle), hub)
-		if tick % 5 == 0:
-			shell.frame = saved_shell * axis
-			var major := tick % 15 == 0
-			var length := 0.115 if major else 0.091
-			var width := 0.054 if major else 0.043
-			shell.box(Vector3(0.605, 0, 0.383), Vector3(length, width, 0.016), INK)
-			if major:
-				detail.frame = saved_detail * axis
-				detail.panel(0.605, 0, 0.396, 0.045, 0.026, BRASS_GOLD)
-		else:
-			detail.frame = saved_detail * axis
-			detail.panel(0.632, 0, 0.381, 0.051, 0.029, Color("#82706a"))
+	# A 13 mm minute mark was narrower than a pixel from across the road. Broader, softer painted marks keep the 48
+	# minor divisions distinct without tiny dark side faces flashing between pixels on approach.
+	for tick in 60:
+		var angle := PI * .5 - TAU * tick / 60
+		if tick % 5:
+			_mark(fine, angle, .632, Vector2(.029, .051), [Color("#82706a"), Vector2(0, .379), Vector2(1, .379)])
+			continue
+		var major := tick % 15 == 0
+		_mark(dial, angle, .605, Vector2(.054, .115) if major else Vector2(.043, .091),
+				[INK, Vector2(0, .375), Vector2(0, .381), Vector2(.12, .384), Vector2(1, .384)])
+		if major:
+			_mark(fine, angle, .605, Vector2(.022, .066), [BRASS_GOLD, Vector2(0, .384), Vector2(.3, .388), Vector2(1, .389)])
 
-	# Depth-separated 3D hands set to a dynamic classic schoolhouse 10:10 V-pose + red sweep hand.
-	# Hour hand (10:10 -> 145 deg from +X) at z = 0.392..0.402.
-	var hr_ang: float = deg_to_rad(145.0)
-	var hr_xf: Transform3D = Transform3D(
-		Basis(Vector3(cos(hr_ang), sin(hr_ang), 0.0), Vector3(-sin(hr_ang), cos(hr_ang), 0.0), Vector3(0.0, 0.0, 1.0)),
-		Vector3(cx, cy, 0.0)
-	)
-	shell.frame = saved_shell * hr_xf
-	shell.box(Vector3(0.11, 0.0, 0.397), Vector3(0.34, 0.053, 0.010), INK)
-	shell.box(Vector3(0.34, 0.0, 0.397), Vector3(0.12, 0.074, 0.010), INK)
+	# Ten past ten. Each hand turns in a layer of its own.
+	_hand(dial, 145, [Vector2(.012, -.125), Vector2(.024, -.112), Vector2(.026, -.09), Vector2(.022, 0), Vector2(.036, .25),
+			Vector2(.036, .29), Vector2(.006, .405)], .388, INK)
+	_hand(dial, 30, [Vector2(.01, -.165), Vector2(.021, -.152), Vector2(.023, -.13), Vector2(.021, 0), Vector2(.016, .46),
+			Vector2(.004, .545)], .4, INK)
+	var weight: Array[Vector2] = []      # a disc balances the red one
+	for i in 9:
+		weight.append(Vector2(0, -.15) + Vector2.from_angle(PI * (.92 * i / 8 - .5)) * .034)
+	weight.append_array([Vector2(.0125, -.1), Vector2(.0085, .5), Vector2(.003, .52)] as Array[Vector2])
+	_hand(fine, -52, weight, .411, SWEEP_RED)
+	dial.turn(Vector3.BACK * .375, Vector3.BACK, [BRASS_GOLD, Vector2(.03, 0), Vector2(.03, .042), Vector2(.05, .043),
+			Vector2(.052, .049), Vector2(.044, .062), Vector2(.026, .071), Vector2(0, .074)], 24)
 
-	# Minute hand (10 minutes -> 30 deg from +X) at z = 0.405..0.415.
-	var mn_ang: float = deg_to_rad(30.0)
-	var mn_xf: Transform3D = Transform3D(
-		Basis(Vector3(cos(mn_ang), sin(mn_ang), 0.0), Vector3(-sin(mn_ang), cos(mn_ang), 0.0), Vector3(0.0, 0.0, 1.0)),
-		Vector3(cx, cy, 0.0)
-	)
-	shell.frame = saved_shell * mn_xf
-	shell.box(Vector3(0.23, 0.0, 0.410), Vector3(0.60, 0.043, 0.010), INK)
+	var at := Transform3D(Basis.IDENTITY, Vector3(cx, cy, 0))
+	dial.stamp(shell, at)
+	fine.stamp(detail, at)
+	detail.lettering("12", Vector3(cx, cy + 0.44, 0.38), 0.21, 0.145, INK)
+	detail.lettering("3", Vector3(cx + 0.45, cy, 0.38), 0.13, 0.145, INK)
+	detail.lettering("6", Vector3(cx, cy - 0.44, 0.38), 0.13, 0.145, INK)
+	detail.lettering("9", Vector3(cx - 0.45, cy, 0.38), 0.13, 0.145, INK)
 
-	# Sweep second hand (-52 deg from +X) at z = 0.418..0.425 + polished brass center boss at z = 0.426..0.438.
-	var sc_ang: float = deg_to_rad(-52.0)
-	var sc_xf: Transform3D = Transform3D(
-		Basis(Vector3(cos(sc_ang), sin(sc_ang), 0.0), Vector3(-sin(sc_ang), cos(sc_ang), 0.0), Vector3(0.0, 0.0, 1.0)),
-		Vector3(cx, cy, 0.0)
-	)
-	detail.frame = saved_detail * sc_xf
-	detail.box(Vector3(0.21, 0.0, 0.4215), Vector3(0.62, 0.029, 0.007), SWEEP_RED)
 
-	shell.frame = saved_shell
-	detail.frame = saved_detail
+# A rounded bar on the dial, pointing at the hub.
+func _mark(b: Solids, angle: float, reach: float, size: Vector2, layers: Array) -> void:
+	var turned := Basis(Vector3.BACK, angle - PI * .5)
+	b.frame = Transform3D(turned, turned.y * reach)
+	b.raise(Solids.plate(size, size.x * .3, 2), Vector2(size.x - size.y, size.y - size.x) * .5, layers)
+	b.frame = Transform3D.IDENTITY
 
-	# Cardinal numerals inside the tick track at z = 0.388 and stepped brass center cap nut.
-	detail.lettering("12", Vector3(cx, cy + 0.44, 0.388), 0.21, 0.145, INK)
-	detail.lettering("3", Vector3(cx + 0.45, cy, 0.388), 0.13, 0.145, INK)
-	detail.lettering("6", Vector3(cx, cy - 0.44, 0.388), 0.13, 0.145, INK)
-	detail.lettering("9", Vector3(cx - 0.45, cy, 0.388), 0.13, 0.145, INK)
-	_box_span(shell, cx - 0.055, cx + 0.055, cy - 0.055, cy + 0.055, 0.375, 0.428, BRASS_GOLD)
-	_box_span(detail, cx - 0.032, cx + 0.032, cy - 0.032, cy + 0.032, 0.428, 0.439, BRASS_LIGHT)
+
+# A flat hand, 8 mm thick with a soft edge. `half` climbs its right side.
+func _hand(b: Solids, degrees: float, half: Array[Vector2], z: float, tint: Color) -> void:
+	var outline := PackedVector2Array(half)
+	for i in range(half.size() - 1, -1, -1):
+		outline.append(half[i] * Vector2(-1, 1))
+	b.frame = Transform3D(Basis(Vector3.BACK, deg_to_rad(degrees - 90)), Vector3.ZERO)
+	b.raise(outline, Vector2(half[0].y + .02, half[-1].y - .02), [tint, Vector2(1, z), Vector2(0, z), Vector2(0, z + .005),
+			Vector2(.15, z + .008), Vector2(1, z + .008)])
+	b.frame = Transform3D.IDENTITY
 
 
 # Axis-aligned box helper from explicit min/max bounds along X, Y and Z.

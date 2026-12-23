@@ -1,0 +1,43 @@
+{
+ "* bench": {"#435663": "painted_metal", "*": "pine"},
+ "pantry": {"#394963": "painted_metal", "*": "pine"},
+ "supply rack": {"#394963": "painted_metal", "*": "pine"},
+ "television table": "painted_wood",
+ "peace": {"#6E4726": "oak", "#C98F5A": "oak", "*": "paper"},
+
+ "bottle box": {"#632E29": "glass", "#FFCA43": "brass", "*": "pine"},
+ "reserve bottles": {"#632E29": "glass", "#FFCA43": "brass", "*": "pine"},
+ "beans *": {"#BFC7CF": "steel", "*": "paper"},
+ "peas *": {"#BFC7CF": "steel", "*": "paper"},
+ "* bin": {"#FFE5B2": "paper", "*": "dull_plastic"},
+ "family lunch": {"#D9B44A": "plastic", "*": "painted_metal"},
+ "kitchen pot": "steel",
+
+ "bedtime stories": {"#FBF6E8": "paper", "*": "card"},
+ "extra blanket": "knit",
+ "overnight bag": "denim",
+ "comet fragment": "stone",
+ "medical case": "painted_metal",
+ "case emblem": "painted_metal",
+
+ "reserve water": "dull_plastic",
+ "* nozzle": "plastic",
+ "moving * button": "plastic",
+ "tv screen": "glass",
+ "shelter television": "dull_plastic",
+ "screen backing": "dull_plastic",
+ "chassis": "dull_plastic",
+ "moving tv antenna *": "chrome",
+ "moving tv *": "dull_plastic",
+ "aerial mount": "dull_plastic",
+ "ceiling lamp": {"#C9A43A": "brass", "*": "glass"},
+
+ "*": {
+  "shell wall": "concrete",
+  "shell ceiling": "concrete",
+  "shell floor": "concrete",
+  "shell joint": "concrete",
+  "fitted stripe": "concrete",
+  "fitted pipe": "painted_metal"
+ }
+}

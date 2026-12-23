@@ -12,6 +12,18 @@ const GOLD := Color("ffe19b")
 const IVORY := Color("fff2c9")
 const FELT := Color("b3253e")
 const JADE := Color("439e8a")
+# Ebony has the same close, polished grain as mahogany. The faces of the stops and pistons are ivory, whatever
+# their colour.
+const MADE := {
+	OAK: "oak", EDGE: "oak", WALNUT: "mahogany", BOX: "mahogany", EBONY: "mahogany",
+	BRASS: "brass", IVORY: "ivory", GOLD: "ivory", JADE: "ivory", FELT: "velvet"
+}
+# Only the book: its lines and notes are ink in the colours of the wood.
+const MADE_BOOK := {FELT: "leather", IVORY: "paper"}
+# The lamps and the gauge. The tubes glow, and the dial and the name plate are there to be read.
+const MADE_FITTINGS := {OAK: "oak", BRASS: "brass", EBONY: "painted_metal"}
+const MADE_PEDALS := {EDGE: "maple", OAK: "maple", Color("f4b96d"): "maple", EBONY: "mahogany", BOX: "mahogany"}
+const MADE_SHOE := {BRASS: "brass", EBONY: "rubber", Color("665260"): "rubber"}
 const HEADS := [
 	["GREAT","8'"], ["CHOIR","FULL"], ["OCT.","4'"], ["QUINT","2 2/3'"],
 	["WOOD","8'"], ["FLUTE","4'"], ["SWELL","FULL"], ["FIFE","2'"],
@@ -69,6 +81,7 @@ func _mesh(label: String, b: Batch, count: int) -> MultiMesh:
 func build(paint: Material, title := "", artist := "") -> void:
 	_paint = paint
 	var b := Batch.new()
+	b.made = MADE
 	b.box(Vector3(0,.956,-.478), Vector3(1.406,.474,.372), WALNUT)
 	b.box(Vector3(0,.74,-.226), Vector3(1.439,.061,.481), OAK)
 	b.box(Vector3(0,.712,.012), Vector3(1.45,.014,.023), EDGE)
@@ -98,12 +111,15 @@ func build(paint: Material, title := "", artist := "") -> void:
 		b.box(Vector3(.731*s,1.38,-.415),Vector3(.045,.31,.067), EDGE)
 	b.box(Vector3(0,1.539,-.472),Vector3(1.576,.034,.187), BRASS)
 	var blade := Batch.new()
+	blade.made = MADE
 	blade.box(Vector3.ZERO, Vector3(1.41,.013,.048), OAK)
 	blade.box(Vector3(0,0,.02), Vector3(1.409,.012,.01), EDGE)
 	_shade = _mesh("Swell shutters", blade, 6)
 	_music_desk(b,title,artist)
+	b.made = MADE_FITTINGS
 	_lamps_over_keys(b)
 	_gauge(b)
+	b.made = MADE
 	_thumb_buttons()
 	_footboard(b)
 	b.bake(self, "Carved oak console", _paint, 32.)
@@ -136,6 +152,7 @@ func _jamb(b: Batch, side: int) -> void:
 		stem.add_child(k)
 		knobs.append(k)
 		var hat := Batch.new()
+		hat.made = MADE
 		_disc(hat,Vector3(0,0,-.017),.012,.063,BRASS,WALNUT)
 		_disc(hat,Vector3.ZERO,.033,.025,EBONY,BRASS)
 		_disc(hat,Vector3(0,0,.001),.03,.002,BRASS,IVORY if side < 0 else GOLD)
@@ -149,6 +166,7 @@ func _thumb_buttons() -> void:
 	for i in PISTONS.size():
 		var x := (i-3.5)*.089
 		var b := Batch.new()
+		b.made = MADE
 		var part := Node3D.new()
 		part.name = PISTONS[i]
 		part.position = Vector3(x,.759,.054)
@@ -225,6 +243,7 @@ func _music_desk(b: Batch, title: String, artist: String) -> void:
 	b.box(Vector3.ZERO,Vector3(.434,.218,.024),WALNUT)
 	b.box(Vector3(0,-.103,.027),Vector3(.45,.014,.063),BRASS)
 	b.box(Vector3(0,-.09,.05),Vector3(.435,.016,.01),OAK)
+	b.made = MADE_BOOK
 	for s: int in [-1,1]:
 		var x := s*.097
 		b.box(Vector3(x,0,.018),Vector3(.195,.194,.011),FELT)
@@ -262,6 +281,7 @@ func _footboard(b: Batch) -> void:
 	b.box(Vector3(0,.105,.302),Vector3(1.281,.01,.016),BRASS)
 	for sharp in 2:
 		var d := Batch.new()
+		d.made = MADE_PEDALS
 		var height := .057 if sharp else .044
 		var width := .026 if sharp else .038
 		var length := .25 if sharp else .697
@@ -289,6 +309,7 @@ func _footboard(b: Batch) -> void:
 	b.box(Vector3(SHOE.x,SHOE.y,-.514),Vector3(.19,.052,.39),WALNUT)
 	b.box(SHOE,Vector3(.183,.024,.027),BRASS)
 	var pedal_box := Batch.new()
+	pedal_box.made = MADE_SHOE
 	pedal_box.box(Vector3.ZERO,Vector3(.142,.242,.036),BRASS)
 	pedal_box.box(Vector3(0,0,.019),Vector3(.131,.232,.012),EBONY)
 	for i in 9:

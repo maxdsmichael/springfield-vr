@@ -280,6 +280,10 @@ func _rim() -> void:
 	var back := tube.position[thin] if _front_local[thin] > 0.0 else tube.end[thin]
 	# inner edge (across, up), outer edge (across, up), how far in front of the tube's edge, colour
 	var outer_mask_col := Color(0.19, 0.22, 0.25) if _is_portable else Color(0.3, 0.17, 0.36)
+	if Settings.pc_detail:
+		if set_scale > 0.9:   # the PC's models of the small sets have a mask of their own
+			load("res://lib/pc_shapes/recorder.gd").mask(screen, _front_local)
+		return
 	for band in [[Vector2(0.954, 0.935), Vector2(1.07, 1.10), 0.013, outer_mask_col],
 			[Vector2(0.936, 0.91), Vector2(0.96, 0.943), 0.014, Color(0.10, 0.063, 0.063)]]:
 		var st := SurfaceTool.new()
@@ -737,13 +741,15 @@ func _readouts() -> void:
 	var facing := Basis(Vector3.UP, atan2(-_front_local.z, _front_local.x))   # from the east, where they were measured, to the way this set faces
 	if _is_portable:
 		var box := (tv as MeshInstance3D).mesh.get_aabb()
-		var top_y := box.end.y + 0.002
+		var top_y := box.end.y + (0.002 if not Settings.pc_detail else -0.0065)   # on the PC the handle shows behind them
 		var depth_half := absf(_front_local.dot(box.size)) * 0.5
 		for strip in [[top_y + 0.020, 0.015, depth_half - 0.02, 0.12], [top_y + 0.004, 0.015, depth_half - 0.02, 0.12]]:
 			var line := Readout.new(Vector2(strip[3], strip[1]), 12)
 			tv.add_child(line)
 			line.transform = Transform3D(facing, Vector3(box.get_center().x, 0.0, box.get_center().z)) * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(strip[2], strip[0], 0.0))
 			lines.append(line)
+		if Settings.pc_detail:
+			load("res://lib/pc_shapes/recorder.gd").housing(lines[0], get_meta("room").name)
 		return
 	# Measured on the game's set, in its own frame: the box's front is turned a little to the south.
 	# The upper strip is a window set 1 cm into the box; the lower one is the face of a raised block. Each
@@ -753,6 +759,8 @@ func _readouts() -> void:
 		tv.add_child(line)
 		line.transform = Transform3D(facing, Vector3.ZERO) * Transform3D(Basis(Vector3.UP, PI / 2.0 - 0.077), Vector3(strip[2], strip[0], 0.182) * set_scale)
 		lines.append(line)
+	if Settings.pc_detail and set_scale < 0.9:
+		load("res://lib/pc_shapes/recorder.gd").displays(lines, get_meta("room").name)
 
 
 # ---------- the power cord ----------

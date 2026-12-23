@@ -1,9 +1,8 @@
 extends Node3D
 ## Street architecture, drawn once at boot. Collision belongs to the town.
 
-const Batch = preload("res://town/exteriors/batch.gd")
+const Fittings = preload("res://town/exteriors/fittings.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
-const Flora := preload("res://town/flora/flora.gd")
 const LANDMARKS := {
 	"row-03": preload("res://town/opening/church.gd"),
 	"B3-n2": preload("res://town/opening/candy.gd"),
@@ -42,6 +41,13 @@ const SHOP_PANE := ["e8c27a", "8e9aa8", "e5b84e", "d8c9a0", "cfe8ee", "e3b24c", 
 const TIMBER := Color("#8a6148")
 const BRICK := Color("#ad5745")
 const PLAIN := ["shop", "office", "apartment", "warehouse"]
+# What the colours are painted on (docs/materials.md). Walls, roofs and signboards stay plain.
+# Every lot picks its own trim, so _joinery() makes the table for that.
+const MADE_ROOFTOP := {METAL: "galvanised", TIMBER: "timber/y", INK: "painted_metal", GOLD: "brass", Fittings.PANE: "glass"}
+# Gutters are painted: bare zinc breaks up in the sun. The last three are the splash ring at the foot of a downpipe and
+# the collar in it.
+const MADE_DRAIN := {METAL: "painted_metal", INK: "iron",
+		Color("#a49fa8"): "concrete", Color("#c2bdc4"): "concrete", Color("#5d6073"): "iron"}
 # Hand-made houses pick their pitch. The rest draw one between the two in the grammar.
 const PITCH := {"flanders": 32.0, "milhouse": 30.0}
 
@@ -51,8 +57,10 @@ var chimneys: Array[Vector3] = []     # the top of each stack
 var ridges: Array[Vector3] = []       # the far end of each roof ridge
 var _cuts := {}
 var _holes: Array[Rect2] = []
-var _shell: Batch
-var _detail: Batch
+var _shell: Fittings      # walls, roofs and shadows, seen from anywhere
+var _detail: Fittings     # what one sees from the same street
+var _drawn := {}          # finished pieces, by name, sizes and colours
+var _wares := preload("res://town/exteriors/wares.gd").new()     # what lies in the shop windows
 var _rng := RandomNumberGenerator.new()
 var _wall: Color
 var _roof: Color
@@ -61,7 +69,7 @@ var _kind: String
 var _shop := 0      # which business a plain shop lot is, index into SHOPS
 var _style := 0     # which storefront construction that shop uses
 var _spout: float = INF   # downspout x in the current facade's frame, INF elsewhere
-var _green: Flora.Planter    # what grows is planted with the rest of the street
+var _pillar := 0.0        # how high the pilaster behind the downspout is, 0 where it stands before a plain wall
 
 
 func setup(app: Node, lots: Array, windows: Array = []) -> void:
@@ -79,7 +87,6 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 	paint.roughness = 1
 	# Standalone mesh checks build a block without a whole town.
 	var finish: Material = app.landscape.roofs if app.get("landscape") else paint
-	_green = app.green if app.get("green") else Flora.Planter.new()
 	var blocks := {}
 	for lot: Dictionary in lots:
 		if lot.id == "home":
@@ -88,8 +95,9 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 			blocks[lot.block] = []
 		blocks[lot.block].append(lot)
 	for block in blocks:
-		_shell = Batch.new()
-		_detail = Batch.new()
+		_shell = Fittings.new()
+		_detail = Fittings.new()
+		_detail.edge = .007      # frames, sills and shutters stand free of the wall
 		for lot: Dictionary in blocks[block]:
 			lights.lot(lot)
 			_build(lot)
@@ -99,8 +107,11 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 			app.terrain.foundations(_shell, blocks[block])
 		_shell.bake(self, "Buildings " + str(block), finish, 0)
 		_detail.bake(self, "Trim " + str(block), finish, 128)
+		_wares.bake(get_node("Windows"), str(block))
 	_shell = null
 	_detail = null
+	_wares = null
+	_drawn.clear()
 	_cuts.clear()
 	lights.finish(paint)
 
@@ -116,6 +127,7 @@ func _build(lot: Dictionary) -> void:
 	_line = Grammar.trim(_roof) if _kind in Grammar.HOMES else INK
 	_shop = _rng.randi() % SHOPS.size()
 	_style = _rng.randi() % 3
+	_pillar = 0.0
 	var rect: Rect2 = lot.rect
 	var center := Vector3(rect.get_center().x, lot.floor, rect.get_center().y)
 	var h: float = lot.height
@@ -178,6 +190,7 @@ func _build(lot: Dictionary) -> void:
 			var shopfront := preload("res://town/fronts/tavern.gd") if _kind == "moes" else preload("res://town/fronts/king_toots.gd")
 			shopfront.new().build(_shell, _detail, lights, span + .12, h, _window_cuts(lot.id), door)
 			continue
+		_made(_joinery())
 		_holes.clear()
 		if lot.special:
 			_room_side(lot.id, span + inset * 2, h, opening, door)
@@ -187,15 +200,18 @@ func _build(lot: Dictionary) -> void:
 			_shell.frame.origin.x += door
 			_detail.frame = _shell.frame
 			if house:
+				_made({_line: "painted_wood"})    # the porch roof has the colour of the shutters and stays plain
 				# Drawn from the name, so the choices that follow stay as they were.
 				_porch(hash("porch/" + str(lot.id)) % 3, h)
 			elif _kind == "shop":
-				_storefront(span)
+				_storefront(span, h)
 	_shell.frame = Transform3D(Basis.IDENTITY, center)
 	_detail.frame = _shell.frame
 	if house or _kind == "mansion":
+		_made({_line: "painted_wood"} if house else {})
 		_pitched(w, h, d, Grammar.FACE if lot.special and house else 0.0)
 	else:
+		_made(MADE_ROOFTOP)
 		_flat(w, h, d)
 	_drain(lot.outlet - center, h)
 	if _kind == "school":
@@ -203,6 +219,33 @@ func _build(lot: Dictionary) -> void:
 	if _kind == "plant":
 		for x in [-11.0, 20.0]:
 			_tower(Vector3(x, 0, -36))
+
+
+# Every lot of a block draws into the same two batches, so _drain() takes the table off again at the end of each.
+func _made(table: Dictionary) -> void:
+	_shell.made = table
+	_detail.made = table
+
+
+# Doors, windows and shutters. They are steel at the works, in a warehouse and at the Kwik-E-Mart. The first is a
+# door leaf, where the grain runs up.
+func _joinery() -> Dictionary:
+	var frame := "painted_metal" if _kind in ["warehouse", "plant", "plant-office", "kwik"] else "painted_wood"
+	return {_roof.lightened(.19): frame + "/y", _roof: frame, _line: frame, CREAM: frame,
+			TIMBER: "timber", METAL: "painted_metal", GOLD: "brass"}
+
+
+# Draws a piece the first time somebody wants it (fittings.gd). Every other one in town is a stamped copy.
+# None of them wears the mark of a roof: that would draw courses of tiles on it.
+func _put(target: Fittings, at: Vector3, piece: StringName, sizes := []) -> void:
+	var key := [piece, sizes, target.made]
+	if not _drawn.has(key):
+		var made := Fittings.new()
+		made.edge = .006
+		made.made = target.made
+		made.callv(piece, sizes)
+		_drawn[key] = made
+	(_drawn[key] as Fittings).stamp(target, Transform3D(Basis.IDENTITY, at))
 
 
 # Once an interior sleeps, its street-facing shell is still there, but
@@ -259,7 +302,7 @@ func _room_side(id: String, span: float, h: float, opening: bool, door: float) -
 				_canopy(1.6, _roof)
 			Vector3.RIGHT:
 				_entry(-3.8, false, span)   # the kitchen's delivery door, always shut
-				_boats()
+				_wares.boats(_detail)
 			Vector3.LEFT:
 				_holes.append(Rect2(-1.6, -.1, 7.6, h + .2))   # the school stands against this part
 	if id == "flanders":
@@ -269,22 +312,6 @@ func _room_side(id: String, span: float, h: float, opening: bool, door: float) -
 	if id == "plant-office" and _shell.frame.basis.z == Vector3.FORWARD and _holes.is_empty():
 		_sign("EXECUTIVE OFFICE", 0, 3, 5, 0.78, _roof, CREAM)
 	_skin(span, h, opening, door)
-
-
-# The wing's paper boats, painted high enough for Oak Avenue to see them over the yard fence.
-func _boats() -> void:
-	for i in 19:
-		var x := -2.6 + i * .43
-		_detail.face(Vector3(x, 1.86, .02), Vector3(x + .43, 1.86, .02),
-				Vector3(x + .43, 2.26 + .07 * sin(i + 1.0), .02), Color("4f8c94"), Vector3(x, 2.26 + .07 * sin(i), .02))
-	for boat: Array in [[-1.3, 1.0, "e8b23a"], [1.55, 1.3, "e06754"], [4.35, 1.08, "3f6fa8"]]:
-		var at := Vector3(boat[0], 2.16, .026)
-		var s: float = boat[1]
-		var tint := Color(boat[2])
-		_detail.face(at + Vector3(-.38, 0, 0) * s, at + Vector3(.38, 0, 0) * s, at + Vector3(.72, .36, 0) * s,
-				tint, at + Vector3(-.72, .36, 0) * s)
-		_detail.face(at + Vector3(-.36, .36, 0) * s, at + Vector3(0, .36, 0) * s, at + Vector3(0, .84, 0) * s, tint.lightened(.3))
-		_detail.face(at + Vector3(0, .36, 0) * s, at + Vector3(.36, .36, 0) * s, at + Vector3(0, .84, 0) * s, tint.darkened(.18))
 
 
 func _skin(span: float, h: float, opening: bool, door: float) -> void:
@@ -301,8 +328,6 @@ func _skin(span: float, h: float, opening: bool, door: float) -> void:
 
 
 func _facade(span: float, h: float, opening: bool, street: bool, door: float, house: bool) -> void:
-	if _kind in PLAIN:
-		_cornice(span, h)
 	var floors := maxi(1, roundi(h / 3.15))
 	var shop := _kind in ["shop", "kwik", "moes"]
 	var bay := 3.45 if house or shop else 2.65
@@ -350,7 +375,15 @@ func _facade(span: float, h: float, opening: bool, street: bool, door: float, ho
 					_shutter(x, pitch * 0.91)
 				continue
 			var y := level * h / floors + 1.48
-			_window(x, y, width, 1.73 if shop else 1.28, house)
+			var tall := 1.73 if shop else 1.28
+			if shop and y + tall / 2 > h - .24:
+				# A low upper floor: its windows stand on the moulding of the shop front and end under the cornice.
+				var foot := 3.87 if street else y - tall / 2
+				tall = h - .24 - foot
+				y = foot + tall / 2
+			_window(x, y, width, tall, house)
+	if _kind in PLAIN:
+		_cornice(span, h, .75 if street and _kind == "shop" and h < 4.5 else .45)     # clear of the pilasters
 	if street or (opening and _kind != "plant"):
 		_entry(door, opening, span)
 	_skin(span, h, opening, door)
@@ -360,27 +393,27 @@ func _facade(span: float, h: float, opening: bool, street: bool, door: float, ho
 # the street side of the window. Put the entire display behind the glass.
 func _window(x: float, y: float, w: float, h: float, house: bool, display := false) -> void:
 	var hole := Rect2(x - w / 2 + .11, y - h / 2 + .11, w - .22, h - .22)
-	_holes.append(hole)
+	# The painted room widens behind its pane. The wall stays clear of it, under the frame.
+	_holes.append(hole.grow(.03))
 	var shop := display and _kind == "shop" and w > 1.1
 	var depth := 1.26 if shop else minf(1.06, w * .68)
 	lights.recess(_shell.frame, x, y, hole.size.x, hole.size.y, .027, depth, shop, _shop == 0)
 	_surround(hole, false)
 	if house:
-		for side in [-1, 1]:
-			var sx: float = x + side * (w / 2 + .137)
-			_detail.panel(sx, y, .039, .28, h, _roof)
-			for i in 5:
-				_detail.panel(sx, y + (i - 2) * .21, .048, .21, .033, _roof.darkened(.3))
+		for side: float in [-1.0, 1.0]:
+			_put(_detail, Vector3(x + side * (w / 2 + .137), y, 0), &"blind", [h, _roof])
 	if shop:
-		var base := _detail.frame
-		_detail.frame = base.translated_local(Vector3.FORWARD * .45)
-		_display(x, y, w, h)
-		_detail.frame = base
-	elif _kind == "apartment" or (_kind == "shop" and y > 2.6):
+		_wares.lay(_shop, _detail.frame.translated_local(Vector3.FORWARD * .45), x, y, w, h,
+				Color(SHOP_TRIM[_shop]), Color(SHOP_PANE[_shop]), _rng, lights)
+	elif (_kind == "apartment" or (_kind == "shop" and y > 2.6)) and _shell.frame.origin.y + y + h / 2 + .35 < _shell.eave:
+		# A lintel, where the cornice leaves room for one.
+		_shell.edge = .007
 		_shell.box(Vector3(x, y + h / 2 + .065, .025), Vector3(w + .26, .15, .09),
 				_wall.darkened(.28))
+		_shell.edge = 0.0
 
 
+# Far off, only the flat strips in the shell are left of a window frame.
 func _surround(hole: Rect2, real_room: bool) -> void:
 	var x := hole.get_center().x
 	var y := hole.get_center().y
@@ -391,19 +424,13 @@ func _surround(hole: Rect2, real_room: bool) -> void:
 	var ledge := METAL.lightened(.3) if _kind in ["plant", "plant-office"] else CREAM
 	# The two neighbours have dark sashes in front, as number 742 does, so their other sides match.
 	var sash := rim if _kind in PITCH else ledge
-	var border := Grammar.RING if slim else .11
+	var border: float = Grammar.RING if slim else .11
 	for side: float in [-1.0, 1.0]:
-		_shell.panel(x + side * (w + border) / 2, y, .032, border, h, rim)
-		_shell.panel(x, y + side * (h + border) / 2, .032, w + 2 * border, border, rim)
-		_shell.panel(x + side * (w + .061) / 2, y, .045, .061, h, sash)
-		_shell.panel(x, y + side * (h + .061) / 2, .045, w + .122, .061, sash)
-	var sill := .17 if real_room else .35
-	_detail.box(Vector3(x, hole.position.y - .088, .072), Vector3(w + sill, .085, .18), ledge)
-	if real_room:
-		# The office, homes and classroom own their interior mullions.
-		return
-	_detail.box(Vector3(x, y, .056), Vector3(.046, h, .045), rim)
-	_detail.box(Vector3(x, y + h * .16, .063), Vector3(w, .046, .048), rim)
+		_shell.panel(x + side * (w + border) / 2, y, .022, border, h, rim)
+		_shell.panel(x, y + side * (h + border) / 2, .022, w + 2 * border, border, rim)
+		_shell.panel(x + side * (w + .061) / 2, y, .025, .061, h, sash)
+		_shell.panel(x, y + side * (h + .061) / 2, .025, w + .122, .061, sash)
+	_put(_detail, Vector3(x, y, 0), &"window", [hole.size, border, rim, sash, ledge, y < 2.4, real_room])
 
 
 func _entry(x: float, opening: bool, span := 0.0) -> void:
@@ -412,28 +439,18 @@ func _entry(x: float, opening: bool, span := 0.0) -> void:
 		_front_door(x)
 		return
 	var half := 1.0 if opening else 0.57
-	for side in [-1, 1]:
-		_detail.box(Vector3(x + side * (half + 0.07), 1.15, 0.059),
-				Vector3(0.14, 2.3, 0.13), _roof)
-	_shell.box(Vector3(x, 2.387, 0.067), Vector3(2 * half + 0.34, 0.16, 0.15), _roof)
+	var shop := _kind == "shop" and not opening
+	var sheltered := shop and _style < 2      # under the awning or the canopy of _storefront()
+	_doorcase(x, half, .14, 2.3, .16, not shop, _roof, sheltered)     # a shop has a pane right above the head
 	if not opening:
-		var cut := Rect2(x - .33, 1.4, .66, .58)
-		_holes.append(cut)
-		_shell.pierced(x, 1.15, .045, half * 2, 2.3, INK, [cut])
-		_shell.pierced(x, 1.13, .054, half * 2 - .08, 2.24, _roof.lightened(.19), [cut])
-		_detail.pierced(x, 1.69, .07, .76, .68, CREAM, [cut])
-		# A painted room would stand in the wing's real kitchen.
-		lights.recess(_shell.frame, x, 1.69, .66, .58, .063, .04 if _kind == "school-commons" else .76)
-		_detail.panel(x, 0.64, 0.07, 0.76, 0.92, _roof)
-		_detail.box(Vector3(x + 0.43, 1.05, 0.1), Vector3(0.085, 0.085, 0.12), GOLD)
-	_detail.box(Vector3(x - half - 0.32, 1.98, 0.08), Vector3(0.18, 0.32, 0.18), INK)
-	_detail.box(Vector3(x - half - 0.32, 1.98, 0.125), Vector3(0.19, 0.22, 0.17), CREAM)
-	if _kind != "shop" or opening:
+		_door(x, half, 2.3, Rect2(-.33, 1.4, .66, .58), [Rect2(-.36, .235, .72, .80)], INK, sheltered)
+	_lamp(x - half - .32, INK)
+	if not shop:
 		return
-	var transom := Rect2(x - .58, 2.47, 1.16, .36)
+	var transom := Rect2(x - .60, 2.45, 1.20, .40)     # two centimetres clear of the room, as in _window()
 	_holes.append(transom)
-	_shell.pierced(x, 2.65, .04, 1.3, .5, CREAM, [transom])
-	_detail.panel(x, 2.65, .063, .05, .36, INK)
+	_shell.pierced(x, 2.65, .02, 1.3, .5, CREAM, [transom])
+	_put(_detail, Vector3(x, 2.65, 0), &"transom")
 	lights.recess(_shell.frame, x, 2.65, 1.16, .36, .028, .79)
 	if _style == 2 and span > 2 * (absf(x) + half + 1.4):
 		_blade(x + half + 0.78)
@@ -443,50 +460,83 @@ func _entry(x: float, opening: bool, span := 0.0) -> void:
 func _front_door(x: float) -> void:
 	var half: float = Grammar.DOOR_HALF
 	var tall: float = Grammar.DOOR_TALL
-	var case: float = Grammar.CASING
+	_doorcase(x, half, Grammar.CASING, tall, .1, true, _line, true)
+	# The map of the roofs has the porch in it, so nothing falls on the leaf itself.
+	_door(x, half, tall, Rect2(-.33, 1.29, .66, .58),
+			[Rect2(-.365, .20, .315, .77), Rect2(.05, .20, .315, .77)], _line, false)
+	_lamp(x - .89, _line)     # where the night light expects it
+
+
+func _doorcase(x: float, half: float, wide: float, tall: float, head: float, cap: bool, tint: Color, sheltered: bool) -> void:
+	_shell.edge = .007
+	_shell.box(Vector3(x, tall + head / 2, .067), Vector3(2 * (half + wide) + .06, head, .15), tint)
+	_shell.edge = 0.0
+	_put(_detail, Vector3(x, 0, 0), &"case", [half, wide, tall, head, cap, tint, sheltered])
+
+
+# A shut door. The pane and the sunk panels are measured from its middle and the step, and are holes in its flat leaf.
+func _door(x: float, half: float, tall: float, pane: Rect2, fields: Array, gap: Color, sheltered: bool) -> void:
 	var leaf := _roof.lightened(.19)
-	for side in [-1, 1]:
-		_detail.box(Vector3(x + side * (half + case / 2), tall / 2, .059), Vector3(case, tall, .13), _line)
-	_shell.box(Vector3(x, tall + .05, .067), Vector3(2 * half + 2 * case + .06, .1, .15), _line)
-	var pane := Rect2(x - .33, 1.29, .66, .58)
-	_holes.append(pane)
-	_shell.pierced(x, tall / 2, .045, half * 2, tall, _line, [pane])
-	_shell.pierced(x, tall / 2 - .01, .054, half * 2 - .05, tall - .03, leaf, [pane])
-	_detail.pierced(x, 1.58, .07, .76, .68, CREAM, [pane])
-	lights.recess(_shell.frame, x, 1.58, .66, .58, .063, .76)
-	_detail.panel(x, .64, .07, .76, .86, _roof)
-	_detail.box(Vector3(x + half - .1, 1.05, .1), Vector3(.075, .075, .12), GOLD)
-	# The lamp hangs where the night light expects it.
-	_detail.box(Vector3(x - .89, 1.98, .08), Vector3(.18, .32, .18), _line)
-	_detail.box(Vector3(x - .89, 1.98, .125), Vector3(.19, .22, .17), CREAM)
+	var cuts := []
+	for r: Rect2 in [pane.grow(.02)] + fields:
+		cuts.append(Rect2(r.position + Vector2(x, 0), r.size))
+	_holes.append(cuts[0])
+	_shell.pierced(x, tall / 2, .045, half * 2, tall, gap, [cuts[0]])
+	_shell.pierced(x, tall / 2 - .01, .054, half * 2 - .062, tall - .042, leaf, cuts)
+	# A painted room would stand in the wing's real kitchen.
+	lights.recess(_shell.frame, x, pane.get_center().y, pane.size.x, pane.size.y, .063,
+			.04 if _kind == "school-commons" else .76)
+	_put(_detail, Vector3(x, 0, 0), &"door", [half, tall, pane, fields, leaf, _roof, sheltered])
 
 
-# A wordless hung sign at a right angle to the wall, read along the street.
+func _lamp(x: float, iron: Color) -> void:
+	var others := _detail.made
+	_detail.made = {iron: "iron", CREAM: "glass"}
+	var at := Vector3(x, 1.98, .114)
+	_put(_detail, at, &"lamp", [iron])
+	_detail.made = others
+	# windows.gd lights the front. The two sides burn with it.
+	var lit := Color(Color("fff2b4"), (251 + posmod(hash(_shell.frame.origin), 4)) / 255.0)
+	for side: float in [-1.0, 1.0]:
+		var low := at + Vector3(side * .085, -.0975, side * .083)
+		var run := Vector3(0, 0, -side * .166)
+		var up := Vector3.UP * .195
+		lights.highlight(_shell.frame, low, low + run, low + run + up, low + up, lit)
+
+
+# A wordless hung sign, read along the street.
 func _blade(x: float) -> void:
 	var trim := Color(SHOP_TRIM[_shop])
-	var at := Vector3(x, 2.96, 0.0)
-	_bar(at, at + Vector3(0, 0, 0.46), 0.027, INK)
-	_bar(Vector3(x, 2.72, 0.0), at + Vector3(0, -0.03, 0.38), 0.022, INK)
-	for z in [0.13, 0.36]:
-		_detail.box(Vector3(x, 2.89, z), Vector3(0.024, 0.14, 0.024), INK)
-	_detail.box(Vector3(x, 2.58, 0.245), Vector3(0.05, 0.5, 0.42), trim)
-	_detail.box(Vector3(x, 2.58, 0.245), Vector3(0.07, 0.28, 0.22), Color(SHOP_PANE[_shop]))
+	var pane := Color(SHOP_PANE[_shop])
+	var others := _detail.made
+	_detail.made = {METAL: "iron", trim: "painted_wood", pane: "painted_wood", CREAM: "painted_wood"}
+	_put(_detail, Vector3(x, 0, 0), &"blade", [_shop, trim, pane])
+	_detail.made = others
 
 
 func _shutter(x: float, w: float) -> void:
 	_shell.panel(x, 1.25, 0.034, w, 2.5, INK)
 	_shell.panel(x, 1.2, 0.05, w - 0.13, 2.4, METAL)
-	for i in 12:
-		_detail.panel(x, i * 0.2 + 0.1, 0.06, w - 0.15, 0.027, METAL.lightened(0.25))
+	_put(_detail, Vector3(x, 0, 0), &"roller", [w])
 
 
 func _sign(words: String, x: float, y: float, width: float, height: float,
 		background: Color, letters: Color, z := 0.32) -> void:
 	lights.signboard(_shell.frame, words, x, y, width, height, background, letters, z)
 	var depth := z + 0.01 if z < 1.0 else 0.08
+	var others := _shell.made
+	_shell.made = {}    # the board is there to be read
+	_shell.edge = .008
 	_shell.box(Vector3(x, y, z - 0.5 * depth), Vector3(width, height, depth), INK)
+	_shell.edge = 0.0
 	_shell.panel(x, y, z + 0.012, width - 0.08, height - 0.08, background)
-	_detail.lettering(words, Vector3(x, y, z + 0.027), width * 0.89, height * 0.69, letters)
+	_shell.made = others
+	_detail.made = {INK: "painted_wood", letters: "painted_wood"}
+	_detail.casing(Rect2(x - width / 2 + .045, y - height / 2 + .045, width - .09, height - .09), [INK,
+			Vector2(.048, z - .006), Vector2(.048, z + .023), Vector2(.040, z + .031), Vector2(.010, z + .031),
+			Vector2(.002, z + .024), Vector2(-.003, z + .011)])
+	_put(_detail, Vector3(x, y, z + 0.027), &"letters", [words, width * 0.89, height * 0.69, letters])
+	_detail.made = others
 
 
 # Every porch has the same beam and two posts. Only the roof on them changes from house to house.
@@ -496,7 +546,20 @@ func _porch(style: int, h: float) -> void:
 	var reach: float = Grammar.PORCH_SHORT
 	var half: float = Grammar.PORCH_WIDE / 2
 	var eave: float = Grammar.PORCH_EAVE
-	Grammar.posts(_shell, Grammar.porch_posts(_kind), reach - Grammar.POST / 2, under, _line)
+	var xs: Array = Grammar.porch_posts(_kind)
+	var line: float = reach - Grammar.POST / 2
+	_put(_detail, Vector3(0, 0, line), &"porch", [xs, _line])
+	# Plain and slim enough to hide behind the planed edges, for the shadow and for whoever is far off.
+	for x: float in xs:
+		_shell.box(Vector3(x, under / 2, line), Vector3(.09, under - .02, .09), _line)
+	_shell.box(Vector3((xs[0] + xs[-1]) / 2, under - Grammar.BEAM / 2, line),
+			Vector3(xs[-1] - xs[0] + 2 * Grammar.PORCH_END - .02, Grammar.BEAM - .02, .10), _line)
+	# The ceiling is boarded, with a moulding along the wall.
+	for i in range(-3, 4):
+		Grammar.plate(_detail, Vector3.DOWN, _roof.darkened(.5), Vector3(i * .3 - .005, under - .002, .02),
+				Vector3(i * .3 + .005, under - .002, .02), Vector3(i * .3 + .005, under - .002, line - .06),
+				Vector3(i * .3 - .005, under - .002, line - .06))
+	_detail.moulding(Vector3(.02 - half - eave, under, .02), 2 * (half + eave) - .04, Fittings.COVE, _line, 1)
 	# Two floors: stay below the bedroom sill. One floor: a gable runs on into the main roof and a hip
 	# stops at the gutter, but a plain slope has to tuck under it and gives way to a gable where there
 	# is no room.
@@ -527,80 +590,89 @@ func _porch(style: int, h: float) -> void:
 
 # One of three storefront builds, with the lot's own trade on the sign
 # and in the window. The fascia carries the sign; pilasters carry the fascia.
-func _storefront(span: float) -> void:
+func _storefront(span: float, h: float) -> void:
 	var trim := Color(SHOP_TRIM[_shop])
+	var dark := trim.darkened(0.25)
+	var made := _joinery()
+	made[trim] = "painted_wood"
+	_made(made)
 	_sign(SHOPS[_shop], 0, 3.36, minf(6, span - 1.9), 0.84, _roof, CREAM)
-	_shell.box(Vector3(0, 3.33, 0.03), Vector3(span - 1.0, 0.98, 0.06), _wall.darkened(0.14))
-	for side in [-1, 1]:
-		var px: float = side * (span / 2 - 0.42)
-		_shell.box(Vector3(px, 1.97, 0.03), Vector3(0.34, 3.94, 0.1), trim.darkened(0.25))
+	# On one floor the cornice closes the fascia. Under another floor it has a moulding of its own.
+	var top := 3.82 if h > 4.5 else h - .3
+	_shell.box(Vector3(0, (2.84 + top) / 2, 0.03), Vector3(span - 1.0, top - 2.84, 0.06), _wall.darkened(0.14))
+	if h > 4.5:
+		_shell.moulding(Vector3(.615 - span / 2, top, 0), span - 1.23, Fittings.CROWN, _wall.darkened(0.14), 1)
+	for side: float in [-1.0, 1.0]:
+		_put(_shell, Vector3(side * (span / 2 - 0.42), 0, .03), &"pilaster", [minf(3.94, h - .32), dark])
+	if absf(absf(_spout) - span / 2 + .42) < .15:
+		_pillar = minf(3.94, h - .32)
 	var ha := span / 2 - 0.75
 	if _style == 0:
 		_awning(ha, trim)
 	elif _style == 1:
 		_canopy(ha, trim)
 	else:
-		# No awning: a moulded ledge closes the storefront below the fascia.
-		_shell.box(Vector3(0, 3.0, 0.05), Vector3(ha * 2 + 0.3, 0.12, 0.14), trim.darkened(0.25))
-		for i in range(-2, 3):
+		# No awning: a moulded ledge closes the fascia, and the sign stands on it.
+		_shell.moulding(Vector3(-ha - .17, 2.94, 0), ha * 2 + 0.34, Fittings.CROWN, dark)
+		for i: int in [-2, -1, 1, 2]:     # the middle belongs to the transom light
 			if absf(i * ha * 0.45 - _spout) < 0.3:
 				continue
-			_detail.box(Vector3(i * ha * 0.45, 2.88, 0.04), Vector3(0.12, 0.14, 0.09), trim)
+			_put(_detail, Vector3(i * ha * 0.45, 2.845, 0), &"corbel", [Vector3(.12, .15, .095), trim])
 
 
-# A striped fabric awning with closed ends, an underside and folding arms.
+# A striped fabric awning with closed ends and folding arms, under the box it rolls up in.
 func _awning(ha: float, trim: Color) -> void:
-	_shell.box(Vector3(0, 2.9, 0.05), Vector3(ha * 2 + 0.24, 0.12, 0.1), trim.darkened(0.35))
+	_shell.moulding(Vector3(-ha - .12, 2.84, 0), ha * 2 + .24, [Vector2(0, .122), Vector2(.074, .120),
+			Vector2(.094, .110), Vector2(.104, .092), Vector2(.104, .040), Vector2(.096, .022), Vector2(.080, .014),
+			Vector2(0, .014)], trim.darkened(0.35))
+	_made({CREAM: "linen", trim: "linen", INK: "iron"})
 	var stripes := maxi(4, ceili(ha * 4))
 	var dx := ha * 2 / stripes
 	for i in stripes:
-		var a := Vector3(i * dx - ha, 2.88, 0)
-		var b := a + Vector3(0, -0.34, 0.89)
-		var step := Vector3(dx, 0, 0)
-		var color := CREAM if i % 2 == 0 else trim
-		_shell.face(a, b, b + step, color, a + step)
-		_shell.face(a, a + step, b + step, color, b)
-		_shell.panel(b.x + dx / 2, b.y - 0.072, b.z, dx, 0.145, color)
-	var under := trim.darkened(0.45)
-	var lip := Vector3(0, -0.015, 0)
-	_shell.face(Vector3(-ha, 2.54, 0.885) + lip, Vector3(-ha, 2.88, 0) + lip,
-			Vector3(ha, 2.88, 0) + lip, under, Vector3(ha, 2.54, 0.885) + lip)
-	for side in [-1.0, 1.0]:
-		var wall := Vector3(side * ha, 2.88, 0)
-		var out := Vector3(side * ha, 2.54, 0.89)
-		var drop := Vector3(side * ha, 2.395, 0.89)
-		var foot := Vector3(side * ha, 2.395, 0)
-		if side > 0:
-			_shell.face(wall, out, drop, under, foot)
-		else:
-			_shell.face(wall, foot, drop, under, out)
+		_put(_shell, Vector3((i + .5) * dx - ha, 0, 0), &"stripe", [dx, CREAM if i % 2 == 0 else trim])
+	for side: float in [-1.0, 1.0]:
+		# Its top edge lies in the cloth, so no daylight comes in between them.
+		_shell.moulding(Vector3(side * (ha + .003) - .003, 0, 0), .006, [Vector2(0, 2.873), Vector2(.866, 2.556),
+				Vector2(.880, 2.547), Vector2(.884, 2.536), Vector2(.884, 2.43), Vector2(0, 2.43)], trim.darkened(0.45), 1)
+	_detail.rod(Vector3(-ha, 2.536, .862), Vector3(ha, 2.536, .862), .015, INK, 12)
 	var arms := maxi(2, ceili(ha / 1.3))
 	for i in arms:
 		var ax := lerpf(-ha + 0.15, ha - 0.15, i / float(arms - 1))
 		if absf(ax - _spout) < 0.3 or absf(ax) < 0.95:
 			continue
-		_bar(Vector3(ax, 2.845, 0.02), Vector3(ax, 2.53, 0.85), 0.022, INK)
+		_put(_detail, Vector3(ax, 0, 0), &"arm")
 
 
 # A rigid slab canopy on tie rods, above the transom light.
 func _canopy(ha: float, trim: Color) -> void:
-	_shell.box(Vector3(0, 2.92, 0.44), Vector3(ha * 2, 0.08, 0.95), TIMBER)
-	_shell.box(Vector3(0, 2.78, 0.89), Vector3(ha * 2, 0.36, 0.06), trim)
-	_detail.panel(0, 2.66, 0.922, ha * 2 - 0.1, 0.05, trim.darkened(0.4))
+	_shell.edge = .007
+	_shell.box(Vector3(0, 2.92, 0.43), Vector3(ha * 2 - .06, 0.08, 0.90), TIMBER)
+	for side: float in [-1.0, 1.0]:
+		_shell.box(Vector3(side * (ha - .03), 2.78, .43), Vector3(.06, .345, .88), trim)
+	_shell.edge = 0.0
+	# The board in front, with a lip above and a drip rail below.
+	_shell.moulding(Vector3(-ha, 2.6, .86), ha * 2, [Vector2(0, .36), Vector2(.066, .36), Vector2(.074, .352),
+			Vector2(.074, .330), Vector2(.060, .316), Vector2(.060, 0), Vector2(0, 0)], trim)
+	_detail.moulding(Vector3(-ha - .006, 2.6, .86), ha * 2 + .012, [Vector2(-.006, .064), Vector2(.062, .064),
+			Vector2(.074, .054), Vector2(.074, .004), Vector2(.066, -.006), Vector2(-.006, -.006)], trim.darkened(0.4))
+	var beams := maxi(2, ceili(ha / .8))
+	for i in beams + 1:
+		var bx := lerpf(-ha + .3, ha - .3, i / float(beams))
+		_detail.box(Vector3(bx, 2.855, .43), Vector3(.07, .06, .85), TIMBER.darkened(.18))
 	var rods := maxi(2, ceili(ha / 1.5))
 	for i in rods:
 		var hx := lerpf(-ha + 0.2, ha - 0.2, i / float(rods - 1))
 		# Stay clear of the downspout and of the sign hung on the fascia.
 		if absf(hx - _spout) < 0.3 or absf(hx) < minf(6, ha * 2 - 0.4) / 2 + 0.25:
 			continue
-		_bar(Vector3(hx, 3.56, 0.02), Vector3(hx, 2.97, 0.8), 0.022, METAL)
+		_put(_detail, Vector3(hx, 0, 0), &"tie")
 
 
-# A projecting cap on close brackets crowns every plain street building.
-func _cornice(span: float, h: float) -> void:
+# A projecting cap on close brackets crowns every plain street building. The last bracket stays `clear` of the corner.
+func _cornice(span: float, h: float, clear: float) -> void:
 	var cap := _wall.darkened(0.38)
-	_shell.box(Vector3(0, h - 0.27, 0.055), Vector3(span - 0.04, 0.1, 0.13), cap)
-	_detail.panel(0, h - 0.345, 0.02, span - 0.1, 0.035, INK)
+	_shell.moulding(Vector3(-span / 2, h - .22, 0), span, Fittings.CROWN, cap, 0)
+	_detail.pierced(0, h - 0.345, 0.02, span - 0.1, 0.035, INK, _holes)
 	if _kind == "warehouse":
 		return
 	var step := 0.62 if _kind == "office" else (1.6 if _kind == "apartment" else 1.15)
@@ -608,162 +680,13 @@ func _cornice(span: float, h: float) -> void:
 	var n := maxi(2, floori((span - 1.0) / step))
 	for i in n + 1:
 		var bx := (i - n * 0.5) * step
-		if absf(bx - _spout) < 0.4 or absf(bx) > span / 2 - 0.45:
+		if absf(bx - _spout) < 0.4 or absf(bx) > span / 2 - clear:
 			continue
-		_detail.box(Vector3(bx, h - 0.32 - size.y / 2 + 0.01, 0.045), size, cap)
-
-
-# A thin square strut between two points, capped at both ends.
-func _bar(a: Vector3, b: Vector3, r: float, tint: Color) -> void:
-	var y := (b - a).normalized()
-	var x := y.cross(Vector3.RIGHT if absf(y.x) < 0.9 else Vector3.BACK).normalized()
-	var p := x * r
-	for i in 4:
-		var q := x.rotated(y, TAU * (i + 1) / 4) * r
-		_detail.face(a + p, a + q, b + q, tint, b + p)
-		_detail.face(b, b + p, b + q, tint)
-		_detail.face(a, a + q, a + p, tint)
-		p = q
-
-
-# An eight-sided puck facing out of the facade, rim running back.
-func _disc(at: Vector3, r: float, depth: float, tint: Color) -> void:
-	var back := Vector3(0, 0, -depth)
-	var p := Vector3(r, 0, 0)
-	for i in 8:
-		var angle := TAU * (i + 1) / 8
-		var q := Vector3(cos(angle) * r, sin(angle) * r, 0)
-		_detail.face(at, at + p, at + q, tint)
-		if depth > 0.0:
-			_detail.face(at + p + back, at + q + back, at + q, tint, at + p)
-		p = q
-
-
-# A display board on two legs standing on the deck below it.
-func _shelf(x: float, y: float, w: float, tint: Color) -> void:
-	_detail.box(Vector3(x, y, 0.13), Vector3(w, 0.05, 0.13), tint)
-	for side in [-1, 1]:
-		_detail.box(Vector3(x + side * (w / 2 - 0.05), y - 0.21, 0.13),
-				Vector3(0.05, 0.42, 0.1), tint)
-
-
-# Rounded rolls can be seen from the side when the player leans in.
-func _bagel(center: Vector3, radius: float, tilt: float, tint: Color) -> void:
-	var base := _detail.frame
-	_detail.frame = base * Transform3D(Basis(Vector3.RIGHT, tilt), center)
-	var rise := Vector3.BACK * radius * .345
-	var p := Vector3.RIGHT * radius
-	for j in 12:
-		var angle := TAU * (j + 1) / 12
-		var q := Vector3(cos(angle), sin(angle) * .92, 0) * radius
-		var a := p * .63 + rise
-		var b := q * .63 + rise
-		var lower_a := p * .93 - rise * .67
-		var lower_b := q * .93 - rise * .67
-		var lip_a := p * .93 + rise * .67
-		var lip_b := q * .93 + rise * .67
-		_detail.face(lower_a, lower_b, lip_b, tint.darkened(.11), lip_a)
-		_detail.face(lip_a, lip_b, b, tint, a)
-		_detail.face(a, b, q * .19, tint.darkened(.21), p * .19)
-		_detail.face(lower_b, lower_a, a - 2 * rise, tint.darkened(.15), b - 2 * rise)
-		_detail.face(b - 2 * rise, a - 2 * rise, p * .19, tint.darkened(.36), q * .19)
-		# A narrow warm rim under the display lamp goes out with the block.
-		if j < 5 or (tilt < -1.0 and j >= 7):
-			var offset := rise * .13
-			lights.highlight(_detail.frame, lip_a + offset, lip_b + offset,
-					b + offset, a + offset, tint.darkened(.43))
-		p = q
-	_detail.frame = base
-
-
-# Each shop displays the stock named on its sign.
-func _display(x: float, y: float, w: float, h: float) -> void:
-	var deck := y - h / 2 + 0.15
-	var trim := Color(SHOP_TRIM[_shop])
-	var pane := Color(SHOP_PANE[_shop])
-	_detail.box(Vector3(x, deck - 0.05, 0.145), Vector3(w - 0.3, 0.1, .28 if _shop == 0 else .15), TIMBER)
-	var wide := w >= 1.9
-	match _shop:
-		0:
-			_shelf(x, deck + .42, w - .53, trim)
-			_detail.box(Vector3(x, deck + .448, .064), Vector3(w - .50, .046, .036), GOLD)
-			var count := maxi(2, floori((w - .6) / .285))
-			var pitch := (w - .58) / count
-			var pattern := hash(_detail.frame * Vector3(x, y, 0))
-			for i in count:
-				var seed_value := (pattern >> i) & 7
-				var radius := minf(pitch * .42, .097 + seed_value * .0026)
-				var bx := x + (i - (count - 1) * .5) * pitch
-				var crust := Color("ffcd78").darkened(.026 * seed_value)
-				if i != posmod(pattern, count):
-					var lean := -.14 - .034 * seed_value
-					_bagel(Vector3(bx,deck + .445 + radius * .91,.112),radius,lean,crust)
-				if i % 2 == 0:
-					var stack := 2 + seed_value % 3
-					for j in stack:
-						var top := j == stack - 1
-						var at := Vector3(bx + (.014 if top else 0),deck + (.345 + j * .69) * radius,.13)
-						_bagel(at, radius, -1.47 if top else -PI/2, crust.lightened(.04 * j))
-		1:  # tyres standing on the deck and a tin of oil
-			for side in ([-1.0, 1.0] if wide else [0.0]):
-				var tx: float = x + side * 0.45
-				_disc(Vector3(tx, deck + 0.3, 0.21), 0.3, 0.14, INK)
-				_disc(Vector3(tx, deck + 0.3, 0.216), 0.11, 0.012, METAL)
-			if wide:
-				_detail.box(Vector3(x, deck + 0.14, 0.13), Vector3(0.17, 0.28, 0.14), trim)
-				_detail.box(Vector3(x, deck + 0.3, 0.13), Vector3(0.07, 0.05, 0.07), METAL)
-		2:  # a rack of sleeves and the week's record on a stand
-			var rx := x - (w / 2 - 0.45 if wide else 0.26)
-			for i in 4:
-				var tone := pane if i % 2 == 0 else trim.lightened(0.15 * i)
-				_detail.box(Vector3(rx + i * 0.17, deck + 0.2, 0.1 + i * 0.03),
-						Vector3(0.34, 0.34, 0.02), tone)
-			if wide:
-				var px := x + w / 2 - 0.6
-				_detail.box(Vector3(px, deck + 0.17, 0.11), Vector3(0.1, 0.34, 0.07), TIMBER)
-				_disc(Vector3(px, deck + 0.24, 0.165), 0.24, 0.025, INK)
-				_disc(Vector3(px, deck + 0.24, 0.172), 0.08, 0.009, GOLD)
-		3:  # shelved spines, tall and short runs
-			_shelf(x, deck + 0.44, w - 0.5, trim.darkened(0.2))
-			for tier in 2:
-				var count := int((w - 0.7) / 0.13)
-				for i in count:
-					var bx := x + (i + 0.5 - count * 0.5) * 0.13
-					var tall := 0.2 + 0.08 * _rng.randf()
-					var tone := Color(WALLS[(i + tier) % 8]).darkened(0.25)
-					_detail.box(Vector3(bx, deck + tier * 0.46 + tall / 2, 0.13),
-							Vector3(0.11, tall, 0.11), tone)
-		4:  # a washer with its porthole, soap boxes stacked beside
-			var wx := x - (0.4 if wide else 0.0)
-			_detail.box(Vector3(wx, deck + 0.34, 0.135), Vector3(0.62, 0.68, 0.13), CREAM)
-			_disc(Vector3(wx, deck + 0.38, 0.206), 0.19, 0.01, METAL)
-			_disc(Vector3(wx, deck + 0.38, 0.212), 0.14, 0.009, pane.darkened(0.3))
-			_detail.box(Vector3(wx, deck + 0.64, 0.21), Vector3(0.5, 0.06, 0.06), METAL)
-			if wide:
-				for i in 3:
-					_detail.box(Vector3(x + 0.5, deck + 0.09 + i * 0.18, 0.13),
-							Vector3(0.26 - 0.04 * i, 0.18, 0.12), [trim, pane, GOLD][i])
-		5:  # a pie on its stand over a stack of flat boxes
-			var px := x - (0.4 if wide else 0.0)
-			_detail.box(Vector3(px, deck + 0.17, 0.11), Vector3(0.1, 0.34, 0.07), TIMBER)
-			_disc(Vector3(px, deck + 0.28, 0.165), 0.28, 0.025, pane)
-			_disc(Vector3(px, deck + 0.28, 0.171), 0.22, 0.009, trim)
-			if wide:
-				for i in 4:
-					_detail.box(Vector3(x + 0.5, deck + 0.05 + i * 0.1, 0.14),
-							Vector3(0.44, 0.1, 0.14), CREAM.darkened(0.04 * (i % 2)))
-		6:  # potted blooms on the deck and a raised board
-			_shelf(x, deck + 0.4, w - 0.6, TIMBER)
-			for tier in 2:
-				var pots := 3 if w >= 1.7 else 2
-				for i in pots:
-					var bx := x + (i - (pots - 1) * 0.5) * (w - 0.9) / pots + 0.1 * tier
-					var by := deck + tier * 0.42
-					_detail.box(Vector3(bx, by + 0.07, 0.14), Vector3(0.15, 0.14, 0.13), BRICK)
-					_detail.box(Vector3(bx, by + 0.19, 0.14), Vector3(0.17, 0.12, 0.14),
-							Color("#4c923d"))
-					_detail.box(Vector3(bx, by + 0.29, 0.14), Vector3(0.1, 0.09, 0.1),
-							[pane, trim, GOLD][(i + tier) % 3])
+		# The windows of a low upper floor reach up between the brackets.
+		var place := Rect2(bx - .18, h - .315 - size.y, .36, size.y)
+		if _holes.any(func(hole: Rect2) -> bool: return hole.intersects(place)):
+			continue
+		_put(_detail, Vector3(bx, h - .315, 0), &"corbel", [size, cap])
 
 
 func _pitched(w: float, h: float, d: float, inset: float) -> void:
@@ -780,11 +703,9 @@ func _pitched(w: float, h: float, d: float, inset: float) -> void:
 		ridge = _hipped(w / 2 + (Grammar.EAVE if home else .27), depth, h, rise)
 	else:
 		top = _gabled(w, h, d, rise / depth, inset)
-	var stack := BRICK
 	var chimney := Vector3(ridge * 0.62, top + .78, -0.52)
-	_shell.box(chimney - Vector3.UP * 0.95, Vector3(0.86, 1.9, 0.74), stack)
-	_shell.box(chimney, Vector3(1, 0.18, 0.91), stack.darkened(.3) if home else INK)
-	chimneys.append(_shell.frame * (chimney + Vector3.UP * .09))
+	_put(_shell, chimney, &"chimney", [BRICK.darkened(.3) if home else INK])
+	chimneys.append(_shell.frame * (chimney + Vector3.UP * .2))
 	if home:
 		ridges.append(_shell.frame * Vector3(-ridge * .8, top + (.08 if hip else 0.0), 0))
 
@@ -804,6 +725,7 @@ func _gabled(w: float, h: float, d: float, slope: float, inset: float) -> float:
 				Vector3(side * (w / 2 + inset), h + peak * .52, 0))
 		_detail.frame = _shell.frame
 		Grammar.vent(_shell, _detail, Vector3.ZERO, _roof)
+		_put(_detail, Vector3.ZERO, &"vent", [Grammar.trim(_roof)])
 	_shell.frame = base
 	_detail.frame = base
 	return h + .006 + peak
@@ -843,6 +765,11 @@ func _flat(w: float, h: float, d: float) -> void:
 	var inset := .06 if _kind in ["moes", "king-toots"] else 0.
 	var depth := d + .2 - inset
 	_shell.box(Vector3(0, h + 0.056, -inset*.5), Vector3(w + 0.2, 0.1, depth), _roof.darkened(0.17))
+	var exposed := _shell.eave
+	_shell.eave = INF     # the mark of a roof would draw tiles on the soft edges
+	_shell.edge = .01
+	# The coping rests on the side walls. On a landmark it lies three centimetres into them.
+	var wall := .37 if _kind in PLAIN else .40
 	for side in [-1, 1]:
 		var run := depth
 		var cut := 0.0
@@ -852,20 +779,26 @@ func _flat(w: float, h: float, d: float) -> void:
 				run = d*.5 - 1.5
 			else:
 				cut = .15
-		_shell.box(Vector3(side * w / 2, h + 0.21, -inset*.5 - (depth-run)*.5), Vector3(0.24, 0.4, run), _roof)
+		_shell.box(Vector3(side * w / 2, h + .01 + wall / 2, -inset*.5 - (depth-run)*.5), Vector3(0.24, wall, run), _roof)
 		if side == 1 and _kind in ["moes", "king-toots", "kwik", "school", "plant"]:
 			continue
 		_shell.box(Vector3(cut * .5, h + 0.2, side * d / 2), Vector3(w + 0.26 - cut, 0.38, 0.22), _roof)
 		_shell.box(Vector3(cut * .5, h + 0.45, side * d / 2), Vector3(w + 0.34 - cut, 0.14, 0.37), CREAM)
+	_shell.edge = 0.0
+	_shell.eave = exposed
+	# The boxes inside are for the shadow and for whoever is far off.
 	var vent := Vector3(w * 0.25, h + 0.53, -d * 0.16)
-	_shell.box(vent, Vector3(1.86, 0.97, 1.4), METAL)
-	_shell.box(vent + Vector3.UP * 0.5, Vector3(2, 0.13, 1.53), METAL.lightened(0.32))
-	for i in 6:
-		_detail.panel(vent.x, vent.y + (i - 2.5) * 0.12, vent.z + 0.71, 1.57, 0.068, INK)
+	_shell.box(vent, Vector3(1.84, 0.95, 1.38), METAL)
+	_shell.box(vent + Vector3.UP * 0.5, Vector3(1.98, 0.11, 1.51), METAL.lightened(0.32))
+	_put(_detail, vent, &"cooler")
 	for i in maxi(1, floori(d / 5)):
 		var sky := Vector3(-w * 0.22, h + 0.17, d * 0.36 - i * 4.6)
-		_shell.box(sky, Vector3(w * 0.28, 0.23, 1.57), METAL)
-		_detail.box(sky + Vector3.UP * 0.14, Vector3(w * 0.28 - 0.17, 0.1, 1.4), Color("#93c9d8"))
+		_shell.box(sky, Vector3(w * 0.28 - .02, 0.21, 1.55), METAL)
+		if _kind == "kwik":
+			# opening/garden.gd puts a frame of its own round these.
+			_detail.box(sky + Vector3.UP * 0.14, Vector3(w * 0.28 - 0.17, 0.1, 1.4), Fittings.PANE)
+		else:
+			_put(_detail, sky, &"skylight", [w * 0.28])
 	if _kind in PLAIN:
 		_roofscape(w, h, d)
 
@@ -874,113 +807,89 @@ func _flat(w: float, h: float, d: float) -> void:
 # skyline. Everything stands in the clear strips between the existing
 # vent (x .25w, z -.16d), the skylights (x < -.08w) and the parapets.
 func _roofscape(w: float, h: float, d: float) -> void:
+	h += .105     # the top of the slab
+	var made := MADE_ROOFTOP.duplicate()
+	made[_roof.lightened(.19)] = "painted_wood/y"     # the door of the stair head
+	_made(made)
 	if d >= 5.5:
-		var corner := Vector3(w / 2 - 0.95, h, -(d / 2 - 0.75))
-		if _kind in ["shop", "apartment"] and _rng.randf() < 0.5:
-			_shell.box(corner + Vector3.UP * 0.65, Vector3(0.5, 1.3, 0.5), BRICK)
-			_shell.box(corner + Vector3.UP * 1.33, Vector3(0.62, 0.14, 0.62), INK)
-		else:
-			_shell.box(corner + Vector3.UP * 0.5, Vector3(0.16, 1.0, 0.16), METAL)
-			_shell.box(corner + Vector3.UP * 0.1, Vector3(0.24, 0.2, 0.24), METAL.darkened(0.2))
-			_shell.box(corner + Vector3.UP * 1.0, Vector3(0.26, 0.06, 0.26), INK)
+		var chimney: bool = _kind in ["shop", "apartment"] and _rng.randf() < 0.5
+		_put(_shell, Vector3(w / 2 - 0.95, h, -(d / 2 - 0.75)), &"stack" if chimney else &"flue")
 	if w >= 9 and d >= 7:
 		# the stair head, its door facing the middle of the roof
-		var at := Vector3(0.3, h, -d * 0.3)
-		_shell.box(at + Vector3.UP * 1.0, Vector3(1.4, 2.1, 2.2), _wall.darkened(0.08))
-		_shell.box(at + Vector3.UP * 2.12, Vector3(1.52, 0.12, 2.32), _roof)
-		_shell.box(at + Vector3(0, 0.98, 1.13), Vector3(0.74, 1.86, 0.08), INK)
-		_shell.box(at + Vector3(0, 0.96, 1.16), Vector3(0.62, 1.76, 0.06), _roof.lightened(0.19))
-		_detail.box(at + Vector3(0.22, 0.98, 1.2), Vector3(0.06, 0.06, 0.08), GOLD)
+		_put(_shell, Vector3(0.3, h, -d * 0.3), &"stairs", [_wall.darkened(0.08), _roof])
 	if w >= 9 and d >= 9 and (_kind != "shop" or _rng.randf() < 0.5):
-		_tank(Vector3(w * 0.3, h, d * 0.28))
-
-
-# A timber water tank on a steel stand, hooped, under a shallow cone lid.
-func _tank(base: Vector3) -> void:
-	for side in [-1, 1]:
-		for leg in [-1, 1]:
-			_shell.box(base + Vector3(side * 0.55, 0.45, leg * 0.55),
-					Vector3(0.13, 0.9, 0.13), METAL)
-	_shell.box(base + Vector3.UP * 0.92, Vector3(1.75, 0.1, 1.75), TIMBER.darkened(0.3))
-	var floor_y := base + Vector3.UP * 0.95
-	var top := base + Vector3.UP * 2.55
-	var apex := base + Vector3.UP * 3.0
-	var p := Vector3.BACK
-	for i in 10:
-		var q := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 1) / 10)
-		var stave := TIMBER.darkened(0.07 * (i % 2))
-		_shell.face(floor_y + p * 0.92, floor_y + q * 0.92, top + q * 0.92, stave, top + p * 0.92)
-		for hoop in [1.25, 2.3]:
-			var ring: Vector3 = base + Vector3.UP * hoop
-			_shell.face(ring + p * 0.96, ring + q * 0.96,
-					ring + q * 0.96 + Vector3.UP * 0.07, METAL, ring + p * 0.96 + Vector3.UP * 0.07)
-		_shell.face(top + p * 1.04, top + q * 1.04, apex, _roof.darkened(0.1))
-		_shell.face(top + q * 1.04, top + p * 1.04, top + p * 0.92, TIMBER.darkened(0.4),
-				top + q * 0.92)
-		p = q
+		var at := Vector3(w * 0.3, h, d * 0.28)
+		_put(_shell, at, &"tank", [_roof])
+		_put(_detail, at, &"tank_iron", [_roof])
 
 
 func _drain(outlet: Vector3, h: float) -> void:
 	var home := _kind in Grammar.HOMES
 	var pipe := _line if home else METAL
+	var made := MADE_DRAIN.duplicate()
+	if home:
+		made[_line] = "painted_metal"
+	_made(made)
 	var width := (0.45 - outlet.x) * 2 + (2 * Grammar.VERGE - .06 if home else .3)
 	if _kind == "school-commons":
 		width -= .3   # it ends at the school's wall
-	var toward := Vector3.BACK * signf(outlet.z)
+	var base := _shell.frame
+	var toward := signf(outlet.z)
 	# The gutter hangs from the fascia, so it moves out as the eaves do.
-	var out: Vector3 = toward * (Grammar.EAVE - .165) if home else Vector3.ZERO
+	var out: float = Grammar.EAVE - .165 if home else 0.0
 	for side: float in [1.0, -1.0]:
-		var z := side * (outlet.z + out.z)
+		var z := side * (outlet.z + toward * out)
 		if z > 0 and _kind in ["moes", "king-toots", "kwik", "school", "plant"]:
 			_shell.box(Vector3(0, h - 0.012, z-.155), Vector3(width, .10, .13), _roof)
 			continue
-		_shell.box(Vector3(0, h - 0.012, z), Vector3(width, 0.16, 0.17), pipe)
-		_detail.box(Vector3(0, h + 0.055, z), Vector3(width + 0.02, 0.044, 0.19),
-				pipe.lightened(.2 if home else .4))
-	var tall := h - .4 if home else h
-	if home:
-		# An elbow brings the water back under the eave to the downspout.
-		_bar(outlet + Vector3.UP * (tall - .02), outlet + out + Vector3.UP * (h - .07), .058, pipe)
-	_shell.box(outlet + Vector3.UP * (tall / 2 + .06), Vector3(.123, tall - .12, .123), pipe)
-	_detail.box(outlet + Vector3.UP * .135, Vector3(.151, .05, .151), pipe.lightened(.18))
-	_collar(outlet)
-	for y in [0.26, h * 0.49, tall - (.12 if home else .35)]:
-		_detail.box(outlet + Vector3.UP * y, Vector3(0.162, 0.087, 0.164), pipe.darkened(.2) if home else INK)
-		_detail.box(outlet + Vector3(0, y, -signf(outlet.z) * 0.14), Vector3(0.09, 0.06, 0.26), pipe)
+		_shell.frame = base * Transform3D(Basis(Vector3.UP, 0.0 if z > 0 else PI), Vector3(0, h, z))
+		_detail.frame = _shell.frame
+		_shell.moulding(Vector3(-width / 2, 0, 0), width, Fittings.TROUGH, pipe, 1)     # a strap covers either end
+		_put(_detail, Vector3.ZERO, &"gutter", [width, pipe.lightened(.2 if home else .4)])
+	_shell.frame = base * Transform3D(Basis(Vector3.UP, 0.0 if toward > 0 else PI), outlet)
+	_detail.frame = _shell.frame
+	# A thin plain pipe throws the shadow and is there from afar.
+	_shell.sweep(Fittings.fall(h, out, .6), [pipe, Vector2(.052, .02), Vector2(.052, h - .2)], 6)
+	_put(_detail, Vector3.ZERO, &"spout", [h, out, pipe])
+	for y: float in [0.26, h * 0.49, h - (.52 if home else .35)]:
+		var gap := .25     # to the wall
+		if y < _pillar:
+			# This pipe stands in front of a pilaster. Its straps are fixed to the foot, the shaft and the cap of that.
+			y = .22 if y < .3 else minf(y, _pillar - .07)
+			gap = .22 - (.066 if y < .3 else .072 if y > _pillar - .12 else .050)
+		_put(_detail, Vector3.UP * y, &"strap", [pipe.darkened(.2) if home else INK, pipe, y < 2.2, gap])
+	# The pipe stops just above its collar, and the roof water goes on to the street underground. It comes out of
+	# the kerb (runoff/ironwork.gd).
+	_put(_detail, Vector3.ZERO, &"collar")
+	_shell.frame = base
+	_detail.frame = base
+	_made({})    # the drain is the last of every lot
 
 
-# The downpipe stops just above a round iron collar in a splash ring, and the roof water goes on to the
-# street underground. It comes out of the kerb (runoff/ironwork.gd).
-func _collar(at: Vector3) -> void:
-	const RINGS := [[.225, .004], [.205, .03], [.15, .03], [.135, .046], [.095, .046]]
-	var tints: Array[Color] = [Color("#a49fa8"), Color("#c2bdc4"), INK, Color("#5d6073")]
-	for i in 12:
-		var p := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12)
-		var q := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 1) / 12)
-		for k in 4:
-			var low: Vector3 = Vector3.UP * RINGS[k][1]
-			var high: Vector3 = Vector3.UP * RINGS[k + 1][1]
-			_detail.face(at + low + p * RINGS[k][0], at + low + q * RINGS[k][0], at + high + q * RINGS[k + 1][0],
-					tints[k], at + high + p * RINGS[k + 1][0])
-		# The hole is only a dark dish. Any deeper and the lawn would show inside it.
-		_detail.face(at + Vector3.UP * .046 + p * .095, at + Vector3.UP * .046 + q * .095, at + Vector3.UP * .01, Color("#17141f"))
-
-
+# A cooling tower: slanted legs in front of the dark air inlet, a smooth waisted shell and a thick rim. The mark on
+# it is painted by sky/cooling.gd, on a cone that is 6.055 wide at 29.65 and grows by .094 a metre. From 26.6 to 32.9
+# the shell keeps three centimetres inside that.
 func _tower(center: Vector3) -> void:
-	var radii := [8.5, 8.5, 8.1, 6.51, 5.73, 5.62, 5.97, 6.64, 7.08, 7.08, 6.57, 6.22]
-	var levels := [0, 2, 3, 11, 18, 24, 29, 35.8, 35.8, 36.6, 36.6, 31.3]
+	var skin := Color("#9889a1")
+	_shell.eave = INF     # smooth concrete, no tiles
+	var waist := Fittings.flow([Vector3(8.1, 3, 0), Vector3(6.51, 11, 0), Vector3(5.73, 18, 0), Vector3(5.62, 24, 0),
+			Vector3(5.735, 26.6, 0), Vector3(6.023, 29.65, 0), Vector3(6.325, 32.9, 0), Vector3(6.60, 35.8, 0)], 3)
+	var stops := [INK, Vector2(7.7, 0), Vector2(7.9, 2.1), _roof, Vector2(8.42, 2.0), Vector2(8.5, 2.08),
+			Vector2(8.5, 2.7), Vector2(8.42, 2.86), skin]
+	for p in waist:
+		stops.append(Vector2(p.x, p.y))
+	stops.append_array([_roof, Vector2(7.0, 35.8), Vector2(7.08, 35.88), Vector2(7.08, 36.52), Vector2(7.0, 36.6),
+			INK, Vector2(6.57, 36.6), Vector2(6.45, 36.4), Vector2(6.22, 31.3)])
+	_shell.turn(center, Vector3.UP, stops, 64)
 	for i in 32:
-		var a := Vector3.BACK.rotated(Vector3.UP, TAU * i / 32)
-		var b := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 1) / 32)
-		for j in levels.size() - 1:
-			var low: Vector3 = center + Vector3.UP * levels[j]
-			var high: Vector3 = center + Vector3.UP * levels[j + 1]
-			var color := Color("#9889a1")
-			if j == 0 or j >= 9:
-				color = INK
-			elif j in [1, 7, 8]:
-				color = _roof
-			elif i % 4 == 0:
-				color = color.darkened(0.07)
-			_shell.face(low + a * radii[j], low + b * radii[j],
-					high + b * radii[j + 1], color, high + a * radii[j + 1])
+		var foot := Vector3.BACK.rotated(Vector3.UP, TAU * (i / 2) / 16) * 8.25
+		var head := Vector3.BACK.rotated(Vector3.UP, TAU * (i / 2 + (.5 if i % 2 else -.5)) / 16) * 8.15
+		_shell.strut(center + foot, center + head + Vector3.UP * 2.05, .16, skin.darkened(.1), 10)
+	# Ribs stiffen the shell.
+	for i in 16:
+		var out := Vector3.BACK.rotated(Vector3.UP, TAU * (i + .5) / 16)
+		var side := Vector3.UP.cross(out) * .16
+		for j in waist.size() - 1:
+			var low := center + out * (waist[j].x + .015) + Vector3.UP * waist[j].y
+			var high := center + out * (waist[j + 1].x + .015) + Vector3.UP * waist[j + 1].y
+			_shell.face(low - side, low + side, high + side, skin.darkened(0.07), high - side)

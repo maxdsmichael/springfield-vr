@@ -66,7 +66,9 @@ func _apply_poured_concrete_floor() -> void:
 	var fbox := floor_mi.mesh.get_aabb()
 	var d_loc := floor_mi.to_local(drain_world())
 	_slab_mat = ShaderMaterial.new()
-	_slab_mat.shader = sh
+	_slab_mat.shader = Stuff.version(sh)
+	Stuff.give(_slab_mat)
+	_slab_mat.set_shader_parameter("whole", Stuff.kind("concrete"))
 	_slab_mat.set_shader_parameter("room_size", Vector2(maxf(fbox.size.x, 1.0), maxf(fbox.size.z, 1.0)))
 	_slab_mat.set_shader_parameter("joint_xy", Vector2(fbox.size.x * 0.5, fbox.size.z * 0.5))
 	_slab_mat.set_shader_parameter("drain_xy", Vector2(d_loc.x, -d_loc.z))

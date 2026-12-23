@@ -21,6 +21,7 @@ var enamel: Color
 var vent: Knob
 var glove_box: Hinge
 var _louvers: MeshInstance3D
+var _shapes: GDScript = load("res://lib/pc_shapes/cabins.gd")
 var radio_paint := material()
 
 
@@ -31,16 +32,17 @@ func _init(is_sedan: bool) -> void:
 	pad = Color("#75445D" if sedan else "#AA6653")
 	trim = Color("#E4CDD1" if sedan else "#F5C17C")
 	enamel = Color("#326389" if sedan else "#286A73")
+	made.merge({wood: "mahogany", pad: "vinyl", trim: "chrome" if sedan else "brass", enamel: "enamel", WATER: "plastic"})
 
 
 func build(frame: Node3D) -> void:
 	panel(Vector3(0,750,-520), 1494,288,30,80, wood, 9)
-	panel(Vector3(0,894,-505), 1492,44,20,195, pad, 12)
-	panel(Vector3(0,874,-503), 1476,7,3,18, trim)
+	take(_shapes.roll(made, pad))
+	# The upper strip has two pieces, which end behind the dials and behind the radio.
+	panel(Vector3(-662,874,-503), 124,7,3,18, trim)
+	panel(Vector3(422,874,-503), 604,7,3,18, trim)
 	panel(Vector3(0,619,-511), 1466,33,15,34, pad, 8)
-	panel(Vector3(0,635,-510), 1461,5,2,16, trim)
-	_woodgrain(Vector3(-401,709,-519), 298, 112)
-	_woodgrain(Vector3(436,708,-519), 524, 128)
+	panel(Vector3(0,635,-510), 1432,5,2.4,16, trim)
 	_cluster(frame)
 	_switch_plate(frame)
 	_vent_socket(Vector3(-685,834,-505), 96)
@@ -70,22 +72,11 @@ func _solid(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	body.add_child(collision)
 
 
-func _woodgrain(at: Vector3, width: float, height: float) -> void:
-	for i in 10:
-		var start := at + Vector3(-width*.5, (i-4.5)*height/10.0, 0)
-		var points := PackedVector2Array()
-		for j in 12:
-			points.append(Vector2(width * j/11.0, sin(i*.47 + j*.9)*2 + cos(i+j*1.3)))
-		stroke(start, points, 1.8 if i % 3 == 0 else 1.0, wood.darkened(.12) if i % 2 else wood.lightened(.09))
-
-
 func _cluster(frame: Node3D) -> void:
-	var centre := Vector3(-424,868,-480)
-	panel(centre, 410,189,39,122, pad, 13)
-	panel(centre + Vector3.BACK*5, 398,176,35,13, trim, 4)
-	panel(centre + Vector3.BACK*9, 389,167,30,9, INK, 4)
-	panel(Vector3(-424,952,-465), 355,36,16,129, pad, 10)
-	panel(Vector3(-424,941,-464), 351,8,3,14, INK, 2)
+	var centre := Vector3(-424,870.5,-480)
+	take(_shapes.binnacle(made, pad))
+	panel(centre + Vector3.BACK*4, 398,184,38,0, trim)
+	panel(centre + Vector3.BACK*8, 381,167,30,8, INK, 3)
 	for side in [-1,1]:
 		screw(Vector3(-424+side*175,805,-469), side*.48)
 		screw(Vector3(-424+side*175,921,-469), side*1.1)
@@ -106,10 +97,7 @@ func _cluster(frame: Node3D) -> void:
 
 
 func _gauge(frame: Node3D, at: Vector3, r: float, side: int) -> void:
-	disc(at, r+2, 7, BLACK)
-	ring(at, r+1, r-3, trim, 4)
-	ring(at + Vector3.BACK*4, r-3, r-5, EDGE)
-	ring(at + Vector3.BACK*4, r-5, r-7, SLATE, -2)
+	take(_shapes.bezel(made, trim, at, r))
 	disc(at + Vector3.BACK*2, r-7, 0, FACE)
 	at.z += 2.6
 	var count := 40 if side == 0 else 12
@@ -225,23 +213,9 @@ func washer(frame: Node3D) -> MeshInstance3D:
 	return part
 
 
-func _knurled(r: float, colour: Color) -> void:
-	disc(Vector3(0,0,11), r, 27, colour)
-	for i in 36:
-		var a := TAU*i/36
-		var axis := Vector3(cos(a),sin(a),0)
-		var edge := Vector3(-axis.y,axis.x,0)*.83
-		var p := axis * (r+.3)
-		_ink(colour.lightened(.21), 0.0, .52)
-		_quad(p-edge-Vector3.BACK*10, p-edge+Vector3.BACK*10, p+edge+Vector3.BACK*10, p+edge-Vector3.BACK*10)
-	ring(Vector3.BACK*11, r,r-2, trim,2)
-	disc(Vector3.BACK*12, r-2, 1, BLACK)
-	ring(Vector3.BACK*12, r-3,r-4, SLATE,1)
-
-
 func headlights(frame: Node3D) -> MeshInstance3D:
-	_knurled(20, SLATE)
-	_headlamp(Vector3.BACK*13.2, MINT)
+	take(_shapes.knob(made, trim, 20))
+	_headlamp(Vector3.BACK*12.3, MINT)
 	return finish(frame, "moving car headlights", SWITCH + Vector3.BACK*5)
 
 
@@ -252,21 +226,19 @@ func _headlamp(p: Vector3, colour: Color) -> void:
 
 
 func _vent_socket(at: Vector3, width: float) -> void:
-	panel(at, width,60,10,22, pad.darkened(.46), 4)
-	panel(at + Vector3.BACK*3, width-6,54,8,6, trim, 2)
-	panel(at + Vector3.BACK*5, width-10,50,7,5, BLACK, 2)
+	take(_shapes.vent(made, pad, trim, at, width))
 	for i in 7:
 		var x := (i-3) * (width-24)/6.0
-		panel(at + Vector3(x,0,5.7), 2.5,43,1,2, SLATE)
+		line(at + Vector3(x,0,5.7), Vector2(0,-21.5), Vector2(0,21.5), 2.5, SLATE)
 	if width < 100:
-		_slats(at + Vector3.BACK*8, width-17)
+		_slats(at + Vector3.BACK*14, width-14)
 
 
 func _slats(at: Vector3, width: float) -> void:
 	for i in 4:
 		var centre := at + Vector3(0, 10*i-15, 0)
-		panel(centre, width,5,2,7, SLATE.lightened(.12))
-		line(centre + Vector3(0,1,.3), Vector2(4-width*.5,0), Vector2(width*.5-4,0), 1.1, STEEL)
+		panel(centre, width,5,1.5,7, SLATE.lightened(.12))
+		line(centre + Vector3(0,1,.3), Vector2(6-width*.5,0), Vector2(width*.5-6,0), 1.1, STEEL)
 	panel(at + Vector3(8,0,4), 10,33,3,6, trim, 1.6)
 	for i in 4:
 		line(at + Vector3(8,4*i-6,4.2), Vector2(-3,0), Vector2(3,0), 1, INK)
@@ -276,12 +248,11 @@ func _passenger_side() -> void:
 	for i in [-1,0,1]:
 		_vent_socket(Vector3(443+i*164,834,-505), 157)
 	panel(GLOVE_BOX + Vector3(0,0,-73), 495,146,16,6, INK, 2)
+	take(_shapes.glove_box(made, pad, GLOVE_BOX))
 	for side in [-1,1]:
-		panel(GLOVE_BOX + Vector3(242*side,0,-8), 21,149,9,72, pad, 4)
-		panel(GLOVE_BOX + Vector3(0,69*side,-8), 489,15,6,72, pad, 3)
 		# The lower hinge straps overlap the sill and wrap the pivot line.
 		panel(GLOVE_BOX + Vector3(141*side,-72,6), 69,11,4,25, pad.darkened(.36))
-		panel(GLOVE_BOX + Vector3(141*side,-70,9), 54,8,3,12, STEEL)
+		panel(GLOVE_BOX + Vector3(141*side,-70,12), 54,8,3,15, STEEL)
 
 
 func _compartment(frame: Node3D) -> void:
@@ -300,7 +271,6 @@ func _compartment(frame: Node3D) -> void:
 	panel(lid, 483,138,14,8, INK, 3)
 	panel(lid + Vector3.BACK*3, 479,135,13,7, trim, 2)
 	panel(lid + Vector3.BACK*6, 471,127,12,8, wood, 4)
-	_woodgrain(lid + Vector3.BACK*6.5, 447, 103)
 	panel(lid + Vector3(0,31,9), 117,48,12,7, pad.darkened(.47), 4)
 	panel(lid + Vector3(0,31,10), 99,36,10,4, INK)
 	panel(lid + Vector3(0,40,19), 104,18,6,16, trim, 4)
@@ -312,11 +282,7 @@ func _compartment(frame: Node3D) -> void:
 	# A molded tray on the reverse comes to rest level when folded down.
 	panel(Vector3.ZERO, 478,134,13,6, SLATE, 3)
 	for side in [-1,1]:
-		var cup := Vector3(146*side,0,1)
-		disc(cup, 47, 1, INK)
-		ring(cup, 47,43, trim, 2)
-		ring(cup + Vector3.BACK*2, 43,39, pad.darkened(.3), -1.5)
-		disc(cup + Vector3.BACK, 39, 1, BLACK)
+		take(_shapes.cup(made, pad, trim, Vector3(146*side,0,0)))
 		screw(Vector3(216*side,45,1))
 	for i in 6:
 		panel(Vector3(0,i*13-32.5,2), 141,5,2,3, INK)
@@ -332,9 +298,9 @@ func _compartment(frame: Node3D) -> void:
 
 
 func _console() -> void:
-	panel(Vector3(-30,754,-493), 386,279,23,52, pad, 12)
-	panel(Vector3(-30,751,-490), 375,266,19,10, trim, 3)
-	panel(Vector3(-30,751,-487), 368,259,16,8, INK, 3)
+	panel(Vector3(-30,747,-493), 386,265,23,52, pad, 12)
+	panel(Vector3(-30,747.5,-490), 375,258,19,10, trim, 3)
+	panel(Vector3(-30,747.5,-487), 368,251,16,8, INK, 3)
 	panel(Vector3(-30,670,-481), 345,78,10,9, SLATE, 4)
 	panel(Vector3(-30,670,-478), 334,68,8,8, BLACK, 2)
 	# Speaker grille and the mechanical thumb dial for the linked vents.
@@ -357,10 +323,10 @@ func _console() -> void:
 # The knob turns a little beyond a quarter turn either way.
 func _vents(frame: Node3D) -> void:
 	for i in [-1,0,1]:
-		_slats(Vector3(i*164,0,0), 138)
+		_slats(Vector3(i*164,0,0), 143)
 	_louvers = finish(frame, "vent vanes", Vector3(443,834,-491))
-	_knurled(19, SLATE)
-	line(Vector3.BACK*13, Vector2(0,6),Vector2(0,17), 3.2, MINT, .8)
+	take(_shapes.knob(made, trim, 19))
+	line(Vector3.BACK*12.4, Vector2(0,4),Vector2(0,14), 3.2, MINT, .8)
 	var dial := finish(frame, "moving air direction", Vector3(69,670,-461))
 	Trim.solid(dial)
 	Trim.letter(frame, "AIR", Vector3(.024,.686,-.473), .0085)
@@ -386,50 +352,10 @@ func tidy() -> void:
 
 func wheel(frame: Node3D, hub: Vector3, tilt: Basis) -> MeshInstance3D:
 	# Build in the wheel's plane and tilt the entire assembly onto the
-	# existing steering column. Both shoulders share a leather half-grip.
-	disc(Vector3(0,0,-40), 24, 129, INK)
-	disc(Vector3(0,0,-21), 43, 26, INK)
-	disc(Vector3(0,0,-14), 51, 18, SLATE)
-	disc(Vector3(0,0,7), 53, 22, INK)
-	ring(Vector3(0,0,7), 53,48, trim, 4)
-	for side in [-1,1]:
-		if side == 1 and not sedan:
-			continue
-		var stalk := Vector3(109*side,12,-48)
-		panel(stalk, 179,12,5,15, STEEL, 3)
-		panel(stalk + Vector3(79*side,0,4), 55,25,9,23, INK, 5)
-		for j in 3:
-			panel(stalk + Vector3((92+4*j)*side,0,5), 2,18,.9,3, SLATE)
-		stroke(stalk + Vector3(74*side,0,5), [Vector2(-3*side,5),Vector2(3*side,0),Vector2(-3*side,-5)], 2, CREAM)
-	for side in [-1,1]:
-		panel(Vector3(93*side,0,5), 131,35,12,22, pad.darkened(.36), 5)
-		panel(Vector3(94*side,0,7), 98,21,8,6, trim, 3)
-		for i in 3:
-			var hole := Vector3((71+21*i)*side,0,8)
-			disc(hole, 6.1, 1.4, EDGE)
-			disc(hole + Vector3.BACK, 5.2, 1, INK)
-	panel(Vector3(0,-101,5), 39,125,14,22, pad.darkened(.36), 6)
-	panel(Vector3(0,-98,7), 15,93,7,6, trim, 3)
-	for i in 3:
-		disc(Vector3(0,-74-19*i,8), 4, 1.4, INK)
-	var previous := PackedVector3Array()
-	for i in 97:
-		var a := TAU*i/96.0
-		var radial := Vector3(cos(a),sin(a),0)
-		var rim := PackedVector3Array()
-		for j in 12:
-			var t := TAU*j/12
-			rim.append(radial*(159+15*cos(t)) + Vector3.BACK*(15*sin(t)))
-		if i > 0:
-			var grip := absf(radial.y) < .52
-			var rubber := pad.darkened(.26) if grip else Color("#39283A")
-			if grip and i % 3 == 0:
-				rubber = rubber.darkened(.19)
-			for j in 12:
-				var k := (j+1)%12
-				_ink(trim if j == 4 else rubber, 0, .33)
-				_quad(previous[j], previous[k], rim[k], rim[j])
-		previous = rim
+	# existing steering column.
+	take(_shapes.wheel(made, pad, trim, sedan))
+	for side: int in ([-1,1] if sedan else [-1]):
+		stroke(Vector3(181*side,12,-31.6), [Vector2(-3*side,5),Vector2(3*side,0),Vector2(-3*side,-5)], 2, CREAM)
 	var wheel_part := finish(frame, "steering wheel")
 	wheel_part.transform = Transform3D(tilt, hub)
 	# A convex hull would put an invisible disc in front of the horn.
@@ -445,20 +371,7 @@ func wheel(frame: Node3D, hub: Vector3, tilt: Basis) -> MeshInstance3D:
 	rim_body.add_child(contact)
 	wheel_part.add_child(rim_body)
 
-	disc(Vector3(0,0,6), 47, 21, INK)
-	ring(Vector3(0,0,6), 47,42, trim,4)
-	ring(Vector3(0,0,10), 42,38, SLATE,2)
-	disc(Vector3(0,0,11), 38, 5, pad.darkened(.35))
-	disc(Vector3(0,0,12), 24, 1, INK)
-	ring(Vector3(0,0,12), 24,21, trim,2)
-	disc(Vector3(0,0,13), 21, 1, enamel)
-	# The four-point badge is raised metal, legible even at arm's length.
-	for i in 4:
-		var spoke := Vector3.RIGHT.rotated(Vector3.BACK, i*PI*.5)
-		var across := Vector3(-spoke.y, spoke.x, 0)
-		var at := Vector3.BACK*14
-		_ink(EDGE if i == 1 or i == 2 else trim, 0.0, .65)
-		_quad(at, at+spoke*5+across*5, at+spoke*18, at+spoke*5-across*5)
+	take(_shapes.horn(made, pad, trim, enamel))
 	var horn := finish(frame, "moving car horn")
 	horn.transform = Transform3D(tilt, hub + tilt.z * .022)
 	return horn
@@ -480,7 +393,7 @@ func radio_face(radio: Node3D) -> void:
 	for f: float in radio.MHZ:
 		panel(Vector3(radio._on_scale(f)*1000,13,19), 7,4,1,1, RED, .4, .84)
 	for side in [-1,1]:
-		disc(Vector3(side*141,7,14), 29, 3, BLACK)
+		disc(Vector3(side*141,7,14), 29, 0, BLACK)
 		# The shaft spans the clearance between the rotating cap and dial face.
 		disc(Vector3(side*141,7,19), 9, 6, STEEL)
 		for i in 13:
@@ -521,10 +434,10 @@ func station_key(radio: Node3D, title: String, i: int) -> MeshInstance3D:
 
 
 func radio_dial(radio: Node3D, title: String, x: float) -> MeshInstance3D:
-	_knurled(23, SLATE)
+	take(_shapes.knob(made, trim, 23))
 	disc(Vector3.BACK*13, 15, 1, enamel)
 	var dir := Vector2(0,1).rotated(2.3)
-	line(Vector3.BACK*13.6, dir*7, dir*21, 3.1, CREAM, .74)
+	line(Vector3.BACK*13.6, dir*6, dir*17.6, 3.1, CREAM, .74)
 	var dial := finish(radio, "moving radio " + title, Vector3(x*1000,7,33))
 	dial.material_override = radio_paint
 	return dial

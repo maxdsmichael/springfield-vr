@@ -116,6 +116,7 @@ func _find_or_make_vessel() -> Vessel:
 
 
 func _build_visuals(label: StandardMaterial3D) -> void:
+	var drawn: GDScript = load("res://lib/pc_shapes/bottles.gd") if Settings.pc_detail else null
 	if prop is MeshInstance3D:
 		_intact_parts.append(prop)
 		if not _glass:
@@ -124,9 +125,11 @@ func _build_visuals(label: StandardMaterial3D) -> void:
 			_glass.set_shader_parameter(&"glass", GLASS_COLOUR)
 		prop.set_meta(&"shard_colour", GLASS_COLOUR)
 		prop.material_override = _glass
+		if drawn:
+			prop.mesh = drawn.glass()
 	# An opaque ink hull would black out the view through the glass.
 	if not _inside:
-		_inside = _lathe(Contents.PROFILE, 14)
+		_inside = _lathe(Contents.PROFILE, 32 if drawn else 14)
 	_drink = Contents.new()
 	_drink.mesh = _inside
 	prop.add_child(_drink)
@@ -144,7 +147,7 @@ func _build_visuals(label: StandardMaterial3D) -> void:
 	band_cyl.cap_top = false
 	band_cyl.cap_bottom = false
 	band_cyl.rings = 0
-	band.mesh = band_cyl
+	band.mesh = drawn.label(label) if drawn else band_cyl
 	band.material_override = label
 	band.position = Vector3(0, -0.022, 0)
 	prop.add_child(band)
@@ -160,11 +163,13 @@ func _build_visuals(label: StandardMaterial3D) -> void:
 		stripe_cyl.cap_top = false
 		stripe_cyl.cap_bottom = false
 		stripe_cyl.rings = 0
-		stripe.mesh = stripe_cyl
+		stripe.mesh = drawn.stripes() if drawn else stripe_cyl
 		stripe.material_override = _flat(LABEL_RED)
 		stripe.position = Vector3(0, -0.022, 0)
 		prop.add_child(stripe)
 		_intact_parts.append(stripe)
+		for paper: MeshInstance3D in [band, stripe]:
+			Stuff.whole(paper, "paper")
 
 	# Gold crown cap on the top rim.
 	_cap_mesh = MeshInstance3D.new()
@@ -177,6 +182,8 @@ func _build_visuals(label: StandardMaterial3D) -> void:
 	_cap_mesh.mesh = cap_cyl
 	_cap_mesh.material_override = _flat(CAP_GOLD)
 	_cap_mesh.position = Vector3(0, 0.106, 0)
+	if drawn:
+		drawn.cap(_cap_mesh)
 	prop.add_child(_cap_mesh)
 	if app and app.house:
 		app.house.outline(_cap_mesh)
@@ -203,6 +210,9 @@ func _build_visuals(label: StandardMaterial3D) -> void:
 func _build_jagged_neck() -> Node3D:
 	var root := Node3D.new()
 	root.name = "jagged neck"
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/bottles.gd").neck(root, _glass)
+		return root
 	var neck := MeshInstance3D.new()
 	var tube := CylinderMesh.new()
 	tube.top_radius = 0.0145
@@ -309,6 +319,8 @@ func _spawn_flying_cap(at: Vector3) -> void:
 	var look := MeshInstance3D.new()
 	look.mesh = _cap_mesh.mesh
 	look.material_override = _cap_mesh.material_override
+	look.set_surface_override_material(0, _cap_mesh.get_surface_override_material(0))
+	Stuff.show(look, 0)
 	_loose_cap.add_child(look)
 	solids.add_child(_loose_cap)
 	_loose_cap.global_transform = Transform3D(prop.global_basis, at + prop.global_basis.y * 0.015)

@@ -96,6 +96,9 @@ func setup(p: Node3D, main: Node) -> void:
 
 	_build_charcoal_bed()
 	_seen = [prop, _coals_root.get_node("AshBed"), _coals_root.get_node("CharcoalGrate"), _coals_root.get_node("PillowedBriquettes")]
+	for part in prop.get_children():
+		if part is MeshInstance3D and House.extras(part).has("wheel"):
+			_seen.append(part)
 	for mi in _seen:
 		mi.mesh.generate_triangle_mesh()   # made now, at load, not the first time the stream comes near
 
@@ -112,7 +115,7 @@ func setup(p: Node3D, main: Node) -> void:
 	_blast_area.shape = sphere
 	_blast_area.collision_mask = Layers.ITEMS
 	_blast_area.exclude = [carried.body.get_rid()]
-	for cue in ["fluid_ignite", "fireball_boom", "fireball_surge", "hand_sizzle", "piezo_click"]:
+	for cue in ["fluid_ignite", "fireball_boom", "fireball_surge", "hand_sizzle", "lighter_click"]:
 		Sounds.takes(cue)
 
 	_crackle_loop = AudioStreamPlayer3D.new()
@@ -273,6 +276,14 @@ func _build_charcoal_bed() -> void:
 		holder.add_child(inner_fl)
 
 		_flame_tongues.append(holder)
+
+	if Settings.pc_detail:
+		var drawn: GDScript = load("res://lib/pc_shapes/fires.gd")
+		drawn.ash(ash)
+		drawn.grate(grate)
+		drawn.coals(coals_mi, _coal_mat, _ash_dust_mat)
+		drawn.film(_wet_sheen, coals_mi, _wet_sheen_mat)
+		drawn.grill_flames(_flame_tongues)
 
 
 static func _append_tube_segment(st: SurfaceTool, a: Vector3, b: Vector3, rad: float, sides := 6) -> void:

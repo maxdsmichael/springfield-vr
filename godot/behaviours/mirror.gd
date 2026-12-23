@@ -268,6 +268,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_update_mirror_plane()
 	_sync_uniforms()
 	_refl_root.visible = false
+	var frame := glass_mesh.get_parent().find_child("mirror frame", true, false) as MeshInstance3D
+	if Settings.pc_detail and frame:
+		load("res://lib/pc_shapes/housefittings.gd").mirror_frame(frame, app.house)
 	app.house.finished_loading.connect(_find_room_taps, CONNECT_ONE_SHOT)
 	_ensure_room_reflection.call_deferred()
 

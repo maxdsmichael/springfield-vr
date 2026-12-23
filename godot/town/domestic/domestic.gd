@@ -13,6 +13,27 @@ const CORAL := Color("ec6846")
 const LEMON := Color("f9c747")
 const SKY := Color("92cdec")
 const MAUVE := Color("a474be")
+# What each colour is painted on (docs/materials.md): frames, trim and signs first, then what uses the same colours
+# for something else.
+const MADE_HOME := {OAK: "oak", WOOD: "oak", WALNUT: "mahogany", GILT: "brass", BRASS: "brass", INK: "painted_metal",
+		CREAM: "painted_wood", IVORY: "painted_wood", JADE: "painted_wood", SAGE: "painted_wood", DENIM: "painted_wood",
+		NAVY: "painted_wood", TEAL: "painted_wood", CORAL: "painted_wood", LEMON: "painted_wood",
+		Color("66332d"): "oak", Color("d69b47"): "pine", Color("327e45"): "painted_wood", Color("873d39"): "painted_wood",
+		Color("8966a0"): "carpet", Color("608dd7"): "linen", Color("bf213b"): "linen", Color("e23d53"): "linen",
+		Color("c22b45"): "linen", Color("d22944"): "linen"}
+const MADE_CLOTH := {LEMON: "linen", TEAL: "linen", MAUVE: "linen", DENIM: "linen", JADE: "linen", CREAM: "linen",
+		IVORY: "linen", GILT: "brass", BRASS: "brass"}
+const MADE_PRINT := {CREAM: "paper", SKY: "paper", LEMON: "paper", TEAL: "paper", CORAL: "paper", MAUVE: "paper",
+		SAGE: "paper", OAK: "paper", DENIM: "paper", JADE: "paper", NAVY: "paper", SCARLET: "paper", INK: "paper",
+		Color("ffc489"): "paper", Color("67869a"): "paper"}
+const MADE_BOARDS := {Color("b77d49"): "cork", JADE: "slate", OAK: "oak", CREAM: "paper", LEMON: "paper", CORAL: "plastic"}
+const MADE_CHINA := {TEAL: "china", SAGE: "china", CREAM: "china", DENIM: "china", JADE: "china", LEMON: "china", CORAL: "china"}
+const MADE_PENNANT := {NAVY: "velvet", CORAL: "velvet", LEMON: "velvet"}    # felt
+const MADE_SET := {OAK: "oak", WALNUT: "mahogany", GILT: "brass", BRASS: "brass", INK: "dull_plastic", CREAM: "dull_plastic",
+		Color("344856"): "glass", Color("455f73"): "glass"}
+const MADE_BOOKS := {JADE: "leather", RUBY: "leather", DENIM: "leather", BRASS: "leather", WALNUT: "leather",
+		TEAL: "leather", IVORY: "paper"}
+const MADE_BOOKCASE := {OAK: "oak", BRASS: "oak", WALNUT: "mahogany", IVORY: "painted_wood"}    # the dentils are wood too
 
 
 func setup(_app: Node, lots: Array) -> void:
@@ -28,6 +49,7 @@ func setup(_app: Node, lots: Array) -> void:
 		root.position = Vector3(rect.position.x,lot.floor,rect.end.y)
 		root.name = str(lot.id) + " furnishings"
 		add_child(root)
+		_b.made = MADE_HOME
 		if lot.id == "milhouse":
 			_ranch()
 		else:
@@ -59,9 +81,14 @@ func _landscape(w: float, h: float, style: int) -> void:
 	var warm := style == 1
 	var grove := style == 2
 	var c := Color("ffc489") if warm else SKY
+	# The strips of the sky are mixed colours. They join this copy of the table as they come.
+	var sheet := MADE_PRINT.duplicate()
+	_b.made = sheet
 	_b.panel(0,0,.008,w,h,c)
 	for j in 8:
-		_b.panel(0,-h*(.03125+j*.0625),.010,w,h*.0627,c.lerp(CREAM,.1*j))
+		var strip := c.lerp(CREAM,.1*j)
+		sheet[strip] = "paper"
+		_b.panel(0,-h*(.03125+j*.0625),.010,w,h*.0627,strip)
 	_disc(-.243*w,.192*h,.012,.105*h,.105*h,LEMON if not warm else CREAM,28)
 	for x: float in [-.38,.187]:
 		_disc(x*w,h*.305,.014,.103*w,.028*h,CREAM)
@@ -104,10 +131,12 @@ func _photo(x: float, y: float, w: float, h: float, style: int, wood := OAK) -> 
 	# Rebate the backing inside the moulding so their edges never share a face.
 	_box(0,0,.016,w-.012,h-.012,.026,wood)
 	_frame(0,0,.041,w,h,.031,wood)
+	_b.made = MADE_PRINT
 	_b.panel(0,0,.031,w-.052,h-.052,CREAM)
 	_b.frame = _b.frame.translated_local(Vector3(0,0,.027))
 	_landscape(w-.119,h-.119,style)
 	_b.frame = prev
+	_b.made = MADE_HOME
 
 
 func _window(x: float, y: float, w: float, h: float, fabric: Color, divided := true) -> void:
@@ -120,6 +149,7 @@ func _window(x: float, y: float, w: float, h: float, fabric: Color, divided := t
 	if divided:
 		_box(0,0,.079,.033,h,.046,CREAM)
 		_box(0,h*.168,.069,w,.033,.042,CREAM)
+	_b.made = MADE_CLOTH
 	_box(0,h*.5+.093,.125,w+.409,.034,.032,BRASS)
 	for s: int in [-1,1]:
 		_oval(Vector3(s*(w*.5+.209),h*.5+.093,.125),Vector3(.047,.047,.047),GILT,8,4)
@@ -132,6 +162,7 @@ func _window(x: float, y: float, w: float, h: float, fabric: Color, divided := t
 		_box(s*w*.5,-h*.175,.179,.249,.055,.032,LEMON)
 		_oval(Vector3(s*w*.5,-h*.22,.189),Vector3(.029,.065,.022),BRASS,8,4)
 	_b.frame = prev
+	_b.made = MADE_HOME
 
 
 func _sign(words: String, x: float, y: float, w: float, h: float, color: Color) -> void:
@@ -143,6 +174,7 @@ func _sign(words: String, x: float, y: float, w: float, h: float, color: Color) 
 
 
 func _tiles(start: float, finish: float, tint: Color, z: float) -> void:
+	_b.made = MADE_CHINA
 	var n := ceili((finish-start)/.139)
 	var pitch := (finish-start)/n
 	for j in n:
@@ -152,6 +184,7 @@ func _tiles(start: float, finish: float, tint: Color, z: float) -> void:
 			_b.panel(x,.981+.115*row,z,pitch-.006,.109,color)
 			if (j+2*row)%5 == 0:
 				_disc(x,.981+.115*row,z+.002,.021,.024,CREAM,4)
+	_b.made = MADE_HOME
 
 
 func _ranch() -> void:
@@ -172,6 +205,7 @@ func _ranch() -> void:
 		_box(x,.704,.139,.022,.502,.026,OAK)
 	_photo(1.69,1.462,.819,.597,1,TEAL)
 	_wall(10,10,-PI/2)
+	_b.made = MADE_BOARDS
 	_box(8.69,1.587,.023,1.008,.598,.034,Color("b77d49"))
 	_frame(8.69,1.587,.054,1.039,.627,.038,OAK)
 	for j in 3:
@@ -181,6 +215,7 @@ func _ranch() -> void:
 		_disc(x,y+.122,.058,.017,.017,CORAL,10)
 		for row in 4:
 			_b.panel(x,y+.063-.046*row,.06,.144-.021*(row%2),.008,DENIM)
+	_b.made = MADE_HOME
 	# The wall beside the bedroom door is visible from the street entrance.
 	_wall(5.4,10,-PI/2)
 	_photo(6.912,1.715,.851,.646,1,NAVY)
@@ -190,8 +225,10 @@ func _ranch() -> void:
 	_photo(3.927,1.59,.858,1.054,2,TEAL)
 	_photo(2.927,1.75,.835,.663,0,CORAL)
 	_photo(2.94,1.068,.653,.515,1,NAVY)
+	_b.made = MADE_BOARDS
 	_box(1.378,1.433,.026,1.141,.751,.045,JADE)
 	_frame(1.378,1.433,.061,1.16,.784,.049,OAK)
+	_b.made = MADE_HOME
 	_b.lettering("Shopping",Vector3(1.378,1.616,.063),.836,.12,IVORY)
 	_b.lettering("Eggs and milk",Vector3(1.378,1.435,.063),.82,.114,LEMON)
 	_b.lettering("Orange juice",Vector3(1.378,1.251,.063),.842,.105,CREAM)
@@ -199,10 +236,12 @@ func _ranch() -> void:
 	_window(7.898,1.694,1.956,1.085,TEAL)
 	_photo(1.432,1.706,.925,.726,0,NAVY)
 	# The TV's original removable landscape sits between the two circular prints.
+	_b.made = MADE_PRINT
 	for x: float in [3.192,5.302]:
 		_disc(x,1.797,.016,.242,.242,LEMON)
 		_disc(x,1.797,.019,.206,.206,TEAL)
 		_star(x,1.797,.022,.172,CREAM)
+	_b.made = MADE_HOME
 	_wall(0,10)
 	_window(1.865,1.979,2.175,.832,LEMON)
 	_tiles(.413,4.875,TEAL,.032)
@@ -232,10 +271,12 @@ func _bedroom() -> void:
 	_sign("TOYS",8.603,.282,.532,.211,CORAL)
 	# A pennant above the desk, just clear of the lamp and wall-mounted card board.
 	_wall(10,10,-PI/2)
+	_b.made = MADE_PENNANT
 	_box(4.132,2.27,.021,1.305,.447,.029,NAVY)
 	_frame(4.132,2.27,.044,1.341,.474,.022,CORAL)
 	_b.lettering("SPACE CLUB",Vector3(4.249,2.269,.048),.834,.157,CREAM)
 	_star(3.637,2.27,.047,.138,LEMON)
+	_b.made = MADE_HOME
 	_photo(1.75,1.798,.98,.687,0,TEAL)
 	# Scoreboard sits above the bowling mat, away from the return ball and reflex post.
 	_box(2.108,1.123,.024,1.351,.491,.035,DENIM)
@@ -267,10 +308,12 @@ func _bedroom() -> void:
 		last = next
 	_oval(last,Vector3(.096,.085,.094),INK)
 	_oval(last-Vector3.UP*.063,Vector3(.083,.032,.081),LIGHT)
+	_b.made = {}    # stars painted on the ceiling
 	for j in 21:
 		_b.frame = Transform3D(Basis(Vector3.RIGHT,PI/2),
 				Vector3(5.83+fmod(j*1.697,3.86),2.987,-3.03-fmod(j*2.73,6.57)))
 		_star(0,0,0,.051+.027*(j%3),CREAM if j%2 else LEMON)
+	_b.made = MADE_HOME
 	_wall(0,0)
 
 
@@ -278,6 +321,7 @@ func _racing_print() -> void:
 	# Over the wardrobe, above the sweep of both doors.
 	_box(1.915,2.457,.029,1.473,.574,.044,NAVY)
 	_frame(1.915,2.457,.055,1.474,.577,.023,OAK)
+	_b.made = MADE_PRINT
 	_b.panel(1.915,2.442,.054,1.405,.481,LEMON)
 	_b.panel(1.915,2.313,.058,1.401,.176,DENIM)
 	_b.panel(1.896,2.399,.061,.962,.134,SCARLET)
@@ -292,11 +336,13 @@ func _racing_print() -> void:
 	_b.lettering("27",Vector3(1.922,2.387,.081),.139,.088,CREAM)
 	for j in 5:
 		_b.panel(2.486,2.384+.041*j,.063,.196-.026*(j%3),.014,CREAM)
+	_b.made = MADE_HOME
 
 
 func _television() -> void:
 	# A small dark CRT with a bevelled wood surround and gold tuning rings.
 	# All details face the sofa. The room owns the two solid wooden cases.
+	_b.made = MADE_SET
 	_box(1.458,.239,-.522,.826,.417,.023,OAK)
 	_frame(1.458,.235,-.537,.838,.441,.037,WALNUT)
 	for x: float in [1.259,1.657]:
@@ -314,10 +360,12 @@ func _television() -> void:
 		_box(1.70,y,-.484,.009,.043,.012,CREAM)
 	for i in 7:
 		_box(1.70,.554+.018*i,-.477,.097,.008,.017,SHADOW)
+	_b.made = MADE_HOME
 
 
 func _shelves() -> void:
 	# Finish the static encyclopedia rows and leave the separate books exposed.
+	_b.made = MADE_BOOKS
 	var covers := [JADE,RUBY,DENIM,BRASS,WALNUT,TEAL]
 	for row: Array in [[.92,1.52,.79],[.50,.84,1.64],[4.18,4.54,.79],[3.76,4.66,1.64]]:
 		var span: float = row[1]-row[0]
@@ -346,12 +394,14 @@ func _cottage() -> void:
 	_photo(8.085,1.558,.583,.59,2,OAK)
 	# Inset details leave the clock and the teacups on the china rack untouched.
 	_box(5.592,2.517,.043,1.334,.055,.081,OAK)
+	_b.made = MADE_CHINA
 	for j in 4:
 		var x := 5.102+j*.331
 		_disc(x,2.357,.029,.139,.139,CREAM)
 		_disc(x,2.357,.033,.116,.116,DENIM)
 		_disc(x,2.357,.036,.103,.103,CREAM)
 		_flower(x,2.357,.04,.065,JADE)
+	_b.made = MADE_HOME
 	_wall(0,5.2)
 	_box(1.438,.497,.014,2.067,.788,.027,Color("66332d"))
 	_box(1.438,.891,.023,2.078,.069,.045,OAK)
@@ -364,6 +414,7 @@ func _cottage() -> void:
 	# Oak dentils accent the hearth and the two banks of bookcases.
 	_wall(0,0,PI/2)
 	_shelves()
+	_b.made = MADE_BOOKCASE
 	for x: float in [1.03,4.261]:
 		_box(x,2.196,.189,1.449,.058,.407,OAK)
 		_box(x,2.228,.202,1.463,.021,.419,BRASS)
@@ -377,6 +428,7 @@ func _cottage() -> void:
 	for j in 11:
 		_box(2.65+(j-5)*.126,1.061,.455,.072,.089,.048,IVORY)
 	_box(2.65,2.36,.296,1.036,.06,.081,OAK)
+	_b.made = MADE_HOME
 	# Tea nook and kitchen, seen through the arch from the street.
 	_wall(0,9)
 	_window(1.266,1.769,1.778,1.195,MAUVE,false)
@@ -392,14 +444,17 @@ func _cottage() -> void:
 	_photo(6.234,1.53,.807,.664,1,OAK)
 	# Chair rail under the hatch and four ceramic accents above it.
 	_frame(1.32,.52,.019,.984,.586,.035,SAGE)
+	_b.made = MADE_CHINA
 	for i in 4:
 		_flower(.861+i*.304,2.207,.046,.079,CORAL)
+	_b.made = MADE_HOME
 	_wall(0,0)
 	for j in 7:
 		_box(.129,.686,-6.53-j*.267,.019,.348,.012,CREAM)
 	for j in 6:
 		_box(.682+j*.269,.686,-8.841,.014,.348,.022,CREAM)
 	# Linen fits in the millimetre of clearance below the breakfast setting.
+	_b.made = MADE_CLOTH
 	_box(1.44,.76024,-7.35,1.357,.00046,1.593,CREAM)
 	for side: int in [-1,1]:
 		_box(1.44+side*.675,.715,-7.35,.034,.092,1.611,CREAM)

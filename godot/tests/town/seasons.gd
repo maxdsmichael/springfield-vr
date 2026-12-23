@@ -192,10 +192,16 @@ func _live_edit() -> void:
 	_click(_play._picker._buttons.fall)
 	await _frames(4)
 	_check(_play.seconds > time and _mix.current_preset() == "fall", "change season on the move")
+	_check(_app.house.overcast == 0.0 and _app.landscape.ground.cloud == 0.0, "the snow clouds go with it (%.2f)" % _app.house.overcast)
 	_press(KEY_ESCAPE)
 	_check(not _play._picking and _play.running(), "Esc closes only the picker")
 	_click(_play._bar.explore)
 	_check(_play.paused, "Explore pauses playback")
+	_play._look.move(camera, Vector3.FORWARD, 1.6)
+	var flown := camera.global_transform
+	_play.skip()
+	await _frames(2)
+	_check(camera.global_transform.is_equal_approx(flown), "a view you flew to goes dark before it goes back")
 	_play.stop()
 	_check(_app.settings.chosen == selected and _mix.current_preset() == "winter", "saved selections survive live edits")
 	_check(drive.removed == removed and drive.total == total and _app.grid.roof_collected_litres == litres,
@@ -317,6 +323,7 @@ func run(app: Node) -> void:
 	_check(app.festivals.holiday == "hanukkah" and app.weather.mode == "hurricane", "Classic hands the mix back")
 	_mix.choose("july4")
 	_play.cinema = true
+	_play.ride = false
 	_mix.play(false)
 	await _rolling()
 	_check(app.festivals._fireworks.visible and app.house.view.film == app.opening.camera, "fireworks in the cinema")

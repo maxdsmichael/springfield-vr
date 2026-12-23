@@ -77,6 +77,9 @@ func _build_bodywork() -> void:
 	seats.shape = seat_shape
 	interior.add_child(seats)
 	cabin.add_child(interior)
+	var shapes: GDScript = load("res://lib/pc_shapes/cabins.gd") if Settings.pc_detail else null
+	if shapes:
+		shapes.cabin(cabin, sedan)
 
 	var panels: Array = [prop]
 	for panel: MeshInstance3D in prop.find_children("moving car door *", "MeshInstance3D", false, false):
@@ -91,7 +94,9 @@ func _build_bodywork() -> void:
 		skin.position = Vector3.ZERO
 		var side := -1.0 if String(panel.name).ends_with("left") else 1.0
 		var rear := "rear" in String(panel.name)
-		Trim.new().liner(frame, panel, side, rear)
+		var lining := Trim.new().liner(frame, panel, side, rear)
+		if shapes:
+			shapes.liner(lining, side, rear, sedan)
 		if not rear:
 			var mirror_shape := CollisionShape3D.new()
 			var housing := BoxShape3D.new()
@@ -193,12 +198,14 @@ func _panel_paint(panel: MeshInstance3D) -> void:
 	var opaque := SurfaceTool.new()
 	opaque.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var glass: Array = []
+	var glass_flags := 0
 	for i in source.get_surface_count():
 		var material := source.surface_get_material(i) as BaseMaterial3D
 		var colour := material.albedo_color if material else Color.WHITE
 		var data := source.surface_get_arrays(i)
 		if colour.to_html(false) == "9cddea":
 			glass = data
+			glass_flags = Stuff.kept(source, i)
 			continue
 		var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
@@ -220,7 +227,7 @@ func _panel_paint(panel: MeshInstance3D) -> void:
 	# Give the glass its own surface and keep it out of the hull above.
 	var combined := ArrayMesh.new()
 	combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.surface_get_arrays(0))
-	combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, glass)
+	combined.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, glass, [], {}, glass_flags)
 	combined.surface_set_name(1, "car_glass")
 	var pane := StandardMaterial3D.new()
 	pane.albedo_color = Color(.64,.89,.96,.24)
@@ -388,6 +395,8 @@ func _build_washers() -> void:
 		parts.bar(Vector3(.297,.008,0),Vector3(.337,.009,.021),Color("#564951"))
 		parts.bar(Vector3(.28,.017,0),Vector3(.127,.013,.018),Color("#BBB5B0"))
 		_blades.append(parts.finish(frame, "wiper %d" % i))
+		if dashboard:
+			load("res://lib/pc_shapes/cabins.gd").wiper(_blades[i])
 	_blade_angle(0)
 	if sedan:
 		Trim.letter(frame, "2 0 2 V X X", Vector3(0,.559,2.292), .052, Color("#392B40"))
@@ -397,7 +406,7 @@ func _build_washers() -> void:
 		plate.cushion(Vector3(0,.342,2.469), Vector3(.355,.128,.009), Color("#FADE97"))
 		for x in [-.132, .132]:
 			plate.bar(Vector3(x,.388,2.475),Vector3(.011,.007,.004),Color("#766975"))
-		plate.finish(frame, "tailgate plate")
+		plate.finish(frame, "tailgate plate", "painted_metal")
 		Trim.letter(frame, "S I M P", Vector3(0,.342,2.475), .067, Color("#3B3344"))
 		_find_garage.call_deferred()
 	_weather_time = 0

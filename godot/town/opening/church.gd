@@ -2,6 +2,12 @@
 # look out into town. Stained glass frames both ends of the aisle.
 extends RefCounted
 
+const Solids := preload("res://town/exteriors/solids.gd")
+const Fittings := preload("res://town/exteriors/fittings.gd")
+const Stone := preload("res://town/fronts/manor.gd")
+const Cut := preload("res://town/fronts/tavern.gd")
+const Growth := preload("res://town/flora/growth.gd")
+
 const WHITE := Color("ffdeac")
 const PLASTER := Color("ffdeb7")
 const WALL := Color("f1bf88")
@@ -17,7 +23,54 @@ const BRASS := Color("efb44c")
 const LILAC := Color("cf93d3")
 const RUG := Color("aa3455")
 const LEAD := Color("54243e")
+const RED := Color("b53b45")
+const PAPER := Color("fff3d6")
+const LEAF := Color("468155")
+const PINK := Color("f15b7b")
+const LILY := Color("fff3d4")
+const GOLD := Color("ffac45")
 const JEWELS := [Color("f24674ce"),Color("ffab53ce"),Color("ac58bada"),Color("ee4250ce"),Color("f385b6ce")]
+# Walls, plaster, stained glass, lead and lamps stay plain.
+const MADE := {
+	OAK: "oak", DARK: "oak", MAPLE: "maple", BRASS: "brass", FOREST: "painted_wood", RUG: "velvet",
+	RED: "velvet", PAPER: "paper",
+	Color("adc3d1"): "steel/y", Color("dbe1e5"): "steel/y", Color("b7b7ca"): "steel/y"
+}
+# The gold and white lines on a rug are woven in.
+const MADE_FLOOR := {MAPLE: "floorboards", RUG: "carpet", BRASS: "carpet", WHITE: "carpet"}
+# The altar cloth and the banner. Their gold is thread.
+const MADE_CLOTH := {FOREST: "linen", BRASS: "linen", WHITE: "linen"}
+const MADE_BOOKS := {RUG: "leather", FOREST: "leather", LILAC: "leather", DARK: "leather", WHITE: "paper", BRASS: "brass"}
+const MADE_BRICKS := {OAK: "brick", TRIM: "brick", Color("d68d5f"): "brick"}
+const MADE_VASE := {DARK: "oak", TRIM: "clay", BRASS: "brass", LEAF: "leaf", PINK: "leaf", LILY: "leaf", GOLD: "leaf"}
+
+# Sections for Stone.mould() and _band(): (to the left of the path, out), counterclockwise.
+const BEAD := [Vector2(-.017,-.002),Vector2(.017,-.002),Vector2(.017,.008),Vector2(.012,.0155),Vector2(.004,.018),Vector2(-.006,.0155),
+		Vector2(-.014,.008),Vector2(-.017,.002)]
+const CAP := [Vector2(.012,-.086),Vector2(.012,.086),Vector2(.005,.092),Vector2(-.018,.092),Vector2(-.030,.085),Vector2(-.036,.070),
+		Vector2(-.036,-.070),Vector2(-.030,-.085),Vector2(-.018,-.092),Vector2(.005,-.092)]
+# Sections for moulding(): (z, y), clockwise.
+const NOSE := [Vector2(-.05,.002),Vector2(.006,.002),Vector2(.015,-.002),Vector2(.020,-.012),Vector2(.015,-.022),Vector2(.006,-.026),
+		Vector2(-.05,-.026)]
+const SEAT := [Vector2(.25,.587),Vector2(.25,.545),Vector2(-.262,.545),Vector2(-.278,.550),Vector2(-.286,.560),Vector2(-.286,.572),
+		Vector2(-.278,.582),Vector2(-.262,.587)]
+const RAIL := [Vector2(.2135,1.163),Vector2(.2135,1.205),Vector2(.221,1.219),Vector2(.238,1.2262),Vector2(.297,1.228),
+		Vector2(.356,1.2262),Vector2(.373,1.219),Vector2(.3805,1.205),Vector2(.3805,1.163),Vector2(.374,1.1545),Vector2(.220,1.1545)]
+const RAIL_BEAD := [Vector2(.244,1.132),Vector2(.226,1.132),Vector2(.219,1.139),Vector2(.219,1.150),Vector2(.226,1.158),Vector2(.244,1.158)]
+const RAIL_BEAD_BACK := [Vector2(.350,1.158),Vector2(.368,1.158),Vector2(.375,1.150),Vector2(.375,1.139),Vector2(.368,1.132),Vector2(.350,1.132)]
+const RACK := [Vector2(.350,.790),Vector2(.444,.790),Vector2(.444,.874),Vector2(.449,.880),Vector2(.458,.880),Vector2(.463,.874),
+		Vector2(.463,.742),Vector2(.452,.727),Vector2(.432,.722),Vector2(.350,.722)]
+const RACK_LIP := [Vector2(.460,.874),Vector2(.471,.874),Vector2(.476,.868),Vector2(.476,.852),Vector2(.471,.846),Vector2(.460,.846)]
+# Seen from its foot: the fore-edge is at -x and the spine at +x.
+const COVER := [Vector2(-.1165,.0265),Vector2(-.1165,.0225),Vector2(.100,.0225),Vector2(.1095,.012),Vector2(.1095,-.012),
+		Vector2(.100,-.0225),Vector2(-.1165,-.0225),Vector2(-.1165,-.0265),Vector2(.102,-.0265),Vector2(.112,-.017),
+		Vector2(.1165,0),Vector2(.112,.017),Vector2(.102,.0265)]
+# Where the curve of an open page has its corners, from the edge to the spine.
+const PAGE := [.491,.42,.34,.26,.19,.13,.10,.07,.045,.022,.001]
+# Flowers for _bloom().
+const ROSE := [Vector4(0,-.10,0,0),Vector4(1,.34,.26,0),Vector4(.60,.22,.12,0),Vector4(.70,.66,.26,2),Vector4(.36,.52,.12,2),
+		Vector4(.42,.84,.26,4),Vector4(0,.62,0,0)]
+const DAISY := [Vector4(0,-.10,0,0),Vector4(1,.14,.42,0),Vector4(.30,.12,.05,0),Vector4(0,.08,0,0)]
 
 var _b: RefCounted
 var _d: RefCounted
@@ -31,6 +84,10 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 	_lights = lights
 	var front: Transform3D = shell.frame
 	var previous: Transform3D = detail.frame
+	# The whole block shares these two batches. Hand them back as they came.
+	var shell_made: Dictionary = shell.made
+	var detail_made: Dictionary = detail.made
+	_made(MADE)
 	var depth: float = lot.rect.size.y
 	var width: float = lot.rect.size.x
 	var height: float = lot.height
@@ -56,15 +113,24 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 			_gable(i == 0)
 	_frame(front)
 	_roof()
+	_made({})      # nobody comes close to the steeple
 	_steeple()
+	_made(MADE)
 	_nave()
 	_b.frame = front
 	_d.frame = previous
+	shell.made = shell_made
+	detail.made = detail_made
 
 
 func _frame(f: Transform3D) -> void:
 	_b.frame = f
 	_d.frame = f
+
+
+func _made(table: Dictionary) -> void:
+	_b.made = table
+	_d.made = table
 
 
 func _box(x: float,y: float,z: float,w: float,h: float,d: float,color: Color) -> void:
@@ -107,11 +173,13 @@ func _wall(span: float,h: float,entry: bool) -> void:
 
 
 func _bricks(x: float, y: float) -> void:
+	_made(MADE_BRICKS)
 	for row in 3:
 		for col in 2 + row % 2:
 			var p := Vector3(x + (col - .5 - .5 * (row % 2)) * .258, y + row*.106, .006)
 			_d.panel(p.x, p.y, p.z, .255, .102, OAK)
 			_d.panel(p.x, p.y, p.z+.002, .232, .085, TRIM if col == 1 else Color("d68d5f"))
+	_made(MADE)
 
 
 func _strip(a: Vector3,b: Vector3,w: float,color: Color,reverse := false) -> void:
@@ -341,7 +409,114 @@ func _rose() -> void:
 	_box(0,6.56,.246,.804,.132,.084,WHITE)
 
 
+# --- shapes -----------------------------------------------------------------------------------------
+
+# A prop on the workbench. It is stamped where it stands.
+func _work(table: Dictionary = MADE) -> Fittings:
+	var s := Fittings.new()
+	s.made = table
+	s.edge = .006
+	return s
+
+
+# A Latin cross. `at` is where the bar meets the post, `half` is half the width of the post and of the bar.
+static func _cross(at: Vector2, up: float, down: float, arm: float, half: Vector2) -> PackedVector2Array:
+	var outline := PackedVector2Array()
+	for p: Vector2 in [Vector2(-half.x,-down),Vector2(half.x,-down),Vector2(half.x,-half.y),Vector2(arm,-half.y),
+			Vector2(arm,half.y),Vector2(half.x,half.y),Vector2(half.x,up),Vector2(-half.x,up),
+			Vector2(-half.x,half.y),Vector2(-arm,half.y),Vector2(-arm,-half.y),Vector2(-half.x,-half.y)]:
+		outline.push_back(at+p)
+	return outline
+
+
+# Raise it to a bevelled front. The first layer is its colour.
+static func _relief(s: Fittings, outline: PackedVector2Array, layers: Array) -> void:
+	Cut.fill(s,Cut.rise(s,outline,layers,false),layers[-1].y,layers[0])
+
+
+static func _arched(half: float, low: float, spring: float) -> PackedVector2Array:
+	var outline := PackedVector2Array([Vector2(half,low)])
+	for i in 17:
+		outline.push_back(Vector2(0,spring)+Vector2.from_angle(PI*i/16)*half)
+	outline.push_back(Vector2(-half,low))
+	return outline
+
+
+# A field under a round arch, with a bead round it. All the joinery in here has it.
+static func _field(s: Fittings, half: float, low: float, spring: float, z: float) -> void:
+	var path := PackedVector3Array()
+	for p in _arched(half,low,spring):
+		path.push_back(Vector3(p.x,p.y,z))
+	path.push_back(path[0])
+	Stone.mould(s,path,Vector3.BACK,PackedVector2Array(BEAD),MAPLE)
+	Cut.rise(s,_arched(half-.040,low+.040,spring),[OAK,Vector2(0,z-.002),Vector2(0,z+.004),Vector2(.014,z+.012)],true,Vector3.UP)
+
+
+# A moulding round something square. The section is (inwards, up).
+static func _band(s: Fittings, at: Vector3, half: Vector2, section: Array, tint: Color) -> void:
+	var path := PackedVector3Array()
+	for p: Vector2 in [Vector2(-1,1),Vector2(1,1),Vector2(1,-1),Vector2(-1,-1),Vector2(-1,1)]:
+		path.push_back(at+Vector3(p.x*half.x,0,p.y*half.y))
+	Stone.mould(s,path,Vector3.UP,PackedVector2Array(section),tint)
+
+
+# A pad with piping round it. `at` is the middle of its underside.
+static func _cushion(s: Fittings, at: Vector3, size: Vector3, tint: Color, steps := 3) -> void:
+	var h := size.y
+	var r := minf(.10,1.1*h)
+	var base := s.frame
+	s.frame = base*Transform3D(Basis(Vector3.RIGHT,Vector3.FORWARD,Vector3.UP),at)
+	Cut.rise(s,Solids.plate(Vector2(size.x,size.z),r,steps),[tint,Vector2(.28*h,0),Vector2(.06*h,.14*h),
+			Vector2(0,.30*h),Vector2(0,.42*h),tint.darkened(.2),Vector2(-.08*h,.48*h),Vector2(-.08*h,.57*h),Vector2(.02*h,.63*h),
+			tint,Vector2(.10*h,.78*h),Vector2(.33*h,.90*h),Vector2(.62*r,.97*h),Vector2(.95*r,h)])
+	s.frame = base
+
+
+# How far a hanging cloth stands out: flat behind its cross, with a little life at the sides and the hem.
+static func _curl(across: float, down: float) -> float:
+	return down*(.030*pow(absf(across),5.0)+.006*cos(across*7.0))
+
+
+# A cloth that hangs from `at`, with a cord and a fringe at its hem.
+static func _cloth(s: Fittings, at: Vector3, half: float, drop: float) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for j in 7:
+		var ring := PackedVector3Array()
+		for face: float in [1.0,-1.0]:
+			for i in 25:
+				var u := (i-12)/12.0*face
+				ring.push_back(at+Vector3(u*half,(j/6.0-1.0)*drop,_curl(u,1.0-j/6.0)+face*.003))
+		rings.push_back(ring)
+	var tints := PackedColorArray()
+	tints.resize(7)
+	tints.fill(FOREST)
+	s.skin(rings,tints,Vector3.UP)
+	var cord := PackedVector3Array()
+	for i in 13:
+		cord.push_back(at+Vector3((i-6)/6.0*half,.012-drop,_curl((i-6)/6.0,1.0)+.003))
+	s.pipe(cord,.0085,.0085,BRASS,8)
+	# Every second thread hangs back, so the fringe is one pleated ribbon.
+	var threads := roundi(half/.011)
+	rings = []
+	for stop: Vector2 in [Vector2(.070,1.25),Vector2(.035,1.1),Vector2(-.018,1)]:
+		var ring := PackedVector3Array()
+		for i in threads+1:
+			var u := 2.0*i/threads-1.0
+			ring.push_back(at+Vector3(u*half,-drop-stop.x-.006*(i%2),_curl(u,1.0)+(.0055-.006*(i%2))*stop.y))
+		for u: float in [1.0,-1.0]:
+			ring.push_back(at+Vector3(u*half,-drop-stop.x,_curl(u,1.0)-.004))
+		rings.push_back(ring)
+	var first := s._points.size()
+	s.skin(rings,PackedColorArray([BRASS,BRASS,BRASS]),Vector3.UP)
+	for i in range(first,s._points.size()):
+		if (i-first)%(threads+3)%2:
+			s._colors[i] = BRASS.darkened(.38)
+
+
+# --- inside -----------------------------------------------------------------------------------------
+
 func _nave() -> void:
+	_made(MADE_FLOOR)
 	_box(0,.021,-7.51,12.821,.112,14.796,MAPLE)
 	_box(0,.084,-5.909,2.118,.018,11.539,RUG)
 	for s: int in [-1,1]:
@@ -349,151 +524,366 @@ func _nave() -> void:
 		_box(s*.93,.095,-5.822,.012,.008,11.297,WHITE)
 		for i in 17:
 			_d.box(Vector3(s*(1.14+i*.305),.078,-5.55),Vector3(.009,.002,11.03),OAK)
-		for i in 7:
-			_pew(s*3.336,-2.251-i*1.264)
+	_box(0,.396,-13.426,5.58,.024,2.667,RUG)
+	var woven := _work(MADE_FLOOR)
+	_band(woven,Vector3(0,.408,-13.426),Vector2(2.682,1.24),[Vector2(.022,-.002),Vector2(.022,.005),Vector2(-.022,.005),Vector2(-.022,-.002)],BRASS)
+	woven.stamp(_b)
+	_made(MADE)
 	_box(0,.17,-13.022,12.594,.213,3.741,OAK)
 	_box(0,.321,-13.352,12.628,.133,2.997,MAPLE)
-	_box(0,.255,-11.15,12.59,.04,.038,MAPLE)
-	_box(0,.367,-11.852,12.62,.04,.038,BRASS)
-	_box(0,.396,-13.426,5.58,.024,2.667,RUG)
-	for s: int in [-1,1]:
-		_box(s*2.682,.41,-13.426,.044,.006,2.667,BRASS)
-		_box(0,.41,-13.426+s*1.24,5.36,.006,.043,BRASS)
-	# The chancel cross stands clear of the leaded lights.
-	_box(0,2.68,-14.483,.208,4.54,.172,DARK)
-	_box(0,3.823,-14.482,2.066,.211,.177,DARK)
-	_box(0,2.69,-14.387,.088,4.414,.034,BRASS)
-	_box(0,3.823,-14.382,1.972,.093,.039,BRASS)
-	_box(0,.506,-14.48,.58,.196,.393,OAK)
-	_box(0,.548,-12.678,1.368,.283,.974,DARK)
-	_box(0,1.064,-12.678,1.054,.969,.653,OAK)
-	_box(0,1.585,-12.678,1.627,.144,.921,DARK)
-	_box(0,1.087,-12.339,.721,.827,.055,FOREST)
-	_box(0,1.12,-12.299,.05,.531,.032,BRASS)
-	_box(0,1.213,-12.296,.32,.064,.047,BRASS)
-	_box(0,.722,-12.302,.721,.047,.028,BRASS)
-	_box(0,1.591,-12.211,1.577,.029,.017,MAPLE)
-	_box(0,1.673,-12.682,1.032,.032,.665,RUG)
-	for s: int in [-1,1]:
-		_box(s*.253,1.718,-12.68,.476,.062,.621,Color("fff3d6"))
-		_box(s*.473,1.083,-12.331,.079,.786,.102,MAPLE)
-		for i in 14:
-			var w := .287 if i%4 == 3 else .384
-			_d.box(Vector3(s*(.049+w*.5),1.75,-12.443-i*.034),Vector3(w,.002,.008),TRIM)
-		_flowers(s*1.821)
-	_box(.095,1.754,-12.653,.024,.003,.701,RUG)
-	_box(.095,1.715,-12.302,.024,.082,.005,RUG)
+	var nose := _work()
+	nose.moulding(Vector3(-6.29,.2765,-11.1515),12.58,NOSE,MAPLE,1)
+	nose.moulding(Vector3(-6.29,.3875,-11.8535),12.58,NOSE,BRASS,1)
+	nose.stamp(_b)
+	_pews()
+	_altar()
+	_vases()
 	_choir()
 	_organ()
 
 
-func _pew(x: float,z: float) -> void:
-	_box(x,.529,z,4.232,.116,.568,MAPLE)
-	_box(x,.603,z-.016,3.942,.047,.458,Color("b53b45"))
-	_box(x,.779,z+.297,4.119,.827,.117,OAK)
-	_box(x,1.191,z+.297,4.173,.073,.167,DARK)
-	_box(x,1.153,z+.382,4.162,.024,.023,MAPLE)
-	_box(x,.807,z+.398,3.78,.192,.126,DARK)
-	_box(x,.861,z+.463,3.805,.043,.022,MAPLE)
-	for s: int in [-1,1]:
-		_box(x+s*2.064,.534,z,.16,.926,.829,OAK)
-		_box(x+s*2.064,.992,z,.188,.091,.871,DARK)
-		_box(x+s*2.064,.168,z,.212,.158,.876,DARK)
-		var edge := x+s*2.151
-		_box(edge,.601,z,.033,.622,.669,MAPLE)
-		_box(edge+s*.016,.601,z,.033,.539,.582,OAK)
-		_box(edge+s*.037,.637,z,.015,.317,.038,BRASS)
-		_box(edge+s*.037,.705,z,.015,.041,.213,BRASS)
+# Two rows of seven, with four books in the rack of each.
+func _pews() -> void:
+	var pew := _pew()
+	var books := [RUG,FOREST,LILAC,DARK].map(_hymnal)
+	for i in 7:
+		var z := -2.251-i*1.264
+		for s: int in [-1,1]:
+			pew.stamp(_b,Transform3D(Basis.IDENTITY,Vector3(s*3.336,0,z)))
+			for j in 4:
+				var cx := s*3.336+(j-1.5)*.861+.038*sin(j+z)
+				var lean := Basis(Vector3.BACK,.045*sin(3.1*j+2.0*z))*Basis(Vector3.RIGHT,-.026)
+				books[(j+int(absf(z)))%4].stamp(_d,Transform3D(lean,Vector3(cx,.791,z+.391)))
+
+
+func _pew() -> Fittings:
+	var s := _work()
+	# The end boards, seen from the aisle: the arm in front sweeps up to the back.
+	var line := Solids.bend([Vector3(.388,.10,0),Vector3(.388,1.0,0),Vector3(-.02,1.0,0),Vector3(-.20,1.19,0),
+			Vector3(-.388,1.19,0),Vector3(-.388,.10,0)],[.085,.12,.12,.085],.3)
+	for side: float in [-1.0,1.0]:
+		s.frame = Transform3D(Basis(Vector3.FORWARD*side,Vector3.UP,Vector3.RIGHT*side),Vector3(side*2.064,0,0))
+		var outline := PackedVector2Array()
+		for p in line:
+			outline.push_back(Vector2(p.x*side,p.y))
+		if side < 0:
+			outline.reverse()
+		Cut.rise(s,outline,[OAK,Vector2(.008,-.06),Vector2(0,-.052),Vector2(0,.052),Vector2(.008,.06)],true,Vector3.UP)
+		var cap := PackedVector3Array()
+		for p in outline:
+			cap.push_back(Vector3(p.x,maxf(p.y,.80 if p.x*side > 0 else .98),0))
+		Stone.mould(s,cap,Vector3.BACK,PackedVector2Array(CAP),DARK)
+		s.post(Vector3(0,.077,0),[DARK,Vector3(.106,0,.010),Vector3(.106,.104,.010),Vector3(.100,.118,.010),Vector3(.090,.124,.010),
+				Vector3(.086,.140,.010),Vector3(.076,.158,.008),Vector3(.0598,.174,.004)],.328)
+		_field(s,.262,.30,.62,.060)
+		_relief(s,_cross(Vector2(0,.705),.0905,.2265,.1065,Vector2(.020,.0205)),[BRASS,Vector2(0,.068),Vector2(0,.077),Vector2(.006,.082)])
+	s.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,.2385))
 	for i in 4:
-		var cx := x+(i-1.5)*.861+.038*sin(i+z)
-		var cover: Color = [RUG,FOREST,LILAC,DARK][(i+int(absf(z)))%4]
-		_d.box(Vector3(cx,.944,z+.391),Vector3(.233,.312,.053),cover)
-		_d.box(Vector3(cx+.009,1.101,z+.391),Vector3(.207,.005,.037),WHITE)
-		_d.box(Vector3(cx,.987,z+.419),Vector3(.019,.114,.005),BRASS)
-		_d.box(Vector3(cx,1.01,z+.419),Vector3(.084,.018,.005),BRASS)
+		var x := (i-1.5)*.985
+		Cut.rise(s,PackedVector2Array([Vector2(x-.455,.685),Vector2(x+.455,.685),Vector2(x+.455,1.095),Vector2(x-.455,1.095)]),
+				[OAK,Vector2(0,-.002),Vector2(0,.004),Vector2(.020,.013)])
+	s.frame = Transform3D.IDENTITY
+	s.box(Vector3(0,.77,.297),Vector3(4.01,.81,.117),OAK)
+	for part: Array in [[MAPLE,SEAT],[DARK,RAIL],[MAPLE,RAIL_BEAD],[MAPLE,RAIL_BEAD_BACK]]:
+		s.moulding(Vector3(-1.985,0,0),3.97,part[1],part[0],1)
+	s.box(Vector3(0,.504,-.222),Vector3(4.01,.086,.030),OAK)
+	for x: float in [-.68,.68]:
+		s.box(Vector3(x,.31,.02),Vector3(.058,.47,.44),DARK)
+	for i in 4:
+		_cushion(s,Vector3((i-1.5)*.985,.583,-.016),Vector3(.980,.0435,.458),RED,2)
+	# The rack is a trough: a hymn book stands in it.
+	s.moulding(Vector3(-1.885,0,0),3.77,RACK,DARK,1)
+	s.moulding(Vector3(-1.885,0,0),3.77,RACK_LIP,MAPLE,1)
+	for x: float in [-1.888,1.888]:
+		s.box(Vector3(x,.802,.405),Vector3(.024,.176,.122),DARK)
+	return s
 
 
+# Cloth boards round a block of paper. It stands at its foot and shows its front.
+func _hymnal(cover: Color) -> Fittings:
+	var s := _work(MADE_BOOKS)
+	s.edge = 0.0
+	Cut.run(s,Vector3.ZERO,Vector3.UP*.312,COVER,cover,.0015)
+	s.box(Vector3(.003,.156,0),Vector3(.213,.302,.0445),WHITE)
+	_relief(s,_cross(Vector2(0,.222),.034,.080,.042,Vector2(.0095,.009)),[BRASS,Vector2(0,.0262),Vector2(.002,.0288)])
+	return s
+
+
+# The chancel cross stands clear of the leaded lights. The pulpit is in front of it.
+func _altar() -> void:
+	var s := _work()
+	s.frame.origin = Vector3(0,0,-14.483)
+	var outline := _cross(Vector2(0,3.823),1.127,3.413,1.033,Vector2(.104,.1055))
+	_relief(s,outline,[DARK,Vector2(.014,-.086),Vector2(0,-.072),Vector2(0,.072),Vector2(.014,.086)])
+	Cut.fill(s,outline,-.080,DARK,true)
+	_relief(s,_cross(Vector2(0,3.823),1.074,3.40,.986,Vector2(.044,.0465)),[BRASS,Vector2(0,.080),Vector2(0,.098),Vector2(.012,.113)])
+	s.post(Vector3(0,.4065,.003),[OAK,Vector3(.1965,0,.012),Vector3(.1965,.080,.012),Vector3(.188,.094,.012),Vector3(.166,.100,.012),
+			Vector3(.160,.112,.012),Vector3(.160,.170,.012),Vector3(.150,.187,.012),Vector3(.128,.196,.012),Vector3(0,.196,0)],.0935)
+	s.frame.origin = Vector3(0,0,-12.678)
+	s.post(Vector3(0,.4065,0),[DARK,Vector3(.487,0,.016),Vector3(.487,.148,.016),Vector3(.477,.164,.016),Vector3(.450,.170,.016),
+			Vector3(.442,.190,.016),Vector3(.418,.216,.016),Vector3(.394,.226,.016),Vector3(.384,.250,.016),Vector3(.345,.283,.016),
+			Vector3(0,.283,0)],.197)
+	s.post(Vector3(0,.68,0),[OAK,Vector3(.3265,0,.014),Vector3(.3265,.85,.014)],.2005)
+	s.post(Vector3(0,1.500,0),[DARK,Vector3(0,0,0),Vector3(.352,0,.014),Vector3(.374,.008,.014),Vector3(.386,.028,.014),
+			Vector3(.424,.050,.014),Vector3(.450,.060,.014),Vector3(.4605,.078,.014),Vector3(.4605,.128,.014),Vector3(.451,.147,.014),
+			Vector3(.432,.157,.014),Vector3(0,.157,0)],.353)
+	_band(s,Vector3(0,1.603,0),Vector2(.8135,.4605),[Vector2(.012,-.014),Vector2(.012,.014),Vector2(-.004,.012),Vector2(-.010,.006),
+			Vector2(-.012,0),Vector2(-.010,-.006),Vector2(-.004,-.012)],MAPLE)
+	for x: float in [-.473,.473]:
+		for z: float in [-.3265,.3265]:
+			s.turn(Vector3(x,.6895,z),Vector3.UP,[MAPLE,Vector2(.058,0),Vector2(.062,.010),Vector2(.062,.022),Vector2(.055,.034),
+					Vector2(.046,.040),Vector2(.043,.054),Vector2(.041,.070),Vector2(.037,.690),Vector2(.045,.698),Vector2(.047,.708),
+					Vector2(.042,.718),Vector2(.043,.734),Vector2(.055,.764),Vector2(.062,.774),Vector2(.062,.812)],16)
+	for pose: Vector3 in [Vector3(PI*.5,0,.527),Vector3(-PI*.5,0,.527),Vector3(PI,-.215,.3265),Vector3(PI,.215,.3265)]:
+		s.frame = Transform3D(Basis(Vector3.UP,pose.x),Vector3(0,0,-12.678)).translated_local(Vector3(pose.y,0,0))
+		_field(s,.185,.80,1.20,pose.z)
+	s.frame = Transform3D(Basis.IDENTITY,Vector3(0,1.657,-12.682))
+	_bible(s)
+	s.stamp(_b)
+	var cloth := _work(MADE_CLOTH)
+	_cloth(cloth,Vector3(0,1.512,.340),.3605,.745)
+	_relief(cloth,_cross(Vector2(0,1.213),.1725,.3585,.16,Vector2(.026,.031)),[BRASS,Vector2(0,.338),Vector2(0,.352),Vector2(.007,.359)])
+	cloth.stamp(_b,Transform3D(Basis.IDENTITY,Vector3(0,0,-12.678)))
+
+
+# How high a page lies at this distance from the spine.
+static func _page(x: float) -> float:
+	return .063-(.018*pow((x-.13)/.361,2.0) if x > .13 else .043*pow((.13-x)/.13,3.0))
+
+
+# An open book on the desk, with a ribbon that hangs out of it.
+static func _bible(s: Fittings) -> void:
+	s.box(Vector3(0,.005,0),Vector3(.060,.010,.655),RUG)
+	for side: float in [-1.0,1.0]:
+		s.box(Vector3(side*.266,.007,0),Vector3(.500,.014,.665),RUG)
+		var outline := PackedVector2Array([Vector2(side*.001,.012),Vector2(side*.491,.012)])
+		for x: float in PAGE:
+			outline.push_back(Vector2(side*x,_page(x)))
+		if side < 0:
+			outline.reverse()
+		Cut.rise(s,outline,[PAPER,Vector2(.003,-.3105),Vector2(0,-.3075),Vector2(0,.3075),Vector2(.003,.3105)])
+		for i in 14:
+			# A short line ends early on both pages: at the edge on the right one, at the spine on the left one.
+			var width := .287 if i%4 == 3 else .384
+			var from := .064 if side > 0 else .448-width
+			for k in 10:
+				var ends := []
+				for x: float in [PAGE[k+1],PAGE[k]]:
+					var u := clampf(x,from,from+width)
+					ends.push_back(Vector3(side*u,remap(u,PAGE[k+1],PAGE[k],_page(PAGE[k+1]),_page(PAGE[k]))+.001,.239-i*.034))
+				if side < 0:
+					ends.reverse()
+				if ends[0].x < ends[1].x:
+					s.face(ends[0],ends[1],ends[1]+Vector3.FORWARD*.008,TRIM,ends[0]+Vector3.FORWARD*.008)
+	var ribbon := Solids.bend([Vector3(.095,_page(.095)+.002,-.3105),Vector3(.095,_page(.095)+.002,.314),Vector3(.098,.004,.338),
+			Vector3(.112,.004,.420)],[.018,.018],.4)
+	s.sweep(ribbon,[RUG,Vector2(0,0),Vector2(.012,0),Vector2(.012,Solids.length(ribbon)),Vector2(0,Solids.length(ribbon))],6,
+			Vector2(1,.12),Vector3.RIGHT)
+
+
+# A processional banner and a pair of chairs balance the organ.
 func _choir() -> void:
-	# A processional banner and a pair of chairs balance the organ.
-	var x := -4.47
-	var z := -14.194
-	_box(x,.452,z,.652,.129,.53,DARK)
-	_box(x,2.376,z,.064,3.847,.064,BRASS)
-	_box(x,4.263,z,1.872,.061,.064,BRASS)
-	_box(x,3.189,z+.051,1.377,2.147,.035,FOREST)
-	for side: int in [-1,1]:
-		_box(x+.631*side,3.238,z+.074,.022,2.021,.016,BRASS)
-		var chair := x+.56*side
-		for foot: int in [-1,1]:
-			_box(chair+foot*.353,.699,-13.009,.088,.612,.086,DARK)
-			_box(chair+foot*.353,1.096,-13.703,.082,1.416,.092,DARK)
-		_box(chair,1.417,-13.703,.654,.65,.071,OAK)
-		_box(chair,1.799,-13.703,.847,.114,.135,MAPLE)
-		_box(chair,.958,-13.354,.83,.104,.797,OAK)
-		_box(chair,1.055,-13.331,.779,.107,.678,RUG)
-	for i in 15:
-		_d.box(Vector3(x+(i-7)*.091,2.085,z+.055),Vector3(.068,.102,.021),BRASS)
-	var c := Vector3(x,3.238,z+.079)
-	for i in 24:
-		var a := Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/24)
-		var b := Vector3.RIGHT.rotated(Vector3.BACK,TAU*(i+1)/24)
-		_b.face(c+a*.466,c+b*.466,c+b*.439,BRASS,c+a*.439)
-	_box(x,3.231,z+.09,.083,1.341,.022,WHITE)
-	_box(x,3.391,z+.093,.773,.092,.023,WHITE)
+	var chair := _chair()
+	for side: float in [-.56,.56]:
+		chair.stamp(_b,Transform3D(Basis.IDENTITY,Vector3(side-4.47,0,-13.354)))
+	var s := _work()
+	s.post(Vector3(0,.3875,0),[DARK,Vector3(.265,0,.014),Vector3(.265,.066,.014),Vector3(.257,.082,.014),Vector3(.236,.089,.014),
+			Vector3(.228,.104,.014),Vector3(.204,.129,.014),Vector3(0,.129,0)],.061)
+	s.turn(Vector3.ZERO,Vector3.UP,[BRASS,Vector2(.085,.512),Vector2(.085,.524),Vector2(.078,.532),Vector2(.050,.538),Vector2(.038,.556),
+			Vector2(.027,.572),Vector2(.027,1.860),Vector2(.034,1.868),Vector2(.036,1.884),Vector2(.034,1.900),Vector2(.027,1.908),
+			Vector2(.027,4.300),Vector2(.037,4.308),Vector2(.037,4.322),Vector2(.022,4.334),Vector2(.020,4.350),Vector2(.036,4.366),
+			Vector2(.046,4.392),Vector2(.046,4.412),Vector2(.034,4.442),Vector2(.014,4.460),Vector2(0,4.464)],18)
+	var bar := [BRASS]
+	var knob := [Vector2(0,0),Vector2(.022,.006),Vector2(.034,.024),Vector2(.034,.036),Vector2(.022,.054),Vector2(.0175,.062),
+			Vector2(.0245,.068),Vector2(.0255,.078)]
+	bar.append_array(knob)
+	for i in 8:
+		bar.append(Vector2(knob[7-i].x,1.89-knob[7-i].y))
+	s.turn(Vector3(-.945,4.263,0),Vector3.RIGHT,bar,16)
+	s.stamp(_b,Transform3D(Basis.IDENTITY,Vector3(-4.47,0,-14.194)))
+	var cloth := _work(MADE_CLOTH)
+	cloth.turn(Vector3(-.6885,4.263,0),Vector3.RIGHT,[FOREST,Vector2(.027,0),Vector2(.036,0),Vector2(.036,1.377),Vector2(.027,1.377)],18)
+	_cloth(cloth,Vector3(0,4.263,.034),.6885,2.159)
+	for side: float in [-1.0,1.0]:
+		var line := PackedVector3Array()
+		for i in 9:
+			line.push_back(Vector3(side*.631,4.249-i*.2525,.037+_curl(.917,i/8.0)))
+		cloth.sweep(line,[BRASS,Vector2(.011,0),Vector2(.011,2.02)],6,Vector2(1,.4),Vector3.RIGHT)
+	cloth.hoop(Vector3(0,3.238,.041),Vector3.BACK,.4525,.0115,BRASS,48,6)
+	_relief(cloth,_cross(Vector2(0,3.391),.5105,.8305,.3865,Vector2(.0415,.046)),[WHITE,Vector2(0,.034),Vector2(0,.049),Vector2(.010,.058)])
+	cloth.stamp(_b,Transform3D(Basis.IDENTITY,Vector3(-4.47,0,-14.194)))
 
 
-func _flowers(x: float) -> void:
-	var foot := Vector3(x,.411,-12.971)
-	_box(x,.457,foot.z,.428,.092,.416,DARK)
-	_tube(foot+Vector3.UP*.084,.308,.198,.136,TRIM)
-	_tube(foot+Vector3.UP*.381,.239,.136,.227,BRASS)
-	for i in 9:
-		var dir := Vector3.RIGHT.rotated(Vector3.UP,i*2.401)
-		var head := foot + dir*(.144+.037*(i%5)) + Vector3.UP*(.808+.178*cos(i*2.18))
-		var stem := foot+Vector3.UP*.554
-		var normal := dir.cross(Vector3.UP)*.124
-		var leaf := (stem+head)*.5+dir*.164
-		_d.face(stem, leaf+normal, head, FOREST, leaf-normal)
-		_d.face(stem, leaf-normal, head, Color("468155"), leaf+normal)
-		var color: Color = [Color("f15b7b"),Color("fff3d4"),Color("ffac45")][i%3]
-		_tube(head,.077,.041,.106,color)
-		_tube(head+Vector3.UP*.07,.081,.109,.059,color.lightened(.15))
-		_tube(head+Vector3.UP*.149,.018,.037,.024,BRASS)
-
-
-func _tube(at: Vector3,h: float,low: float,high: float,tint: Color) -> void:
-	var top := at+Vector3.UP*h
-	for i in 10:
-		var a := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/10)
-		var b := Vector3.RIGHT.rotated(Vector3.UP,TAU*(i+1)/10)
-		_d.face(at+a*low,at+b*low,top+b*high,tint,top+a*high)
-		_d.face(top,top+a*high,top+b*high,tint)
-
-
-func _organ() -> void:
-	_box(4.577,.954,-13.87,2.634,1.158,.672,DARK)
-	_box(4.577,.896,-12.429,1.566,.13,.452,OAK)
-	_box(4.577,.979,-12.429,1.519,.074,.413,RUG)
-	for s: int in [-1,1]:
-		_box(4.577+s*1.207,2.124,-13.797,.205,3.407,.615,OAK)
-		_box(4.577+s*1.207,3.846,-13.797,.29,.104,.689,BRASS)
-		_box(4.577+s*.661,.627,-12.429,.127,.476,.398,DARK)
-		_box(4.577+s*1.207,2.549,-13.484,.083,1.852,.043,MAPLE)
-		# Two small towers of open flues stand in front of the display pipes.
-		_box(4.577+s*.953,1.499,-13.503,.388,.091,.25,OAK)
-		_box(4.577+s*.953,1.551,-13.503,.406,.021,.267,BRASS)
-		for j in 5:
-			var cx := 4.577+s*(.82+j*.069)
-			var top := 2.654-j*.098
-			_tube(Vector3(cx,1.555,-13.477),.155,.01,.031,Color("adc3d1"))
-			_tube(Vector3(cx,1.71,-13.477),top-1.71,.031,.031,Color("dbe1e5"))
-			_box(cx,1.74,-13.447,.04,.038,.008,INK)
-			_box(cx,1.767,-13.445,.045,.012,.009,BRASS)
-			_tube(Vector3(cx,top,-13.477),.014,.034,.034,BRASS)
+func _chair() -> Fittings:
+	var s := _work()
+	for side: float in [-1.0,1.0]:
+		s.post(Vector3(side*.353,.3875,.345),[DARK,Vector3(.030,0,.006),Vector3(.032,.010,.006),Vector3(.043,.40,.008),Vector3(.043,.53,.006)],.001)
+		s.post(Vector3(side*.353,.3875,-.349),[DARK,Vector3(.034,0,.006),Vector3(.046,.40,.008),Vector3(.046,1.40,.006)],-.005)
+		s.box(Vector3(side*.353,.56,0),Vector3(.036,.055,.66),DARK)
+	s.box(Vector3(0,.56,.06),Vector3(.69,.055,.036),DARK)
+	s.post(Vector3(0,.906,0),[OAK,Vector3(0,0,0),Vector3(.392,0,.014),Vector3(.3985,.008,.014),Vector3(.3985,.072,.014),
+			Vector3(.404,.080,.014),Vector3(.404,.096,.014),Vector3(.396,.104,.014),Vector3(0,.104,0)],.0165)
+	_cushion(s,Vector3(0,1.0015,.023),Vector3(.779,.107,.678),RUG)
+	s.box(Vector3(0,1.42,-.349),Vector3(.64,.68,.045),OAK)
+	_field(s,.232,1.170,1.405,-.3265)
+	var crest := PackedVector2Array([Vector2(-.4235,1.742),Vector2(.4235,1.742)])
 	for i in 13:
-		var x := 4.577+(i-6)*.166
-		var h := 1.226+.212*absf(i-6)
-		_tube(Vector3(x,1.49,-13.69),h,.078,.075,Color("b7b7ca"))
-		_tube(Vector3(x,1.475+h,-13.69),.054,.081,.081,BRASS)
-		_box(x,1.686,-13.611,.099,.108,.022,INK)
-		_box(x,1.772,-13.607,.122,.046,.018,BRASS)
+		var a := lerpf(.396,-.396,i/12.0)
+		crest.push_back(Vector2(sin(a),cos(a))*1.0975+Vector2(0,.7925))
+	Cut.rise(s,crest,[MAPLE,Vector2(.012,-.4165),Vector2(0,-.4045),Vector2(0,-.2935),Vector2(.012,-.2815)])
+	return s
+
+
+# Two brass bowls of flowers on turned stands.
+func _vases() -> void:
+	var stand := _work(MADE_VASE)
+	stand.post(Vector3.ZERO,[DARK,Vector3(.208,0,.012),Vector3(.208,.056,.012),Vector3(.202,.068,.012),Vector3(.190,.073,.012),
+			Vector3(.186,.082,.012),Vector3(.176,.092,.012),Vector3(0,.092,0)],.006)
+	stand.turn(Vector3.ZERO,Vector3.UP,[TRIM,Vector2(.150,.090),Vector2(.172,.092),Vector2(.186,.102),Vector2(.190,.114),Vector2(.186,.126),
+			Vector2(.172,.136),Vector2(.158,.140),Vector2(.152,.152),Vector2(.143,.172),Vector2(.135,.206),Vector2(.131,.250),
+			Vector2(.133,.294),Vector2(.141,.330),Vector2(.153,.352),Vector2(.165,.360),Vector2(.169,.372),Vector2(.165,.386),
+			Vector2(.150,.394),Vector2(.120,.396)],26)
+	stand.turn(Vector3.ZERO,Vector3.UP,[BRASS,Vector2(.128,.392),Vector2(.132,.404),Vector2(.126,.414),Vector2(.114,.420),Vector2(.114,.430),
+			Vector2(.140,.446),Vector2(.174,.476),Vector2(.200,.516),Vector2(.213,.556),Vector2(.216,.570),Vector2(.223,.576),
+			Vector2(.223,.586),Vector2(.217,.592),Vector2(.221,.608),Vector2(.232,.618),Vector2(.238,.626),Vector2(.236,.635),
+			Vector2(.227,.638),Vector2(.216,.632),BRASS.darkened(.35),Vector2(.208,.600),Vector2(0,.580)],28)
+	var bunch := _work(MADE_VASE)
+	_bouquet(bunch)
+	for side: float in [-1.0,1.0]:
+		stand.stamp(_b,Transform3D(Basis.IDENTITY,Vector3(side*1.821,.411,-12.971)))
+		bunch.stamp(_b,Transform3D(Basis(Vector3.UP,1.4*side),Vector3(side*1.821,.411,-12.971)))
+
+
+# The planter's round clouds of leaves, and flowers that stand a little out of them.
+static func _bouquet(s: Fittings) -> void:
+	Growth.prepare()
+	var clouds := [[Vector3(0,.665,0),Vector3(.240,.095,.240)],[Vector3(.090,.765,.055),Vector3(.150,.125,.145)],
+			[Vector3(-.090,.775,-.045),Vector3(.150,.125,.145)],[Vector3(.005,.855,.005),Vector3(.135,.115,.135)]]
+	for k in 4:
+		var ball: Array = Growth._balls[Vector2i(2,k)]
+		var first := s._points.size()
+		s._points.append_array(Transform3D(Basis.from_scale(clouds[k][1]),clouds[k][0])*(ball[0] as PackedVector3Array))
+		for normal: Vector3 in ball[1]:
+			s._normals.push_back((normal/clouds[k][1]).normalized())
+			s._colors.push_back(LEAF)
+		for f in range(0,ball[2].size(),3):
+			s._indices.append_array([first+ball[2][f],first+ball[2][f+2],first+ball[2][f+1]])
+		s._piece(first,Vector3.UP)
+		for i in ball[0].size():      # the bumps catch the light, and it comes from above
+			var deep := remap(ball[0][i].length(),.93,1.04,.24,-.10)+1.1*(.80-s._points[first+i].y)
+			s._colors[first+i] = LEAF.lightened(.06).darkened(clampf(deep,0,.4))
+	var heart := Vector3(0,.70,0)
+	for k in 16:
+		var up := .985-.064*k
+		var way := Vector3.UP*up+Vector3.RIGHT.rotated(Vector3.UP,2.4*k+.5)*sqrt(1.0-up*up)
+		var reach := 0.0      # where this line leaves the leaves
+		for cloud: Array in clouds:
+			var p: Vector3 = (heart-cloud[0])/cloud[1]
+			var d: Vector3 = way/cloud[1]
+			var b := p.dot(d)
+			reach = maxf(reach,(sqrt(maxf(b*b-d.length_squared()*(p.length_squared()-1.0),0))-b)/d.length_squared())
+		var seat := heart+way*(reach+.012+.012*(k%2))
+		s.strut(seat-way*.05,seat,.007,LEAF.darkened(.2),5)
+		way = (way+Vector3.UP*.25).normalized()
+		match k%3:
+			0:
+				_bloom(s,seat,way,.086,5,ROSE,PINK,.42)
+			1:
+				_bloom(s,seat,way,.092,7,DAISY,LILY,.14)
+				s.turn(seat+way*.006,way,[GOLD,Vector2(.028,0),Vector2(.025,.012),Vector2(.014,.019),Vector2(0,.021)],10)
+			2:
+				_bloom(s,seat,way,.076,5,ROSE,GOLD,.42)
+
+
+# One skin that folds in and out again, so a flower has no gaps. A layer is how far out, how high, how deep the notch
+# between two petals is, and how far it is turned, in fifths of a petal.
+static func _bloom(s: Fittings, at: Vector3, way: Vector3, r: float, petals: int, layers: Array, tint: Color, shade: float) -> void:
+	var side := way.cross(Vector3.BACK).normalized()
+	s.frame = Transform3D(Basis(side,way,side.cross(way)),at)
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	for layer: Vector4 in layers:
+		var ring := PackedVector3Array()
+		for i in petals*5:
+			var a := TAU*i/(petals*5)
+			var notch: float = layer.z*[1.0,.22,0,0,.22][(i+int(layer.w))%5]
+			ring.push_back(Vector3(cos(a)*layer.x*(1.0-notch),layer.y-notch*.4,-sin(a)*layer.x*(1.0-notch))*r)
+		rings.push_back(ring)
+		tints.push_back(tint)
+	var first := s._points.size()
+	s.skin(rings,tints,Vector3.UP)
+	var back := s.frame.affine_inverse()
+	for i in range(first,s._points.size()):      # dark down between the petals
+		var p := back*s._points[i]/r
+		var deep := .34+.95*(1.0-Vector2(p.x,p.z).length())-p.y
+		s._colors[i] = tint.lightened(.14).lerp(tint.darkened(shade),clampf(deep*1.4,0,1))
+	s.frame = Transform3D.IDENTITY
+
+
+# The pipes stand behind the console (town/organ/cabinet.gd).
+func _organ() -> void:
+	var s := _work()
+	s.post(Vector3(0,.375,-13.87),[DARK,Vector3(.352,0,.012),Vector3(.352,.120,.012),Vector3(.342,.136,.012),Vector3(.336,.150,.012),
+			Vector3(.336,1.070,.012),Vector3(.344,1.080,.012),Vector3(.350,1.098,.012),Vector3(.350,1.134,.012),Vector3(.342,1.150,.012),
+			Vector3(.325,1.158,.012),Vector3(0,1.158,0)],.981)
+	for side: float in [-1.0,1.0]:
+		s.frame = Transform3D(Basis(Vector3.UP,side*PI*.5),Vector3(0,0,-13.87))
+		_field(s,.20,.62,1.05,1.317)
+		s.frame = Transform3D.IDENTITY
+		var tower := Vector3(side*1.207,.4205,-13.797)
+		s.post(tower,[OAK,Vector3(.325,0,.010),Vector3(.325,.150,.010),Vector3(.3075,.172,.010),Vector3(.3075,3.290,.010),
+				Vector3(.317,3.300,.010),Vector3(.317,3.318,.010),Vector3(.324,3.334,.010),Vector3(.338,3.350,.010),Vector3(.338,3.372,.010),
+				BRASS,Vector3(.3445,3.380,.010),Vector3(.3445,3.452,.010),Vector3(.334,3.468,.010),Vector3(.30,3.4775,.010),Vector3(0,3.4775,0)],-.2025)
+		s.turn(tower+Vector3.UP*3.47,Vector3.UP,[BRASS,Vector2(.056,0),Vector2(.058,.012),Vector2(.046,.022),Vector2(.026,.030),
+				Vector2(.024,.046),Vector2(.044,.066),Vector2(.060,.100),Vector2(.060,.118),Vector2(.046,.150),Vector2(.022,.172),
+				Vector2(.012,.196),Vector2(0,.204)],18)
+		s.frame.origin = Vector3(side*1.207,0,-13.4895)
+		s.casing(Rect2(-.036,1.66,.072,1.80),[MAPLE,Vector2(.006,-.002),Vector2(.006,.008),Vector2(0,.016),Vector2(-.010,.018),Vector2(-INF,.018)])
+		# Two small towers of open flues stand in front of the display pipes.
+		s.frame.origin = Vector3(side*.953,1.456,-13.538)
+		s.corbel(Vector3(.070,.150,.130),MAPLE)
+		s.frame = Transform3D.IDENTITY
+		s.box(Vector3(side*.953,1.499,-13.503),Vector3(.388,.091,.250),OAK)
+		s.box(Vector3(side*.953,1.551,-13.503),Vector3(.406,.021,.267),BRASS)
+		for i in 5:
+			_flue(s,Vector3(side*(.82+i*.069),1.558,-13.477),.031,.150,1.110-i*.098,12,Color("adc3d1"),Color("dbe1e5"))
+	for i in 13:
+		_flue(s,Vector3((i-6)*.166,1.525,-13.69),.078,.165,1.230+.212*absf(i-6),20,Color("b7b7ca"),Color("b7b7ca"))
+	# A rail stays the tall pipes.
+	s.box(Vector3(0,2.36,-13.591),Vector3(2.21,.078,.032),OAK)
+	for i in 12:
+		s.turn(Vector3((i-5.5)*.166,2.36,-13.576),Vector3.BACK,[BRASS,Vector2(.013,0),Vector2(.013,.004),Vector2(.009,.009),Vector2(0,.011)],12)
+	# The bench: two shaped ends, a stretcher between them and a board with a cushion.
+	var end := PackedVector2Array([Vector2(.082,.424),Vector2(.100,.3875),Vector2(.210,.3875),Vector2(.206,.425),Vector2(.170,.505),
+			Vector2(.154,.620),Vector2(.168,.740),Vector2(.206,.838)])
+	for i in 8:
+		end.push_back(Vector2(-end[7-i].x,end[7-i].y))
+	end.append_array([Vector2(-.045,.448),Vector2(0,.456),Vector2(.045,.448)])
+	for side: float in [-1.0,1.0]:
+		s.frame = Transform3D(Basis(Vector3.UP,PI*.5),Vector3(side*.661,0,-12.429))
+		Cut.rise(s,end,[DARK,Vector2(.010,-.0425),Vector2(0,-.0325),Vector2(0,.0325),Vector2(.010,.0425)],true,Vector3.UP)
+	s.frame = Transform3D(Basis.IDENTITY,Vector3(0,0,-12.429))
+	s.box(Vector3(0,.60,0),Vector3(1.30,.085,.046),OAK)
+	s.post(Vector3(0,.835,0),[OAK,Vector3(0,0,0),Vector3(.206,0,.014),Vector3(.219,.010,.014),Vector3(.226,.028,.014),Vector3(.226,.098,.014),
+			Vector3(.219,.116,.014),Vector3(.206,.126,.014),Vector3(0,.126,0)],.557)
+	_cushion(s,Vector3(0,.955,0),Vector3(1.519,.061,.413),RUG)
+	s.stamp(_b,Transform3D(Basis.IDENTITY,Vector3(4.577,0,0)))
+
+
+# An organ pipe: the foot, the mouth that it speaks through, the body and a rolled rim.
+static func _flue(s: Fittings, foot: Vector3, r: float, low: float, h: float, sides: int, toe: Color, tint: Color) -> void:
+	s.turn(foot,Vector3.UP,[toe,Vector2(.32*r,0),Vector2(.96*r,low),Vector2(r,low+.15*r),tint,Vector2(r,low+.15*r),Vector2(r,h-.72*r),
+			BRASS,Vector2(r,h-.72*r),Vector2(1.07*r,h-.64*r),Vector2(1.09*r,h-.5*r),Vector2(1.09*r,h-.14*r),Vector2(1.05*r,h-.03*r),
+			Vector2(.96*r,h),INK,Vector2(.90*r,h-.05*r),Vector2(.88*r,h-1.3*r),Vector2(0,h-1.3*r)],sides)
+	var lip := PackedVector3Array()
+	var arch := PackedVector3Array()
+	for i in 7:
+		var a := (i-3)*.24
+		var out := foot+Vector3(sin(a),0,cos(a))*r*1.012
+		lip.push_back(out+Vector3.UP*(low+.30*r))
+		arch.push_back(out+Vector3.UP*(low+(.95+.95*(1.0-pow(absf(i-3)/3.0,1.7)))*r))
+		if i:
+			s.face(lip[i-1],lip[i],arch[i],INK,arch[i-1])
+	s.pipe(lip,.085*r,.085*r,BRASS,6)
+	if r > .05:
+		s.pipe(arch,.055*r,.055*r,BRASS,6)

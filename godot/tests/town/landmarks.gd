@@ -219,9 +219,9 @@ func _opening_cues(pilot: Node) -> void:
 	pilot.pose(62.595*pilot.RATE)
 	_check(pilot._board.position.is_equal_approx(Vector3(15.09,1.645,6.39)), "roof strike on cue")
 	pilot.pose(63.125*pilot.RATE)
-	_check(absf(pilot._board.position.y-.033) < .001, "driveway strike on cue")
+	_check(absf(pilot._board.position.y+.027) < .001, "driveway strike on cue")
 	pilot.pose(1501.)
-	_check(not cues._sax.visible, "the solo clears before the bicycle arrives")
+	_check(not pilot.camera.is_position_in_frustum(cues._sax.global_position), "the bicycle is still out of the picture")
 	for door: Hinge in pilot._doors:
 		_check(door.part.global_transform.is_equal_approx(door.body.global_transform), "live leaf restored on cut")
 	_check(pilot._board.visible and pilot._board.position.y >= 1.5, "board on the car roof")
@@ -234,11 +234,15 @@ func _opening_cues(pilot: Node) -> void:
 	_check(view.staged_shutter == null, "couch cut restores ordinary shutter visibility")
 	_check(cues._board.visible and cues._sax.visible and cues._bundle.visible and
 		cues._rod.visible and cues._pacifier.visible, "five objects land for the couch gag")
+	var garden: Hinge = pilot._patio
+	var turned := (garden.part.global_basis * garden._rest.basis.inverse()).get_rotation_quaternion().get_angle()
+	_check(absf(turned - absf(garden.high)) < .01, "the back door is open for the props")
 	pilot.pose(741.)
 	_check(cues._pacifier.transform.is_equal_approx(pose_on_belt) and not cues._sax.visible
 		and not cues._cycle.visible and not pilot._drive._driveway, "seeking back resets staged props")
 	pilot.pose(1726.)
 	_check(not cues._gag.visible and not cues._pacifier.visible, "no overlays during credits")
+	_check(garden.part.global_transform.is_equal_approx(garden.body.global_transform), "the back door is given back at the cut")
 	var ident: MeshInstance3D = pilot._cards._credit[0]
 	var closing: MeshInstance3D = pilot._cards._credit[1]
 	var ident_paint: ShaderMaterial = ident.material_override
@@ -430,6 +434,7 @@ func run(app: Node) -> void:
 	var start_position := body.global_position
 	var play: Node = pilot.playback
 	pilot.begin(true)
+	_check(pilot._app.house.view.window_tiers == "film", "the house shows its real rooms from across the street")
 	pilot.pose(741.)
 	await _frames(2)
 	_check(pilot.active and not pilot.is_processing() and pilot._cues._gag.visible,
@@ -437,6 +442,7 @@ func run(app: Node) -> void:
 	_check(not play._music.playing and not play.running(), "manual capture is silent")
 	pilot.pose(478.)
 	pilot.finish()
+	_check(pilot._app.house.view.window_tiers == "street", "and only for the film")
 	for i in 2:
 		var leaf: Node3D = pilot._entry.get_child(i)
 		_check(is_zero_approx(leaf.get_node("Joinery").rotation.y) and

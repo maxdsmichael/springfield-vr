@@ -1,0 +1,16 @@
+{
+ "* facing": {"#6E4726": "concrete", "*": "brick"},
+ "* pier": {"#6E4726": "concrete", "*": "brick"},
+ "air intake": {"#96A4BC": "galvanised", "*": "painted_metal"},
+ "shelter-ini": "enamel",
+ "shelter knob*": {"door knob": "brass", "*": "painted_metal"},
+ "*": {
+  "shell wall": "brick",
+  "shell floor": "concrete",
+  "shell skirting": "concrete",
+  "fitted skirting": "concrete",
+  "fitted coping": "concrete",
+  "fitted rail": "painted_metal",
+  "door *": "painted_metal"
+ }
+}

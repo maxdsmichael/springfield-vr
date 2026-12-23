@@ -22,6 +22,8 @@ var _dinged_at := -1.0   # when the last ding rang, in seconds since the app sta
 
 func setup(prop: Node3D, main: Node) -> void:
 	button = PushButton.on(prop.find_child("moving doorbell button", true, false))
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/housefittings.gd").bell_push(prop.find_child("doorbell plate", true, false), button.part, main.house)
 	_find_chime.call_deferred(main)   # in the hall, not on the porch: its room may load after this one, so look once all are in
 	button.pressed.connect(_ding)
 	button.let_up.connect(_dong)

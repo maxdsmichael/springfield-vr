@@ -169,8 +169,8 @@ func setup(p: Node3D, main: Node) -> void:
 	_drop_mesh = SphereMesh.new()
 	_drop_mesh.radius = 0.0018
 	_drop_mesh.height = 0.0056
-	_drop_mesh.radial_segments = 6
-	_drop_mesh.rings = 3
+	_drop_mesh.radial_segments = 10 if Settings.pc_detail else 6
+	_drop_mesh.rings = 6 if Settings.pc_detail else 3
 	_drop_mm = MultiMesh.new()
 	_drop_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_drop_mm.mesh = _drop_mesh
@@ -234,6 +234,8 @@ func _build_fluid_gauge() -> void:
 	gmat.albedo_color = Color(0.95, 0.72, 0.14, 0.86)
 	_gauge_mi.material_override = gmat
 	prop.add_child(_gauge_mi)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").gauge(_gauge_mi)
 
 
 func _update_fluid_gauge() -> void:

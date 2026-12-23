@@ -78,5 +78,5 @@ void fragment() {
 
 void light() {
 	float lit = LIGHT_IS_DIRECTIONAL ? .85 : clamp(dot(NORMAL, LIGHT) * .5 + .5, 0.0, 1.0);
-	DIFFUSE_LIGHT += lit * mix(.3, 1.0, ATTENUATION) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += lit * (LIGHT_IS_DIRECTIONAL ? mix(.3, 1.0, ATTENUATION) : ATTENUATION) * LIGHT_COLOR / PI;
 }

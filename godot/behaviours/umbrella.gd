@@ -28,14 +28,17 @@ func setup(prop: Node3D, app: Node) -> void:
 	_folds = prop.find_child("moving umbrella folds", false, false)
 	_dome = MeshInstance3D.new()
 	_dome.name = "Open umbrella"
-	_dome.mesh = _sew()
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.vertex_color_is_srgb = true
-	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	_dome.material_override = paint
 	_dome.position.y = CROWN
 	prop.add_child(_dome)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/toolbox.gd").umbrella(_dome, _cloth)
+	else:
+		_dome.mesh = _sew()
+		var paint := StandardMaterial3D.new()
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
+		paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		_dome.material_override = paint
 	app.house.outline(_dome)
 
 	# A single rigid hull for the moving fabric, separate from the narrow grip.
@@ -138,10 +141,10 @@ func _physics_process(dt: float) -> void:
 		set_physics_process(false)
 
 
-# Four facets per panel. The cloth pulls up a little between the rib tips.
-static func _cloth(i: int, u: float) -> Vector3:
+# Four facets per panel, `i` counts them. The cloth pulls up a little between the rib tips.
+static func _cloth(i: float, u: float) -> Vector3:
 	var a := TAU * i / (4 * RIBS)
-	var scallop := sin(PI * (i % 4) / 4.0)
+	var scallop := sin(PI * fmod(i, 4.0) / 4.0)
 	var r := u * (RADIUS - 0.028 * scallop * u)
 	return Vector3(r * cos(a), -DROP * u * u + 0.035 * scallop * pow(u, 5.0), r * sin(a))
 

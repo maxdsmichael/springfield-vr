@@ -89,6 +89,8 @@ func setup(prop: Node3D, main: Node) -> void:
 		for basin in basins:
 			basin.drains = _drains
 			basin.fit_strainer()
+			if Settings.pc_detail:
+				load("res://lib/pc_shapes/waterworks.gd").strainer(basin._strainer, basin._strainer.scale.x)
 		if Settings.pc_detail and basins.size() == 1 and basins[0].round:
 			sink_stop = preload("res://lib/sink_stop.gd").new()
 			basins[0].add_child(sink_stop)
@@ -99,6 +101,8 @@ func setup(prop: Node3D, main: Node) -> void:
 		if Settings.pc_detail and "hot" in String(part.name).to_lower():
 			_hot = knob
 		knob.turned.connect(func(_steps: int): _set_flow())
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/waterworks.gd").taps(prop)
 	var lever := prop.find_child("moving drain*", true, false)
 	if lever:
 		drain = lever.find_children("*", "Knob", false, false)[0]
@@ -297,8 +301,8 @@ func _process(_dt: float) -> void:
 		set_process(false)
 
 
-# The little bathroom has no lever. Use its existing metal plug as a
-# click stopper, with the strainer showing through when it's open.
+# The little bathroom has no lever. Use its existing metal drain for a
+# click stopper. The grate is the same cap, standing open.
 func _fit_stopper() -> void:
 	var plate := (get_meta("room") as Node).find_child("tub drain", true, false) as MeshInstance3D
 	if not plate or not plate.mesh:
@@ -309,16 +313,12 @@ func _fit_stopper() -> void:
 	_stopper.locks_hand = false
 	plate.add_child(_stopper)
 	_grate = MeshInstance3D.new()
-	var disc := PlaneMesh.new()
-	disc.size = Vector2(.074, .074)
-	_grate.mesh = disc
-	_grate.material_override = Water.drain_paint()
+	_grate.name = "Tub grate"
 	_grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_grate.set_meta("no_ink", true)
 	_grate.hide()
 	basins[0].add_child(_grate)
-	var box := plate.global_transform * plate.mesh.get_aabb()
-	_grate.global_position = Vector3(box.get_center().x, box.end.y + .001, box.get_center().z)
+	load("res://lib/pc_shapes/waterworks.gd").tub_plug(plate, _grate)
 	_stopper.taken.connect(_click_plug)
 
 

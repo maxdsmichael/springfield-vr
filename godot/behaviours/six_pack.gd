@@ -39,6 +39,8 @@ func stock(app: Node, room: Node3D, solids: Node3D, base: Vector3) -> Array[Bott
 	carton.set_meta("extras", info)
 	carried = Carried.make(carton, solids, info)
 	carton.set_meta("carried", carried)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/bottles.gd").carton(carton)
 	# The convex hull would fill all six pockets. Reuse its shape node for the floor.
 	for i in _panels.size():
 		var part := carried.body.get_child(0) as CollisionShape3D if i == 0 else CollisionShape3D.new()

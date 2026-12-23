@@ -48,12 +48,13 @@ func cushion(at: Vector3, size: Vector3, colour: Color, tilt := 0.0) -> void:
 				surface.set_normal(normal)
 				surface.add_vertex(ring[index])
 
-func finish(parent: Node3D, title: String) -> MeshInstance3D:
+func finish(parent: Node3D, title: String, stuff := "vinyl") -> MeshInstance3D:
 	surface.index()
 	var part := MeshInstance3D.new()
 	part.name = title
 	part.mesh = surface.commit()
 	part.material_override = paint
+	Stuff.whole(part, stuff)
 	parent.add_child(part)
 	return part
 

@@ -183,7 +183,7 @@ static func seen_hit(meshes: Array[MeshInstance3D], from: Vector3, to: Vector3) 
 		if not span.intersects(mi.global_transform * mi.mesh.get_aabb()):
 			continue
 		var to_mesh := mi.global_transform.affine_inverse()
-		var hit := mi.mesh.generate_triangle_mesh().intersect_segment(to_mesh * from, to_mesh * to)   # the mesh keeps it: made once
+		var hit := Patch.meet(mi.mesh.generate_triangle_mesh(), to_mesh * from, to_mesh * to)   # the mesh keeps it: made once
 		if hit.is_empty():
 			continue
 		var at: Vector3 = mi.global_transform * (hit.position as Vector3)
@@ -472,6 +472,7 @@ static func scorch_carried(carried: Carried, delta_amount: float) -> float:
 					var paint := mi.material_override.duplicate() as BaseMaterial3D
 					copies.append([mi, -1, mi.material_override, paint, mi.material_override])
 					mi.material_override = paint
+					Stuff.again_whole(mi)
 				continue
 			for i in mi.mesh.get_surface_count():
 				var active := mi.get_active_material(i) as BaseMaterial3D
@@ -479,6 +480,7 @@ static func scorch_carried(carried: Carried, delta_amount: float) -> float:
 					var paint := active.duplicate() as BaseMaterial3D
 					copies.append([mi, i, mi.get_surface_override_material(i), paint, active])
 					mi.set_surface_override_material(i, paint)
+					Stuff.again(mi, i)
 		carried.set_meta(SCORCHED_META, copies)
 	var tint := Color.WHITE.lerp(Color(0.24, 0.17, 0.13), next)
 	for entry in carried.get_meta(SCORCHED_META):
@@ -488,13 +490,16 @@ static func scorch_carried(carried: Carried, delta_amount: float) -> float:
 		if next == 0.0:
 			if entry[1] < 0:
 				mi.material_override = entry[2]
+				Stuff.again_whole(mi, false)
 			else:
 				mi.set_surface_override_material(entry[1], entry[2])
+				Stuff.show(mi, entry[1])
 		else:
 			var paint := entry[3] as BaseMaterial3D
 			var original := entry[4] as BaseMaterial3D
 			paint.albedo_color = original.albedo_color * tint
 			paint.set_meta("lit", (original.get_meta("lit", original.albedo_color) as Color) * tint)
+			Stuff.follow(paint, paint.get_meta("lit"))
 	if next == 0.0:
 		carried.remove_meta(SCORCHED_META)
 	return next
@@ -620,7 +625,7 @@ static func _trace(node: Node3D, from: Vector3, to: Vector3, span: AABB, face: D
 			var faces := mi.mesh.generate_triangle_mesh()
 			if faces:
 				var xf := mi.global_transform.affine_inverse()
-				var hit := faces.intersect_segment(xf * from, xf * to)
+				var hit := Patch.meet(faces, xf * from, xf * to)
 				if not hit.is_empty():
 					var pos: Vector3 = mi.global_transform * (hit.position as Vector3)
 					var distance := from.distance_squared_to(pos)

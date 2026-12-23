@@ -27,6 +27,7 @@ const EJECT_OUT_TIME := 0.34                      # seconds: motorized spit half
 const DRY_EJECT_TIME := 0.30                     # seconds the flap kicks open when EJECT is pressed with no tape in
 const SCRUB_TAP_SEC := 15.0                      # seconds jumped on a quick REW / FF tap
 const SHUTTLE_RATE := 14.0                        # seconds per second while holding REW / FF
+const DRAWN := "res://lib/pc_shapes/recorder.gd"  # the PC's drawings of all this
 
 const SHELL_COLOURS := [
 	Color("#F2C21A"),   # Season 1: Simpsons Yellow
@@ -195,6 +196,15 @@ func _build_vcr_slot_and_buttons() -> void:
 	lip_mi.material_override = smat
 	lip_mi.position = Vector3(0.0, -0.0138, 0.002)
 	_deck_root.add_child(lip_mi)
+	if Settings.pc_detail:
+		var drawn: GDScript = load(DRAWN)
+		drawn.slot(lip_mi)
+		drawn.flap(flap_mi)
+		drawn.throat(_deck_root)
+		app.house.finished_loading.connect(func() -> void: load(DRAWN).open_mouth(tv, _deck_root), CONNECT_ONE_SHOT)
+		if tv_b != null:
+			drawn.counter(tv_b.lines[1], _deck_root.transform)
+			drawn.lay_on(tv_b.lines[0], _flap_pivot)
 
 	# Four tactile 3D transport keys mounted along the top-front brow of the VCR box (above the cassette slot):
 	var specs := [
@@ -219,17 +229,19 @@ func _build_vcr_slot_and_buttons() -> void:
 		# they stood 5 mm proud of it and seemed to float.
 		cap.position = Vector3(float(item[1]), 0.0245, 0.0134)
 		_deck_root.add_child(cap)
+		if Settings.pc_detail:
+			load(DRAWN).key(cap, item[2], item[3])
+		else:
+			var lbl := Label3D.new()
+			lbl.text = String(item[3])
+			lbl.font_size = 42
+			lbl.pixel_size = 0.00018
+			lbl.modulate = Color("#F5F3EB")
+			lbl.outline_size = 0
+			lbl.shaded = true
+			lbl.position = Vector3(0.0, 0.0, 0.0049)
+			cap.add_child(lbl)
 		app.house.outline(cap)
-
-		var lbl := Label3D.new()
-		lbl.text = String(item[3])
-		lbl.font_size = 42
-		lbl.pixel_size = 0.00018
-		lbl.modulate = Color("#F5F3EB")
-		lbl.outline_size = 0
-		lbl.shaded = true
-		lbl.position = Vector3(0.0, 0.0, 0.0049)
-		cap.add_child(lbl)
 
 		var pb := PushButton.new()
 		cap.add_child(pb)
@@ -306,7 +318,6 @@ func _build_walnut_tower_and_tapes() -> void:
 	cabinet_mi.mesh = st.commit()
 	cabinet_mi.material_override = walnut_mat
 	_tower_root.add_child(cabinet_mi)
-	app.house.outline(cabinet_mi)
 
 	# Thin divider shelves between the 10 Season slots + brass header badge:
 	var div_st := SurfaceTool.new()
@@ -321,6 +332,9 @@ func _build_walnut_tower_and_tapes() -> void:
 	divs_mi.mesh = div_st.commit()
 	divs_mi.material_override = dark_trim
 	_tower_root.add_child(divs_mi)
+	if Settings.pc_detail:
+		load(DRAWN).tower(cabinet_mi, divs_mi)
+	app.house.outline(cabinet_mi)
 
 	# Populate Seasons 1–10 (Season 1 at top slot, Season 10 at bottom slot), spines facing east (+X) toward player:
 	for idx in 10:
@@ -376,6 +390,8 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 	smat.roughness = 0.65
 	smat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	shell_mi.material_override = smat
+	if Settings.pc_detail:
+		load(DRAWN).shell(shell_mi, shell_col)
 	visual.add_child(shell_mi)
 	app.house.outline(shell_mi)
 
@@ -450,6 +466,8 @@ func _make_vhs_cassette(season_num: int, shell_col: Color, home_xf: Transform3D)
 		top_text.rotation.x = -PI * 0.5
 		top_text.position = Vector3(0.0, TAPE_SIZE.y * 0.5 + 0.0016, 0.028)
 		visual.add_child(top_text)
+	if Settings.pc_detail:
+		load(DRAWN).tape(visual, reels, spine_label, top_label, user_cover != null)
 
 	var carried := Carried.new()
 	carried.box = box

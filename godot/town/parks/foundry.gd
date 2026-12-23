@@ -7,6 +7,20 @@ const RUST := Color("#9a4f35")
 const HOLLOW := Vector2(17.0, 15.0)      # the dip is in terrain.gd, MOUNDS
 const YARD := Vector2(12.0, -12.0)
 
+# The siding, the relics and the plank walk.
+const MADE_WORKS := {
+	RUST: "iron", Color("#b98a72"): "iron", IRON: "iron", OAK: "timber", STONE: "stone", SOIL: "soil",
+	BRICK: "painted_wood", IVORY: "painted_wood",      # the beam of the buffer and its stripes
+	# WOOD that the weather has turned grey: the deck of the wagon, and the planks of the walk.
+	Color(171.05 / 255, 127.05 / 255, 99.6 / 255): "timber", Color(172.15 / 255, 122.15 / 255, 90.8 / 255): "timber",
+	Color("#d8c39a"): "denim",      # the rope along the walk
+}
+const MADE_PLAY := {
+	Color("#d8473f"): "painted_metal", Color("#3f8fd9"): "painted_metal", GOLD: "painted_metal", IRON: "iron",
+	Color("#5cae5c"): "painted_wood", WOOD: "timber", OAK: "timber",
+	Color("#4f8fd0"): "plastic", Color("#f4dda6"): "soil", Color("#e6c98a"): "soil",      # a bucket and sand
+}
+
 
 func lay_out() -> void:
 	_ground()
@@ -14,7 +28,9 @@ func lay_out() -> void:
 	_tank(Vector3(-12, 0, -12))
 	# The last thing poured here, on end on its plinth.
 	plinth(Vector3(-12, 0, 12), "THE LAST CASTING")
+	mesh.made = MADE_WORKS
 	_cast(Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(-12, 3.18, 12)), 1.5)
+	mesh.made = MADE
 	_relics()
 	_rain_garden()
 	_playground()
@@ -54,6 +70,7 @@ func _siding() -> void:
 	_ribbon(bed, PATCH, Color("#a7937f"))
 	var run := Solids.length(line_at)
 	var count := int(run / 0.68)
+	mesh.made = MADE_WORKS
 	for i in count:
 		var at := _track(line_at, (i + 0.5) * run / count)
 		var saved := mesh.frame
@@ -79,6 +96,7 @@ func _siding() -> void:
 			mesh.sweep(lifted, [part[3], Vector2(1, 0), Vector2(1, Solids.length(lifted))], 6, Vector2(part[1], part[2]), Vector3.BACK)
 	_buffer(_track(line_at, run - 0.2))
 	_wagon(_track(line_at, run - 8.4))
+	mesh.made = MADE
 	_track_solid(line_at, run)
 
 
@@ -183,7 +201,9 @@ func _tank(p: Vector3) -> void:
 		_slat(mesh, p + out * 3.94 + Vector3.UP * 9.28, p + out * 3.80 + Vector3.UP * 13.7, 0.60, 0.07, BRICK.darkened(0.05 * (i * 7 % 3)), Vector3.UP.cross(out))
 	for y: float in [9.75, 11.0, 12.25, 13.3]:
 		mesh.hoop(p + Vector3.UP * y, Vector3.UP, 3.99 - (y - 9.3) * 0.034, 0.045, IRON, 40, 6)
+	mesh.made = {}      # a sign, to be read from the street
 	mesh.box(p + Vector3(0, 11.6, 3.98), Vector3(5.27, 1.22, 0.30), IVORY)
+	mesh.made = MADE
 	mesh.lettering("FOUNDRY PARK", p + Vector3(0, 11.6, 4.14), 4.82, 0.83, IRON)
 	# The spout swings out over the siding on the north side.
 	mesh.pipe(Solids.flow([p + Vector3(0, 9.4, -3.7), p + Vector3(0, 9.0, -4.6), p + Vector3(0, 7.4, -5.6), p + Vector3(0, 5.2, -6.2)], 5), 0.17, 0.15, IRON, 10)
@@ -222,6 +242,7 @@ func _rain_garden() -> void:
 			continue
 		plant(&"meadow", HOLLOW.x + cos(a) * r, HOLLOW.y + sin(a) * r, 0.9)
 	# A plank walk crosses the middle, high enough to stay dry.
+	mesh.made = MADE_WORKS
 	var from := Vector2(HOLLOW.x - 9.2, HOLLOW.y + 0.8)
 	var to := Vector2(HOLLOW.x + 9.4, HOLLOW.y - 0.8)
 	var way := (to - from).normalized()
@@ -255,6 +276,7 @@ func _rain_garden() -> void:
 				mesh.pipe(rope, 0.022, 0.022, Color("#d8c39a"), 6)
 				_solid(_pose((last.x + knot.x) * 0.5, (last.z + knot.z) * 0.5, -way.angle(), y + 0.45), Vector3(run / POSTS, 0.9, 0.06))
 			last = knot
+	mesh.made = MADE
 	# Three flat stretches of floor: a ramp, the level middle and a ramp.
 	var stops := [0.0, 1.8 / run, 1.0 - 1.8 / run, 1.0]
 	for i in 3:
@@ -273,6 +295,7 @@ func _rain_garden() -> void:
 
 # What the park found in the grass: a crucible, now full of flowers, and gears too heavy to steal.
 func _relics() -> void:
+	mesh.made = MADE_WORKS
 	mesh.turn(Vector3.ZERO, Vector3.UP, [STONE.darkened(0.14), Vector2(1.45, 0.0), Vector2(1.45, 0.16), STONE, Vector2(1.32, 0.20), Vector2(0.0, 0.20)], 28)
 	mesh.turn(Vector3.ZERO, Vector3.UP, [IRON, Vector2(0.62, 0.18), Vector2(0.80, 0.30), Vector2(1.02, 0.80), Vector2(1.08, 1.16), IRON.lightened(0.10), Vector2(1.20, 1.18), Vector2(1.22, 1.30),
 			Vector2(1.10, 1.33), SOIL, Vector2(1.00, 1.20), Vector2(0.0, 1.26)], 28)
@@ -286,6 +309,7 @@ func _relics() -> void:
 		green.add(&"drift", spot(way.x, way.y, 1.20), i * 1.3, 0.86, Flora.dyed([Flora.Dye.CORAL, Flora.Dye.YELLOW, Flora.Dye.RED][i % 3], _count), Vector3.ONE)
 	for at: Array in [[-24.2, -3.6, 1.25, 0.5, 1.15], [-22.0, -4.4, 0.72, 1.9, 1.30], [8.4, 9.8, 1.05, -0.6, 1.20], [-6.4, 20.6, 0.85, 2.4, 1.25]]:
 		_gear(at[0], at[1], at[2], at[3], at[4])
+	mesh.made = MADE
 
 
 # A cast gear that leans in the grass with its foot buried.
@@ -320,6 +344,7 @@ func _playground() -> void:
 	for i in 60:       # bark chips
 		var at := Vector2.from_angle(i * 2.4) * 6.0 * sqrt((i + 0.5) / 60.0)
 		patch(x + at.x, z + at.y * 0.8, 0.10 + 0.05 * (i % 3), Color("#b0764a") if i % 2 else Color("#dba873"), 0.5, INLAY + 0.002)
+	mesh.made = MADE_PLAY
 	_swings(x - 2.6, z - 2.4)
 	_slide(x + 3.0, z + 0.4)
 	_seesaw(x - 2.4, z + 2.9, 0.35)
@@ -329,6 +354,7 @@ func _playground() -> void:
 	mesh.turn(Vector3(x + 3.0, 0.03, z - 3.0), Vector3.UP, [Color("#4f8fd0"), Vector2(0.0, 0.0), Vector2(0.09, 0.0), Vector2(0.125, 0.20), Vector2(0.135, 0.21), Color("#f4dda6"), Vector2(0.115, 0.18), Vector2(0.0, 0.18)], 14)
 	for i in 3:
 		mesh.turn(Vector3(x + 3.5 + 0.26 * i, 0.02, z - 3.5 + 0.1 * (i % 2)), Vector3.UP, [Color("#e6c98a"), Vector2(0.13, 0.0), Vector2(0.10, 0.17), Vector2(0.0, 0.19)], 12)
+	mesh.made = MADE
 
 
 func _swings(x: float, z: float) -> void:

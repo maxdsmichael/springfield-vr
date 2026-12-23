@@ -1,13 +1,39 @@
 extends Node3D
 ## Two opening inserts, evaluated at absolute edit time. No physics, timers,
 ## or camera movement outside the director's shots.
-const Batch := preload("res://town/exteriors/batch.gd")
+const Fittings := preload("res://town/exteriors/fittings.gd")
+const Way := preload("res://town/wayfinding/wayfinding.gd")
+const Cues := preload("res://town/opening/cues.gd")
 const SLATE := Color("121416")
 const CHALK := Color("fff1cb")
 const RED := Color("cb352b")
 const INK := Color("2c1b28")
 const GOLD := Color("ffbe3d")
 const METAL := Color("72758b")
+const STEEL := Way.STEEL      # screws
+const DIAL := Color("ffd289")
+const GONG := Color("ed5a38")
+const FELT := Color("442f37")
+const WOOD := Color("d59548")
+const WORN := Color("d4d2cc")
+const PLATE := Color("ffe5b8")
+const LETTER := Color("ad281d")
+const TREFOIL := Color("cd5b26")
+const LIP := Color("fd673f")
+const INSIDE := Color("a72127")
+const FLOOR := Color("561f2a")
+const SHELL := Color("e8a939")
+const GLASS := Color("b6c7ea")
+const SHAFT := Color("c8cad8")
+const ARM := Color("ef6b29")
+const NEON := Color("b6ff2e")
+# What each colour is painted on (docs/materials.md). Chalk lines, lamps and the rod shine by themselves and stay plain.
+const MADE_CLASS := {INK: "painted_metal", RED: "enamel", DIAL: "paper", METAL: "steel", STEEL: "steel", GOLD: "brass",
+		GONG: "enamel", FELT: "knit", WOOD: "pine", CHALK: "plaster", WORN: "plaster"}
+const MADE_STATION := {INK: "painted_metal", GOLD: "painted_metal", METAL: "painted_metal", STEEL: "steel", RED: "enamel",
+		PLATE: "enamel", LETTER: "painted_metal", TREFOIL: "painted_metal", LIP: "enamel", INSIDE: "enamel", FLOOR: "enamel",
+		CHALK: "painted_metal", SHELL: "plastic", SHAFT: "steel", ARM: "enamel"}
+const MADE_PAD := {INK: "rubber"}
 const CLASS := Vector3(-121.4,1.22,-6.42)
 ## Where the push through the window ends and the lesson begins.
 const START := Vector3(-121.5,1.33,-3.95)
@@ -17,7 +43,8 @@ const BAY := Vector3(169,-.34,130)
 
 var _school := Node3D.new()
 var _plant := Node3D.new()
-var _paint := StandardMaterial3D.new()
+var _paint := StandardMaterial3D.new()      # shines by itself
+var _solid := StandardMaterial3D.new()
 var _chalk := Node3D.new()
 var _eraser := Node3D.new()
 var _minute := Node3D.new()
@@ -34,9 +61,11 @@ var _rod := Node3D.new()
 
 
 func setup(_app: Node) -> void:
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
+	for paint: StandardMaterial3D in [_paint,_solid]:
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
 	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_solid.roughness = .8
 	_school.position = CLASS
 	_plant.position = BAY
 	add_child(_school)
@@ -61,27 +90,16 @@ func _view(camera: Camera3D, eye: Vector3, focus: Vector3, degrees: float) -> vo
 	camera.global_transform = Transform3D(Basis.looking_at(focus-eye),eye)
 
 
-func _circle(b: Batch, center: Vector3, radius: float, color: Color, sides := 32) -> void:
-	for i in sides:
-		var a := Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/sides)
-		var c := Vector3.RIGHT.rotated(Vector3.BACK,TAU*(i+1)/sides)
-		b.face(center,center+a*radius,center+c*radius,color)
-
-
-func _tube(b: Batch, a: Vector3, c: Vector3, r: float, end: float, color: Color, n := 12) -> void:
-	var axis := (c-a).normalized()
-	var start := axis.cross(Vector3.RIGHT if absf(axis.x)<.94 else Vector3.UP).normalized()
-	for i in n:
-		var u := start.rotated(axis,TAU*i/n)
-		var v := start.rotated(axis,TAU*(i+1)/n)
-		b.face(a+u*r,a+v*r,c+v*end,color,c+u*end)
-		b.face(a,a+v*r,a+u*r,color)
-		b.face(c,c+u*end,c+v*end,color)
+func _batch(made: Dictionary) -> Fittings:
+	var b := Fittings.new()
+	b.made = made
+	return b
 
 
 func _classroom() -> void:
-	var b := Batch.new()
-	b.box(Vector3(.4,-.12,-.006),Vector3(6.598,1.555,.012),SLATE)
+	var b := Fittings.new()
+	b.box(Vector3(.4,-.12,-.008),Vector3(6.598,1.555,.012),SLATE)
+	Way.slate(b,Rect2(-2.899,-.8975,6.598,1.555),0,SLATE)
 	# Two columns of lines, one sentence to a line, down to the ledge. The
 	# short pen strokes are drawn once, with the final word revealed from
 	# the same stroke coordinates that guide the moving chalk.
@@ -89,98 +107,122 @@ func _classroom() -> void:
 		for row in 9:
 			_write(b,"I WILL NOT LEAN ON VR TABLES.",-2.52+col*3.17,.555-row*.158,
 					22 if col==1 and row==8 else -1)
-		b.panel(-2.68+col*3.17,-.09,.007,.012,1.36,CHALK)
-	for x: float in [2.196,2.737,2.902]:
-		_tube(b,Vector3(x,-.884,.045),Vector3(x+.092,-.884,.062),.011,.011,CHALK,8)
-	# The side wall faces west. Its clock covers the room's own, so that the
-	# minute hand can reach the hour, and the electric bell sits over the door.
+		var x := -2.68+col*3.17
+		Way.stroke(b,[Vector2(x+.002,.588),Vector2(x-.003,-.1),Vector2(x+.001,-.772)],.0115,.006,CHALK)
+	b.bake(_school,"Detention",_paint,0)
+
+	b = _batch(MADE_CLASS)
+	for x: float in [2.196,2.737,2.902]:      # sticks on the ledge, worn round at one end
+		b.turn(Vector3(x,-.884,.045),Vector3(.092,0,.017),[CHALK,Vector2(0,0),Vector2(.0085,0),Vector2(.0105,.0012),
+				Vector2(.0110,.0040),Vector2(.0110,.0800),Vector2(.0102,.0866),Vector2(.0078,.0908),Vector2(.0042,.0930),
+				Vector2(0,.0936)],16)
 	var side := Basis(Vector3.UP,-PI*.5)
-	var clock := Vector3.ZERO
-	b.frame = Transform3D(side,Vector3(4.348,.69,.70))
-	_tube(b,clock-Vector3.BACK*.03,clock+Vector3.BACK*.014,.262,.262,INK,48)
-	_circle(b,clock+Vector3.BACK*.018,.254,RED,48)
-	_circle(b,clock+Vector3.BACK*.022,.212,Color("ffd289"),48)
+	_clock(b,Transform3D(side,Vector3(4.348,.69,.70)))
+	_bell(b,Transform3D(side,Vector3(4.388,.96,1.90)))
+	b.frame = Transform3D.IDENTITY
+	b.bake(_school,"Classroom things",_solid,0)
+
+	_school.add_child(_chalk)
+	var stick := _batch(MADE_CLASS)
+	stick.turn(Vector3.ZERO,Vector3(.027,.073,.154),[CHALK,Vector2(0,0),Vector2(.0072,.0007),Vector2(.0112,.0030),
+			Vector2(.0136,.0075),Vector2(.0145,.0140),Vector2(.0184,.1480),WORN,Vector2(.0188,.1640),Vector2(.0180,.1690),
+			Vector2(.0155,.1717),Vector2(.0110,.1726),Vector2(0,.1728)],24)
+	stick.bake(_chalk,"Chalk",_solid,0)
+
+	_school.add_child(_eraser)
+	var felt := _batch(MADE_CLASS)
+	# Seven strips of felt, glued to a wooden back with a groove for the fingers.
+	felt.edge = .0045
+	for i in 7:
+		felt.box(Vector3((i-3)*.0313,.0242,0),Vector3(.0303,.0484,.075),FELT.lightened(.07) if i%2 else FELT)
+	for i in felt._points.size():       # chalk has got into it from below
+		felt._colors[i] = felt._colors[i].lerp(CHALK,.42*smoothstep(.022,0.,felt._points[i].y))
+	felt.moulding(Vector3(-.1115,0,0),.223,[Vector2(-.031,.0800),Vector2(.031,.0800),Vector2(.0365,.0785),Vector2(.0395,.0745),
+			Vector2(.0400,.0700),Vector2(.0390,.0668),Vector2(.0365,.0645),Vector2(.0365,.0605),Vector2(.0390,.0582),
+			Vector2(.0400,.0550),Vector2(.0400,.0480),Vector2(-.0400,.0480),Vector2(-.0400,.0550),Vector2(-.0390,.0582),
+			Vector2(-.0365,.0605),Vector2(-.0365,.0645),Vector2(-.0390,.0668),Vector2(-.0400,.0700),Vector2(-.0395,.0745),
+			Vector2(-.0365,.0785)],WOOD)
+	felt.bake(_eraser,"Felt",_solid,0)
+
+
+# The side wall faces west. Its clock covers the room's own, so that the
+# minute hand can reach the hour.
+func _clock(b: Fittings, place: Transform3D) -> void:
+	b.frame = place
+	b.turn(Vector3.ZERO,Vector3.BACK,[INK,Vector2(.262,-.030),Vector2(.262,.010),Vector2(.2600,.0140),RED,Vector2(.2585,.0215),
+			Vector2(.2545,.0290),Vector2(.2480,.0345),Vector2(.2400,.0365),Vector2(.2320,.0350),Vector2(.2250,.0305),
+			Vector2(.2200,.0250),INK,Vector2(.2170,.0215),DIAL,Vector2(.2140,.0215),Vector2(0,.0215)],72)
+	for i in 60:
+		var way := Vector2.from_angle(TAU*i/60)
+		var hour := i%5 == 0
+		Way.stroke(b,[way*(.1995 if hour else .2025),way*.2075],.0055 if hour else .0026,.0222,INK)
 	for i in 12:
 		var at := Vector3.UP.rotated(Vector3.FORWARD,TAU*i/12)
-		b.lettering(str(12 if i==0 else i),clock+at*.172+Vector3.BACK*.026,.066,.046,INK)
-	b.box(clock+Vector3(.055,0,.032),Vector3(.134,.024,.009),INK)
-	_circle(b,clock+Vector3.BACK*.052,.024,RED,16)
+		b.lettering(str(12 if i==0 else i),at*.166+Vector3.BACK*.0224,.066,.046,INK)
+	Way.cut(b,Way.rounded([Vector3(-.036,-.0085,.006),Vector3(.094,-.0135,.012),Vector3(.124,0,.003),Vector3(.094,.0135,.012),
+			Vector3(-.036,.0085,.006)],0),.0290,.0335,.0015,INK)
+	b.turn(Vector3.ZERO,Vector3.BACK,[INK,Vector2(.0095,.0215),Vector2(.0095,.0470),RED,Vector2(.0215,.0470),Vector2(.0235,.0485),
+			Vector2(.0230,.0515),Vector2(.0195,.0545),Vector2(.0110,.0565),Vector2(0,.0570)],28)
 	_school.add_child(_minute)
 	_minute.transform = b.frame*Transform3D(Basis.IDENTITY,Vector3.BACK*.043)
-	var hand := Batch.new()
-	hand.box(Vector3(0,.071,0),Vector3(.017,.166,.009),INK)
-	hand.bake(_minute,"Minute",_paint,0)
-	b.frame = Transform3D(side,Vector3(4.388,.96,1.90))
-	var bell := Vector3.ZERO
-	b.box(bell,Vector3(.381,.326,.132),INK)
-	_tube(b,bell+Vector3.BACK*.06,bell+Vector3.BACK*.134,.146,.125,RED,24)
-	_circle(b,bell+Vector3.BACK*.139,.117,Color("ed5a38"))
-	_circle(b,bell+Vector3.BACK*.144,.032,GOLD)
+	var hand := _batch(MADE_CLASS)
+	Way.cut(hand,Way.rounded([Vector3(-.0070,-.046,.006),Vector3(.0070,-.046,.006),Vector3(.0098,.138,.010),Vector3(0,.158,.0025),
+			Vector3(-.0098,.138,.010)],0),-.0030,.0015,.0015,INK)
+	hand.bake(_minute,"Minute",_solid,0)
+
+
+# The electric bell sits over the door: a gong on a stalk, and a striker that swings on a bracket beside it.
+func _bell(b: Fittings, place: Transform3D) -> void:
+	b.frame = place
+	b.casing(Rect2(-.1905,-.163,.381,.326),[INK,Vector2(0,-.066),Vector2(0,.0480),Vector2(-.0022,.0575),Vector2(-.0075,.0638),
+			Vector2(-.0150,.0660),Vector2(-INF,.0660)],.038)
+	b.turn(Vector3.ZERO,Vector3.BACK,[RED,Vector2(.030,.066),Vector2(.030,.074),Vector2(.1360,.0745),Vector2(.1440,.0755),
+			Vector2(.1475,.0800),Vector2(.1465,.0870),Vector2(.1430,.0945),Vector2(.1360,.1030),Vector2(.1270,.1095),
+			Vector2(.1210,.1120),INK,Vector2(.1195,.1105),GONG,Vector2(.1175,.1125),Vector2(.1100,.1190),Vector2(.0960,.1262),
+			Vector2(.0760,.1322),Vector2(.0520,.1358),Vector2(.0370,.1368),Vector2(.0345,.1368),GOLD,Vector2(.0340,.1375),
+			Vector2(.0325,.1440),Vector2(.0270,.1500),Vector2(.0165,.1540),Vector2(0,.1555)],56)
+	Way.cut(b,Way.rounded([Vector3(.118,-.163,.012),Vector3(.285,-.168,.022),Vector3(.306,-.141,.022),Vector3(.285,-.114,.022),
+			Vector3(.118,-.124,.012)],0),.0655,.0740,.0025,METAL)
+	b.turn(Vector3(.277,-.141,.0735),Vector3.BACK,[METAL,Vector2(.0170,0),Vector2(.0170,.0080),Vector2(.0150,.0110),Vector2(.0095,.0115),
+			Vector2(.0095,.0400)],20)
+	for at: Vector3 in [Vector3(-.163,-.1355,.0655),Vector3(-.163,.1355,.0655),Vector3(.163,.1355,.0655),Vector3(.145,-.1435,.0736)]:
+		Way.screw(b,at,.0115,at.x*9+at.y*4)
 	_school.add_child(_hammer)
 	_hammer.transform = b.frame*Transform3D(Basis.IDENTITY,Vector3(.277,-.141,.124))
-	var striker := Batch.new()
-	striker.box(Vector3(0,.105,0),Vector3(.024,.221,.02),METAL)
-	_circle(striker,Vector3(0,.216,.016),.049,INK,12)
-	striker.bake(_hammer,"Bell striker",_paint,0)
-	b.frame = Transform3D.IDENTITY
-	b.bake(_school,"Detention",_paint,0)
-	_school.add_child(_chalk)
-	var stick := Batch.new()
-	_tube(stick,Vector3.ZERO,Vector3(.027,.073,.154),.014,.019,CHALK)
-	_tube(stick,Vector3(.023,.063,.133),Vector3(.027,.073,.155),.019,.02,Color("d4d2cc"))
-	stick.bake(_chalk,"Chalk",_paint,0)
-	_school.add_child(_eraser)
-	var felt := Batch.new()
-	felt.box(Vector3(0,.024,0),Vector3(.219,.048,.075),Color("442f37"))
-	felt.box(Vector3(0,.064,0),Vector3(.223,.032,.08),Color("d59548"))
-	felt.bake(_eraser,"Felt",_paint,0)
+	var striker := _batch(MADE_CLASS)
+	striker.turn(Vector3.ZERO,Vector3.BACK,[METAL,Vector2(.0095,-.0100),Vector2(.0185,-.0095),Vector2(.0200,-.0075),Vector2(.0200,.0050),
+			Vector2(.0185,.0070),Vector2(0,.0070)],24)
+	Way.screw(striker,Vector3(0,0,.0068),.0115,.6)
+	var arm := Fittings.flow([Vector3(0,.012,0),Vector3(.001,.070,0),Vector3(.003,.130,.004),Vector3(0,.190,.012),Vector3(0,.216,.012)],5)
+	striker.sweep(arm,[METAL,Vector2(.0088,0),Vector2(.0068,.150),INK,Vector2(.0135,.1505),Vector2(.0150,.1540),Vector2(.0150,.1620),
+			Vector2(.0120,.1680),Vector2(.0100,.2000)],14)
+	striker.ball(Vector3(0,.216,.012),Vector3.ONE*.034,INK,28,16)
+	striker.bake(_hammer,"Bell striker",_solid,0)
 
 
-# Five by five pen grid, A at top left, Y at lower right. Each space
-# separates pen lifts inside one letter. Small baseline shifts break the rows up.
-const LETTERS := {
-	"I":"AE CW UY", "W":"AUMYE", "L":"AUY", "N":"UAYE",
-	"O":"BDJTXVPFB", "T":"AE CW", "E":"EAUY KO", "A":"UCY LN",
-	"V":"AWE", "R":"UADJNK MY", "B":"UADJNK NTXU", "S":"EBFLOTXU",
-	".":"RW"
-}
-
-
-func _write(board: Batch, text: String, x: float, y: float, animate: int) -> void:
+# Small baseline shifts break the rows up. The letters are the teacher's (wayfinding.gd).
+func _write(board: Fittings, text: String, x: float, y: float, animate: int) -> void:
 	for i in text.length():
 		if text[i] == " ":
 			continue
-		var strokes: String = LETTERS[text[i]]
-		var last := Vector3.ZERO
-		var lift := true
-		for j in strokes.length():
-			if strokes[j] == " ":
-				lift = true
+		var moves := animate >= 0 and i >= animate
+		var lay := Transform2D(Vector2(.106,0),Vector2(.008,.106),Vector2(x+i*.1-.008,y-.053+.006*sin(i*1.7+x+y*4)))
+		for line in Way.pen(text[i],moves,3):
+			var path := lay*line
+			if not moves:
+				Way.stroke(board,path,.0100,.007,CHALK)
 				continue
-			var id := strokes.unicode_at(j)-65
-			var row := floorf(id*.2)
-			var point := Vector3(x+i*.1+(id%5)*.0168-row*.002,
-					y+(.5-row*.25)*.106+.006*sin(i*1.7+x+y*4),.007)
-			if not lift:
-				var step := point-last
-				var pose3 := Transform3D(Basis(Vector3.BACK,atan2(step.y,step.x)),last)
-				var length := step.length()
-				if animate>=0 and i>=animate:
-					var mark := Node3D.new()
-					_school.add_child(mark)
-					mark.transform = pose3
-					_track.append(last)
-					_track.append(point)
-					_marks.append(mark)
-					var stroke := Batch.new()
-					stroke.panel(length*.5,0,0,length+.004,.0095,CHALK)
-					stroke.bake(mark,"Stroke",_paint,0)
-				else:
-					board.frame = pose3
-					board.panel(length*.5,0,0,length+.004,.0095,CHALK)
-			last = point
-			lift = false
-	board.frame = Transform3D.IDENTITY
+			var step := path[-1]-path[0]
+			var last := Vector3(path[0].x,path[0].y,.007)
+			var mark := Node3D.new()
+			_school.add_child(mark)
+			mark.transform = Transform3D(Basis(Vector3.BACK,step.angle()),last)
+			_track.append(last)
+			_track.append(last+Vector3(step.x,step.y,0))
+			_marks.append(mark)
+			var stroke := Fittings.new()
+			Way.stroke(stroke,Transform2D(step.angle(),path[0]).affine_inverse()*path,.0100,0,CHALK)
+			stroke.bake(mark,"Stroke",_paint,0)
 
 
 func _class_pose(camera: Camera3D, seconds: float) -> void:
@@ -217,114 +259,320 @@ func _class_pose(camera: Camera3D, seconds: float) -> void:
 func _station() -> void:
 	for piece: Node3D in [_hood,_grip,_slide,_rod]:
 		_plant.add_child(piece)
-	var b := Batch.new()
-	# A bridge spans the existing console without replacing its controls.
+	var b := _batch(MADE_STATION)
+	_bridge(b)
+	_warning(b)
+	_bin(b)
+	b.bake(_plant,"Safety station",_solid,0)
+	_shield()
+	_carriage()
+	_tongs()
+	_fuel()
+
+
+# A bridge spans the existing console without replacing its controls.
+func _bridge(b: Fittings) -> void:
 	for side: float in [-1,1]:
 		var x := side*1.58
-		b.box(Vector3(x,1.448,-.374),Vector3(.138,2.896,.163),INK)
-		b.box(Vector3(x,1.446,-.274),Vector3(.079,2.788,.048),GOLD)
-		b.box(Vector3(x,.255,-.36),Vector3(.36,.506,.316),METAL)
-		for j in 6:
-			b.box(Vector3(x,.612+j*.318,-.239),Vector3(.123,.083,.023),INK)
-	b.box(Vector3(0,2.885,-.392),Vector3(3.65,.303,.279),INK)
-	b.box(Vector3(0,2.90,-.233),Vector3(3.55,.119,.045),METAL)
-	b.box(Vector3(-.567,2.343,-.671),Vector3(2.296,.501,.089),INK)
-	b.panel(-.567,2.343,-.617,2.236,.443,Color("ffe5b8"))
-	b.lettering("CAUTION",Vector3(-.606,2.343,-.599),1.331,.312,Color("ad281d"))
-	# Trefoil and the paired status lamps flank the lettering.
+		b.post(Vector3(x,0,-.374),[INK,Vector3(.0815,.40,.016),Vector3(.0815,2.80,.016)],-.0125)
+		# A cast foot, bolted down.
+		b.post(Vector3(x,0,-.36),[METAL,Vector3(.158,0,.030),Vector3(.158,.046,.030),Vector3(.1545,.054,.030),Vector3(.1470,.058,.028),
+				Vector3(.1120,.066,.026),Vector3(.1050,.078,.026),Vector3(.0980,.455,.024),Vector3(.1060,.470,.024),Vector3(.1060,.494,.024),
+				Vector3(.1020,.504,.022),Vector3(.0700,.506,.020)],.022)
+		for out: float in [-1,1]:
+			b.turn(Vector3(x+out*.130,.0575,-.2265),Vector3.UP,[STEEL,Vector2(.0185,0),Vector2(.0185,.004),Vector2(.0135,.0045),
+					Vector2(.0135,.0140),Vector2(.0110,.0170),Vector2(0,.0175)],12)
+		# Danger stripes on a plate that wraps round the front of the post.
+		b.casing(Rect2(x-.052,.516,.104,2.18),[GOLD,Vector2(0,-.300),Vector2(0,-.2620),Vector2(-.0025,-.2580),Vector2(-.0070,-.2565),
+				Vector2(-INF,-.2565)],.008)
+		for j in 13:
+			var y := .545+j*.162
+			Way.flat(b,PackedVector2Array([Vector2(x-side*.0515,y),Vector2(x+side*.0515,y+.075),Vector2(x+side*.0515,y+.156),
+					Vector2(x-side*.0515,y+.081)]),-.2558,INK)
+		for y: float in [.60,1.572,2.62]:
+			Way.screw(b,Vector3(x,y,-.2556),.0125,y*3)
+		# A knee between the post and the beam.
+		Way.cut(b,Way.rounded([Vector3(x-side*.06,2.745,.004),Vector3(x-side*.06,2.46,.030),Vector3(x-side*.10,2.46,.030),
+				Vector3(x-side*.35,2.70,.030),Vector3(x-side*.35,2.745,.004)],0),-.41,-.335,.006,INK)
+		b.turn(Vector3(x-side*.135,2.655,-.336),Vector3.BACK,[STEEL,Vector2(.0200,0),Vector2(.0195,.005),Vector2(.0130,.0110),Vector2(0,.0130)],16)
+	# The beam is a girder, with a rail for the carriage in its front.
+	b.moulding(Vector3(-1.825,2.7335,-.5315),3.65,[Vector2(0,.303),Vector2(.267,.303),Vector2(.275,.300),Vector2(.279,.292),
+			Vector2(.279,.262),Vector2(.275,.254),Vector2(.266,.250),Vector2(.250,.238),Vector2(.250,.065),Vector2(.266,.053),
+			Vector2(.275,.049),Vector2(.279,.041),Vector2(.279,.011),Vector2(.275,.003),Vector2(.267,0),Vector2(0,0)],INK)
+	b.moulding(Vector3(-1.775,2.8405,-.285),3.55,[Vector2(0,.119),Vector2(.066,.119),Vector2(.0725,.1165),Vector2(.0745,.110),
+			Vector2(.0745,.090),Vector2(.0725,.0835),Vector2(.066,.081),Vector2(.054,.078),Vector2(.054,.041),Vector2(.066,.038),
+			Vector2(.0725,.0355),Vector2(.0745,.029),Vector2(.0745,.009),Vector2(.0725,.0025),Vector2(.066,0),Vector2(0,0)],METAL)
+	for i in 13:
+		for y: float in [2.7595,3.0105]:
+			b.turn(Vector3((i-6)*.285,y,-.2530),Vector3.BACK,[INK.lightened(.10),Vector2(.0125,0),Vector2(.0112,.0045),Vector2(.0065,.0080),
+					Vector2(0,.0090)],12)
+	b.edge = .008      # stops at both ends of the rail
+	for side: float in [-1,1]:
+		b.box(Vector3(side*1.735,2.90,-.205),Vector3(.052,.150,.075),GOLD)
+	b.edge = 0.
+
+
+# The sign over the console, with raised letters, a trefoil and two lamps.
+func _warning(b: Fittings) -> void:
+	var home := b.frame
+	b.frame = home*Transform3D(Basis.IDENTITY,Vector3(-.567,2.343,0))
+	Cues.slab(b,Vector2(2.296,.501),.050,[INK,Vector2(.250,-.7155),Vector2(.009,-.7155),Vector2(.002,-.7125),Vector2(0,-.7065),
+			Vector2(0,-.6365),Vector2(.0028,-.6290),Vector2(.0085,-.6240),Vector2(.0160,-.6225),Vector2(.0230,-.6250),Vector2(.0275,-.6310),
+			PLATE,Vector2(.0290,-.6310),Vector2(.0330,-.6215),Vector2(.0400,-.6175),Vector2(.0480,-.6170),Vector2(.2505,-.6170)],5)
+	for x: float in [-1.0955,1.0955]:
+		Way.screw(b,Vector3(x,.1985,-.6172),.0105,x*2)
+		Way.screw(b,Vector3(x,-.1985,-.6172),.0105,x*3)
+	b.frame = home
+	var word := _batch(MADE_STATION)
+	word.letters("CAUTION",1.331,.312,LETTER)
+	word.stamp(b,Transform3D(Basis.IDENTITY,Vector3(-.606,2.343,-.6020)))
 	var center := Vector3(-1.467,2.343,-.601)
 	for i in 3:
-		for j in 8:
-			var a := Vector3.UP.rotated(Vector3.BACK,(i*2+.125*j-.5)*PI/3)
-			var c := a.rotated(Vector3.BACK,PI/24)
-			b.face(center+a*.069,center+a*.173,center+c*.173,Color("cd5b26"),center+c*.069)
-	_circle(b,center,.042,INK,16)
+		var blade := PackedVector2Array()
+		for j in 13:
+			blade.push_back(Vector2(center.x,center.y)+Vector2.from_angle(PI*(.5+i*2/3.)+PI*(j/36.-1/6.))*.173)
+		for j in 9:
+			blade.push_back(Vector2(center.x,center.y)+Vector2.from_angle(PI*(.5+i*2/3.)-PI*(j/24.-1/6.))*.069)
+		Way.cut(b,blade,-.617,-.6050,.0030,TREFOIL)
+	b.turn(center,Vector3.BACK,[INK,Vector2(.0425,-.016),Vector2(.0425,-.0055),Vector2(.0395,-.0020),Vector2(.0340,-.0010),Vector2(0,-.0010)],28)
+	# Lamps in turned rims. Each lens is brightest where its bulb is.
+	var lamps := Fittings.new()
 	for i in 2:
-		var lamp := Vector3(.324,2.443-i*.2,-.601)
-		_circle(b,lamp,.089,INK,20)
-		_circle(b,lamp+Vector3.BACK*.009,.066,RED if i else Color("41b679"),20)
-	for x: float in [-1.33,.212]:
-		b.box(Vector3(x,2.671,-.667),Vector3(.046,.211,.047),METAL)
+		var lamp := Vector3(.324,2.443-i*.2,-.617)
+		b.turn(lamp,Vector3.BACK,[INK,Vector2(.0890,0),Vector2(.0890,.0100),Vector2(.0865,.0160),Vector2(.0810,.0195),Vector2(.0750,.0190),
+				Vector2(.0705,.0150),Vector2(.0680,.0080)],36)
+		_lens(lamps,lamp,.0685,RED if i else Color("41b679"),.35)
+	lamps.bake(_plant,"Lamps",_paint,0)
+	for x: float in [-1.33,.212]:      # it hangs from the back of the beam
+		b.pipe(Fittings.bend([Vector3(x,2.58,-.667),Vector3(x,2.855,-.667),Vector3(x,2.855,-.525)],.05,.26),.0145,.0145,METAL,14)
+		b.turn(Vector3(x,2.591,-.667),Vector3.UP,[METAL,Vector2(.0300,0),Vector2(.0300,.0080),Vector2(.0270,.0120),Vector2(.0200,.0145),
+				Vector2(.0200,.0300),Vector2(.0170,.0340),Vector2(.0140,.0345)],20)
 	_plant.add_child(_alarm)
-	var signal_lamp := Batch.new()
-	_circle(signal_lamp,Vector3(.324,2.243,-.586),.077,Color("ff8340"))
-	_circle(signal_lamp,Vector3(.324,2.243,-.581),.049,Color("ffff99"))
+	var signal_lamp := Fittings.new()
+	_lens(signal_lamp,Vector3(.324,2.243,-.6155),.0700,Color("ff8340"),1.)
 	signal_lamp.bake(_alarm,"Whistle light",_paint,0)
-	# The red tray is open at the top. The rod can fall below its lip.
-	b.box(Vector3(-.41,.703,-.033),Vector3(1.065,.654,.414),RED)
-	b.box(Vector3(-.41,.978,-.038),Vector3(1.325,.18,.654),INK)
-	b.box(Vector3(-.41,1.087,-.038),Vector3(1.316,.038,.641),Color("561f2a"))
-	for side: float in [-1,1]:
-		b.box(Vector3(-.41,1.096,-.038+.339*side),Vector3(1.49,.184,.078),RED)
-		b.box(Vector3(-.41+.696*side,1.096,-.038),Vector3(.091,.184,.60),Color("a72127"))
-	b.box(Vector3(-.41,1.174,.311),Vector3(1.497,.033,.079),Color("fd673f"))
-	b.lettering("7G",Vector3(-.406,.811,.197),.351,.193,CHALK)
-	b.bake(_plant,"Safety station",_paint,0)
-	var mask := Batch.new()
-	mask.box(Vector3.ZERO,Vector3(.852,.666,.209),Color("e8a939"))
-	mask.box(Vector3(0,.012,.119),Vector3(.736,.521,.107),INK)
-	mask.box(Vector3(0,.012,.18),Vector3(.695,.471,.032),METAL)
-	mask.panel(0,.012,.203,.619,.408,Color("b6c7ea"))
-	for x: float in [-.222,-.177,.116]:
-		var p := Vector3(x-.068,-.146,.212)
-		var d := Vector3(.251,.312,0)
-		var w := Vector3.RIGHT*.012
-		mask.face(p,p+w,p+w+d,Color("63799f"),p+d)
-	for x: float in [-.381,.381]:
-		_circle(mask,Vector3(x,0,.111),.019,INK,12)
-		mask.box(Vector3(x,.486,-.041),Vector3(.048,.371,.078),METAL)
-	mask.bake(_hood,"Face shield",_paint,0)
-	var trolley := Batch.new()
-	trolley.box(Vector3.ZERO,Vector3(.49,.31,.254),GOLD)
-	trolley.box(Vector3(0,.014,.129),Vector3(.371,.185,.039),RED)
-	for x: float in [-.139,.139]:
-		_circle(trolley,Vector3(x,.014,.154),.047,INK,16)
-	trolley.box(Vector3(0,-.148,-.048),Vector3(.188,.126,.161),METAL)
-	trolley.bake(_slide,"Carriage",_paint,0)
-	# A telescoping shaft extends from the line of travel to the fork pivot.
-	var ram := Batch.new()
-	ram.box(Vector3(0,-.5,0),Vector3(.119,1,.122),Color("c8cad8"))
-	ram.bake(_slide,"Ram",_paint,0)
+	var halo := Fittings.new()
+	var ring := Color("ff8340")
+	halo.turn(Vector3(.324,2.243,-.575),Vector3.BACK,[Color(ring,.0),Vector2(.200,0),Color(ring,.1),Vector2(.150,.0002),Color(ring,.2),
+			Vector2(.115,.0004),Color(ring,.3),Vector2(0,.0006)],36)
+	_fade(halo,Vector3(.324,2.243,-.575),.200,.55)
+	halo.bake(_alarm,"Whistle glow",_haze(),0,false)
+
+
+# A glass dome that shines from its middle. `lit`: how far the middle turns to pale yellow.
+func _lens(b: Fittings, at: Vector3, r: float, tint: Color, lit: float) -> void:
+	var first := b._points.size()
+	b.turn(at,Vector3.BACK,[tint,Vector2(r,.0060),Vector2(.95*r,.0150),Vector2(.83*r,.0235),Vector2(.65*r,.0300),Vector2(.42*r,.0345),
+			Vector2(.20*r,.0365),Vector2(0,.0370)],32)
+	for i in range(first,b._points.size()):
+		var p := b.frame.affine_inverse()*b._points[i]-at
+		var out := Vector2(p.x,p.y).length()/r
+		b._colors[i] = tint.darkened(.30).lerp(tint,smoothstep(1.,.62,out)).lerp(Color("ffff99"),lit*smoothstep(.75,.10,out))
+	# The window behind the camera, on the glass.
+	Way.oval(b,Vector2(at.x-.40*r,at.y+.42*r),Vector2(.17,.11)*r,at.z+.0350,tint.lightened(.75))
+
+
+# Light that falls off to nothing at the edge.
+func _fade(b: Fittings, at: Vector3, r: float, most: float) -> void:
+	for i in b._points.size():
+		var out := ((b._points[i]-at)*Vector3(1,1,0)).length()/r
+		b._colors[i] = Color(b._colors[i],most*pow(clampf(1.-out,0,1),1.6))
+
+
+# The tray is open at the top. The rod can fall below its lip.
+func _bin(b: Fittings) -> void:
+	var home := b.frame
+	# Cut out of flat plates that lie on each other, so up is the way out of the plate.
+	b.frame = home*Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(-.41,0,-.038))
+	Cues.slab(b,Vector2(1.49,.756),.085,[RED,Vector2(.300,1.000),Vector2(.020,1.000),Vector2(.008,1.003),Vector2(.0015,1.011),Vector2(0,1.021),
+			Vector2(-.001,1.142),LIP,Vector2(-.0065,1.1450),Vector2(-.0095,1.1530),Vector2(-.0100,1.1690),Vector2(-.0070,1.1800),
+			Vector2(0,1.1875),Vector2(.0110,1.1905),Vector2(.0230,1.1890),Vector2(.0310,1.1835),Vector2(.0345,1.1760),
+			INSIDE,Vector2(.0360,1.1740),Vector2(.0600,1.1280),Vector2(.0680,1.1150),FLOOR,Vector2(.0730,1.1100),Vector2(.0820,1.1070),
+			Vector2(.0920,1.1060),Vector2(.378,1.1060)],6)
+	Cues.slab(b,Vector2(1.325,.654),.060,[INK,Vector2(.250,.888),Vector2(.012,.888),Vector2(.003,.8915),Vector2(0,.899),Vector2(0,.930),
+			Vector2(.006,.936),Vector2(.006,.948),Vector2(0,.954),Vector2(0,1.004)],5)
+	b.frame = home*Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(-.41,0,-.033))
+	Cues.slab(b,Vector2(1.065,.414),.045,[RED,Vector2(.150,.376),Vector2(.010,.376),Vector2(.002,.379),Vector2(0,.386),Vector2(0,.895)],5)
+	Cues.slab(b,Vector2(.965,.340),.040,[INK,Vector2(0,0),Vector2(0,.380)],4)
+	b.frame = home
+	var word := _batch(MADE_STATION)
+	word.letters("7G",.351,.193,CHALK)
+	word.stamp(b,Transform3D(Basis.IDENTITY,Vector3(-.406,.752,.1865)))
+	for i in 7:
+		b.turn(Vector3(-.41+(i-3)*.205,1.062,.3395),Vector3.BACK,[RED,Vector2(.0130,0),Vector2(.0118,.0050),Vector2(.0070,.0085),Vector2(0,.0095)],14)
+	for x: float in [-1,1]:
+		for y: float in [.440,.840]:
+			Way.screw(b,Vector3(-.41+x*.478,y,.1738),.0120,x+y*5)
+
+
+# The shield that swings up out of the way: a moulded shell, a rubber gasket, a steel rim, and glass with a sheen.
+func _shield() -> void:
+	var mask := _batch(MADE_STATION)
+	Cues.slab(mask,Vector2(.852,.666),.105,[SHELL,Vector2(.300,-.1045),Vector2(.018,-.1045),Vector2(.0060,-.1015),Vector2(.0008,-.0945),
+			Vector2(0,-.0860),Vector2(0,.0640),Vector2(.0025,.0780),Vector2(.0095,.0905),Vector2(.0200,.0985),Vector2(.0330,.1015),
+			Vector2(.0440,.1000),Vector2(.0505,.0950),Vector2(.0580,.0935),Vector2(.333,.0935)],8)
+	mask.frame.origin = Vector3(0,.012,0)
+	Cues.slab(mask,Vector2(.744,.538),.062,[INK,Vector2(0,.0600),Vector2(0,.1500),Vector2(.0030,.1620),Vector2(.0095,.1700),Vector2(.0180,.1725),
+			METAL,Vector2(.0195,.1725),Vector2(.0200,.1840),Vector2(.0225,.1905),Vector2(.0290,.1940),Vector2(.0480,.1940),Vector2(.0545,.1905),
+			Vector2(.0570,.1840),INK,Vector2(.0575,.1810)],7)
+	mask.frame.origin = Vector3.ZERO
+	for x: float in [-1,1]:
+		for y: float in [-.130,.154]:
+			Way.screw(mask,Vector3(x*.3335,y,.1938),.0085,x*2+y*7)
+		for y: float in [-1,1]:
+			Way.screw(mask,Vector3(x*.374,y*.281,.1005),.0130,x+y*2)
+		# The hinge, and the arm that lifts it.
+		mask.turn(Vector3(x*.3995,0,.0985),Vector3.BACK,[INK,Vector2(.0230,0),Vector2(.0230,.0080),Vector2(.0205,.0120),Vector2(.0150,.0135),
+				STEEL,Vector2(.0140,.0135),Vector2(.0125,.0170),Vector2(.0070,.0190),Vector2(0,.0195)],24)
+		mask.edge = .009
+		mask.box(Vector3(x*.381,.486,-.041),Vector3(.048,.371,.078),METAL)
+		mask.edge = 0.
+		for y: float in [.372,.420]:
+			Way.screw(mask,Vector3(x*.381,y,-.0025),.0120,y*9)
+	mask.bake(_hood,"Face shield",_solid,0)
+	# Sky above, room below, and the light of two tubes across it.
+	var pane := Fittings.new()
+	var shine := func(p: Vector2) -> Color:
+		var up := smoothstep(-.24,.24,p.y+.22*p.x)
+		return GLASS.darkened(.20).lerp(GLASS.lightened(.30),up)
+	var first := pane._points.size()
+	var outline := Fittings.plate(Vector2(.632,.426),.022,5)
+	for ring in 9:
+		for p in outline:
+			var q := p*(1.-ring/8.)
+			pane._points.push_back(Vector3(q.x,q.y+.012,.1815))
+			pane._normals.push_back(Vector3.BACK)
+			pane._colors.push_back(shine.call(q))
+	var n := outline.size()
+	for ring in 8:
+		for i in n:
+			var a := first+ring*n+i
+			var c := first+ring*n+(i+1)%n
+			pane._triangle(a,c,c+n)
+			pane._triangle(a,c+n,a+n)
+	for band: Array in [[-.140,.058,.42],[-.076,.020,.34],[.150,.030,.30]]:
+		var half: float = band[1]*.5
+		for soft: Vector2 in [Vector2(1.,.55),Vector2(.72,1.)]:      # a paler core in a softer edge
+			var line := PackedVector2Array()
+			for corner: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+				line.push_back(Vector2(band[0]+corner.x*half*soft.x+corner.y*.150,.012+corner.y*.186))
+			Way.flat(pane,Way.rounded(line,.012),.1822+.0004*soft.y,GLASS.lightened(.30+band[2]*soft.y))
+	pane.bake(_hood,"Glass",_paint,0)
+
+
+func _carriage() -> void:
+	var trolley := _batch(MADE_STATION)
+	Cues.slab(trolley,Vector2(.49,.31),.045,[GOLD,Vector2(.120,-.127),Vector2(.012,-.127),Vector2(.003,-.124),Vector2(0,-.116),Vector2(0,.110),
+			Vector2(.0030,.1195),Vector2(.0090,.1255),Vector2(.0170,.1270),Vector2(.155,.1270)],5)
+	trolley.frame.origin = Vector3(0,.014,0)
+	Cues.slab(trolley,Vector2(.371,.185),.036,[RED,Vector2(0,.120),Vector2(0,.1400),Vector2(.0025,.1455),Vector2(.0075,.1485),Vector2(.0140,.1490),
+			Vector2(.0925,.1490)],5)
+	for x: float in [-.139,.139]:      # wheels on their axles
+		trolley.turn(Vector3(x,0,.1480),Vector3.BACK,[INK,Vector2(.0470,0),Vector2(.0470,.0110),Vector2(.0445,.0155),Vector2(.0390,.0175),
+				Vector2(.0310,.0165),Vector2(.0275,.0135),METAL,Vector2(.0260,.0135),Vector2(.0240,.0190),Vector2(.0190,.0220),
+				Vector2(.0110,.0230),Vector2(0,.0232)],32)
+	trolley.frame.origin = Vector3.ZERO
+	for x: float in [-1,1]:
+		for y: float in [-1,1]:
+			Way.screw(trolley,Vector3(x*.2185,y*.1290,.1268),.0095,x*2+y)
+	# The collar that guides the shaft.
+	trolley.post(Vector3(0,-.211,-.048),[METAL,Vector3(.050,0,.010),Vector3(.0715,0,.014),Vector3(.0755,.004,.016),Vector3(.0755,.030,.016),
+			Vector3(.0705,.036,.014),Vector3(.0705,.058,.014),Vector3(.0805,.066,.018),Vector3(.0805,.130,.018)],.0135)
+	trolley.bake(_slide,"Carriage",_solid,0)
+	# A telescoping shaft extends from the line of travel to the fork pivot. It is stretched, so it is the same all the
+	# way along: a square tube with a groove in front.
+	var ram := _batch(MADE_STATION)
+	var section := [Vector2(-.0455,.061),Vector2(-.020,.061),Vector2(-.020,.061),Vector2(-.014,.053),Vector2(-.014,.053),
+			Vector2(.014,.053),Vector2(.014,.053),Vector2(.020,.061),Vector2(.020,.061),Vector2(.0455,.061),
+			Vector2(.0595,.047),Vector2(.0595,-.047),Vector2(.0455,-.061),Vector2(-.0455,-.061),Vector2(-.0595,-.047),Vector2(-.0595,.047)]
+	var rings: Array[PackedVector3Array] = []
+	for y: float in [-1.,0.]:
+		var ring := PackedVector3Array()
+		for p: Vector2 in section:
+			ring.push_back(Vector3(p.x,y,p.y))
+		rings.push_back(ring)
+	ram.skin(rings,PackedColorArray([SHAFT,SHAFT]),Vector3.UP)
+	ram.bake(_slide,"Ram",_solid,0)
 	_ram = _slide.get_child(-1) as Node3D
-	var pivot := Batch.new()
-	_tube(pivot,Vector3(0,0,-.309),Vector3(0,0,-.105),.124,.124,INK,20)
-	_circle(pivot,Vector3(0,0,-.101),.098,GOLD,20)
-	_circle(pivot,Vector3(0,0,-.097),.043,RED,16)
-	pivot.bake(_grip,"Swivel",_paint,0)
+
+
+func _tongs() -> void:
+	var pivot := _batch(MADE_STATION)
+	pivot.turn(Vector3.BACK*-.309,Vector3.BACK,[INK,Vector2(0,0),Vector2(.1120,0),Vector2(.1205,.0035),Vector2(.1240,.0120),Vector2(.1240,.1800),
+			Vector2(.1215,.1930),Vector2(.1140,.2020),Vector2(.1050,.2040),GOLD,Vector2(.1010,.2010),Vector2(.0985,.2010),Vector2(.0965,.2070),
+			Vector2(.0915,.2100),Vector2(.0560,.2100),Vector2(.0520,.2080),Vector2(.0505,.2050),RED,Vector2(.0460,.2050),Vector2(.0445,.2110),
+			Vector2(.0390,.2160),Vector2(.0250,.2200),Vector2(0,.2215)],48)
+	for i in 6:
+		var at := Vector3.RIGHT.rotated(Vector3.BACK,PI*(i+.5)/3)*.0740
+		pivot.turn(at+Vector3.BACK*-.0992,Vector3.BACK,[METAL,Vector2(.0095,0),Vector2(.0088,.0040),Vector2(.0050,.0062),Vector2(0,.0068)],12)
+	pivot.bake(_grip,"Swivel",_solid,0)
 	for side: float in [-1,1]:
 		var jaw := Node3D.new()
 		_grip.add_child(jaw)
 		_jaws.append(jaw)
-		var fork := Batch.new()
+		var fork := _batch(MADE_STATION)
 		var a := Vector3(side*.037,0,-.166)
 		var c := Vector3(side*.288,.076,-.128)
 		var d := Vector3(side*.246,.013,.034)
 		var tip := Vector3(side*.107,.009,.031)
-		_tube(fork,a,c,.056,.045,RED)
-		_tube(fork,c,d,.045,.052,Color("ef6b29"))
-		_tube(fork,d,tip,.047,.037,RED)
+		# One bent arm with a sleeve at each bend, thinner towards the pad.
+		var path := Fittings.bend([a,c,d,tip],[.060,.045],.2)
+		var run := Fittings.length(path)
+		fork.sweep(path,[RED,Vector2(0,0),Vector2(.0560,0),Vector2(.0480,.375*run),INK,Vector2(.0550,.378*run),Vector2(.0580,.388*run),
+				Vector2(.0580,.420*run),Vector2(.0550,.430*run),ARM,Vector2(.0470,.433*run),Vector2(.0500,.700*run),INK,Vector2(.0560,.703*run),
+				Vector2(.0580,.712*run),Vector2(.0580,.738*run),Vector2(.0550,.748*run),RED,Vector2(.0460,.751*run),Vector2(.0380,run),
+				Vector2(0,run)],22)
+		fork.made = MADE_PAD
+		fork.edge = .013
 		fork.box(tip,Vector3(.054,.14,.141),INK)
-		fork.box(tip+Vector3.BACK*.079,Vector3(.047,.092,.016),GOLD)
-		fork.bake(jaw,"Tongs",_paint,0)
-	var tube := Batch.new()
-	var neon := Color("b6ff2e")
-	_tube(tube,Vector3.DOWN*.192,Vector3.UP*.192,.079,.079,neon,24)
-	for s: float in [-1,1]:
-		_tube(tube,Vector3.UP*.191*s,Vector3.UP*.229*s,.079,.049,neon,24)
-		_tube(tube,Vector3.UP*.228*s,Vector3.UP*.237*s,.049,.011,neon,24)
-	tube.box(Vector3(-.025,0,.076),Vector3(.025,.368,.009),CHALK)
+		fork.made = MADE_STATION
+		fork.edge = .005
+		fork.box(tip+Vector3.BACK*.077,Vector3(.040,.092,.018),GOLD)
+		fork.edge = 0.
+		for y: float in [-.030,.030]:
+			Way.screw(fork,tip+Vector3(0,y,.0858),.0080,y*30+side)
+		fork.bake(jaw,"Tongs",_solid,0)
+
+
+# The rod glows, so its light is painted on: brightest along the middle, with a gleam down one side.
+func _fuel() -> void:
+	var tube := Fittings.new()
+	tube.turn(Vector3.ZERO,Vector3.UP,_pill(NEON,.079,.0525),40)
+	for i in tube._points.size():
+		var p := tube._points[i]
+		var facing := tube._normals[i].z
+		var deep := NEON.lerp(Color("5fd000"),smoothstep(.75,.05,facing)*.75)
+		tube._colors[i] = deep.lerp(NEON.lightened(.30),.8*smoothstep(.80,1.,facing)*smoothstep(.20,.12,absf(p.y)))
+	for y: float in [-1,1]:       # a line where each end is sealed
+		tube.turn(Vector3.UP*y*.1835,Vector3.UP,[Color("63d414"),Vector2(.0790,-.0050),Vector2(.0802,-.0035),Vector2(.0802,.0035),Vector2(.0790,.0050)],40)
+	Way.stroke(tube,[Vector2(-.026,-.128),Vector2(-.026,.128)],.034,.0772,NEON.lightened(.45))
+	Way.stroke(tube,[Vector2(-.026,-.128),Vector2(-.026,.128)],.020,.0784,CHALK)
 	tube.bake(_rod,"Luminous green",_paint,0)
 	# Transparent, double-ended sheaths keep the glow attached to the
 	# spinning prop even when the camera looks nearly down its axis.
-	var halo := _paint.duplicate() as StandardMaterial3D
-	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	halo.albedo_color = Color(1,1,1,.156)
-	var haze := Batch.new()
-	for i in 4:
-		var r := .093 + i*.015
-		var up := Vector3.UP*(.238+i*.011)
-		_tube(haze,-up,up,r,r,Color("45ff08"),20)
-	haze.bake(_rod,"Glow",halo,0)
+	var glow := Fittings.new()
+	for i in 8:
+		var r := .088+i*.0092
+		glow.turn(Vector3.ZERO,Vector3.UP,_pill(Color(Color("45ff08"),.075),r,.0525+(r-.079)*1.05),28)
+	glow.bake(_rod,"Glow",_haze(),0,false)
+
+
+# A round bar from .185 below to .185 above, with a dome on each end that is `tall`.
+func _pill(tint: Color, r: float, tall: float) -> Array:
+	var stops := [tint]
+	for i in 8:
+		var a := PI*.5*i/7
+		stops.append(Vector2(r*sin(a),-.185-tall*cos(a)))
+	for i in 8:
+		var a := PI*.5*i/7
+		stops.append(Vector2(r*cos(a),.185+tall*sin(a)))
+	return stops
+
+
+func _haze() -> StandardMaterial3D:
+	var haze := _paint.duplicate() as StandardMaterial3D
+	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return haze
 
 
 func _plant_pose(camera: Camera3D, seconds: float) -> void:

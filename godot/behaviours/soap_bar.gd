@@ -46,6 +46,9 @@ func _build_lather_bubbles() -> void:
 	_foam_root.name = "soap lather"
 	_foam_root.visible = false
 	prop.add_child(_foam_root)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/bottles.gd").lather(_foam_root, prop.mesh.get_aabb())
+		return
 
 	var bmat := StandardMaterial3D.new()
 	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

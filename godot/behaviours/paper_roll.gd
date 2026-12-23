@@ -68,12 +68,17 @@ func setup(prop: Node3D, main: Node) -> void:
 	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	strip.material_override = paint
 	add_child(strip)
+	var drawn: GDScript = load("res://lib/pc_shapes/bottles.gd") if Settings.pc_detail else null
+	if drawn:
+		drawn.strip(strip, wide, -_unrolls)
 	# Its ink: the box's edges as screen-width lines. A silhouette hull would be stretched as thin as the
 	# strip itself is, and not show.
 	app.house.box_lines(strip, AABB(-Vector3.ONE / 2.0, Vector3.ONE))
 	var tail := Node3D.new()   # the strip's free end, which the hand takes
 	tail.name = "paper end"
 	add_child(tail)
+	if drawn:
+		drawn.hem(tail, paint, wide, -_unrolls)
 	end = Holdable.new()
 	end.priority = 1   # a hand at the paper takes the paper, not the roll behind it
 	end.measure = _reach
@@ -111,7 +116,7 @@ func _hang(tip: Vector3) -> void:
 	var side := _axis - along * _axis.dot(along)
 	side = side.normalized() if side.length() > 0.01 else _front.cross(along).normalized()
 	strip.global_transform = Transform3D(Basis(side * wide, along * long, side.cross(along) * THIN), top + down / 2.0)
-	end.part.global_position = tip
+	end.part.global_transform = Transform3D(Basis(side, along, side.cross(along)), tip)
 
 
 # A hand anywhere on the lowest few centimetres of the strip is on its end. Measured to the strip as it
@@ -211,8 +216,10 @@ func _strip_piece(top: Vector3, tip: Vector3) -> Carried:
 	looks.mesh = BoxMesh.new()
 	looks.mesh.size = size
 	looks.material_override = strip.material_override
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/bottles.gd").torn(looks, size)
 	body.add_child(looks)
-	app.house.box_lines(looks, AABB(-size / 2.0, size))
+	app.house.box_lines(body, AABB(-size / 2.0, size))
 	var box := AABB(-size / 2.0, size)
 	Matter.apply(body, box, {"material": "paper"})
 	add_child(body)

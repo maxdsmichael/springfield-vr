@@ -28,6 +28,8 @@ func setup(the_prop: Node3D, _main: Node) -> void:
 		curtains.append(cloth)
 		cloth.drawn.connect(_rattle.bind(cloth))
 		cloth.allowed = _no_loose_thing_in_reach.bind(cloth)
+		if Settings.pc_detail:
+			load("res://lib/pc_shapes/waterworks.gd").curtain_rings(cloth)
 	print("SHOWER CURTAIN %s: %d curtains" % [prop.name, curtains.size()])
 
 

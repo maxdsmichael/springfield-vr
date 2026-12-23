@@ -71,6 +71,8 @@ func build(surface: Table) -> void:
 	circle.rings = 0
 	circle.radial_segments = 18
 	shadows = _copies(circle, shade)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/poolroom.gd").balls(self, atlas, PALETTE)
 	holes.resize(16)
 	falls.resize(16)
 	for i in 16:

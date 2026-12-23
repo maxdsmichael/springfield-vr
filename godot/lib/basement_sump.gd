@@ -55,17 +55,16 @@ func setup(house: House, laundry: MeshInstance3D) -> void:
 	# A flush cover in the existing concrete, centred on the utility tub.
 	var tub := laundry.global_transform * laundry.get_aabb()
 	global_position = Vector3(tub.get_center().x, tub.position.y, tub.end.z + .72)
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(.38, .38)
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = plane
-	mesh.material_override = _grate
-	mesh.position.y = .001
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mesh.set_meta("no_ink", true)
-	add_child(mesh)
 	_view = house.view
-	_view.add_room_effect("basement", mesh)
+	var cover := MeshInstance3D.new()
+	var well := MeshInstance3D.new()     # what is dark or wet below the slots, and the lens of the lamp
+	well.material_override = _grate
+	for part: MeshInstance3D in [cover, well]:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		part.set_meta("no_ink", true)
+		add_child(part)
+		_view.add_room_effect("basement", part)
+	load("res://lib/pc_shapes/waterworks.gd").sump(cover, well)
 
 	# A basket or box over the slots stops floor water reaching the well.
 	# Contact signals also work with a sleeping prop. No polling an empty floor.

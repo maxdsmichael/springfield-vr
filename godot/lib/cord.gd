@@ -28,6 +28,9 @@ var _drawn_a := Vector3.INF
 var _drawn_b := Vector3.INF
 var _arrays := []         # the mesh's arrays, kept: only the corners and their normals change
 static var _triangles: PackedInt32Array   # which corners make each triangle: the same for every cord
+var ways: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]   # the way it leaves each of its things, in that node's own frame. For the PC, as is...
+var table := -1000.0      # ...the height of what it may lie on, in the world
+static var _fine: GDScript   # draws it on the PC
 
 
 func join(from: Node3D, from_at: Vector3, to: Node3D, to_at: Vector3, colour: Color) -> void:
@@ -42,6 +45,9 @@ func join(from: Node3D, from_at: Vector3, to: Node3D, to_at: Vector3, colour: Co
 	paint.roughness = 1.0
 	paint.albedo_color = colour
 	material_override = paint
+	if Settings.pc_detail:
+		_fine = load("res://lib/pc_shapes/records.gd")
+		Stuff.whole(self, "plastic")
 
 
 # The middle line of the coil: `count` + 1 points from a to b, hanging in a curve.
@@ -73,6 +79,16 @@ func _process(_dt: float) -> void:
 		return   # nothing moved
 	_drawn_a = a
 	_drawn_b = b
+	if _fine:
+		_arrays = _fine.cord(a, b, _ends[0].global_basis * ways[0], _ends[1].global_basis * ways[1], _rest, table)
+	else:
+		_wind(a, b)
+	var wire := mesh as ArrayMesh
+	wire.clear_surfaces()
+	wire.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
+
+
+func _wind(a: Vector3, b: Vector3) -> void:
 	var points := coil(a, b, _rest, TURNS * PER_TURN)
 	var count := points.size()
 	if _triangles.is_empty():
@@ -97,6 +113,3 @@ func _process(_dt: float) -> void:
 		_arrays[Mesh.ARRAY_INDEX] = _triangles
 	_arrays[Mesh.ARRAY_VERTEX] = corners
 	_arrays[Mesh.ARRAY_NORMAL] = normals
-	var wire := mesh as ArrayMesh
-	wire.clear_surfaces()
-	wire.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)

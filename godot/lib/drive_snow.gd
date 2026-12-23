@@ -3,6 +3,9 @@
 # number shared by all the vertices, including the distant scenery.
 extends MeshInstance3D
 
+signal cut(at: Vector3, radius: float)   # snow was taken away here
+signal fell(deep: float)                 # it lies this deep now where nothing was taken away
+
 const Cover := preload("res://lib/rain_cover.gd")
 const SPACING := .15
 var spacing := SPACING * .5 if Settings.pc_detail else SPACING
@@ -18,6 +21,9 @@ var level := 0
 var _drive := AABB()
 var porch := AABB()
 var removed := 0.0
+# In the town, how far the deep snow stands up at each point (town/home/home.gd). There all other snow is
+# painted on the ground. Empty in the house app, where every snowfall has its height.
+var lift := PackedFloat32Array()
 var _xs := PackedFloat32Array()
 var _zs := PackedFloat32Array()
 var _ground := Image.new()
@@ -255,6 +261,8 @@ func change(next: int) -> void:
 	level = next
 	if fresh:
 		tidy()
+	else:
+		_deepen()   # the tracks have to know the new depth
 
 
 func tidy() -> void:
@@ -265,7 +273,7 @@ func tidy() -> void:
 	total = DEPTH[level] * (.82 if level == DEEP else .56)
 	_last_cut = 0.0
 	_dirty = false
-	paint.set_shader_parameter("fallen", total)
+	_deepen()
 	_refresh_drift()
 
 
@@ -275,7 +283,7 @@ func advance(dt: float) -> void:
 	_last_upload += dt
 	if total < _last_cut + DEPTH[level]:
 		total = minf(_last_cut + DEPTH[level], total + dt * RATE[level])
-		paint.set_shader_parameter("fallen", total)
+		_deepen()
 		_check_drift = level == DEEP
 	if level == DEEP and _check_drift:
 		_next_check -= dt
@@ -285,6 +293,11 @@ func advance(dt: float) -> void:
 		_tracks.update(_scrapes)
 		_last_upload = 0.0
 		_dirty = false
+
+
+func _deepen() -> void:
+	paint.set_shader_parameter("fallen", total)
+	fell.emit(minf(total, DEPTH[level]))
 
 
 static func _nearest(axis: PackedFloat32Array, pos: float) -> int:
@@ -309,6 +322,38 @@ func depth(p: Vector3) -> float:
 	var z := _nearest(_zs, p.z)
 	var cut := _scrapes.get_pixel(x, z)
 	return _weight(_ground.get_pixel(x, z).g) * clampf(total - cut.r, 0, DEPTH[level]) + cut.g
+
+
+# How much of the snowfall stays here and stands up: little under a tree or an eave.
+func share(p: Vector3) -> float:
+	var x := _nearest(_xs, p.x)
+	var z := _nearest(_zs, p.z)
+	if not lift.is_empty():
+		return lift[z * _xs.size() + x] if paint.get_shader_parameter("snowed_in") else 0.0
+	return _weight(_ground.get_pixel(x, z).g)
+
+
+# How high the snow stands at a point, as it is drawn now.
+func heap(p: Vector3) -> float:
+	if lift.is_empty():
+		return depth(p)
+	var cut := _scrapes.get_pixel(_nearest(_xs, p.x), _nearest(_zs, p.z))
+	var here: Variant = paint.get_shader_parameter("share")   # of a drift that is still rising or melting
+	return (share(p) * _whole(cut.r) + cut.g) * (here if here != null else 1.0)
+
+
+# In the town: how much of its snow is still here, from 1 to 0 where somebody dug.
+func left(p: Vector3) -> float:
+	var whole := _whole(0.0)
+	if whole <= 0:
+		return 1.0
+	var cut := _scrapes.get_pixel(_nearest(_xs, p.x), _nearest(_zs, p.z))
+	return clampf(_whole(cut.r) / whole + cut.g / .04, 0, 1)
+
+
+func _whole(gone: float) -> float:
+	var fallen: Variant = paint.get_shader_parameter("fallen")
+	return clampf(fallen - gone, 0, paint.get_shader_parameter("ceiling")) if fallen != null else 0.0
 
 
 func _weight(exposure: float) -> float:
@@ -375,4 +420,5 @@ func clear_at(p: Vector3, radius: float, bite := INF) -> int:
 		_last_cut = total
 		_dirty = true
 		_check_drift = true
+		cut.emit(p, radius)
 	return bites

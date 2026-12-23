@@ -3,6 +3,7 @@
 extends Node
 
 const FOLDER := "res://generated/pc_detail/"
+const Soft := preload("res://lib/soft_shapes.gd")
 const ROOF := preload("res://shaders/pc_roof.gdshader")
 const LAMP := preload("res://behaviours/lamp.gd")
 const TV := preload("res://behaviours/tv.gd")
@@ -11,6 +12,8 @@ const CLOTH := preload("res://shaders/pc_cloth.gdshader")
 const GLAZE := preload("res://shaders/pc_glaze.gdshader")
 const FURNITURE := preload("res://shaders/pc_furniture.gdshader")
 const FLOOR := preload("res://shaders/pc_floor.gdshader")
+# What the floors of the specs are made of (rooms/stuff.json), in the order of pc_floor.gdshader's styles.
+const UNDERFOOT := {"carpet": "carpet", "wood": "floorboards", "ceramic": "china", "concrete": "concrete"}
 const CEILING_ENERGY := 1.7
 const PARTY_WALL := 1 << 17     # drawing layer of the one thing that shades the half-bath's lights
 
@@ -43,6 +46,7 @@ func setup(home: House, app: Node) -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + "detail.json"))
 		count += _furnish(data.get("fittings", {}))
 		_joinery(data.get("edges", {}))
+		_soften()
 		_floors(data.get("floors", {}))
 		for room: String in data.props:
 			var scene := house.get_node_or_null(room)
@@ -272,7 +276,7 @@ func _sliding_glints(frame: MeshInstance3D, pane: MeshInstance3D) -> void:
 		return
 	var stripped := ArrayMesh.new()
 	arrays[Mesh.ARRAY_INDEX] = keep
-	stripped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	stripped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Stuff.kept(source, 0))
 	stripped.surface_set_material(0, source.surface_get_material(0))
 	_redraw(frame, stripped, frame.get_active_material(0))
 	pane.material_override.set_shader_parameter("sash_glints", true)
@@ -416,12 +420,14 @@ func _room_material(shader: Shader) -> ShaderMaterial:
 	# House._paint_one looks up this parameter before it writes the room
 	# light. A shader default alone can read back as null on a new material.
 	mat.set_shader_parameter("tint", Color.WHITE)
+	Stuff.give(mat)
 	return mat
 
 
 func _cloth(style: int) -> ShaderMaterial:
-	var mat := _room_material(CLOTH)
+	var mat := _room_material(Stuff.version(CLOTH))
 	mat.set_shader_parameter("style", style)
+	mat.set_shader_parameter("whole", Stuff.kind("velvet" if style == 2 else "carpet"))
 	return mat
 
 
@@ -462,11 +468,14 @@ func _fit(part: MeshInstance3D, room: String, spec: Array) -> bool:
 # slots, including their UVs, textures and any behaviour-owned overrides.
 func _joinery(rooms: Dictionary) -> void:
 	var count := 0
+	var drawn := 0
 	for room: String in rooms:
 		var level := house.get_node_or_null(room)
 		if level == null:
 			continue
-		var scene := load(FOLDER + room + ".glb") as PackedScene
+		var made := {}      # the room's own copy of the paint for new colours
+		var dressed := Stuff.model(room + "-edges")
+		var scene := load(dressed if dressed else FOLDER + room + ".glb") as PackedScene
 		if not scene:
 			continue
 		var root := scene.instantiate()
@@ -478,17 +487,70 @@ func _joinery(rooms: Dictionary) -> void:
 			if not part or part.has_meta("user_model") or not part.mesh or part.has_meta("pc_canopy"):
 				continue
 			var model := item.mesh
-			if model.get_surface_count() != part.mesh.get_surface_count():
+			# A prop drawn for the PC (tools/blender/pc_props) may have one surface more, for colours of its own.
+			var fresh := String(item.name).begins_with("drawn")
+			var scripted := part.mesh.resource_path.is_empty()
+			if scripted and not House.extras(item).get("over_code", false):
+				if fresh:   # its script cut or built this shape when the room loaded, and the drawing does not know
+					print("PC drawing of %s/%s is not shown: its script builds that shape" % [room, key])
 				continue
-			# Keep the imported resource immutable. The same material can be
+			# Never change the imported paints. The same one can be
 			# shared by a door and its trim, even when one gets batched.
-			for i in model.get_surface_count():
-				if not part.get_surface_override_material(i):
-					part.set_surface_override_material(i, part.mesh.surface_get_material(i))
+			var worn: Array = range(part.mesh.get_surface_count()).map(part.get_active_material)
+			if scripted and part.has_meta("paints"):
+				for i in part.mesh.get_surface_count():   # the glass that the script put in stays
+					var pane := worn[i] as BaseMaterial3D
+					if pane and pane.transparency and not pane in part.get_meta("paints"):
+						_keep_surface(part, i, pane)
+				worn = part.get_meta("paints")
+			var old := worn.size()
+			if model.get_surface_count() != old and not (fresh and model.get_surface_count() == old + 1):
+				push_warning("PC copy of %s/%s has other surfaces" % [room, key])
+				continue
 			part.mesh = model
+			for i in old:
+				part.set_surface_override_material(i, worn[i])
+				model.surface_set_material(i, worn[i])   # whoever asks the mesh itself, for a name like "cap stove", gets the room's paint and no "Slot 3"
+			if model.get_surface_count() > old:
+				var paint := model.surface_get_material(old) as BaseMaterial3D
+				if not made.has(paint):
+					made[paint] = paint.duplicate()
+					made[paint].vertex_color_use_as_albedo = true
+					made[paint].roughness = .6
+				part.set_surface_override_material(old, made[paint])
+			if fresh:
+				# With ink on, the new shape gives the outline. The old creases do not fit it.
+				for child in part.get_children():
+					if child is MeshInstance3D and child.material_override == house.ink_material:
+						child.mesh = model
+					elif child is MeshInstance3D and child.material_override == house.line_material:
+						child.mesh = ArrayMesh.new()
+				# The import made lighter copies of it for a distance. The room's one merged mesh has none.
+				part.set_meta("no_batch", true)
+				drawn += 1
 			count += 1
 		root.free()
-	print("PC rounded %d meshes" % count)
+	print("PC rounded %d meshes, %d of them drawn" % [count, drawn])
+
+
+# What the scripts build out of plain boxes, rods and balls.
+func _soften() -> void:
+	for part: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh is PrimitiveMesh:
+			part.mesh = Soft.of(part.mesh, part.get_active_material(0))
+			for child in part.get_children():
+				if child is MeshInstance3D and child.material_override == house.ink_material:
+					child.mesh = part.mesh
+
+
+func _keep_surface(part: MeshInstance3D, surface: int, paint: Material) -> void:
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = ArrayMesh.new()
+	sheet.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part.mesh.surface_get_arrays(surface), [], {}, Stuff.kept(part.mesh, surface))
+	sheet.set_surface_override_material(0, paint)
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sheet.set_meta("no_ink", true)
+	part.add_child(sheet)
 
 
 func _floors(rooms: Dictionary) -> void:
@@ -497,21 +559,27 @@ func _floors(rooms: Dictionary) -> void:
 		if not ground or ground.has_meta("user_model") or ground.material_override:
 			continue
 		var spec: Array = rooms[room] if rooms[room] is Array else [rooms[room], 0]
+		# Without a drawn pattern for it the floor keeps the plain grain of its own shader.
+		var stuff: float = Stuff.kind(UNDERFOOT.get(spec[0], "")) if Stuff.on() else -1.0
 		for i in ground.mesh.get_surface_count():
 			var base := ground.get_active_material(i) as BaseMaterial3D
 			if not base or base.albedo_texture:
 				continue
-			var mat := _room_material(FLOOR)
+			var mat := _room_material(Stuff.version(FLOOR) if stuff > 0.0 else FLOOR)
+			mat.set_shader_parameter("whole", stuff)
 			mat.set_shader_parameter("dye", base.get_meta("lit", base.albedo_color))
-			mat.set_shader_parameter("style", ["carpet", "wood", "ceramic", "concrete"].find(spec[0]))
-			mat.set_shader_parameter("tile", float(spec[1]))
+			mat.set_shader_parameter("style", UNDERFOOT.keys().find(spec[0]))
+			if spec[1]:   # build_room.py stretches the tiles a little, so that whole ones fit
+				var span := Vector2(ground.mesh.get_aabb().size.x, ground.mesh.get_aabb().size.z)
+				mat.set_shader_parameter("tile_size", span / (span / float(spec[1])).round())
 			ground.set_surface_override_material(i, mat)
 
 
 func _furnish(rooms: Dictionary) -> int:
 	if rooms.is_empty():
 		return 0
-	var scene := load(FOLDER + "fittings.glb") as PackedScene
+	var dressed := Stuff.model("fittings")
+	var scene := load(dressed if dressed else FOLDER + "fittings.glb") as PackedScene
 	if not scene:
 		return 0
 	var root := scene.instantiate()
@@ -644,6 +712,7 @@ func _glaze(part: MeshInstance3D, room: String, key: String) -> ShaderMaterial:
 	if not _finishes.has(finish):
 		var mat := _room_material(GLAZE)
 		mat.set_shader_parameter("silver", key == "dessert_spoon")
+		mat.set_shader_parameter("whole", Stuff.kind("chrome" if key == "dessert_spoon" else "china"))
 		mat.set_shader_parameter("dye", colour)
 		_finishes[finish] = mat
 	return _finishes[finish]
@@ -673,7 +742,7 @@ func _placed_mesh(source: Mesh, target: AABB, turn: float, dish := false) -> Arr
 			well[i] *= scale
 		result.set_meta("well", well)
 		result.set_meta("foot", target.position - box.position * scale)
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Stuff.kept(source, 0))
 	result.surface_set_material(0, source.surface_get_material(0))
 	return result
 

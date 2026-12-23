@@ -18,6 +18,25 @@ const SEAT := Color("487571")
 const EDGE := Color("31505a")
 const LAMP := Color("ffdd64")
 const REAR := Color("ea4030")
+# What the colours are painted on (docs/materials.md). Walls, roofs, the face of the board and the number plate stay plain.
+const MADE := {
+	BROWN: "painted_wood", OCHRE: "painted_wood", RED: "painted_wood", SHADE: "painted_wood",
+	PAPER: "painted_wood", SEAM: "painted_wood"
+}
+const MADE_ENTRY := {OCHRE: "stone", BROWN: "painted_wood", RED: "painted_wood", LAMP: "brass"}
+# EDGE is the floor of the bus here. On the wheels it is a hub cap, and between the seats the cushions.
+const MADE_BUS := {
+	YELLOW: "enamel", GOLD: "enamel", BROWN: "painted_metal", SEAM: "painted_metal", INK: "painted_metal",
+	STEEL: "chrome", EDGE: "rubber", CREAM: "glass", REAR: "glass"
+}
+const MADE_WHEEL := {
+	TIRE: "rubber", INK: "rubber", STEEL: "steel", EDGE: "painted_metal", GOLD: "enamel", BROWN: "painted_metal"
+}
+const MADE_CABIN := {SEAT: "vinyl", EDGE: "vinyl", INK: "painted_metal", TIRE: "dull_plastic"}
+const MADE_ENGINE := {
+	TIRE: "iron", STEEL: "iron", INK: "iron", YELLOW: "enamel", GOLD: "enamel", OCHRE: "painted_metal"
+}
+const MADE_HOSES := {INK: "rubber", STEEL: "steel"}      # and the stays that hold the hood up
 
 var _b: RefCounted
 var _d: RefCounted
@@ -32,6 +51,7 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 	var front: Transform3D = shell.frame
 	var previous: Transform3D = detail.frame
 	var size: Vector2 = lot.rect.size
+	_made(MADE)
 	for i in 4:
 		var normal: Vector3 = [Vector3.BACK,Vector3.RIGHT,Vector3.FORWARD,Vector3.LEFT][i]
 		var w := size.x if i%2==0 else size.y
@@ -42,13 +62,21 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 		_elevation(w,lot.height,i)
 	_b.frame = front
 	_d.frame = front
+	_made({})
 	_roof(size.x,size.y,lot.height)
+	_made(MADE)
 	_board()
 	_b.frame = front.translated_local(Vector3(5.05,0,5.54))
 	_d.frame = _b.frame
 	_bus()
 	shell.frame = front
 	detail.frame = previous
+	_made({})      # the next building draws into the same two batches
+
+
+func _made(table: Dictionary) -> void:
+	_b.made = table
+	_d.made = table
 
 
 func _box(x: float, y: float, z: float, w: float, h: float, depth: float, tint: Color) -> void:
@@ -104,6 +132,7 @@ func _elevation(w: float, h: float, index: int) -> void:
 
 
 func _entry() -> void:
+	_made(MADE_ENTRY)
 	_holes.append(Rect2(-1.066,.079,2.132,2.401))
 	_lights.recess(_b.frame,0,1.2795,2.132,2.401,.056,1.334)
 	_box(0,.049,.11,2.349,.098,.22,OCHRE)
@@ -114,6 +143,7 @@ func _entry() -> void:
 		_box(s*.551,.316,.107,1.017,.442,.093,RED)
 		_box(s*.551,2.096,.101,1.017,.072,.087,RED)
 		_box(s*.141,1.151,.19,.044,.447,.108,LAMP)
+	_made(MADE)
 
 
 func _roof(w: float, depth: float, height: float) -> void:
@@ -148,6 +178,7 @@ func _board() -> void:
 	for s: int in [-1,1]:
 		_box(s*1.175,.413,-.028,.162,.826,.135,BROWN)
 	_box(0,1.402,0,3.158,1.568,.155,SEAM)
+	_b.made = {}      # the face is there to be read
 	_b.panel(0,1.402,.081,3.07,1.473,WALL)
 	_b.panel(0,1.402,.086,2.984,1.395,PAPER)
 	for i in 3:
@@ -159,6 +190,7 @@ func _board() -> void:
 
 func _bus() -> void:
 	var bus: Transform3D = _b.frame
+	_made(MADE_BUS)
 	_box(0,.51,0,7.397,.26,1.674,INK)
 	_box(-.782,.838,0,5.954,.701,2.093,YELLOW)
 	_box(-.782,1.191,0,5.934,.049,2.041,EDGE)
@@ -224,6 +256,7 @@ func _bus_side(s: int) -> void:
 
 func _wheel(x: float) -> void:
 	var c := Vector3(x,.484,.857)
+	_made(MADE_WHEEL)
 	_axial(c,.475,.214,TIRE,24)
 	_axial(c+Vector3.BACK*.212,.4,.029,INK,24)
 	_axial(c+Vector3.BACK*.239,.264,.016,STEEL,20)
@@ -239,6 +272,7 @@ func _wheel(x: float) -> void:
 		var offset := c+Vector3.BACK*.252
 		_d.face(offset+p*.496,offset+p*.558,offset+q*.558,GOLD,offset+q*.496)
 		_d.face(offset+p*.558,offset+p*.576,offset+q*.576,BROWN,offset+q*.558)
+	_made(MADE_BUS)
 
 
 func _axial(p: Vector3, r: float, depth: float, color: Color, count := 12) -> void:
@@ -284,6 +318,7 @@ func _bus_end(side: int) -> void:
 
 func _cabin() -> void:
 	# High padded backs visible through both banks, with a central aisle.
+	_made(MADE_CABIN)
 	for i in 6:
 		var x := -3.343+i*.898
 		for s: int in [-1,1]:
@@ -307,6 +342,8 @@ func _cabin() -> void:
 
 func _hood() -> void:
 	# The hood is propped forward toward the grille, clear of the driver's glass.
+	_b.made = MADE_ENGINE
+	_d.made = MADE_HOSES
 	_box(2.944,1.119,0,1.519,.217,1.889,TIRE)
 	_box(2.85,1.337,0,.771,.257,.721,STEEL)
 	for i in 5:

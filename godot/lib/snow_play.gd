@@ -87,7 +87,8 @@ func setup(app: Node) -> void:
 	add_child(marks)
 	marks.setup(_paint)
 	_air.transform_format = MultiMesh.TRANSFORM_3D
-	_air.mesh = sphere
+	var drawn: GDScript = load("res://lib/pc_shapes/toolbox.gd") if Settings.pc_detail else null
+	_air.mesh = drawn.snow_piece(_paint) if drawn else sphere
 	_air.instance_count = _limit + _melts.size()
 	_air.visible_instance_count = 0
 	var batch := MultiMeshInstance3D.new()
@@ -97,7 +98,7 @@ func setup(app: Node) -> void:
 	add_child(batch)
 	for i in _limit:
 		_pieces.append(Clump.new())
-	var packed := _packed_ball()
+	var packed: ArrayMesh = drawn.snowball() if drawn else _packed_ball()
 	for controller in _grabber.hands:
 		var ball := MeshInstance3D.new()
 		ball.mesh = packed

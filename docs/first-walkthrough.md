@@ -225,7 +225,6 @@ Open questions:
 
 Open questions:
 - The window still needs curtains.
-- The skateboard's wheels don't turn as it rolls.
 - The game's dresser is not built: there is no wall left for it without crowding the door
 - The colours of the desk and toy box are from memory of the show.
 - The rumpus room has its own toy box behaviour 

@@ -26,6 +26,13 @@ func run(t: Node) -> void:
 	app.panel.changed.emit("weather", 1)
 	app.settings.save()
 	t.check("Rain applies through the menu and reloads from disk", weather.mode == "rain" and Settings.new().value("weather") == "rain")
+	var marks: Node = house.wheel_marks
+	for z: float in [-5.04, -7.0]:   # on the patio: under the eaves, and in the open
+		marks.clear()
+		for i in 40:
+			marks.roll(-1, Vector3(3.0 + i * .1, 0, z), .05, 2.0)
+		t.check("a wheel %s" % ("finds dry paving under the eaves" if z > -6 else "leaves a wet track in the rain"), (marks.laid == 0) == (z > -6))
+	marks.clear()
 	await t._frames(22)
 	t.check("the yard has visible rain and a playing outdoor recording", weather.fall.visible and weather.fall.drops.multimesh.visible_instance_count > 0
 			and mix.players.rain_open.playing and mix.players.rain_open.bus == house.walls.yard_bus
@@ -357,6 +364,7 @@ func _snow(t: Node, camera: Camera3D) -> void:
 	app.panel.changed.emit("weather", 1)
 	for i in 50:
 		fall.nearby(pane.global_position, Vector2.ZERO, .5)
+	t.check("the tracks know that the snow is lower now", is_equal_approx(t.app.house.wheel_marks._track_paint.get_shader_parameter("fallen"), minf(drive.total, drive.DEPTH[drive.level])))
 	t.check("flurries thin the frost and soften the wind", weather.mode == "flurries"
 			and fall.drops.multimesh.visible_instance_count < snow_count and fall.wind_scale < .18 and fall.frost < .45)
 	app.panel.changed.emit("weather", 1)

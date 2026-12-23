@@ -83,6 +83,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	var z_ax := x_ax.cross(y_ax).normalized()
 	prop.add_child(quad)
 	quad.global_transform = prop.global_transform * Transform3D(Basis(x_ax, y_ax, z_ax), q_center)
+	if Settings.pc_detail:   # keys of their own instead of a picture of them
+		load("res://lib/pc_shapes/records.gd").keypad(quad, keypad, qm.size, Matter.colour_of(handset as MeshInstance3D), self)
 
 	var spots := {}
 	for i in KEYS.size():
@@ -118,6 +120,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	var cord := Cord.new()
 	add_child(cord)
 	cord.join(prop, anchors[0], handset, handset.to_local(prop.to_global(anchors[1])), Matter.colour_of(handset as MeshInstance3D).darkened(0.55))
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/records.gd").call_deferred("lay", cord, facing, String(prop.name) == TV_PROP)
 	app.house.outline(cord)
 
 	_scan(Media.folder(_clips_dir))

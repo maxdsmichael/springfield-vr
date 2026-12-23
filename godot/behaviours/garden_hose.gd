@@ -41,6 +41,7 @@ const JET_GRAVITY := 9.8
 
 static var _tube_ring := {}
 static var _tube_indices := {}
+static var _tube_bands := {}
 
 var app: Node
 var prop: Node3D
@@ -53,6 +54,9 @@ var paid := 0.0                              # metres of hose off the hook
 var length := 0.0                            # metres of hose on the hook when it is all there
 var jet := PackedVector3Array()              # the stream's middle line, from the nozzle to where it lands
 
+var _sides := 16 if Settings.pc_detail else HOSE_SIDES
+var _jet_sides := 12 if Settings.pc_detail else JET_SIDES
+var _shapes: GDScript                        # the PC's drawings. The Quest has none
 var _wraps: Array[MeshInstance3D] = []
 var _stored := PackedVector3Array()          # the hose's middle line on the hook, in the world, from the tap's end
 var _along := PackedFloat32Array()           # metres along it to each point
@@ -94,13 +98,21 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	nozzle = nozzle_mesh.get_meta("carried")
 	for wrap: String in WRAPS:
 		_wraps.append(prop.find_child(wrap, false, false) as MeshInstance3D)
-	_measure(nozzle_mesh)
 	var uvs = _wraps[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
 	if uvs != null and uvs.size() > 0:
 		_swatch = uvs[0]
+	if Settings.pc_detail:   # a paint of its own, to look like rubber: other things in the garage wear the old one
+		_shapes = load("res://lib/pc_shapes/toolbox.gd")
+		var rubber := _wraps[0].get_active_material(0).duplicate() as BaseMaterial3D
+		rubber.remove_meta("stuff")
+		for wrap in _wraps:
+			wrap.material_override = rubber
+	_measure(nozzle_mesh)
 	_hose = _drawn("hose paid out", _wraps[0].get_active_material(0), nozzle.body)
 	app.house.outline(_hose)
 	_add_lead()
+	if _shapes:
+		_draw_fittings(nozzle_mesh, handle)
 	_add_water()
 	nozzle.taken.connect(_on_nozzle_taken)
 	nozzle.released.connect(func(_c: XRController3D): set_physics_process(true))
@@ -256,23 +268,7 @@ func _measure(nozzle_mesh: MeshInstance3D) -> void:
 	for tp: Vector3 in tail_pts:
 		_stored.append(tp)
 
-	# Replace `hose tail`'s mesh in its own local frame so its child outline stays attached cleanly:
-	var tail_mi := _wraps[3]
-	var tail_inv := tail_mi.global_transform.affine_inverse()
-	var local_tail_pts := PackedVector3Array()
-	for tp: Vector3 in tail_pts:
-		local_tail_pts.append(tail_inv * tp)
-	var tail_mat := _wraps[0].get_active_material(0)
-	var new_tail_mesh := ArrayMesh.new()
-	tube(new_tail_mesh, local_tail_pts, _radius, _radius, HOSE_SIDES, _swatch)
-	if tail_mat != null and new_tail_mesh.get_surface_count() > 0:
-		new_tail_mesh.surface_set_material(0, tail_mat)
-	tail_mi.mesh = new_tail_mesh
-	for child in tail_mi.get_children():
-		if child is MeshInstance3D and child.material_override == app.house.ink_material:
-			(child as MeshInstance3D).mesh = new_tail_mesh
-		elif child is MeshInstance3D and child.material_override == app.house.line_material:
-			(child as MeshInstance3D).mesh = ArrayMesh.new()
+	_redraw(_wraps[3], _shapes.smooth(tail_pts, false) if _shapes else tail_pts)
 
 	# Hang the loose brass nozzle vertically at the bottom of the resting tail, flat against the wall:
 	var wanted_tip := (Vector3.DOWN * 0.985 + side * 0.12).normalized()
@@ -293,6 +289,29 @@ func _measure(nozzle_mesh: MeshInstance3D) -> void:
 	for i in range(1, _stored.size()):
 		_along[i] = _along[i - 1] + _stored[i].distance_to(_stored[i - 1])
 	length = _along[_along.size() - 1]
+
+
+# A wrap on the hook drawn anew, along this line in the world. Its outline goes with it.
+func _redraw(wrap: MeshInstance3D, line: PackedVector3Array) -> void:
+	var mesh := ArrayMesh.new()
+	tube(mesh, wrap.global_transform.affine_inverse() * line, _radius, _radius, _sides, _swatch)
+	mesh.surface_set_material(0, _wraps[0].get_active_material(0))
+	wrap.mesh = mesh
+	for child in wrap.get_children():
+		if child is MeshInstance3D and child.material_override == app.house.ink_material:
+			child.mesh = mesh
+		elif child is MeshInstance3D and child.material_override == app.house.line_material:
+			child.mesh = ArrayMesh.new()
+
+
+# On the PC the loops are as round as the rest of the hose, and the metal at its ends is drawn.
+func _draw_fittings(nozzle_mesh: MeshInstance3D, handle: MeshInstance3D) -> void:
+	for w in 3:
+		_redraw(_wraps[w], _shapes.smooth(_stored.slice(_starts[w], _starts[w + 1] - 1), true))
+	for part: MeshInstance3D in _wraps + [_hose, get_node("hose lead")]:
+		Stuff.whole(part, "rubber")
+	_shapes.nozzle(nozzle_mesh, _back, _mouth)
+	_shapes.tap(prop, handle)
 
 
 # The middle of a wrap's tube in each of BINS slices round the coil's centre, counted from the top.
@@ -350,17 +369,24 @@ func _add_lead() -> void:
 	spout /= float(count)
 	var top := _starts[1] - 1   # the inner loop's last point: its top crown right behind the spigot
 	var meets := maxi(1, top - 2)
-	var joins := _stored[meets]
+	var line := _stored
+	if _shapes:   # into the middle of the loop that is drawn there
+		line = _shapes.smooth(_stored.slice(0, top), true)
+		top = line.size() - 4
+		meets = top - 6
+	var joins := line[meets]
 	var points := PackedVector3Array()
 	var c0 := spout + Vector3.UP * (_radius * 0.7)
 	var c1 := spout + Vector3.DOWN * 0.042
 	var c2 := Vector3(joins.x, minf(spout.y - 0.030, joins.y - 0.045), joins.z)
+	if _shapes:
+		c2 = joins - (line[meets + 1] - joins).normalized() * 0.06
 	for i in 15:
 		points.append(c0.bezier_interpolate(c1, c2, joins, float(i) / 14.0))
 	for i in range(meets + 1, top + 1):
-		points.append(_stored[i])
+		points.append(line[i])
 	var lead := _drawn("hose lead", _wraps[0].get_active_material(0))   # it stays in the garage
-	tube(lead.mesh, points, _radius, _radius, HOSE_SIDES, _swatch)
+	tube(lead.mesh, points, _radius, _radius, _sides, _swatch)
 	lead.visible = true
 	app.house.outline(lead)
 
@@ -499,7 +525,9 @@ func _update_hose() -> void:
 		var b_way := into if i == stops.size() - 1 else (stops[i] - stops[i - 1]).normalized()
 		_hang(points, stops[i - 1], a_way, stops[i], b_way, paid * stops[i - 1].distance_to(stops[i]) / maxf(whole, 0.001))
 	_clear_open_panels(points)
-	tube(_hose.mesh, points, _radius, _radius, HOSE_SIDES, _swatch)
+	if _shapes:
+		_shapes.finer(points, into)
+	tube(_hose.mesh, points, _radius, _radius, _sides, _swatch)
 
 
 func _clear_open_panels(points: PackedVector3Array) -> void:
@@ -901,7 +929,7 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	jet[JET_POINTS - 1] = lands
 	var r0 := lerpf(0.005, 0.007, pressure)
 	var r1 := lerpf(0.010, 0.016, pressure)
-	tube(_stream.mesh, jet, r0, r1, JET_SIDES, Vector2.ZERO, true)
+	tube(_stream.mesh, jet, r0, r1, _jet_sides, Vector2.ZERO, true)
 	_stream.visible = true
 	# The Water falls from just off what the stream struck, carrying the jet's arrival direction, runoff tint
 	# and upstream arc path so hands and tilted props deflect pressurized hose spray while systemic Fire.douse
@@ -924,22 +952,27 @@ static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: flo
 	var n := points.size()
 	if n < 2:
 		return
-	# Filled in place: the hose is redrawn most ticks while it is carried, and growing three arrays
-	# a vertex at a time was most of that.
+	# The hose is redrawn most ticks while it is carried. So the engine turns and moves a whole ring at
+	# once: going round it here, vertex by vertex, was most of the work.
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
-	verts.resize(n * sides)
-	normals.resize(n * sides)
-	uvs.resize(n * sides)
 	if not banded:
+		uvs.resize(n * sides)
 		uvs.fill(uv)
+	elif _tube_bands.has(Vector2i(n, sides)):
+		uvs = _tube_bands[Vector2i(n, sides)]
+	else:   # the stream always has as many points
+		for i in n:
+			for k in sides:
+				uvs.append(Vector2(float(k) / sides, float(i) / (n - 1)))
+		_tube_bands[Vector2i(n, sides)] = uvs
 	if not _tube_ring.has(sides):
-		var directions := PackedVector2Array()
+		var directions := PackedVector3Array()
 		for k in sides:
-			directions.append(Vector2.from_angle(TAU * k / sides))
+			directions.append(Vector3(cos(TAU * k / sides), sin(TAU * k / sides), 0))
 		_tube_ring[sides] = directions
-	var ring: PackedVector2Array = _tube_ring[sides]
+	var ring: PackedVector3Array = _tube_ring[sides]
 	# One list of triangles for the longest tube of this many sides so far: a shorter tube's is the
 	# start of it. (A list for each length was made, and kept, every time the hose paid out a little.)
 	var count := (n - 1) * sides * 6
@@ -969,16 +1002,9 @@ static func tube(mesh: ArrayMesh, points: PackedVector3Array, r0: float, r1: flo
 			out = Quaternion(along, t) * out
 		along = t
 		out = (out - t * out.dot(t)).normalized()
-		var r := lerpf(r0, r1, float(i) / (n - 1))
-		var across := t.cross(out)
-		var at := points[i]
-		for k in sides:
-			var normal := out * ring[k].x + across * ring[k].y
-			var j := i * sides + k
-			verts[j] = at + normal * r
-			normals[j] = normal
-			if banded:
-				uvs[j] = Vector2(float(k) / sides, float(i) / (n - 1))
+		var turned := Basis(out, t.cross(out), t)
+		normals.append_array(Transform3D(turned, Vector3.ZERO) * ring)
+		verts.append_array(Transform3D(turned * lerpf(r0, r1, float(i) / (n - 1)), points[i]) * ring)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts

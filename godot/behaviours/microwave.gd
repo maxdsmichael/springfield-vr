@@ -30,6 +30,7 @@ const PAD_WIDTH := 0.086
 const PAD_HEIGHT := 0.168
 const PAD_CENTER := Vector3(PANEL_X, 0.144, 0.146)
 const KEYS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "stop", "0", "start"]
+const DRAWN := "res://lib/pc_shapes/cooking.gd"   # the PC's drawings of the plate, the keys and the catch
 
 var app: Node
 var prop: Node3D
@@ -109,6 +110,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	cyl.rings = 0
 	disc.mesh = cyl
 	disc.material_override = _flat(PLATTER_COLOUR)
+	if Settings.pc_detail:
+		load(DRAWN).turntable(disc, PLATTER_COLOUR)
 	_turntable.add_child(disc)
 	app.house.outline(disc)
 
@@ -185,6 +188,8 @@ func _fit_door_glass_and_latch(door_node: MeshInstance3D) -> void:
 	latch.mesh = lbox
 	latch.material_override = _flat(Color("#34383E"))
 	latch.position = Vector3(dbox.end.x + 0.006, (wy0 + wy1) * 0.5, dbox.end.z - 0.024)
+	if Settings.pc_detail:
+		load(DRAWN).door_catch(latch, latch.material_override.albedo_color)
 	door_node.add_child(latch)
 	_latch_position = prop.to_local(latch.global_position)
 	app.house.outline(latch)
@@ -204,7 +209,7 @@ func _bind_cavity_surfaces() -> void:
 				mat = src.surface_get_material(s)
 			var mname := mat.resource_name.to_lower() if mat != null else ""
 			if not ("simpsons_palette" in mname):
-				rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(s))
+				rebuilt.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, src.surface_get_arrays(s), [], {}, Stuff.kept(src, s))
 				if mat != null:
 					rebuilt.surface_set_material(rebuilt.get_surface_count() - 1, mat)
 				continue
@@ -282,10 +287,12 @@ func _build_flush_control_panel() -> void:
 	prop.add_child(pad_mesh)
 	pad_mesh.material_override = _flat(Color(0.22, 0.21, 0.24))
 	pad_mesh.position = PAD_CENTER + Vector3(0.0008, 0.0, 0.0)
-	app.house.outline(pad_mesh)
-
 	pad_mesh.add_child(face_decal)
 	face_decal.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.0013, 0.0, 0.0))
+	if Settings.pc_detail:   # keys to touch in place of the printed ones
+		face_decal.free()
+		load(DRAWN).keypad(pad_mesh, KEYS)
+	app.house.outline(pad_mesh)
 
 	# 2. Molded recessed window rim around the VFD glass (top 18..110 / 560 of pad = y_off +0.050..+0.078).
 	var vfd_y := PAD_CENTER.y + PAD_HEIGHT * (0.5 - 64.0 / 560.0)
@@ -315,6 +322,8 @@ func _build_flush_control_panel() -> void:
 	_key_indicator.material_override = kmat
 	_key_indicator.visible = false
 	prop.add_child(_key_indicator)
+	if Settings.pc_detail:
+		load(DRAWN).key_light(_key_indicator)
 
 	# 3. 3x4 TouchPoints mapped cleanly onto the 12 membrane keys (rows y = 144..536 / 560, cols x = 16..240 / 256).
 	var spots := {}
@@ -349,6 +358,8 @@ func _build_flush_control_panel() -> void:
 	btn_mesh.add_child(start_button)
 	start_button.build(Vector3.RIGHT, 0.0018)
 	start_button.pressed.connect(_on_start_pressed)
+	if Settings.pc_detail:   # after build, so a finger finds it where it always was
+		load(DRAWN).start_key(btn_mesh)
 
 	# 4. Real 3D mechanical DOOR EJECT / OPEN push-bar below the touchpad (`y = 0.042`), flush with the panel!
 	var eject_mesh := MeshInstance3D.new()
@@ -359,6 +370,8 @@ func _build_flush_control_panel() -> void:
 	eject_mesh.material_override = _flat(Color(0.82, 0.79, 0.72))
 	prop.add_child(eject_mesh)
 	eject_mesh.position = Vector3(PANEL_X - 0.0025, 0.044, PAD_CENTER.z)
+	if Settings.pc_detail:
+		load(DRAWN).door_bar(eject_mesh, eject_mesh.material_override.albedo_color)
 	app.house.outline(eject_mesh)
 	eject_button = PushButton.new()
 	eject_mesh.add_child(eject_button)
@@ -426,6 +439,8 @@ func _build_sparks() -> CPUParticles3D:
 	p.initial_velocity_min = 0.6
 	p.initial_velocity_max = 1.4
 	p.emitting = false
+	if Settings.pc_detail:
+		load(DRAWN).sparks(p)
 	return p
 
 
@@ -619,8 +634,9 @@ func _set_light(on: bool) -> void:
 	if _bulb:
 		_bulb.visible = on
 	if _liner_mat:
-		_liner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
-		_liner_mat.albedo_color = CAVITY_LIT if on else CAVITY_OFF
+		var glows := on and _bulb == null   # on the PC the bulb lights the walls, so the corners stay to be seen
+		_liner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if glows else BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		_liner_mat.albedo_color = CAVITY_LIT if glows else CAVITY_OFF
 	if app and app.house:
 		app.house.set_glow(get_meta("room", null), "microwave", Color(0.10, 0.08, 0.04) if on else Color.BLACK)
 

@@ -1,0 +1,5 @@
+{
+ "floor": "carpet",
+ "threshold *": "carpet",
+ "ceiling lamp": {"#C9A43A": "brass", "*": "china"}
+}

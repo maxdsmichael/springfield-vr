@@ -244,6 +244,7 @@ func _build_city() -> void:
 	seasons.setup(self)
 	_attach(organ, "Pipe organ")
 	organ.setup(self)
+	Stuff.dress(self)       # after the weather paint: rooms, instruments, whatever keeps a plain paint of its own
 	light.setup(self)
 	house.daylight_changed.connect(_daylight)
 	# The house app moves the sun for its own rooms when cloud or lightning passes. These come after it.

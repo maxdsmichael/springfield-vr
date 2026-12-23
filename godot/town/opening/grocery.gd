@@ -1,27 +1,44 @@
 # Walk-in store for the PC street. Local +Z faces the pavement.
 # Both counters share one layout so the collision plan stays the same.
+# This is the plan of the store, with its shelves and cold cases. A lane is drawn in checkout.gd, what is for sale in goods.gd.
 extends RefCounted
 
-const INK := Color("251c30")
-const BLACK := Color("101423")
-const STEEL := Color("768aab")
-const RIM := Color("b6dedd")
-const WALNUT := Color("73403d")
-const LOUVRE := Color("ddc6a4")
-const BRICK := Color("b62e38")
-const RED := Color("e44335")
-const PEACH := Color("ed8551")
-const GOLD := Color("ffbd45")
-const CREAM := Color("fff2c4")
-const INDIGO := Color("243f86")
-const SHADE := Color("182959")
-const BLUE := Color("4a88c0")
-const TEAL := Color("327270")
-const MINT := Color("99daab")
-const STOCK := [BRICK, BLUE, GOLD, TEAL, Color("994d91"), RED, Color("8aba50")]
+const Solids := preload("res://town/exteriors/solids.gd")
+const Till := preload("res://town/grocer/register.gd")
+const Goods := preload("res://town/opening/goods.gd")
+const Checkout := preload("res://town/opening/checkout.gd")
 
+const INK := Goods.INK
+const STEEL := Goods.STEEL
+const RIM := Goods.RIM
+const WALNUT := Goods.WALNUT
+const LOUVRE := Color("ddc6a4")
+const BRICK := Goods.BRICK
+const PEACH := Color("ed8551")
+const GOLD := Goods.GOLD
+const CREAM := Goods.CREAM
+const BLUE := Goods.BLUE
+const TEAL := Goods.TEAL
+const PINE := Color("c78a52")
+const STOCK := Goods.STOCK
+# What each colour is painted on (docs/materials.md): the shop itself, its shelves and coolers first.
+# Walls, ceiling, roof, the lit sign and everything that glows stay plain.
+const MADE := {INK: "painted_metal", TEAL: "painted_metal", BRICK: "painted_metal", GOLD: "painted_metal",
+		CREAM: "painted_metal", BLUE: "painted_metal", WALNUT: "painted_metal", LOUVRE: "painted_metal", STEEL: "steel",
+		RIM: "steel", Color("ded3a7"): "lino"}
+const MADE_MAT := {TEAL: "rubber", INK: "rubber"}
+const MADE_STAND := {TEAL: "painted_wood", WALNUT: "pine", PINE: "pine", STEEL: "steel"}
+# In the trays, from the street to the back of the shop: the front row, then the one behind it.
+const SORTS := [["pears", "apples", "oranges", "aubergines", "peppers", "lemons"],
+		["carrots", "grapes", "melons", "bananas", "green apples", "tomatoes"]]
+const FRUIT := [Goods.PEAR, Goods.RED, Goods.ORANGE, Goods.AUBERGINE, Goods.PEPPER, GOLD]
+const TILT := .16           # how far a tray leans towards the customer
+
+# Large plain shapes go into the two batches of the block. They throw the shadows, and from across the street they are
+# enough. The fine things lie just outside them, in batches of their own that are only drawn from nearby.
 var _b: RefCounted
 var _d: RefCounted
+var _goods := Goods.new()
 var _lights: Node
 var _origin: Transform3D
 
@@ -32,11 +49,21 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 	_lights = lights
 	_origin = shell.frame
 	var prev: Transform3D = detail.frame
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.roughness = 1
+	paint.albedo_color = Color(.99, .99, .99)      # pure white is for what gets wet in the rain (landscape.gd, _twin)
+	var windows := lights.get_parent().get_node("Windows")
 	_store(lot.rect.size.x * .5, lot.height)
-	_overhead()
+	var till := Checkout.new()
+	till.goods = _goods
 	for lane in 2:
 		_place(-4.22, -2.65-2.59*lane)
-		_checkout(lane)
+		till.lane(lane, shell, lights)
+	_goods.b.bake(windows, "Checkouts", paint, 52)
+	_goods.b = Solids.new()
+	_overhead()
 	for i in 2:
 		_place(2.04+2.76*i, -4.5)
 		_aisle(i)
@@ -44,43 +71,35 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary)
 	_produce()
 	_place(0, -8.415)
 	_chillers()
+	_goods.b.bake(windows, "Groceries", paint, 40)
+	_made({})      # the next building of the block draws into the same two batches
 	shell.frame = _origin
 	detail.frame = prev
+
+
+func _made(table: Dictionary) -> void:
+	_b.made = table
+	_d.made = table
 
 
 func _place(x: float, z: float, angle := 0.0) -> void:
 	_b.frame = _origin * Transform3D(Basis(Vector3.UP,angle),Vector3(x,0,z))
 	_d.frame = _b.frame
+	_goods.b.frame = _b.frame
 
 
 func _box(x: float, y: float, z: float, w: float, h: float, depth: float, tint: Color) -> void:
 	_b.box(Vector3(x,y,z),Vector3(w,h,depth),tint)
 
 
-func _stroke(a: Vector3, b: Vector3, width: float, tint: Color) -> void:
-	var dir := a.direction_to(b)
-	var x := dir.cross(Vector3.BACK if absf(dir.z)<.94 else Vector3.RIGHT).normalized()
-	_d.frame = _b.frame * Transform3D(Basis(x,dir,x.cross(dir)),(a+b)*.5)
-	_d.box(Vector3.ZERO,Vector3(width,a.distance_to(b),width),tint)
-	_d.frame = _b.frame
-
-
-# Two radii give the same inexpensive profile for bottles, cartons and lamps.
-func _round(at: Vector3, r: float, top: float, h: float, tint: Color, n := 10) -> void:
-	var high := at+Vector3.UP*h
-	var a := Vector3.BACK
-	for k in range(1,n+1):
-		var b := Vector3.BACK.rotated(Vector3.UP,k*TAU/n)
-		_d.face(at+a*r,at+b*r,high+b*top,tint,high+a*top)
-		_d.face(high,high+a*top,high+b*top,tint)
-		a = b
-
-
 func _store(edge: float, height: float) -> void:
 	_place(0,0)
 	var w := edge*2
+	_made(MADE)
 	_box(0,-.028,-4.5,w,.072,9,Color("ded3a7"))
+	_made({})      # the roof
 	_box(0,height-.08,-4.5,w,.16,9,INK)
+	_made(MADE)
 	_box(0,height-.26,-8.93,w,.36,.14,TEAL)
 	_box(0,(height-.44)*.5,-8.93,w,height-.44,.14,PEACH)
 	for side: int in [-1,1]:
@@ -109,6 +128,7 @@ func _store(edge: float, height: float) -> void:
 		_box(side*1.065,1.22,.002,.118,2.44,.018,RIM)
 	_box(0,2.675,-.07,2,.47,.14,TEAL)
 	_d.lettering("OPEN",Vector3(0,2.66,.003),1.02,.235,CREAM)
+	_made({})      # the wall above the windows and the big sign on it
 	_box(0,(height+2.75)*.5,-.084,w-.28,height-3.07,.106,PEACH)
 	_box(0,3.17,-.069,w,.32,.13,BRICK)
 	_box(0,5.168,-.077,w-.28,1.444,.111,INK)
@@ -121,6 +141,7 @@ func _store(edge: float, height: float) -> void:
 		_d.box(Vector3(0,.009,-.5-i*.5),Vector3(w-.29,.002,.01),Color("baab96"))
 	for i in 31:
 		_d.box(Vector3((i-15)*.5,.009,-4.5),Vector3(.01,.0024,8.71),Color("baab96"))
+	_made(MADE_MAT)
 	_box(0,.014,-.682,1.946,.008,1.097,TEAL)
 	for i in 11:
 		_d.box(Vector3(0,.019,-.215-i*.093),Vector3(1.86,.002,.02),INK)
@@ -137,273 +158,253 @@ static func fixtures() -> PackedVector3Array:
 func _overhead() -> void:
 	# Seat the suspended ceiling inside all four walls. End the T-bars
 	# against the plaster so no daylight can flicker along the perimeter.
+	_place(0,0)
+	_made(MADE)
 	_box(0,3.515,-4.5,15.64,.09,8.76,Color("eda455"))
 	for i in 19:
 		_box((i-9)*.815,3.461,-4.5,.018,.018,8.72,WALNUT)
 	for i in 9:
 		_box(0,3.459,-4.5+(i-4)*.97,15.6,.022,.019,WALNUT)
 	for at in fixtures():
-		_b.box(at,Vector3(2.32,.066,.59),INK)
+		_b.box(at,Vector3(2.30,.062,.57),INK)
 		_b.box(at-Vector3.UP*.038,Vector3(2.272,.012,.545),Color("cec3ae"))
-		for k in 14:
-			_d.box(at+Vector3((k-6.5)*.156,-.049,0),Vector3(.011,.014,.55),LOUVRE)
-		for k in 3:
-			_d.box(at+Vector3(0,-.054,(k-1)*.135),Vector3(2.27,.018,.009),LOUVRE)
+		_goods.put("lamp",Transform3D(Basis.IDENTITY,at),_lamp,Goods.ALL)
 
 
-func _checkout(lane: int) -> void:
-	_box(0,.094,0,4.36,.172,1.085,INK)
-	_box(0,.469,0,4.48,.579,1.126,RED)
-	_box(0,.827,0,4.56,.137,1.2,BLACK)
-	_box(0,.907,0,4.56,.023,1.2,RIM)
-	_box(0,.927,-.449,4.559,.017,.302,TEAL)
-	_box(0,.928,.119,4.49,.019,.812,BLACK)
-	for x: float in [-2.247,.318,1.126,2.247]:
-		_box(x,.929,.12,.045,.022,.846,RIM)
-	for z: float in [-.289,.54]:
-		_box(0,.93,z,4.536,.021,.026,RIM)
-	# The registered red light sits under a bevelled scanner lid.
-	_box(.724,.943,.119,.756,.014,.801,INK)
-	_box(.724,.952,.119,.708,.005,.755,Color("806573"))
-	_box(.724,.956,.119,.523,.004,.415,Color("431f38"))
-	for angle: float in [-.55,0,.55]:
-		var radius := Vector3(.215,0,0).rotated(Vector3.UP,angle)
-		var center := Vector3(.724,.96,.119)
-		_stroke(center-radius,center+radius,.006,Color("ff3342"))
-	for k in 9:
-		_d.box(Vector3(.722,.958,-.128+k*.006),Vector3(.34,.004,.002),RED)
-	# An inset cart grille below the belt stays within the counter footprint.
-	for i in 13:
-		var x := -2.05+i*.145
-		_stroke(Vector3(x,.265,.575),Vector3(x-.052,.72,.575),.014,STEEL)
-	for y: float in [.262,.488,.72]:
-		_box(-1.205,y,.581,1.887,.023,.02,STEEL)
-	_box(-1.206,.726,.584,1.219,.047,.029,BRICK)
-	_periodicals(lane)
-	_register(lane)
-	_bags()
-	if lane==0:
-		_groceries()
+# A rim hangs a little lower than the light, and thin blades end in it. Two catches hold the grid.
+func _lamp() -> void:
+	var b := _goods.b
+	b.made = MADE
+	b.frame = Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3.ZERO)      # z looks down
+	Checkout.surround(b,Checkout.rect(-1.16,-.295,1.16,.295),.03,.024,-.032,.066,.007,INK)
+	for k in 14:
+		_blade(b,Vector3((k-6.5)*.156,-.272,.047),Vector3((k-6.5)*.156,.272,.047),.0065,.0145)
+	for k in 3:
+		_blade(b,Vector3(1.137,(k-1)*.135,.0455),Vector3(-1.137,(k-1)*.135,.0455),.0055,.0175)
+	b.edge = .003
+	for side: float in [-1.0,1.0]:
+		b.box(Vector3(side*.62,-.283,.0665),Vector3(.075,.017,.008),STEEL)
+	b.edge = 0.0
 
 
-func _register(lane: int) -> void:
-	# Wedge-shaped till with a real sloping key bed facing the clerk.
-	_box(-.235,1.015,-.3,.8,.158,.54,SHADE)
-	_box(-.235,1.133,-.294,.751,.098,.486,INDIGO)
-	var a := Vector3(-.58,1.182,-.065)
-	var b := Vector3(.119,1.182,-.065)
-	var c := Vector3(-.053,1.563,-.065)
-	var d := Vector3(-.492,1.563,-.065)
-	var back := Vector3.FORWARD*.462
-	_b.face(a,b,c,INDIGO,d)
-	_b.face(d+back,c+back,b+back,SHADE,a+back)
-	_b.face(a,d,d+back,SHADE,a+back)
-	_b.face(d,c,c+back,BLUE,d+back)
-	_b.face(b,b+back,c+back,INK,c)
-	var saved: Transform3D = _d.frame
-	var slope := (c-b).normalized()
-	_d.frame = saved*Transform3D(Basis(Vector3.FORWARD,slope,Vector3.FORWARD.cross(slope)),b)
-	for row in 6:
-		for col in 7:
-			var key: Color = (RED if row==0 else GOLD) if col==6 else (STEEL if col<3 else RIM)
-			_d.box(Vector3(.057+.057*col,.042+row*.055,.009),Vector3(.047,.045,.019),key)
-	_d.box(Vector3(.229,.383,.006),Vector3(.412,.042,.012),TEAL)
-	_d.frame = saved
-	_box(-.409,1.339,-.058,.331,.291,.041,INDIGO)
-	_box(-.405,1.432,-.036,.212,.018,.009,INK)
-	_box(-.405,1.295,-.024,.187,.264,.012,CREAM)
-	_d.lettering("CHECKS",Vector3(-.405,1.39,-.016),.157,.029,INK)
-	for i in 4:
-		_d.panel(-.412,1.345-i*.039,-.016,.136-(i%3)*.024,.008,WALNUT)
-	for s: int in [-1,1]:
-		_d.panel(-.405+s*.079,1.419,-.015,.013,.013,STEEL)
-	_box(-.2,1.234,-.046,.144,.09,.045,RIM)
-	_d.panel(-.2,1.241,-.021,.11,.013,INK)
-	_d.panel(-.21,1.217,-.021,.085,.009,STEEL)
-	_round(Vector3(-.23,1.562,-.39),.046,.046,.454,INK)
-	_box(-.23,2.188,-.39,.33,.35,.33,CREAM)
-	_box(-.23,2.358,-.39,.348,.023,.348,BRICK)
-	_box(-.23,2.017,-.39,.336,.022,.336,BRICK)
-	for i in 4:
-		_d.frame = saved*Transform3D(Basis(Vector3.UP,i*PI/2),Vector3(-.23,2.19,-.39))
-		_d.lettering(str(4+lane),Vector3(0,0,.171),.265,.248,BRICK)
-	_d.frame = saved
-	_round(Vector3(1.27,.938,-.05),.025,.025,.537,STEEL)
-	_box(1.27,1.439,-.05,.068,.068,.061,INK)
-	_box(1.27,1.531,-.05,.31,.166,.10,Color("694266"))
-	_box(1.27,1.531,.003,.275,.139,.012,INK)
-	_d.panel(1.27,1.531,.011,.252,.104,SHADE)
-	var digits := "847.63" if lane==0 else "0.00"
-	_d.lettering(digits,Vector3(1.27,1.531,.015),.229,.075,Color("bcffff"))
-	_lights.luminous(_b.frame,digits,Vector3(1.27,1.531,.018),.229,.075,Color("bcffff"))
+# Thinner at its lower edge than at the top.
+func _blade(b: Solids, from: Vector3, to: Vector3, half: float, deep: float) -> void:
+	var side := from.direction_to(to).cross(Vector3.BACK)*half
+	var down := Vector3.BACK*deep
+	b.face(from+side,to+side,to+side*.35+down,LOUVRE,from+side*.35+down)
+	b.face(to-side,from-side,from-side*.35+down,LOUVRE,to-side*.35+down)
+	b.face(from+side*.35+down,to+side*.35+down,to-side*.35+down,LOUVRE,from-side*.35+down)
 
 
-func _periodicals(lane: int) -> void:
-	_box(-1.53,1.477,-.49,1.4,1.08,.121,BRICK)
-	for side: int in [-1,1]:
-		_box(-1.53+side*.683,1.472,-.308,.034,1.061,.242,RED)
-	_box(-1.53,2.014,-.358,1.368,.03,.378,RED)
-	var titles := ["FRESH","GAMES","FIELDS","MOM","GOAL","LIFE","SCIENCE","BIKES"]
-	for i in 4:
-		var x := -2.022+i*.33
-		var index := i+4*lane
-		var cover: Color = [MINT,GOLD,CREAM,Color("ffa8a0")][(i+lane)%4]
-		_box(x,1.358,-.323,.285,.418,.212,Color("e3ccad"))
-		_d.panel(x,1.358,-.214,.279,.414,cover)
-		_d.lettering(titles[index],Vector3(x,1.517,-.21),.242,.067,BRICK if i%2 else INK)
-		_d.panel(x,1.46,-.208,.212,.012,INK)
-		_d.panel(x,1.343,-.209,.237,.178,STOCK[(index+1)%7])
-		_d.face(Vector3(x-.116,1.258,-.205),Vector3(x+.116,1.258,-.205),Vector3(x-.022,1.394,-.205),cover)
-		for j in 3:
-			_d.panel(x-.009*j,1.225-j*.015,-.206,.201-.018*j,.006,WALNUT)
-		# Postcards hung by clips on the higher rail.
-		_box(x,1.809,-.377,.174,.179,.115,STOCK[(index+4)%7])
-		_box(x,1.905,-.348,.036,.057,.098,INK)
-		_d.panel(x,1.841,-.317,.143,.034,CREAM)
-		_d.panel(x,1.772,-.316,.048,.05,GOLD)
-	_box(-1.53,1.13,-.304,1.334,.038,.251,SHADE)
-	for y: float in [1.205,1.373]:
-		_box(-1.53,y,-.191,1.338,.014,.017,RIM)
-	for j in 5:
-		_box(-2.195+j*.3325,1.26,-.194,.012,.244,.019,STEEL)
-
-
-func _bags() -> void:
-	for i in 2:
-		var x := 1.745+i*.291
-		var y := .942
-		var h := .421-i*.053
-		var z := -.214+i*.139
-		var kraft := Color("d8a563") if i==0 else Color("bd804b")
-		_box(x,y+.01,z,.273,.02,.336,WALNUT)
-		for side: int in [-1,1]:
-			_box(x,y+h*.5,z+side*.164,.281,h,.012,kraft)
-			_box(x+side*.134,y+h*.5,z,.011,h-.025,.317,kraft.darkened(.18))
-			_d.box(Vector3(x,y+h-.03,z+side*.168),Vector3(.285,.045,.014),Color("f6d28a"))
-		_d.panel(x,y+.204,z+.171,.17,.102,TEAL)
-		_d.lettering("FRESH",Vector3(x,y+.204,z+.175),.146,.036,CREAM)
-		for j in 5:
-			_box(x,1.048+j*.063,z,.245,.061,.276,WALNUT)
-
-
-func _groceries() -> void:
-	# The items ride inside the stainless rim, in front of the till.
-	var floor_y := .938
-	_box(-.269,floor_y+.126,.159,.19,.252,.126,BLUE)
-	_d.panel(-.269,1.143,.224,.168,.061,GOLD)
-	_d.panel(-.269,1.011,.225,.151,.054,GOLD)
-	_d.lettering("OATS",Vector3(-.269,1.143,.228),.142,.038,BRICK)
-	_box(-.192,.981,.334,.307,.086,.109,CREAM)
-	for i in 5:
-		_box(-.312+i*.059,1.022,.334,.045,.009,.112,RED if i%2 else GOLD)
-	_d.lettering("ROLLS",Vector3(-.192,.98,.392),.208,.049,BRICK)
-	for i in 2:
-		var p := Vector3(-.081+.353*i,floor_y,.193+.045*i)
-		_round(p,.069,.067,.184,Color("efc97b"))
-		_round(p+Vector3.UP*.184,.069,.071,.021,CREAM)
-		_round(p+Vector3.UP*.205,.062,.062,.004,Color("dfa853"))
-	var bottle := Vector3(.096,floor_y,.239)
-	var green := Color("205537")
-	_round(bottle,.074,.074,.221,green,14)
-	_round(bottle+Vector3.UP*.221,.074,.031,.054,green,14)
-	_round(bottle+Vector3.UP*.275,.031,.031,.071,green)
-	_round(bottle+Vector3.UP*.346,.037,.037,.019,BRICK)
-	_d.panel(.096,1.061,.315,.114,.124,CREAM)
-	_d.lettering("POP",Vector3(.096,1.06,.319),.096,.051,INK)
-
+# --- shelves ----------------------------------------------------------------------------------------
 
 func _aisle(index: int) -> void:
-	_box(0,.096,0,.94,.176,4.22,INK)
-	_box(0,.934,0,.092,1.50,4.184,TEAL)
-	_box(0,1.693,0,.927,.054,4.22,TEAL)
+	_b.made = MADE
+	_box(0,.09,0,.88,.16,4.16,INK)
+	_box(0,.934,0,.08,1.49,4.15,TEAL)
+	_box(0,1.693,0,.89,.036,4.17,TEAL)
 	var pose: Transform3D = _b.frame
+	_goods.put("shelves",Transform3D.IDENTITY,_shelves,Goods.ALL)
 	for i in 2:
-		var across := pose*Transform3D(Basis(Vector3.UP,PI*(i-.5)),Vector3.ZERO)
-		_b.frame = across
-		_d.frame = across
+		_b.frame = pose*Transform3D(Basis(Vector3.UP,PI*(i-.5)),Vector3.ZERO)
+		_goods.b.frame = _b.frame
 		for row in 4:
 			var y := .19+.375*row
-			_box(0,y,.252,4.14,.046,.413,BRICK)
-			_d.panel(0,y,.461,4.083,.032,CREAM)
+			_b.made = MADE
+			_box(0,y,.24,4.1,.034,.38,BRICK)
+			_b.made = {}
 			for j in 6:
+				# One product fills a place that is three wide.
 				var x := (j-2.5)*.68
-				var label: Color = STOCK[(i+row*2+index+j)%7]
-				_d.panel(x,y,.466,.112,.051,GOLD)
+				var sort := (i+row*2+index+j)%7
+				var h := .305-.026*((j+row*2)%4)
+				_goods.put("price tag",Transform3D(Basis.IDENTITY,Vector3(x,y,.4685)),_goods.tag,Goods.ROUND)
 				for k in 3:
-					var cx := x+(k-1)*.214
-					var h := .305-.026*((j+row*2+k%2)%4)
-					_box(cx,y+.023+h*.5,.269,.204,h,.305,label)
-					_d.panel(cx,y+.63*h,.425,.154,.077,CREAM)
-					_d.panel(cx,y+.63*h,.428,.096,.021,BRICK)
-					_d.panel(cx,y+.266*h,.424,.198,.032,INK)
+					var n := k+j*3+row*7+i*5
+					_goods.pack(index,sort,h,Transform3D(Basis(Vector3.UP,.045*sin(n*2.3)),Vector3(x+(k-1)*.214,y+.023,.4215+.006*sin(n*4.1))))
+				# More of the same in the dark behind them.
+				_box(x,y+.02+h*.42,.1,.6,h*.84,.09,(STOCK[sort] as Color).darkened(.4))
 	_b.frame = pose
-	_d.frame = pose
+	_goods.b.frame = pose
 	for i in 2:
-		var cap := pose*Transform3D(Basis(Vector3.UP,i*PI),Vector3.ZERO)
-		_b.frame = cap
-		_d.frame = cap
-		_box(0,.935,2.087,.922,1.5,.04,TEAL)
-		_d.panel(0,1.063,2.109,.793,1.078,CREAM)
-		_d.panel(0,1.465,2.112,.793,.26,BRICK)
-		_d.lettering("PANTRY" if index==0 else "CEREAL",Vector3(0,1.465,2.116),.68,.107,CREAM)
-		_d.lettering("2 for 1" if index==0 else "SAVE",Vector3(0,.742,2.117),.67,.173,BRICK)
-		for j in 3:
-			_d.panel((j-1)*.225,1.119,2.115,.184,.311,STOCK[j+index*3])
-			_d.panel((j-1)*.225,1.126,2.119,.149,.081,CREAM)
-	_b.frame = pose
-	_d.frame = pose
+		_goods.poster(index,Transform3D(Basis(Vector3.UP,i*PI),Vector3.ZERO)*Transform3D(Basis.IDENTITY,Vector3(0,.524,2.109)))
 
+
+# Sheet steel on slotted posts, with a rail for the prices along every shelf.
+func _shelves() -> void:
+	var b := _goods.b
+	b.made = MADE
+	Checkout.pad(b,Vector3(-.452,.008,-2.09),Vector3(.452,.18,2.09),.02,.004,INK)
+	b.edge = .004
+	b.box(Vector3(0,.934,0),Vector3(.092,1.5,4.184),TEAL)
+	b.edge = 0.0
+	Checkout.pad(b,Vector3(-.4635,1.666,-2.11),Vector3(.4635,1.722,2.11),.035,.014,TEAL)
+	for i in 2:
+		b.frame = Transform3D(Basis(Vector3.UP,PI*(i-.5)),Vector3.ZERO)
+		for k in 5:
+			var x := (k-2)*.68
+			b.edge = .003
+			b.box(Vector3(x,.93,.054),Vector3(.032,1.47,.02),STEEL)
+			b.edge = 0.0
+			for n in 26:
+				b.panel(x,.27+n*.054,.0643,.008,.026,INK)
+		for row in 4:
+			var y := .19+.375*row
+			b.edge = .009
+			b.box(Vector3(0,y,.252),Vector3(4.14,.046,.413),BRICK)
+			b.edge = .0025
+			b.box(Vector3(0,y+.0195,.4605),Vector3(4.09,.007,.009),STEEL)
+			b.box(Vector3(0,y-.0195,.4605),Vector3(4.09,.007,.009),STEEL)
+			b.edge = 0.0
+			b.panel(0,y,.4612,4.083,.032,CREAM)
+		b.frame = Transform3D(Basis(Vector3.UP,PI*i),Vector3.ZERO)
+		Till.slab(b,Vector3(0,.935,2.067),Vector3(.922,1.5,.04),.03,.009,TEAL)
+		Checkout.surround(b,Checkout.rect(-.4155,.505,.4155,1.621),.022,.022,2.1055,2.122,.005,RIM)
+	b.frame = Transform3D.IDENTITY
+
+
+# --- fruit and vegetables ---------------------------------------------------------------------------
 
 func _produce() -> void:
-	_box(0,.377,0,4.22,.738,.98,TEAL)
-	_box(0,.813,-.233,4.218,.137,.512,WALNUT)
-	_box(0,.995,-.454,4.214,.51,.069,TEAL)
-	var colors := [Color("97bd43"),RED,Color("fc903a"),Color("85344d"),Color("7ba658"),GOLD]
+	_b.made = MADE_STAND
+	_box(0,.39,0,4.17,.66,.93,TEAL)
+	_box(0,.8,-.233,4.13,.13,.48,WALNUT)
+	_box(0,.995,-.454,4.16,.48,.05,TEAL)
+	_goods.put("stand",Transform3D.IDENTITY,_stand,Goods.ALL)
 	for col in 6:
 		var x := (col-2.5)*.698
 		for row in 2:
-			var h := .745+.136*row
-			var z := .226-.439*row
-			_box(x,h+.056,z+.211,.676,.112,.019,Color("c78a52"))
-			for s: int in [-1,1]:
-				_box(x+s*.328,h+.055,z,.019,.11,.401,WALNUT)
-			_d.panel(x,h+.059,z+.225,.182,.083,CREAM)
-			_d.panel(x,h+.06,z+.23,.103,.038,INK)
-			for k in 8:
-				var fruit := Vector3(x+((k%4)-1.5)*.151,h+.022,z+(.091 if k<4 else -.091))
-				var tint: Color = colors[(col+row*2)%6]
-				if k%3==0:
-					tint = tint.lightened(.19)
-				_round(fruit,.059,.078,.071,tint,7)
-				_round(fruit+Vector3.UP*.071,.078,.041,.057,tint.lightened(.08),7)
-				_d.box(fruit+Vector3.UP*.134,Vector3(.014,.036,.014),WALNUT)
+			# A tray leans on its lower front edge.
+			var tray := Transform3D(Basis(Vector3.RIGHT,TILT),Vector3(x,.747+.136*row,.4265-.439*row))
+			_goods.put("tray",tray,_tray,Goods.ROUND)
+			_goods.card(SORTS[row][col],FRUIT[(col+row*2)%6],tray*Transform3D(Basis.IDENTITY,Vector3(0,.0585,.0095)))
+			_goods.heap(SORTS[row][col],tray*Transform3D(Basis.IDENTITY,Vector3(0,.014,-.2)))
 
+
+# Joinery: grooved boards between two cheeks, on a plinth that leaves room for the toes.
+func _stand() -> void:
+	var b := _goods.b
+	b.made = MADE_STAND
+	Checkout.pad(b,Vector3(-2.075,.008,-.45),Vector3(2.075,.085,.455),.02,.003,WALNUT)
+	Checkout.pad(b,Vector3(-2.11,.08,-.49),Vector3(2.11,.747,.49),.035,.011,TEAL)
+	Checkout.pad(b,Vector3(-2.12,.628,-.5),Vector3(2.12,.698,.503),.045,.016,WALNUT)
+	Checkout.pad(b,Vector3(-2.086,.74,-.489),Vector3(2.086,.8825,.0225),.006,.005,WALNUT)
+	Checkout.block(b,Checkout.rect(-2.109,.74,2.109,1.25),[.003,.003,.06,.06],-.4885,-.4195,.012,TEAL)
+	for side in 3:
+		b.frame = Transform3D(Basis(Vector3.UP,PI*.5*(side-1)),Vector3.ZERO)
+		var out := .4904 if side == 1 else 2.1104
+		for k in (39 if side == 1 else 9):
+			var x := (k-(19 if side == 1 else 4))*.106
+			b.panel(x,.356,out,.0045,.525,TEAL.darkened(.45))
+			b.panel(x+.0036,.356,out,.0027,.525,TEAL.lightened(.13))
+	b.frame = Transform3D.IDENTITY
+	for k in 39:
+		b.panel((k-19)*.106,1.13,-.4191,.0045,.2,TEAL.darkened(.45))
+	for side: float in [-1.0,1.0]:
+		b.frame = Transform3D(Basis(Vector3.UP,PI*.5),Vector3(side*2.0985-.011,0,0))
+		Checkout.block(b,[Vector2(-.455,.742),Vector2(.424,.742),Vector2(.424,1.105),Vector2(-.012,1.04),Vector2(-.026,.962),
+				Vector2(-.455,.884)],[.004,.004,.03,.05,.02,.03],0,.022,.006,WALNUT)
+	b.frame = Transform3D.IDENTITY
+
+
+# One tray. Its origin is the lower front edge, z runs out of the front board.
+func _tray() -> void:
+	var b := _goods.b
+	b.made = MADE_STAND
+	Till.slab(b,Vector3(0,.056,-.0095),Vector3(.676,.112,.019),.022,.005,PINE)
+	b.edge = .004
+	b.box(Vector3(0,.052,-.4075),Vector3(.66,.1,.015),PINE)
+	for side: float in [-1.0,1.0]:
+		b.box(Vector3(side*.328,.053,-.2075),Vector3(.019,.103,.4),WALNUT)
+	b.edge = 0.0
+	b.box(Vector3(0,.007,-.2075),Vector3(.65,.014,.4),PINE.darkened(.5))
+	for side: float in [-1.0,1.0]:
+		for y: float in [.026,.086]:
+			b.turn(Vector3(side*.324,y,.0092),Vector3.BACK,[STEEL,Vector2(.0052,0),Vector2(.0042,.0014),Vector2(0,.0019)],10)
+
+
+# --- the cold wall ----------------------------------------------------------------------------------
 
 func _chillers() -> void:
+	_made(MADE)
 	_box(0,1.186,-.35,14.40,2.356,.19,TEAL)
-	_box(0,.114,.096,14.40,.212,.682,INK)
-	_box(0,2.143,.094,14.40,.438,.679,TEAL)
+	_box(0,.114,.09,14.36,.19,.62,INK)
+	_box(0,2.143,.09,14.36,.40,.62,TEAL)
+	_goods.put("cold wall",Transform3D.IDENTITY,_cold_wall,Goods.ALL)
 	for bay in 6:
 		var x := (bay-2.5)*2.4
+		_b.made = MADE
 		_box(x,1.052,-.238,2.37,1.733,.032,BLUE)
-		_d.panel(x,2.145,.437,2.336,.329,CREAM)
-		var aisle: String = ["DAIRY","JUICE","BUTTER","YOGURT","ICE CREAM","FROZEN"][bay]
-		_d.lettering(aisle,Vector3(x,2.143,.44),1.944,.218,TEAL)
-		if bay>0:
-			_box(x-1.2,1.075,.089,.061,1.712,.672,STEEL)
+		_goods.put("bay",Transform3D(Basis.IDENTITY,Vector3(x,0,0)),_bay,Goods.ALL)
+		_d.made = {}      # the headings are there to be read
+		_d.lettering(["DAIRY","JUICE","BUTTER","YOGURT","ICE CREAM","FROZEN"][bay],Vector3(x,2.143,.4505),1.944,.218,TEAL)
 		for row in 4:
 			var y := .242+row*.412
-			_box(x,y,.061,2.324,.039,.553,RIM)
-			for i in 8:
-				var cx := x+.282*(i-3.5)
-				var h := .314-.037*((bay+i%2+row)%3)
-				var hue: Color = STOCK[(bay+row+int(i/3.0))%7]
-				_box(cx,y+.02+h*.5,.068,.257,h,.374,CREAM if bay%2 else hue)
-				_d.panel(cx,y+h*.49,.258,.223,.095,hue if bay%2 else CREAM)
-				_d.panel(cx,y+h*.49,.261,.143,.024,INDIGO)
+			_b.made = MADE
+			_box(x,y,.05,2.3,.03,.52,RIM)
+			_b.made = {}
+			for group in 3:
+				# Three, three and two of a kind.
+				var sort := (bay+row+group)%7
+				var h := .314-.037*((bay+row+group)%3)
+				var from := group*3
+				var to := mini(from+2,7)
+				var middle := x+.282*((from+to)*.5-3.5)
+				_goods.put("price tag",Transform3D(Basis.IDENTITY,Vector3(middle,y,.3465)),_goods.tag,Goods.ROUND)
+				for i in range(from,to+1):
+					_goods.chilled(bay,sort,h,Transform3D(Basis.IDENTITY,Vector3(x+.282*(i-3.5),y+.02,.255+.004*sin(i*3.3+row))))
+				_box(middle,y+.02+h*.42,-.13,.24+.282*(to-from),h*.84,.1,(STOCK[sort] as Color).darkened(.35))
 		_lights.clear(_b.frame,x,1.072,2.336,1.7,.376)
-		_box(x,1.069,.387,.041,1.708,.051,INK)
-		for side: int in [-1,1]:
-			_box(x+side*.066,1.107,.421,.028,.472,.046,STEEL)
-	for side: int in [-1,1]:
-		_box(side*7.171,1.07,.075,.058,1.702,.697,STEEL)
+
+
+# What runs from one end to the other, with the posts between the bays.
+func _cold_wall() -> void:
+	var b := _goods.b
+	b.made = MADE
+	Checkout.pad(b,Vector3(-7.2,.008,-.255),Vector3(7.2,.22,.437),.025,.008,INK)
+	Checkout.pad(b,Vector3(-7.206,.158,-.255),Vector3(7.206,.2,.452),.03,.011,STEEL)
+	Checkout.pad(b,Vector3(-7.2,1.924,-.255),Vector3(7.2,2.363,.4335),.03,.024,TEAL)
+	for i in 5:
+		Checkout.pad(b,Vector3((i-2)*2.4-.0305,.2195,-.247),Vector3((i-2)*2.4+.0305,1.9245,.425),.012,.002,STEEL)
+	for side: float in [-1.0,1.0]:
+		Checkout.pad(b,Vector3(side*7.171-.029,.2195,-.255),Vector3(side*7.171+.029,1.9245,.4235),.02,.002,STEEL)
+
+
+func _bay() -> void:
+	var b := _goods.b
+	b.made = MADE
+	# The warm air comes out below.
+	for row in 3:
+		for k in 11:
+			b.panel((k-5)*.205,.046+row*.036,.4374,.178,.015,INK.darkened(.6))
+			b.panel((k-5)*.205,.0365+row*.036,.4376,.178,.003,INK.lightened(.3))
+	for row in 4:
+		var y := .242+row*.412
+		b.edge = .005
+		b.box(Vector3(0,y,.061),Vector3(2.324,.039,.553),RIM)
+		b.edge = .002
+		b.box(Vector3(0,y+.0175,.341),Vector3(2.31,.006,.008),STEEL)
+		b.box(Vector3(0,y-.0175,.341),Vector3(2.31,.006,.008),STEEL)
+		b.edge = 0.0
+		b.panel(0,y,.3402,2.31,.03,CREAM)
+	b.panel(0,1.07,.374,.02,1.7,INK)
+	for side: float in [-1.0,1.0]:
+		_door(b,side)
+	b.made = {}
+	Till.slab(b,Vector3(0,2.145,.4325),Vector3(2.336,.329,.0165),.05,.006,CREAM)
+	Till.border(b,Vector3(0,2.145,.4492),Vector2(2.296,.289),.036,.006,TEAL)
+
+
+# A door is a frame round a pane, with a seal of black rubber. It turns on the post and is pulled at the middle.
+func _door(b: Solids, side: float) -> void:
+	var left := .004 if side > 0.0 else -1.166
+	var right := left+1.162
+	Checkout.surround(b,Checkout.rect(left,.2255,right,1.9185),.03,.046,.37,.4025,.007,RIM)
+	Checkout.surround(b,Checkout.rect(left+.045,.2705,right-.045,1.8735),.016,.012,.368,.386,.004,INK)
+	b.pipe(Solids.bend([Vector3(side*.028,.871,.4),Vector3(side*.034,.871,.437),Vector3(side*.066,.915,.449),
+			Vector3(side*.066,1.299,.449),Vector3(side*.034,1.343,.437),Vector3(side*.028,1.343,.4)],[.018,.05,.05,.018],.3),.0115,.0115,STEEL,12)
+	for y: float in [.871,1.343]:
+		b.turn(Vector3(side*.028,y,.402),Vector3.BACK,[STEEL,Vector2(.0185,0),Vector2(.0185,.003),Vector2(.0155,.0065),Vector2(.0115,.0075)],14)
+	for y: float in [.29,1.854]:
+		b.turn(Vector3(side*1.1595,y-.03,.4045),Vector3.UP,[STEEL,Vector2(0,0),Vector2(.0095,0),Vector2(.0105,.002),Vector2(.0105,.058),
+				Vector2(.0095,.06),Vector2(0,.06)],10)

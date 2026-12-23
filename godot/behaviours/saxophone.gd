@@ -62,6 +62,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		_blowing = false
 		set_process(false))
 	set_process(false)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/records.gd").sax_stand(prop, self, app.house)
 	var room: Node = get_meta("room") if has_meta("room") else null
 	var folder := Media.folder("clips/%s/sax" % (room.name if room else "lisas-room"))
 	if DirAccess.dir_exists_absolute(folder):

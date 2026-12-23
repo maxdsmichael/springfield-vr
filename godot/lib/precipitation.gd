@@ -56,6 +56,7 @@ func setup(house: House, shelter: Cover) -> void:
 			var key := &"porch" if lamp.room.name == &"front-porch" else &"patio"
 			halo.visibility_changed.connect(_bulb_changed.bind(halo, key))
 			_bulb_changed(halo, key)
+	paving.render_priority = -2   # the ground is under all that is see-through: spray, drops, wheel tracks
 	# A small fixed patch of noise, shared by all the paving. Sampling it
 	# is cheaper than calculating overlapping pools in each eye.
 	var noise := FastNoiseLite.new()

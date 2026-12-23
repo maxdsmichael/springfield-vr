@@ -16,6 +16,7 @@ const DROP := .3          # a wheel does not climb or drop further than this at 
 var driving := false
 var speed := 0.0
 var _steer := 0.0
+var _locked := false          # braking so hard that the tyres slide
 var _app: Node
 var _player: Player
 var _start: Transform3D
@@ -24,6 +25,9 @@ var _walking_offset: Transform3D
 var _look: Basis
 var _side := -1.0
 var _model := Coachwork.new()
+var _marks: Node    # none in the test yard
+var _tilt := Vector3.ZERO     # how the body leans on its springs, and how fast that changes
+var _rocking := Vector3.ZERO
 var _body := StaticBody3D.new()
 var _test := PhysicsShapeQueryParameters3D.new()
 var _clearance := PhysicsShapeQueryParameters3D.new()
@@ -45,6 +49,12 @@ func setup(app: Node, start: Vector3) -> void:
 	_start = Transform3D(Basis(Vector3.UP, -PI/2), start)
 	global_transform = _start
 	_model.build(self)
+	if "house" in app:
+		_marks = app.house.wheel_marks
+	if "landscape" in app:
+		for paint in _model.finishes():
+			paint.set_shader_parameter("coated", true)
+			app.landscape.painted.append(paint)
 	_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	_body.collision_mask = 0
 	add_child(_body)
@@ -73,7 +83,7 @@ func setup(app: Node, start: Vector3) -> void:
 
 
 func _left_button(button: String) -> void:
-	if button == "ax_button":
+	if button == "ax_button" and not (_app.get("opening") and _app.opening.active):   # in the film it is a button of the film
 		request_toggle()
 
 
@@ -102,6 +112,7 @@ func request_reset() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	var pace := speed
 	if _player.pointer.enabled:
 		speed = 0
 		_neutral = true
@@ -109,6 +120,7 @@ func _physics_process(dt: float) -> void:
 	elif _app.grabber.holding.is_empty():
 		if _reset:
 			_reset_pose()
+			pace = speed   # put there at rest, not braked
 		elif _toggle:
 			if driving:
 				_leave()
@@ -117,7 +129,8 @@ func _physics_process(dt: float) -> void:
 	_toggle = false
 	_reset = false
 	if not driving:
-		set_physics_process(false)
+		if not _rock(pace, dt):   # it settles after the driver is out
+			set_physics_process(false)
 		return
 	# Menu dismissal enables both providers again. Driving retains ownership until exit.
 	_player.body.enabled = false
@@ -133,6 +146,7 @@ func _physics_process(dt: float) -> void:
 			_neutral = false
 		if not _neutral:
 			_drive(_axis(stick.x), _axis(stick.y), dt)
+	_rock(pace, dt)
 	_player.global_transform = _level() * _seat
 
 
@@ -248,10 +262,15 @@ func _reset_pose() -> void:
 		return
 	speed = 0
 	_steer = 0
+	_tilt = Vector3.ZERO
+	_rocking = Vector3.ZERO
+	_model.lean(_tilt)
 	global_transform = _start
 	if _land:
 		_feel(_start.origin.x, _start.origin.z, _start.basis, _heights)
 	reset_physics_interpolation()
+	if _marks:
+		_model.lift(_marks)
 	_instruments(0)
 	if driving:
 		_place_driver()
@@ -263,6 +282,7 @@ func _drive(steer: float, pedal: float, dt: float) -> void:
 	_steer = move_toward(_steer, steer, dt * 2.4)
 	var target := pedal * (MAX_SPEED if pedal > 0 else 3.2)
 	var rate := 5.4 if target * speed < 0 else (1.95 if target == 0 else 2.7)
+	_locked = target * speed < 0 and absf(pedal) > .9 and absf(speed) > 2.0   # the pedal to the floor
 	speed = move_toward(speed, target, dt * rate)
 	# Bicycle model. Bound each step even on a long frame, including bumper swing.
 	var steps := maxi(1, ceili(absf(speed * dt) / .075))
@@ -275,6 +295,9 @@ func _drive(steer: float, pedal: float, dt: float) -> void:
 		next = next.rotated_local(Vector3.UP, yaw).translated_local(Vector3(0, 0, -1.39 - distance))
 		next = _ride(next)
 		if not next.is_finite() or _blocked(next):
+			if absf(speed) > .5:   # felt in both hands, and the nose dips
+				for hand: XRController3D in [_player.left, _player.right]:
+					Haptics.pulse(hand, clampf(absf(speed) / MAX_SPEED, .2, 1.), .12, 90.)
 			speed = 0
 			break
 		global_transform = next
@@ -320,6 +343,23 @@ func _ride(flat: Transform3D) -> Transform3D:
 	return pose
 
 
+# The body on its springs: it squats as the car pulls away, dips as it brakes and leans out of a bend.
+# Only speed and steering push it. True until it is still again.
+func _rock(before: float, dt: float) -> bool:
+	if speed == before and speed == 0 and _tilt == Vector3.ZERO and _rocking == Vector3.ZERO:
+		return false
+	var pull := clampf((speed - before) / dt, -40., 40.)
+	var bend := -speed * speed * tan(_steer * .55) / 2.78
+	var rest := Vector3(.0042 * pull, 0, -.0042 * clampf(bend, -6.3, 6.3))
+	_rocking += (68. * (rest - _tilt) - 7.4 * _rocking) * dt
+	_tilt = (_tilt + _rocking * dt).clampf(-.04, .04)
+	if speed == 0 and _tilt.length() < .0004 and _rocking.length() < .004:
+		_tilt = Vector3.ZERO
+		_rocking = Vector3.ZERO
+	_model.lean(_tilt)
+	return true
+
+
 func _instruments(distance: float) -> void:
 	_model.steering.rotation.z = -_steer * 2.38
 	_model.needle.rotation.z = 2.15 - absf(speed) * 4.3 / MAX_SPEED
@@ -335,3 +375,5 @@ func _instruments(distance: float) -> void:
 			wheel.rotation.y = -_steer * .55
 		if distance != 0:
 			wheel.get_child(0).rotate_x(-distance / .322)
+	if _marks:
+		_model.mark(global_transform, _marks, speed, .55 if _locked else 0.0)

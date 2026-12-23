@@ -1,0 +1,11 @@
+{
+ "floor": "lino",
+ "threshold *": "lino",
+ "skirting *": "oak",
+ "rest rooms frame": "oak",
+ "rest rooms door": "oak/y",
+ "* knob*": "brass",
+ "* foot": "mahogany/y",
+ "pool apron": "mahogany/x",
+ "pool bed": "oak/x"
+}

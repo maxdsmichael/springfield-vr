@@ -21,6 +21,8 @@ const IRON_DARK := Color("#403e52", 0.94)
 const DARK := Color("#15121c")
 const KERB := Color("#bcb8bc")
 const KERB_SIDE := Color("#908c94")
+# What each colour is painted on (docs/materials.md). The concrete stays plain, like the road and the kerb it meets.
+const MADE := {IRON: "iron", IRON_LIGHT: "iron", IRON_DARK: "iron"}
 
 var _plan: RefCounted
 var _batches := {}
@@ -41,6 +43,7 @@ func _batch(at: Vector2) -> Batch:
 	var key := Vector2i((at / AREA).floor())
 	if not _batches.has(key):
 		_batches[key] = Batch.new()
+		_batches[key].made = MADE
 	return _batches[key]
 
 

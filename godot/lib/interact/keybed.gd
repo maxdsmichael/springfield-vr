@@ -44,6 +44,8 @@ var _line_starts: Array[int] = [] # where each key's line corners start
 var _line_arrays := []
 var _keys_moved := false          # a key went up or down this frame: the meshes go up once, at its end
 var _pointing := {}               # hand -> true while its finger points over the keys
+var _fine: GDScript               # draws the keys on the PC...
+var _fine_starts: PackedInt32Array   # ...and where each key's corners start in its mesh
 
 
 func build_action(first: int, whites: int) -> void:
@@ -75,7 +77,7 @@ func build_action(first: int, whites: int) -> void:
 		var hi := Vector3(s.y, 0.0, 0.0) if white else Vector3(s.y, BLACK_HIGH, -depth + BLACK_LONG)
 		_box(lo, hi, Color(0.96, 0.95, 0.9) if white else Color(0.20, 0.18, 0.23))
 		_line_starts.append(_line_verts.size())
-		_edges(lo, hi)
+		_edges(lo, hi, Vector2(0.0022, 0.0085) if Settings.pc_detail and not white else Vector2.ZERO)
 	_line_starts.append(_line_verts.size())
 	_rest_verts = _verts.duplicate()
 	_rest_normals = _normals.duplicate()
@@ -129,6 +131,9 @@ func build_action(first: int, whites: int) -> void:
 	lines.extra_cull_margin = 0.02
 	keys.add_child(lines)
 	app.house.line_nodes.append(lines)
+	if Settings.pc_detail:
+		_fine = load("res://lib/pc_shapes/records.gd")
+		_fine_starts = _fine.keys(self)
 	_commit()
 
 
@@ -150,9 +155,11 @@ func _box(lo: Vector3, hi: Vector3, colour: Color) -> void:
 
 # All nine visible edges of a key (top perimeter, front vertical corners, front bottom lip, and left/right
 # bottom edges), as quads the line shader widens on screen, so both white and black keys carry complete
-# moving ink borders that pivot with the key.
-func _edges(lo: Vector3, hi: Vector3) -> void:
-	var corner := func(i: int) -> Vector3: return Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z)
+# moving ink borders that pivot with the key. `slope`: how far its top is drawn in at the sides and the front.
+func _edges(lo: Vector3, hi: Vector3, slope: Vector2) -> void:
+	var corner := func(i: int) -> Vector3:
+		var in_by := slope if i & 2 else Vector2.ZERO
+		return Vector3(hi.x - in_by.x if i & 1 else lo.x + in_by.x, hi.y if i & 2 else lo.y, hi.z - in_by.y if i & 4 else lo.z)
 	for e in [[2, 3], [6, 7], [2, 6], [3, 7], [4, 6], [5, 7], [4, 5], [0, 4], [1, 5]]:
 		var a: Vector3 = corner.call(e[0])
 		var b: Vector3 = corner.call(e[1])
@@ -162,9 +169,10 @@ func _edges(lo: Vector3, hi: Vector3) -> void:
 
 
 func _commit() -> void:
-	var mesh := keys.mesh as ArrayMesh
-	mesh.clear_surfaces()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
+	if _fine == null:
+		var mesh := keys.mesh as ArrayMesh
+		mesh.clear_surfaces()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
 	_line_arrays[Mesh.ARRAY_VERTEX] = _line_verts
 	_line_arrays[Mesh.ARRAY_CUSTOM0] = _line_other
 	var line_mesh := lines.mesh as ArrayMesh
@@ -198,6 +206,8 @@ func _show_key(k: int, is_down: bool) -> void:
 		_line_other[i * 4] = o.x
 		_line_other[i * 4 + 1] = o.y
 		_line_other[i * 4 + 2] = o.z
+	if _fine:
+		_fine.move_key(keys, _fine_starts[k], _fine_starts[k + 1], xf)
 	if not _keys_moved:
 		_keys_moved = true
 		_commit_keys.call_deferred()

@@ -64,7 +64,10 @@ func _build_button_and_vortex() -> void:
 	# 5.5 cm out from the middle (measured on the built mesh). At 8.4 cm it floated beside the base.
 	btn.position = Vector3(0.0, 0.060, 0.054)
 	prop.add_child(btn)
-	app.house.box_lines(btn, AABB(-bm.size * 0.5, bm.size))
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/cooking.gd").blender_button(btn, bmat.albedo_color)
+	else:
+		app.house.box_lines(btn, AABB(-bm.size * 0.5, bm.size))
 
 	run_button = PushButton.new()
 	btn.add_child(run_button)
@@ -94,6 +97,9 @@ func _build_button_and_vortex() -> void:
 	var foam_mat := StandardMaterial3D.new()
 	foam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	foam_mat.albedo_color = Color("#FFF6F8")
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/cooking.gd").drink(cone, smat.albedo_color, foam_mat.albedo_color)
+		return
 	for i in 3:
 		var rib := MeshInstance3D.new()
 		var rm := BoxMesh.new()

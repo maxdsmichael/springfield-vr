@@ -37,6 +37,8 @@ func build(surface: MeshInstance3D, owner_room: String, walls: SoundWalls) -> vo
 	trim.bar(Vector3(0,0,-.044), Vector3(.17,.036,.044), Color("#663D35"))
 	trim.bar(Vector3(0,.01,-.052), Vector3(.155,.022,.045), Color("#EBAC48"))
 	part = trim.finish(surface.get_parent(), "sash lift")
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/housefittings.gd").sash(part, size.x)
 	part.set_meta("no_ink", true)
 	part.set_meta("window_pane", true)
 	part.global_transform = surface.global_transform

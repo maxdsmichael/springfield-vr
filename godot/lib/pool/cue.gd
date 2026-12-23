@@ -26,12 +26,15 @@ var _table: Table
 func build(table: Table, ink: ShaderMaterial) -> void:
 	_table = table
 	add_child(shaft)
-	_rod(0, 0.009, 0.006, 0.006, Color("#5b9fd6"))
-	_rod(0.009, 0.041, 0.006, 0.0065, Color("#fff7dc"))
-	_rod(0.041, 0.94, 0.0065, 0.013, Color("#eeb675"))
-	_rod(0.94, 0.985, 0.013, 0.013, Color("#ffd578"))
-	_rod(0.985, 1.405, 0.013, 0.016, Color("#522435"))
-	_rod(1.405, 1.445, 0.016, 0.016, Color("#221927"))
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/poolroom.gd").cue(shaft)
+	else:
+		_rod(0, 0.009, 0.006, 0.006, Color("#5b9fd6"))
+		_rod(0.009, 0.041, 0.006, 0.0065, Color("#fff7dc"))
+		_rod(0.041, 0.94, 0.0065, 0.013, Color("#eeb675"))
+		_rod(0.94, 0.985, 0.013, 0.013, Color("#ffd578"))
+		_rod(0.985, 1.405, 0.013, 0.016, Color("#522435"))
+		_rod(1.405, 1.445, 0.016, 0.016, Color("#221927"))
 	guide.mesh = BoxMesh.new()
 	guide.mesh.size = Vector3(0.003, 0.0015, 1)
 	contact.mesh = TorusMesh.new()
@@ -89,6 +92,8 @@ func _hand(side: String, pose: String, ink: ShaderMaterial) -> Node3D:
 	mat.next_pass = ink
 	for mesh: MeshInstance3D in hand.find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = mat
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/poolroom.gd").hand(hand, mat)
 	hand.process_mode = Node.PROCESS_MODE_DISABLED
 	return hand
 

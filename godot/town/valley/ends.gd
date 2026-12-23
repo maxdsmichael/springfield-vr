@@ -21,6 +21,12 @@ const YELLOW := Color("#ffca45")
 const CREAM := Color("#fff2d8")
 const GREEN := Color("#3d7a5c")
 const SOIL := Color("#5b4030")
+# What each colour is painted on (docs/materials.md). The paving and the boards you read stay plain.
+const MADE := {
+	IRON: "iron", STEEL: "galvanised", POST: "timber", RAIL: "timber", WOOD: "timber", STONE: "stone", SOIL: "soil",
+	Color(0.707373, 0.572314, 0.462980): "timber",    # RAIL.lightened(0.18), which the gate shades again
+	Color("#c6463a"): "painted_metal", Color("#8fa3b8"): "painted_metal", Color("#7fc0dd"): "glass",    # the telescope
+}
 
 enum { RAILING, VIEW, GATE, BRIDGE }
 # North from west to east, east from north to south, south and west the same way as the streets are listed.
@@ -57,6 +63,7 @@ func build(valley: Node3D, green: RefCounted) -> void:
 			var line: float = side[2][i]
 			var at := Vector2(line, side[3].y) if side[0] in ["north", "south"] else Vector2(side[3].x, line)
 			_b = Solids.new()
+			_b.made = MADE
 			_b.land = _town.terrain
 			_b.frame = Transform3D(Basis(Vector3.UP, side[4]), Vector3(at.x, _g, at.y))
 			_floor = Solids.new()
@@ -143,6 +150,7 @@ func _railing(fields: bool) -> void:
 		_b.box(Vector3(s * 0.85, 0.98, 0.34), Vector3(0.07, 1.96, 0.07), IRON)
 	_b.box(Vector3(0, 1.52, 0.385), Vector3(2.30, 0.76, 0.03), IRON)
 	_b.box(Vector3(0, 1.52, 0.395), Vector3(2.20, 0.66, 0.03), YELLOW)
+	_b.made = {}       # the chevrons are paint on the board, not iron
 	for s: float in [-1.0, 1.0]:
 		for k in 2:
 			var tip := Vector3(s * (0.98 - 0.42 * k), 1.52, 0.415)
@@ -153,6 +161,7 @@ func _railing(fields: bool) -> void:
 					_b.face(tip, p, p + wide, IRON, tip + wide)
 				else:
 					_b.face(tip, tip + wide, p + wide, IRON, p)
+	_b.made = MADE
 	# A bed of shrubs and flowers softens the foot of it.
 	_bed(-4.2, 4.2, 1.02, 1.95)
 	for i in 7:
@@ -332,6 +341,7 @@ func _fence(side: String, from: Vector2, along: Vector2, length: float, first: f
 			if batch:
 				batch.bake(_valley, "Rail %s %d" % [side, i / PIECE], _town.landscape.outdoors, 0)
 			batch = Solids.new()
+			batch.made = MADE
 		# Two rails share the post on a corner.
 		var d := clampf(length * i / count, 0.17, length - 0.17)
 		if _open(side, first + d):

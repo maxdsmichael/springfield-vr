@@ -531,7 +531,7 @@ func _foot(patch: Patch, i: int, j: int, sink: PackedFloat32Array) -> Vector3:
 
 
 # Lay a flat mesh over the hills. `streets` also sinks the roadway between its kerbs.
-# Pass and get back [points, normals, colours, indices]. Corners are lifted where they stand. Only a
+# Pass and get back [points, normals, colours, indices, stuffs], the last if there are any (batch.gd). Corners are lifted where they stand. Only a
 # triangle that crosses a fold in the land is cut, along that fold. The work is shared out over the
 # worker threads: the building of the town waits for this, never a frame.
 func drape(arrays: Array, streets := false) -> Array:
@@ -539,11 +539,13 @@ func drape(arrays: Array, streets := false) -> Array:
 	var points: PackedVector3Array = arrays[0]
 	var normals: PackedVector3Array = arrays[1]
 	var tints: PackedColorArray = arrays[2]
+	var own: PackedFloat32Array = arrays[4] if arrays.size() > 4 else PackedFloat32Array()
 	var raised := []
 	if streets:
 		# Two sides of a kerb share a corner in plan and not in height, so nothing is reused.
 		raised.append([PackedVector3Array(), PackedVector3Array()])
 		tints = PackedColorArray()
+		own = PackedFloat32Array()
 	else:
 		raised = _share(points.size(), func(begin: int, end: int) -> Array:
 			return Reader.new(self).lift(points, normals, begin, end))
@@ -560,11 +562,12 @@ func drape(arrays: Array, streets := false) -> Array:
 		op.append_array(part[0])
 		on.append_array(part[1])
 		tints.append_array(part[2])
+		own.append_array(part[5])
 		oi.append_array(part[3])
 		for i: int in part[4]:
 			oi.push_back(first + i)
 	spent += Time.get_ticks_msec() - from
-	return [op, on, tints, oi]
+	return [op, on, tints, oi, own]
 
 const SHARE := 1500    # corners or indices for one worker, so always whole triangles
 const WORKERS := 8     # measured: with every core at it they queue for memory and it takes twice as long
@@ -740,6 +743,8 @@ class Reader:
 		var normals: PackedVector3Array = arrays[1]
 		var tints: PackedColorArray = arrays[2]
 		var index: PackedInt32Array = arrays[3]
+		var own: PackedFloat32Array = arrays[4] if arrays.size() > 4 else PackedFloat32Array()
+		var ow := PackedFloat32Array()
 		var op := PackedVector3Array()
 		var on := PackedVector3Array()
 		var oc := PackedColorArray()
@@ -781,6 +786,8 @@ class Reader:
 					op.push_back(p)
 					on.push_back(Vector3(n.x - g.x * n.y, n.y, n.z - g.y * n.y).normalized())
 					oc.push_back(tints[i])
+					if own:
+						ow.append_array(own.slice(i * 4, i * 4 + 4))
 					fresh.push_back(first + k)
 				continue
 			# A corner is its plan position and its share of b and c.
@@ -802,11 +809,15 @@ class Reader:
 					var n := normals[ia] * share + normals[ib] * p.z + normals[ic] * p.w
 					on.push_back(Vector3(n.x - g.x * n.y, n.y, n.z - g.y * n.y).normalized())
 					oc.push_back(tints[ia] if one else tints[ia] * share + tints[ib] * p.z + tints[ic] * p.w)
+					if own:
+						for k in 3:
+							ow.push_back(own[ia * 4 + k] * share + own[ib * 4 + k] * p.z + own[ic * 4 + k] * p.w)
+						ow.push_back(own[ia * 4 + 3])     # what it is made of is a number, not a blend
 				for k in range(1, tile.size() - 1):
 					fresh.push_back(first)
 					fresh.push_back(first + k)
 					fresh.push_back(first + k + 1)
-		return [op, on, oc, kept, fresh]
+		return [op, on, oc, kept, fresh, ow]
 
 	# True if no fold runs through this rectangle, so whatever lies on it needs no cutting.
 	func _plain(low: Vector3, high: Vector3) -> bool:

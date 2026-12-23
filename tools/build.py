@@ -371,10 +371,10 @@ def write_house_manifest(house: dict) -> None:
             if profile:
                 manifest['acoustics'][name] = profile
     (GENERATED / 'house.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
-    build_pc_detail(rooms)
+    build_pc_detail(rooms, sorted(surveyed - set(rooms)))
 
 
-def build_pc_detail(rooms: list[str]) -> None:
+def build_pc_detail(rooms: list[str], others: list[str] = ()) -> None:
     """Keep visual alternatives separate from the collision meshes and the Quest export."""
     folder = GENERATED / 'pc_detail'
     folder.mkdir(exist_ok=True)
@@ -389,14 +389,6 @@ def build_pc_detail(rooms: list[str]) -> None:
             used.add('fittings')
         if spec.get('pc_edges_mm'):
             floors[room] = [spec.get('floor_surface', 'wood'), spec.get('floor_tiles', 0)]
-            built = OUT / 'rooms' / room
-            if (built / 'edges.json').is_file() and (built / 'edges.glb').is_file():
-                names = json.loads((built / 'edges.json').read_text(encoding='utf-8'))
-                if names:
-                    edges[room] = names
-                    target = folder / (room + '.glb')
-                    if not target.exists() or not filecmp.cmp(built / 'edges.glb', target, shallow=False):
-                        shutil.copyfile(built / 'edges.glb', target)
         for prop in spec['props']:
             if prop['name'] in fittings.get(room, {}):
                 continue
@@ -410,6 +402,17 @@ def build_pc_detail(rooms: list[str]) -> None:
             used.add(key)
         for roof in spec.get('outdoors', {}).get('roofs', []):
             roofs.setdefault(room, []).append(roof['name'])
+    # Props drawn for the PC and soft edges. The gym, the shops and the neighbours' houses have them too.
+    for room in (*rooms, *others):
+        built = OUT / 'rooms' / room
+        if not (built / 'edges.json').is_file() or not (built / 'edges.glb').is_file():
+            continue
+        names = json.loads((built / 'edges.json').read_text(encoding='utf-8'))
+        if names:
+            edges[room] = names
+            target = folder / (room + '.glb')
+            if not target.exists() or not filecmp.cmp(built / 'edges.glb', target, shallow=False):
+                shutil.copyfile(built / 'edges.glb', target)
     for key in sorted(used):
         source = MODELS / models['pc_' + key]['file']
         target = folder / (key + '.glb')
@@ -417,6 +420,11 @@ def build_pc_detail(rooms: list[str]) -> None:
             shutil.copyfile(source, target)
     data = {'props': props, 'roofs': roofs, 'fittings': fittings, 'edges': edges, 'floors': floors}
     (folder / 'detail.json').write_text(json.dumps(data, indent=1), encoding='utf-8')
+
+
+def build_stuff() -> None:
+    """The PC's copies of the rooms, with what everything is made of (docs/materials.md)."""
+    subprocess.run([sys.executable, str(Path(__file__).with_name('stuff.py'))], check=True)
 
 
 def import_into_godot() -> None:
@@ -451,6 +459,7 @@ def main(rooms: list[str]) -> int:
     GENERATED.mkdir(parents=True, exist_ok=True)
     failed = [room for room in rooms if not build_room(room, needs_game[room])]
     write_house_manifest(house)
+    build_stuff()
     import_into_godot()
     print('built:', ', '.join(rooms), '| checks failed:', ', '.join(failed) if failed else 'none')
     return 1 if failed else 0

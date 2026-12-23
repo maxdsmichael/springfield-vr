@@ -32,8 +32,8 @@ func setup(keys: Dictionary) -> void:
 	var face := Menu.font()
 	theme = Menu.cartoon(face)
 	add_theme_stylebox_override("panel", Menu._box(Menu.CREAM, Menu.LINE, 34, 7, Vector2(26, 14)))
-	custom_minimum_size = SIZE
-	size = SIZE
+	custom_minimum_size = SIZE + Vector2(200 * maxi(0, keys.size() - 6), 0)
+	size = custom_minimum_size
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 6)
@@ -46,7 +46,7 @@ func setup(keys: Dictionary) -> void:
 	_hint.add_theme_font_size_override("font_size", 29)
 	_hint.add_theme_color_override("font_color", Menu.SUBTEXT)
 	column.add_child(_hint)
-	for what: StringName in [&"pause", &"seasons", &"explore", &"replay", &"recenter", &"skip"]:
+	for what: StringName in [&"pause", &"seasons", &"explore", &"replay", &"recenter", &"ride", &"screen", &"skip"]:
 		if not keys.has(what):
 			continue
 		var pile := VBoxContainer.new()
@@ -95,12 +95,13 @@ func controls(paused: bool, moved: bool, picking: bool, cinema: bool) -> void:
 	seasons.theme_type_variation = "SelectedTab" if picking else "TabButton"
 	_keys.skip.text = ("Menu" if cinema else "F9") if picking or moved else ("B" if cinema else "Esc")
 	_keys.explore.text = "Point" if cinema else "F"
+	var turn := "Right stick up and down" if _keys.has(&"screen") else "Right stick to look"
 	explore.text = "Reset view" if paused else "Explore"
 	explore.disabled = paused and not moved
 	if picking:
 		_hint.text = "These changes last for this showing. Your town stays as you left it."
 	elif paused:
-		_hint.text = "Left stick to fly     Right stick to look     A to resume" if cinema else \
+		_hint.text = "Left stick to fly     %s     A to resume" % turn if cinema else \
 				"WASD to fly     Drag to look     Q / E down and up     Shift for speed     H to hide"
 	else:
 		_hint.text = "Choose Seasons to change the weather, or Explore to pause and fly around."

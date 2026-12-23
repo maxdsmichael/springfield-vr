@@ -49,7 +49,10 @@ static func paints() -> void:
 	if close:
 		return
 	close = ShaderMaterial.new()
-	close.shader = FOLIAGE
+	close.shader = Stuff.version(FOLIAGE)
+	Stuff.give(close)
+	for wood: String in ["bark", "timber"]:
+		close.set_shader_parameter(wood, Stuff.kind(wood))
 	close.set_shader_parameter("detail", DETAIL)
 	afar = close.duplicate()
 	afar.set_shader_parameter("merged", true)

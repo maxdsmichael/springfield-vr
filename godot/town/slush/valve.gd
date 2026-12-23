@@ -6,6 +6,8 @@ const Batch := preload("res://town/exteriors/batch.gd")
 const SPOUT := Vector3(0,.166,.113)
 const LPS := .16
 const STOP := .84  # Leave room to carry the drink without spilling.
+# What each colour is painted on (docs/materials.md): the paddle, and its pad in the colour of the drink (slush.gd).
+const MADE := {Color("393456"): "dull_plastic", Color("d02945"): "plastic", Color("803aab"): "plastic"}
 var _grid: Node
 var _site: int
 var _tint: Color
@@ -34,6 +36,7 @@ func setup(grid: Node, site: int, paint: Material, tint: Color) -> void:
 	grid.power_changed.connect(_power)
 	add_child(_paddle)
 	var plate := Batch.new()
+	plate.made = MADE
 	plate.box(Vector3(0,.115,.086),Vector3(.061,.116,.016),Color("393456"))
 	plate.box(Vector3(0,.101,.094),Vector3(.053,.068,.009),tint)
 	plate.bake(_paddle,"Cup paddle",paint,56)

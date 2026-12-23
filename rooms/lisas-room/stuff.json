@@ -1,0 +1,68 @@
+{
+ "saxophone": {"#1E1A1A": "plastic", "#5A3A10": "cork", "#F4F1E6": "ivory", "*": "brass"},
+ "sax stand *": "painted_metal",
+ "sax case": {"#8A9197": "steel", "#2A2630": "dull_plastic", "#000000": "dull_plastic", "*": "denim"},
+ "music stand": "painted_metal",
+
+ "bed": {"#BA5DB4": "painted_wood", "#93098D": "painted_wood", "#4A80BB": "painted_wood"},
+ "rug": "carpet",
+
+ "bedside table": "painted_wood",
+ "bedside lamp": "china",
+ "lamp shade": "linen",
+ "lamp bulb": "glass",
+ "lamp socket": "brass",
+ "shade spider": "brass",
+ "moving pull chain*": "brass",
+
+ "desk stool": {"#45CCC1": "vinyl", "*": "painted_wood"},
+ "desk pedestal *": "painted_wood",
+ "desk": {
+  "#219BF1": "glass",
+  "#033D77": "glass",
+  "#DCA300": "brass",
+  "#FEC824": "brass",
+  "#B6BBC2": "brass",
+  "#54164C": "plastic",
+  "#EE9BE2": "plastic",
+  "sim_lisavanity": "plastic",
+  "*": "painted_wood"
+ },
+
+ "bookcase": {
+  "#1955A3": "painted_wood",
+  "#198AD7": "painted_wood",
+  "#1E2B82": "painted_wood",
+  "#51A3E1": "painted_wood",
+  "#033D77": "painted_wood",
+  "#FF8AC1": "painted_wood",
+  "#DA6571": "painted_wood",
+  "shelves_simpsonslisa": "card",
+  "#93E2A1": "card",
+  "#F5E200": "card",
+  "#FFEE68": "card",
+  "#A30036": "card",
+  "#45CE18": "card",
+  "#6D3FA2": "card",
+  "#FFFFFF": "paper",
+  "#ECEDEE": "paper",
+  "#FF964B": "rubber",
+  "#FEC824": "brass",
+  "*": "plastic"
+ },
+ "moving globe": {"#FEC824": "brass", "*": "card"},
+ "moving book ?": {"#E8E2D0": "paper", "*": "card"},
+
+ "jazz fest poster": "paper",
+ "jazz picture": {"#994F00": "oak", "*": "glass"},
+ "pony picture": {"#A30036": "painted_wood", "*": "glass"},
+
+ "window frame and curtains": {"#BFB6FC": "painted_wood", "#A69ADC": "painted_wood", "#FFFFFF": "glass", "*": "linen"},
+ "bedroom curtain rail": "painted_wood",
+
+ "light switch": "dull_plastic",
+ "ceiling lamp": {"#FFFBD0": "glass", "*": "painted_metal"},
+ "threshold *": "carpet",
+ "upstairs hall door": "painted_wood",
+ "upstairs hall knob*": "brass"
+}

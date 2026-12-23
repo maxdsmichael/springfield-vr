@@ -38,6 +38,8 @@ func setup(prop: MeshInstance3D, app: Node) -> void:
 	_face()
 	_rain = _pointer("Rain", 1, BLUE)
 	_flow = _pointer("Runoff", -1, RED)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/housefittings.gd").gauge(self, prop, app.house)
 	_timer.wait_time = .2
 	_timer.timeout.connect(_sample)
 	add_child(_timer)
@@ -107,23 +109,13 @@ func _face() -> void:
 	_disc(dial, Vector3(0, .002, .0015), .126, Color("ffcf75"))
 	_disc(dial, Vector3(0, 0, .002), .123, INK)
 	_disc(dial, Vector3(0, 0, .0025), .119, IVORY)
-	_scale_marks(dial, 1, 100, BLUE)
-	_scale_marks(dial, -1, _capacity, RED)
-	dial.lettering("RAIN", Vector3(-.052, .012, .003), .061, .012, BLUE)
-	dial.lettering("mm/h", Vector3(.052, .012, .003), .059, .012, INK)
-	dial.lettering("RUNOFF", Vector3(-.052, -.012, .003), .066, .012, RED)
-	dial.lettering("L/s", Vector3(.052, -.012, .003), .048, .012, INK)
+	_print(dial)
 	for x: float in [-.105, .105]:
 		_disc(dial, Vector3(x, 0, .003), .006, INK, 16)
 		_disc(dial, Vector3(x, 0, .0035), .0045, BRASS, 16)
 		dial.panel(x, 0, .004, .007, .0015, INK)
 	_disc(dial, Vector3(0, 0, .003), .0085, INK, 20)
 	_disc(dial, Vector3(0, 0, .0035), .0065, Color("38473c"), 20)
-	# A stamped bolt identifies the pilot even when the lens is dark.
-	dial.face(Vector3(.018, .009, .003), Vector3(.011, 0, .003),
-			Vector3(.017, 0, .003), INK)
-	dial.face(Vector3(.014, -.009, .003), Vector3(.021, 0, .003),
-			Vector3(.015, 0, .003), INK)
 	dial.bake(self, "Enamel face", _paint, 0)
 	var lens := Batch.new()
 	_disc(lens, Vector3(0, 0, .004), .0065, Color("4cff87"), 20)
@@ -132,6 +124,20 @@ func _face() -> void:
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lens.bake(self, "Power", glow, 0)
 	_pilot = get_node("Power")
+
+
+func _print(dial: Batch) -> void:
+	_scale_marks(dial, 1, 100, BLUE)
+	_scale_marks(dial, -1, _capacity, RED)
+	dial.lettering("RAIN", Vector3(-.052, .012, .003), .061, .012, BLUE)
+	dial.lettering("mm/h", Vector3(.052, .012, .003), .059, .012, INK)
+	dial.lettering("RUNOFF", Vector3(-.052, -.012, .003), .066, .012, RED)
+	dial.lettering("L/s", Vector3(.052, -.012, .003), .048, .012, INK)
+	# A stamped bolt identifies the pilot even when the lens is dark.
+	dial.face(Vector3(.018, .009, .003), Vector3(.011, 0, .003),
+			Vector3(.017, 0, .003), INK)
+	dial.face(Vector3(.014, -.009, .003), Vector3(.021, 0, .003),
+			Vector3(.015, 0, .003), INK)
 
 
 func _scale_marks(dial: Batch, side: int, maximum: int, color: Color) -> void:

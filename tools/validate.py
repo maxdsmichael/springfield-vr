@@ -188,7 +188,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
                                                                      'material', 'surface', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole',
-                                                                     'game_texture', 'crop'})
+                                                                     'game_texture', 'crop', 'wheel'})
         check_surface(p, pw, part.get('surface', 'wood'))
         names = part.get('game_texture')
         names = names if isinstance(names, list) and names else [names]
@@ -213,13 +213,18 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
         if not added:
             check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole', 'grow'})
+                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole', 'grow', 'wheel'})
             check_grow(p, pw, part)
             p.need('hole' not in part or (set(part['hole']) == {'box', 'axis'} and 'remove' not in part), pw,
                    '"hole" is {"box": [[x, y, z], [x, y, z]], "axis": [x, y, z]}: an oval hole cut through a part that is kept')
             p.need('cap' not in part or HEX.match(str(part['cap'])), pw, '"cap" is the colour, like #A1B2C3, that closes the holes in this part (a door that is a hollow tray)')
-            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project', 'cap', 'grow'}),
+            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project', 'cap', 'grow', 'wheel'}),
                    pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
+        p.need('wheel' not in part or (part['wheel'] is True and prop.get('tag') == 'grabbable' and not part['name'].startswith('moving ')
+                                       and not set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'on'}), pw,
+               '"wheel": true is a wheel of a "grabbable" prop that turns as it rolls: it takes no other way to move')
+        p.need('wheel' not in part or not added or (part['shape'] in ('round', 'ring') and not part.get('axis', [0, 0, 1])[2]), pw,
+               'an added "wheel" is "round" or a "ring", and its "axis" lies flat, along x or y')
         check_matter(p, pw, part)
         check_vessel(p, pw, part)
         p.need('span' not in part or 'swings' in part, pw, '"span" goes with "swings"')

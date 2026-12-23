@@ -27,19 +27,37 @@ var _corners := []       # for each rack, the eight corners of its box when it i
 var _outs: Array[Vector3] = []   # for each rack, the way it comes out, in the world
 
 
-func setup(prop: Node3D, _main: Node) -> void:
+func setup(prop: Node3D, main: Node) -> void:
 	var slides: Array[Slide] = []
 	for part in prop.find_children("moving oven rack*", "", true, false):
 		slides.append_array(part.find_children("*", "Slide", false, false))
 	var door_part := prop.get_parent().find_child("moving oven door", true, false)
 	if door_part:
-		watch(door_part.find_children("*", "Hinge", false, false)[0], slides)
+		watch(door_part.find_children("*", "Hinge", false, false)[0], slides, main.house)
 
 
 # Keep this door and these racks out of each other. Call it once, with the door shut and the racks in.
-func watch(the_door: Hinge, the_racks: Array[Slide]) -> void:
+func watch(the_door: Hinge, the_racks: Array[Slide], house: Node) -> void:
 	door = the_door
 	racks = the_racks
+	_measure()
+	if Settings.pc_detail:   # the PC's finer models come in last, and their racks and liners reach a little further
+		house.finished_loading.connect(_measure, CONNECT_ONE_SHOT)
+	for rack in racks:
+		rack.enabled = false   # behind a shut door
+		rack.taken.connect(func(_hand): set_physics_process(true))
+		rack.body.sleeping_state_changed.connect(_stirred.bind(rack.body))
+	door.opened.connect(func(): set_physics_process(true))
+	door.taken.connect(func(_hand): set_physics_process(true))
+	door.body.sleeping_state_changed.connect(_stirred.bind(door.body))   # moved by anything else: a push, a thrown thing
+	set_physics_process(false)
+
+
+# Where the door's inner face and the racks' corners are, from the meshes as they are now.
+func _measure() -> void:
+	_corners.clear()
+	_outs.clear()
+	_inner = 0.0
 	var mesh := door.part as MeshInstance3D
 	var h: Array = House.extras(mesh).hinge   # two points on the hinge line: the part's frame, Blender's axes (z up)
 	_pivot = mesh.global_transform * Vector3(h[0], h[2], -h[1])
@@ -54,16 +72,9 @@ func watch(the_door: Hinge, the_racks: Array[Slide]) -> void:
 		for i in 8:
 			corners.append(rack.part.global_transform * box.get_endpoint(i))
 		_corners.append(corners)
-		rack.enabled = false   # behind a shut door
-		rack.taken.connect(func(_hand): set_physics_process(true))
-		rack.body.sleeping_state_changed.connect(_stirred.bind(rack.body))
 	var door_box := mesh.mesh.get_aabb()
 	for i in 8:
 		_inner = maxf(_inner, (mesh.global_transform * door_box.get_endpoint(i) - _pivot).dot(_inward))
-	door.opened.connect(func(): set_physics_process(true))
-	door.taken.connect(func(_hand): set_physics_process(true))
-	door.body.sleeping_state_changed.connect(_stirred.bind(door.body))   # moved by anything else: a push, a thrown thing
-	set_physics_process(false)
 
 
 func _stirred(body: RigidBody3D) -> void:

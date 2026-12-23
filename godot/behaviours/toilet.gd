@@ -288,6 +288,8 @@ func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 		fmi.material_override = fmat
 		prop.add_child(fmi)
 		fmi.global_transform = Transform3D(plaque_basis, face_center + Vector3(0.0, float(entry.dy), 0.0) + n * 0.0018)
+		if Settings.pc_detail:
+			load("res://lib/pc_shapes/waterworks.gd").badge(fmi, entry.name.ends_with("usa"))
 
 	# The collar stays bolted to the tank. Only the shaft and red tip rotate.
 	var pivot := Node3D.new()
@@ -327,6 +329,8 @@ func _setup_coriolis_switch(prop: Node3D, main: Node) -> void:
 	tip_mi.material_override = red_mat
 	tip_mi.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, 0.038))
 	pivot.add_child(tip_mi)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/waterworks.gd").toggle(collar, shaft_mi, tip_mi)
 
 	if main != null and "house" in main and main.house != null:
 		main.house.outline(shaft_mi)

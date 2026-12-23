@@ -135,6 +135,14 @@ func fit(wc: Node, tank: MeshInstance3D, cap: MeshInstance3D, drawings: Dictiona
 	bob.taken.connect(_take_float)
 	bob.released.connect(_release_float)
 	float_part.add_child(bob)
+	# The handle lifts the chain of the rubber flap.
+	var arm := _part(tank, "moving toilet trip arm", null, null, Vector3(-.205, .315, .06))
+	var chain := _part(tank, "moving toilet chain", null, null, Vector3(.117, .043, .014))
+	load("res://lib/pc_shapes/waterworks.gd").trip_arm(arm, chain)
+	# The flap is part of the tank and stays shut. So the chain keeps its foot there, and only its top follows the arm.
+	wc.handle.stroke_changed.connect(func() -> void:
+		arm.rotation.z = deg_to_rad(3.0) * wc.handle.depth / wc.handle.travel
+		chain.scale.y = 1.0 + .322 * sin(arm.rotation.z) / .274)
 	_tank_surface = MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(.468, .15)

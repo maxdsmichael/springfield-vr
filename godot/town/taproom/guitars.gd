@@ -10,6 +10,15 @@ const STEEL := Color("b7bac6")
 const ROSE := Color("673733")
 const RED := Color("d52d36")
 const BLUE := Color("3257a0")
+# The dark wood is an ebony fingerboard and rosewood sides.
+const MADE := {MAPLE: "maple", ROSE: "mahogany", INK: "mahogany", RED: "enamel", BLUE: "enamel",
+		STEEL: "chrome", NUT: "ivory"}
+# An electric body has black lacquered sides, black pickups and plastic knobs.
+const MADE_ELECTRIC := {RED: "enamel", BLUE: "enamel", ROSE: "mahogany", INK: "plastic", NUT: "plastic",
+		STEEL: "chrome"}
+const MADE_BANJO := {ROSE: "mahogany", STEEL: "chrome", NUT: "paper"}
+# The pick guard and the ring round the sound hole. The hole itself has no grain.
+const MADE_GUARD := {ROSE: "plastic"}
 
 
 static func acoustic() -> Solids:
@@ -31,6 +40,7 @@ static func banjo() -> Solids:
 static func _make(tint: Color) -> Solids:
 	var b := Solids.new()
 	var electric := tint in [RED, BLUE]
+	b.made = MADE_ELECTRIC if electric else (MADE_BANJO if tint == NUT else MADE)
 	if tint == NUT:
 		b.turn(Vector3(0,.16,0),Vector3.BACK, [ROSE,Vector2(0,-.09),Vector2(.158,-.09),
 				STEEL,Vector2(.158,0),INK,Vector2(.146,0),NUT,Vector2(0,0)], 28)
@@ -64,9 +74,11 @@ static func _make(tint: Color) -> Solids:
 		for i in 3:
 			b.ball(Vector3(.072,.089+.031*i,.012),Vector3.ONE*.012,NUT,7,3)
 	elif tint == MAPLE:
+		b.made = MADE_GUARD
 		b.turn(Vector3(0,.304,.001),Vector3.BACK,[ROSE,Vector2(.066,0),
 				Vector2(.06,.001),NUT,Vector2(.055,.001),INK,Vector2(0,.001)],24)
 		b.ball(Vector3(.081,.255,.003),Vector3(.024,.061,.003),ROSE)
+	b.made = MADE
 	b.box(Vector3(0,.139,.009),Vector3(.116,.028,.018),ROSE)
 	b.box(Vector3(0,.144,.02),Vector3(.063,.009,.007),NUT)
 	var start := .31 if tint != MAPLE else .37

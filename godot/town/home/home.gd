@@ -174,10 +174,11 @@ static func fronts(house: Node3D) -> void:
 				if side.is_empty():
 					continue
 				arrays[Mesh.ARRAY_INDEX] = side
-				split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Stuff.kept(door.mesh, i))
 				var paint := door.get_active_material(i)
 				if out:
 					paint = paint.duplicate()
+					paint.remove_meta("stuff")    # the grain dims with its paint, so this side gets one of its own (pc_stuff.gd)
 					if paint is BaseMaterial3D:
 						paint.albedo_color = paint.get_meta("lit", paint.albedo_color)
 					split.surface_set_material(split.get_surface_count() - 1, paint)
@@ -195,7 +196,7 @@ static func _solid(mesh: MeshInstance3D, root: Node) -> bool:
 				or plain.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED):
 			return false
 		if paint is ShaderMaterial and not paint.shader in [preload("res://shaders/pc_roof.gdshader"),
-				preload("res://shaders/lantern_wood.gdshader"), preload("res://shaders/pc_glaze.gdshader")]:
+				Stuff.version(preload("res://shaders/lantern_wood.gdshader")), preload("res://shaders/pc_glaze.gdshader")]:
 			return false
 	var on: Node = mesh
 	while on and on != root:
@@ -444,6 +445,7 @@ static func snow(town: Node, drive: MeshInstance3D) -> void:
 	var shape: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var bare := PackedColorArray()
 	bare.resize(points.size())
+	drive.lift.resize(points.size())
 	var columns: int = drive._xs.size()
 	for i in points.size():
 		var at := Vector2(points[i].x, points[i].z)
@@ -466,6 +468,7 @@ static func snow(town: Node, drive: MeshInstance3D) -> void:
 		# Deep drifts die away before the lot line, and before the walks and the drive: the whole town sweeps
 		# those, so untouched they look like the ones next door.
 		shape[i].y = smoothstep(0.0, 3.5, inside) * smoothstep(0.0, 1.1, dug)
+		drive.lift[i] = absf(shape[i].x) * shape[i].y
 	var kept := PackedInt32Array()
 	var old: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	for i in range(0, old.size(), 3):

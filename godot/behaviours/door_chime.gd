@@ -43,7 +43,7 @@ var _at_2: Vector3
 var _move: Tween
 
 
-func setup(prop: Node3D, _main: Node) -> void:
+func setup(prop: Node3D, main: Node) -> void:
 	for i in NOTES.size():
 		var tube := prop.find_child("doorbell chime tube %d" % (i + 1), true, false) as MeshInstance3D
 		if tube == null:
@@ -68,6 +68,8 @@ func setup(prop: Node3D, _main: Node) -> void:
 	_rest = plunger.position
 	_at_1 = parent.to_local(plunger.global_position - across * gap_1)
 	_at_2 = parent.to_local(plunger.global_position + across * gap_2)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/housefittings.gd").chime(prop, tubes, plunger, main.house)
 	set_process(false)
 
 

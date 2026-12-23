@@ -1,10 +1,18 @@
 # Cafe swing door. A single proximity volume on the head works for both
 # tracked walking and the desktop player. Resting doors cost no frame work.
 extends Node3D
-const Batch := preload("res://town/exteriors/batch.gd")
+const Solids := preload("res://town/exteriors/solids.gd")
+const Front := preload("res://town/fronts/neighbors.gd")
 const EYE := 1 << 21
 const W := 1.484
 const RIM := Color("412238")
+# What the door is made of (docs/materials.md). The porthole is drawn as a solid colour, so its pane is here too.
+const MADE := {
+	RIM: "iron", Color("50223d"): "oak/y", Color("852946"): "oak/y",
+	Color("e9ad54"): "brass", Color("ad6839"): "brass", Color("e5af58"): "brass",
+	Color("c79446"): "brass",
+	Color("eda543"): "glass", Color("ffe070"): "glass", Color("fff5bc"): "glass"
+}
 var leaf := Node3D.new()
 var motion: Tween
 var open := false
@@ -14,45 +22,45 @@ func setup(camera: Node3D, at: Vector3, material: Material) -> void:
 	position = at
 	add_child(leaf)
 	leaf.position = Vector3(-.744,0,.147)
-	var b := Batch.new()
+	var b := Solids.new()
+	b.made = MADE
+	b.edge = .005
 	b.box(Vector3(W/2,1.156,0),Vector3(W,2.249,.086),Color("50223d"))
+	b.box(Vector3(W + .002, 1.156, 0), Vector3(.009, 2.249, .03), RIM)    # closes the gap at the jamb
 	for s: float in [-1,1]:
 		b.frame = Transform3D(Basis(Vector3.UP, 0 if s > 0 else PI),Vector3(0 if s > 0 else W,0,0))
-		b.panel(W/2,1.15,.051,W-.095,2.146,Color("852946"))
+		Front.plate(b, Vector3(W/2, 1.15, .042), Vector2(W - .095, 2.146), [Color("852946"), Vector3(0, 0, .010),
+				Vector3(0, .005, .010), Vector3(.004, .009, .008)])
 		# A half-round brass push plate sits flush with the free edge.
-		var hub := Vector3(W/2+s*(W/2-.052),1.04,.071)
-		for i in 18:
-			var a := Vector3.UP.rotated(Vector3.BACK, i*PI/18)
-			var c := Vector3.UP.rotated(Vector3.BACK, (i+1)*PI/18)
-			a.x *= s
-			c.x *= s
-			if s < 0:
-				var swap := a
-				a = c
-				c = swap
-			b.face(hub,hub+a*.263,hub+c*.263,Color("e9ad54"))
-			b.face(hub+a*.263,hub+a*.28,hub+c*.28,RIM,hub+c*.263)
-			if i%3 == 1:
-				b.box(hub+(a+c)*.115, Vector3.ONE*.024, RIM)
-		b.box(Vector3(W/2,.149,.056),Vector3(W-.116,.157,.029),RIM)
-		b.panel(W/2,.149,.078,W-.146,.129,Color("ad6839"))
-		b.panel(W/2,.199,.085,W-.148,.018,Color("e5af58"))
+		var hub := Vector3(W/2+s*(W/2-.052),1.04,0)
+		var rings: Array[PackedVector3Array] = []
+		var tints := PackedColorArray()
+		for p: Vector2 in [Vector2(.28, .050), Vector2(.28, .065), Vector2(.277, .070), Vector2(.265, .071), Vector2(.262, .075),
+				Vector2(.257, .077), Vector2(0, .077)]:
+			var ring := PackedVector3Array()
+			for i: int in [0] + range(25) + [24]:    # the ends twice, which keeps the corners at the edge
+				ring.push_back(hub + Vector3.UP.rotated(Vector3.BACK, PI * i / 24 - (PI if s < 0 else 0.0)) * p.x + Vector3.BACK * p.y)
+			rings.push_back(ring)
+			tints.push_back(RIM if p.x > .264 else Color("e9ad54"))
+		b.skin(rings, tints)
+		for i in 6:
+			var way := Vector3.UP.rotated(Vector3.BACK, PI * (i + .5) / 6)
+			Front.nail(b, hub + Vector3(way.x * s, way.y, 0) * .23 + Vector3.BACK * .0765, .012, RIM)
+		Front.plate(b, Vector3(W/2, .149, .042), Vector2(W - .116, .157), [RIM, Vector3(0, 0, .012), Vector3(0, .024, .012),
+				Vector3(.004, .028, .010)])
+		Front.plate(b, Vector3(W/2, .149, .070), Vector2(W - .146, .129), [Color("ad6839"), Vector3(0, 0, .010),
+				Vector3(0, .005, .010), Vector3(.003, .008, .008)])
+		Front.plate(b, Vector3(W/2, .199, .077), Vector2(W - .160, .018), [Color("e5af58"), Vector3(0, 0, .008),
+				Vector3(.001, .004, .007), Vector3(.004, .007, .004), Vector3(.007, .008, .001)])
 		for x in [.103,W-.103]:
-			b.box(Vector3(x,.143,.083),Vector3(.023,.023,.019),RIM)
-		for i in 36:
-			var a := Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/36)
-			var next := Vector3.RIGHT.rotated(Vector3.BACK,TAU*(i+1)/36)
-			var c := Vector3(W/2,1.65,.049)
-			b.face(c+a*.292,c+next*.292,c+next*.261+Vector3.BACK*.06,RIM,c+a*.261+Vector3.BACK*.06)
-			c.z += .06
-			var brass := Color("f7d57d") if i in [10,11,12,13,14,28,29] else Color("c79446")
-			b.face(c+a*.261,c+next*.261,c+next*.228,brass,c+a*.228)
-			b.face(c+a*.228,c+next*.228,c+next*.21-Vector3.BACK*.046,RIM,c+a*.21-Vector3.BACK*.046)
-			c.z -= .046
-			b.face(c+a*.21,c+next*.21,c+next*.175,Color("eda543"),c+a*.175)
-			b.face(c,c+a*.175,c+next*.175,Color("ffe070"))
-			if i%3 == 0:
-				b.box(c + a*.243 + Vector3.BACK*.049,Vector3.ONE*.013,RIM)
+			Front.nail(b, Vector3(x, .143, .0775), .0125, RIM)
+		var c := Vector3(W/2,1.65,.049)
+		b.turn(c, Vector3.BACK, [RIM, Vector2(.292, 0), Vector2(.292, .012), Vector2(.287, .021), Vector2(.264, .046),
+				Color("c79446"), Vector2(.262, .054), Vector2(.257, .060), Vector2(.249, .063), Vector2(.240, .063),
+				Vector2(.232, .060), Vector2(.227, .053), RIM, Vector2(.224, .046), Vector2(.210, .014),
+				Color("eda543"), Vector2(.175, .014), Color("ffe070"), Vector2(0, .014)], 48)
+		for i in 12:
+			Front.nail(b, c + Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 12) * .2445 + Vector3.BACK * .0625, .0075, RIM)
 		b.face(Vector3(.58,1.55,.071),Vector3(.64,1.55,.071),Vector3(.883,1.771,.071),
 				Color("fff5bc"),Vector3(.823,1.771,.071))
 	b.bake(leaf,"Brass and oak",material,0)

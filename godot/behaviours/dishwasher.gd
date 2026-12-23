@@ -44,7 +44,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		slides.append_array(part.find_children("*", "Slide", false, false))
 	racks = preload("res://behaviours/oven.gd").new()
 	add_child(racks)
-	racks.watch(door, slides)
+	racks.watch(door, slides, app.house)
 	start_button = prop.find_child("moving dishwasher button", true, false).find_children("*", "PushButton", false, false)[0]
 	start_button.pressed.connect(func(hand): toggle_cycle(hand))
 	door.opened.connect(func(): set_physics_process(true))
@@ -54,6 +54,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	var ball := SphereMesh.new()
 	ball.radius = 0.007
 	ball.height = 0.014
+	ball.radial_segments = 12
+	ball.rings = 6
 	lamp.mesh = ball
 	_led_mat = StandardMaterial3D.new()
 	_led_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -61,6 +63,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	lamp.material_override = _led_mat
 	lamp.position = LAMP
 	prop.add_child(lamp)
+	if Settings.pc_detail:
+		var drawn: GDScript = load("res://lib/pc_shapes/cooking.gd")
+		drawn.pilot_lamp(lamp)
+		app.house.finished_loading.connect(func(): drawn.seat(lamp, prop), CONNECT_ONE_SHOT)
 
 	_pump_sound = AudioStreamPlayer3D.new()
 	_pump_sound.stream = Sounds.looping("dishwasher_run")

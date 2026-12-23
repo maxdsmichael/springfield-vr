@@ -58,6 +58,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	slot_pull = TissueSlotPull.new(self)
 	crest.add_child(slot_pull)
 	slot_pull.taken.connect(_on_slot_pulled)
+	if Settings.pc_detail:
+		_sheet(Vector3.ONE)
 	set_physics_process(false)
 
 
@@ -77,13 +79,12 @@ func pull_tissue(hand: XRController3D = null) -> Carried:
 	body.add_child(col)
 
 	var looks := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	looks.mesh = bm
+	looks.mesh = _sheet(size)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = TISSUE_COLOUR
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	looks.material_override = mat
+	Stuff.whole(looks, "paper")
 	body.add_child(looks)
 	app.house.box_lines(looks, AABB(-size * 0.5, size))
 
@@ -107,6 +108,15 @@ func pull_tissue(hand: XRController3D = null) -> Carried:
 		Haptics.tap(hand, 0.35)
 		app.grabber.call_deferred("take", hand, c)
 	return c
+
+
+# The PC draws one with soft folds, and draws it when the house loads.
+static func _sheet(size: Vector3) -> Mesh:
+	if Settings.pc_detail:
+		return load("res://lib/pc_shapes/bottles.gd").tissue()
+	var flat := BoxMesh.new()
+	flat.size = size
+	return flat
 
 
 func _discard_tissue(c: Carried) -> void:

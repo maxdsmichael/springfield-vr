@@ -6,9 +6,8 @@ const Seasons := preload("res://town/seasons/landscape.gd")
 const Layers = preload("res://lib/layers.gd")
 const Flora := preload("res://town/flora/flora.gd")
 const Backyards := preload("res://town/flora/backyards.gd")
+const Models := preload("res://town/landscape/porch_models.gd")    # draws the things. Fences and beds are in yard_models.gd
 
-const BARK := Color("#68402c")
-const PALE_BARK := Color("#b8ac99")
 const CEDAR := Color("#9c5a38")
 const REDWOOD := Color("#824432")
 const HONEY := Color("#c28750")
@@ -26,20 +25,11 @@ const PARKS: Array[Rect2] = [
 	Rect2(224.0, 178.0, 74.0, 70.0),    # Foundry Park
 ]
 const MULCH := Color("#634332")
-const CONCRETE := Color("#a9abb8")
 const IRON := Color("#3b384a")
-const STEEL := Color("#6d7788")
-const GALVANIZED := Color("#b8c2cb")
-const BRASS := Color("#d8a944")
-const RUBBER := Color("#252433")
 const RECYCLE_BLUE := Color("#2d639b")
 const HOSE_GREEN := Color("#338b4c")
 const WATER_BLUE := Color("#74bad6")
 
-const OAK_GREENS := [
-	Color("#357a46"), Color("#488236"), Color("#3f924f"),
-	Color("#5d8c38"), Color("#34785e"), Color("#6ca142"),
-]
 const PETALS := [
 	Color("#ef688b"), Color("#ffcc53"), Color("#df594e"),
 	Color("#fff0d4"), Color("#ae8be1"), Color("#f48c46"),
@@ -51,6 +41,9 @@ const CLOTH_TINTS := [
 const MOWER_TINTS := [
 	Color("#d64436"), Color("#3b8e48"), Color("#e0722e"),
 ]
+
+# What the stepping stones are made of (docs/materials.md). All other things are drawn by _models, with tables of their own.
+const MADE := {LIMESTONE: "stone"}
 
 # Jobs that show from the street. The first two are the variants of _yard_work.
 const JOBS := ["mowing", "raking", "firewood", "watering"]
@@ -145,8 +138,10 @@ const MID_RANGE := 128.0
 const NEAR_RANGE := 74.0
 
 var _far: Batch
+var _built: Batch    # fences, walls and beds: seen from as far as _far, but you also walk up to them
 var _mid: Batch
 var _near: Batch
+var _models := Models.new()
 var _body: StaticBody3D
 var _landscape: Seasons
 var _rng := RandomNumberGenerator.new()
@@ -221,8 +216,13 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 		_far = Batch.new()
 		_mid = Batch.new()
 		_near = Batch.new()
-		for batch: Batch in [_far, _mid, _near]:
+		# What a thing is made of costs memory for every corner of its batch. The paths and patches in _far
+		# have no use for it, so on the PC they stay apart. The Quest shows none of it and saves the draw call.
+		_built = Batch.new() if Stuff.on() else _far
+		for batch: Batch in [_far, _built, _mid, _near]:
 			batch.land = app.terrain
+		_mid.made = MADE
+		_models.yard = [_built, _mid, _near]
 		_body = StaticBody3D.new()
 		# Block walking, vehicle and hand contact without offering low planters as teleport floors.
 		_body.collision_layer = Layers.FURNITURE | Layers.HAND_WORLD
@@ -262,7 +262,12 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 				taken.append(BACK_GARDENS[key].clearing)
 			yards.block(self, key, everyone[key], taken, _far)
 		_far.bake(_body, "Gardens", paint, FAR_RANGE)
+		if _built != _far:
+			_built.bake(_body, "Fences and beds", paint, FAR_RANGE)
 		_mid.bake(_body, "Yard props", paint, MID_RANGE)
+		if Stuff.on() and not _mid._points.is_empty():
+			# Without their shadows the chairs and the mowers would float on the lawn.
+			(_body.get_child(-1) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_near.bake(_body, "Flowers and trim", paint, NEAR_RANGE)
 
 	# Blocks where nobody lives.
@@ -273,8 +278,10 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 			yards.block(self, key, everyone[key], _exclusions.duplicate(), ground)
 			ground.bake(self, "Meadow " + key, paint, FAR_RANGE)
 	_far = null
+	_built = null
 	_mid = null
 	_near = null
+	_models = null
 	_body = null
 	_placed_local.clear()
 
@@ -404,6 +411,7 @@ static func _district_of(block_name: String) -> int:
 
 func _set_frame(xf: Transform3D) -> void:
 	_far.frame = xf
+	_built.frame = xf
 	_mid.frame = xf
 	_near.frame = xf
 
@@ -988,128 +996,14 @@ func _tilted_box(batch: Batch, rel_xf: Transform3D, size: Vector3, tint: Color) 
 	batch.frame = saved
 
 
-# Tapered N-sided prism tube with non-degenerate basis for any axis direction and optional end caps.
-func _tube(
-	batch: Batch, a: Vector3, b: Vector3,
-	r_a: float, r_b: float, tint: Color,
-	sides: int = 6, cap_a: bool = false, cap_b: bool = true
-) -> void:
-	var diff := b - a
-	var len_v := diff.length()
-	if len_v < 0.0005:
-		return
-	var along := diff / len_v
-	var ref := Vector3.BACK if absf(along.x) > 0.82 else Vector3.RIGHT
-	var u := along.cross(ref).normalized()
-	var v := along.cross(u).normalized()
-
-	var hi_col := tint.lightened(0.08)
-	var lo_col := tint.darkened(0.14)
-	var prev_dir := u
-	for i in sides:
-		var ang := TAU * float(i + 1) / float(sides)
-		var next_dir := u * cos(ang) + v * sin(ang)
-		var mid_dir := (prev_dir + next_dir).normalized()
-		var shade := lo_col.lerp(hi_col, clampf(mid_dir.y * 0.5 + 0.55, 0.0, 1.0))
-		var p0 := a + prev_dir * r_a
-		var p1 := a + next_dir * r_a
-		var q1 := b + next_dir * r_b
-		var q0 := b + prev_dir * r_b
-		batch.face(p0, p1, q1, shade, q0)
-		if cap_a and r_a > 0.001:
-			batch.face(a, p1, p0, lo_col)
-		if cap_b and r_b > 0.001:
-			batch.face(b, q0, q1, hi_col)
-		prev_dir = next_dir
-
-
-# Four-band cel-shaded rounded foliage puff. When `grounded` is true, tucks a base ring
-# into the soil at `base_y` so shrubs and mounds never hover above the lawn.
-func _dome_puff(
-	batch: Batch, center: Vector3, radii: Vector3,
-	top_col: Color, mid_col: Color, shd_col: Color,
-	sides: int = 8, grounded: bool = false, base_y: float = -0.025
-) -> void:
-	var yaw := _rng.randf_range(0.0, TAU)
-	var phase_a := _rng.randf_range(0.0, TAU)
-	var phase_b := _rng.randf_range(0.0, TAU)
-
-	var y_levels: Array[float] = [
-		base_y if grounded else (center.y - radii.y * 0.72),
-		center.y - radii.y * (0.34 if grounded else 0.36),
-		center.y + radii.y * 0.08,
-		center.y + radii.y * 0.54,
-	]
-	var r_scales: Array[float] = [
-		0.62 if grounded else 0.54,
-		0.95,
-		1.00,
-		0.68,
-	]
-	var band_cols: Array[Color] = [
-		shd_col,
-		mid_col,
-		mid_col.lerp(top_col, 0.48),
-	]
-
-	var rings: Array[PackedVector3Array] = []
-	for b_idx in 4:
-		var ring := PackedVector3Array()
-		var rs: float = r_scales[b_idx]
-		var yv: float = y_levels[b_idx]
-		for i in sides + 1:
-			var idx := i % sides
-			var ang := yaw + TAU * float(idx) / float(sides)
-			var wobble := 1.0 + 0.075 * sin(ang * 3.0 + phase_a + float(b_idx) * 0.7) \
-					+ 0.045 * cos(ang * 2.0 + phase_b)
-			var dir := Vector3(sin(ang), 0.0, cos(ang))
-			ring.append(Vector3(
-				center.x + dir.x * radii.x * rs * wobble,
-				yv + (0.0 if (grounded and b_idx == 0) else radii.y * 0.03 * sin(ang * 2.0 + phase_a)),
-				center.z + dir.z * radii.z * rs * wobble
-			))
-		rings.append(ring)
-
-	var apex := Vector3(center.x, center.y + radii.y * 0.88, center.z)
-	var nadir := Vector3(center.x, center.y - radii.y * 0.86, center.z)
-
-	for i in sides:
-		if not grounded:
-			batch.face(nadir, rings[0][i + 1], rings[0][i], shd_col.darkened(0.08))
-		for b_idx in 3:
-			batch.face(rings[b_idx][i], rings[b_idx][i + 1],
-					rings[b_idx + 1][i + 1], band_cols[b_idx], rings[b_idx + 1][i])
-		batch.face(rings[3][i], rings[3][i + 1], apex, top_col)
-
-
-# Raised 4-wall masonry or timber garden curb with a recessed inner soil surface (zero coplanar faces).
+# A raised bed. The colour of the curb says what it is built of. Answers how high the soil lies in it.
 func _curbed_bed(
 	x: float, z: float, w: float, d: float,
 	curb_h: float, curb_t: float, curb_col: Color, soil_col: Color,
 	add_collider: bool = true
 ) -> float:
-	var h_full := curb_h + 0.025
-	var cy := (curb_h - 0.025) * 0.5
-	var inner_w := maxf(0.16, w - curb_t * 2.0)
-	var inner_d := maxf(0.16, d - curb_t * 2.0)
-	var cap_col := curb_col.lightened(0.10)
-
-	# Front & back curb walls (full width), left & right curb walls (fitted strictly between).
-	_far.box(Vector3(x, cy, z + (d - curb_t) * 0.5), Vector3(w, h_full, curb_t), cap_col)
-	_far.box(Vector3(x, cy, z - (d - curb_t) * 0.5), Vector3(w, h_full, curb_t), curb_col)
-	_far.box(Vector3(x - (w - curb_t) * 0.5, cy, z), Vector3(curb_t, h_full, inner_d), curb_col)
-	_far.box(Vector3(x + (w - curb_t) * 0.5, cy, z), Vector3(curb_t, h_full, inner_d), cap_col)
-
 	var soil_y := maxf(0.065, curb_h - 0.032)
-	var hx := inner_w * 0.5
-	var hz := inner_d * 0.5
-	_far.face(
-		Vector3(x - hx, soil_y, z - hz),
-		Vector3(x - hx, soil_y, z + hz),
-		Vector3(x + hx, soil_y, z + hz),
-		soil_col,
-		Vector3(x + hx, soil_y, z - hz)
-	)
+	_models.bed(Vector3(x, 0.0, z), Vector2(w, d), curb_h, curb_t, curb_col, soil_col, soil_y)
 	if add_collider and curb_h >= 0.16:
 		_solid(Vector3(x, curb_h * 0.5, z), Vector3(w, curb_h, d))
 	return soil_y
@@ -1158,22 +1052,7 @@ func _tree(base: Vector3, r: float, species: int, district: int) -> void:
 
 
 func _tree_curb_ring(x: float, z: float, r: float, stone_col: Color) -> void:
-	var sides := 8
-	var h_top := 0.095
-	var y_mulch := 0.062
-	var center_m := Vector3(x, y_mulch, z)
-	for i in sides:
-		var a0 := TAU * float(i) / float(sides)
-		var a1 := TAU * float(i + 1) / float(sides)
-		var mid_a := (a0 + a1) * 0.5
-		var seg_len := 2.0 * r * sin(PI / float(sides)) + 0.03
-		var bx := x + sin(mid_a) * r
-		var bz := z + cos(mid_a) * r
-		_tilted_box(_mid, Transform3D(Basis(Vector3.UP, mid_a), Vector3(bx, (h_top - 0.025) * 0.5, bz)),
-				Vector3(seg_len, h_top + 0.025, 0.11), stone_col.lightened(0.05 * float(i % 2)))
-		var m0 := Vector3(x + sin(a0) * (r - 0.05), y_mulch, z + cos(a0) * (r - 0.05))
-		var m1 := Vector3(x + sin(a1) * (r - 0.05), y_mulch, z + cos(a1) * (r - 0.05))
-		_mid.face(center_m, m0, m1, MULCH)
+	_models.tree_ring(Vector3(x, 0.0, z), r, stone_col)
 
 
 func _shrub(at: Vector3, size: Vector3, flowering: bool = false, _ground_y: float = -0.025) -> void:
@@ -1199,100 +1078,23 @@ func _picket_fence(
 	x: float, z: float, width: float, paint: Color,
 	scalloped: bool, skip_post_side: int = 0
 ) -> void:
-	var post_w := 0.145
-	var post_h := 0.88
-	var half_span := width * 0.5 - post_w * 0.5
-	var left_edge := x - width * 0.5 + (0.0 if skip_post_side == -1 else post_w)
-	var right_edge := x + width * 0.5 - (0.0 if skip_post_side == 1 else post_w)
-	var rail_w := maxf(0.20, right_edge - left_edge)
-	var rail_cx := (left_edge + right_edge) * 0.5
-
-	for side: int in [-1, 1]:
-		if side == skip_post_side:
-			continue
-		var px := x + float(side) * half_span
-		_far.box(Vector3(px, (post_h - 0.03) * 0.5, z), Vector3(post_w, post_h + 0.03, post_w), paint)
-		_mid.box(Vector3(px, post_h + 0.028, z), Vector3(post_w + 0.052, 0.056, post_w + 0.052), paint.lightened(0.06))
-
-	var rail_col := paint.darkened(0.14)
-	for ry: float in [0.22, 0.58]:
-		_far.box(Vector3(rail_cx, ry, z), Vector3(rail_w, 0.068, 0.064), rail_col)
+	_models.picket_fence(Vector3(x, 0.0, z), width, paint, scalloped, skip_post_side)
 	_solid(Vector3(x, 0.44, z + 0.02), Vector3(width, 0.88, 0.14))
-
-	var clear_w := maxf(0.20, rail_w - 0.06)
-	var pieces := maxi(2, floori(clear_w / 0.195))
-	var pitch := clear_w / float(pieces)
-	var pz_front := z + 0.053
-	for i in pieces:
-		var px := rail_cx - clear_w * 0.5 + (float(i) + 0.5) * pitch
-		var frac := float(i) / float(maxi(1, pieces - 1))
-		var h := (0.82 - 0.15 * sin(PI * frac)) if scalloped else 0.78
-		var bot := 0.04
-		_far.box(Vector3(px, (h + bot) * 0.5, pz_front), Vector3(0.112, h - bot, 0.038), paint)
-		var apex := Vector3(px, h + 0.088, pz_front)
-		var c0 := Vector3(px - 0.056, h, pz_front + 0.019)
-		var right := Vector3.RIGHT * 0.112
-		var back := Vector3.FORWARD * 0.038
-		_near.face(c0, c0 + right, apex, paint.lightened(0.05))
-		_near.face(c0 + right, c0 + right + back, apex, paint)
-		_near.face(c0 + right + back, c0 + back, apex, paint.darkened(0.08))
-		_near.face(c0 + back, c0, apex, paint)
 
 
 func _split_rail_fence(x: float, z: float, width: float, wood_col: Color) -> void:
-	var bays := maxi(1, roundi(width / 1.95))
-	var bay_w := width / float(bays)
-	var post_w := 0.135
-	var post_h := 0.84
-	for i in bays + 1:
-		var px := x - width * 0.5 + float(i) * bay_w
-		_far.box(Vector3(px, (post_h - 0.03) * 0.5, z), Vector3(post_w, post_h + 0.03, post_w), wood_col.darkened(0.10))
-		_mid.box(Vector3(px, post_h + 0.022, z), Vector3(post_w + 0.034, 0.044, post_w + 0.034), wood_col.lightened(0.08))
-		if i < bays:
-			var rx := px + bay_w * 0.5
-			var rw := maxf(0.15, bay_w - post_w)
-			_far.box(Vector3(rx, 0.30, z), Vector3(rw, 0.078, 0.056), wood_col)
-			_far.box(Vector3(rx, 0.62, z), Vector3(rw, 0.078, 0.056), wood_col.lightened(0.05))
+	_models.split_rail_fence(Vector3(x, 0.0, z), width, wood_col)
 	_solid(Vector3(x, 0.42, z), Vector3(width, 0.84, 0.15))
 
 
 func _low_stone_wall(x: float, z: float, width: float, wall_col: Color) -> void:
-	var pier_w := 0.30
-	var pier_h := 0.54
-	var wall_h := 0.43
-	var body_w := maxf(0.20, width - pier_w * 2.0)
-	for side: int in [-1, 1]:
-		var px := x + float(side) * (width * 0.5 - pier_w * 0.5)
-		_far.box(Vector3(px, (pier_h - 0.03) * 0.5, z), Vector3(pier_w, pier_h + 0.03, pier_w), wall_col.darkened(0.08))
-		_mid.box(Vector3(px, pier_h + 0.028, z), Vector3(pier_w + 0.05, 0.056, pier_w + 0.05), LIMESTONE)
-	_far.box(Vector3(x, (wall_h - 0.03) * 0.5, z), Vector3(body_w, wall_h + 0.03, 0.24), wall_col)
-	_far.box(Vector3(x, wall_h + 0.028, z), Vector3(body_w, 0.056, 0.30), LIMESTONE)
+	_models.stone_wall(Vector3(x, 0.0, z), width, wall_col)
 	_solid(Vector3(x, 0.27, z), Vector3(width, 0.54, 0.30))
 
 
 func _privacy_fence(world_xf: Transform3D, width: float, height: float, wood_col: Color) -> void:
 	_set_frame(world_xf)
-	var bays := maxi(1, roundi(width / 2.15))
-	var bay_w := width / float(bays)
-	var post_w := 0.13
-	var post_h := height + 0.06
-	for i in bays + 1:
-		var px := -width * 0.5 + float(i) * bay_w
-		_far.box(Vector3(px, (post_h - 0.03) * 0.5, -0.02), Vector3(post_w, post_h + 0.03, post_w), wood_col.darkened(0.16))
-		_mid.box(Vector3(px, post_h + 0.024, -0.02), Vector3(post_w + 0.04, 0.048, post_w + 0.04), wood_col.lightened(0.08))
-		if i < bays:
-			var rx := px + bay_w * 0.5
-			var rw := maxf(0.20, bay_w - post_w)
-			for ry: float in [0.28, height * 0.54, height - 0.18]:
-				_far.box(Vector3(rx, ry, -0.018), Vector3(rw, 0.072, 0.052), wood_col.darkened(0.14))
-			var boards := maxi(3, floori(rw / 0.182))
-			var pitch := rw / float(boards)
-			for b in boards:
-				var bx := rx - rw * 0.5 + (float(b) + 0.5) * pitch
-				var shade := wood_col.lightened(0.035 * float((b + i) % 3) - 0.03)
-				_far.box(Vector3(bx, (height - 0.02) * 0.5, 0.026),
-						Vector3(pitch - 0.014, height + 0.02, 0.032), shade)
-	_mid.box(Vector3(0.0, height + 0.022, 0.012), Vector3(width - 0.04, 0.044, 0.115), wood_col.lightened(0.07))
+	_models.privacy_fence(Vector3.ZERO, width, height, wood_col)
 	_solid_xf(world_xf, Vector3(0.0, height * 0.5, 0.0), Vector3(width, height, 0.16))
 
 
@@ -1310,14 +1112,7 @@ func _flower_row(x: float, z: float, width: float, stem_h: float, soil_y: float)
 
 func _planter(x: float, z: float, width: float, masonry_col: Color) -> void:
 	var soil_y := _curbed_bed(x, z, width, 0.54, 0.34, 0.085, masonry_col, SOIL)
-	# Continuous 4-sided overhanging coping lip sitting cleanly on top of y = 0.34.
-	var lip_hi := masonry_col.lightened(0.14)
-	var lip_lo := masonry_col.lightened(0.09)
-	_mid.box(Vector3(x, 0.362, z + 0.245), Vector3(width + 0.06, 0.044, 0.11), lip_hi)
-	_mid.box(Vector3(x, 0.362, z - 0.245), Vector3(width + 0.06, 0.044, 0.11), lip_lo)
-	for sx: int in [-1, 1]:
-		_mid.box(Vector3(x + float(sx) * (width * 0.5 - 0.025), 0.362, z),
-				Vector3(0.11, 0.044, 0.38), lip_lo)
+	_models.coping(Vector3(x, 0.0, z), width, masonry_col)
 	_flower_row(x, z, maxf(0.30, width - 0.24), 0.22, soil_y)
 
 
@@ -1334,62 +1129,12 @@ func _perennial_island(x: float, z: float, width: float) -> void:
 
 
 func _birdbath(x: float, z: float) -> void:
-	var base := Vector3(x, 0.0, z)
-	_tube(_mid, base - Vector3.UP * 0.03, base + Vector3.UP * 0.10, 0.26, 0.23, STONE.darkened(0.08), 8, false, true)
-	_tube(_mid, base + Vector3.UP * 0.09, base + Vector3.UP * 0.68, 0.125, 0.092, LIMESTONE.darkened(0.05), 8, false, false)
-	_tube(_mid, base + Vector3.UP * 0.67, base + Vector3.UP * 0.75, 0.16, 0.34, LIMESTONE, 10, false, false)
-
-	var rim_r := 0.35
-	var inner_r := 0.28
-	var rim_y := 0.79
-	var water_y := 0.762
-	var center_w := Vector3(x, water_y, z)
-	var sides := 10
-	for i in sides:
-		var a0 := TAU * float(i) / float(sides)
-		var a1 := TAU * float(i + 1) / float(sides)
-		var o0 := Vector3(x + sin(a0) * rim_r, rim_y, z + cos(a0) * rim_r)
-		var o1 := Vector3(x + sin(a1) * rim_r, rim_y, z + cos(a1) * rim_r)
-		var b0 := Vector3(x + sin(a0) * 0.33, 0.745, z + cos(a0) * 0.33)
-		var b1 := Vector3(x + sin(a1) * 0.33, 0.745, z + cos(a1) * 0.33)
-		var i0 := Vector3(x + sin(a0) * inner_r, rim_y, z + cos(a0) * inner_r)
-		var i1 := Vector3(x + sin(a1) * inner_r, rim_y, z + cos(a1) * inner_r)
-		var w0 := Vector3(x + sin(a0) * inner_r, water_y, z + cos(a0) * inner_r)
-		var w1 := Vector3(x + sin(a1) * inner_r, water_y, z + cos(a1) * inner_r)
-		_mid.face(b0, b1, o1, LIMESTONE.darkened(0.06), o0)
-		_mid.face(i0, o0, o1, LIMESTONE.lightened(0.06), i1)
-		_near.face(w0, i0, i1, STONE.darkened(0.16), w1)
-		_mid.face(center_w, w0, w1, WATER_BLUE)
+	_models.birdbath(Vector3(x, 0.0, z))
 	_solid(Vector3(x, 0.40, z), Vector3(0.66, 0.80, 0.66))
 
 
 func _birdhouse(x: float, z: float) -> void:
-	var post_top := 1.28
-	_far.box(Vector3(x, (post_top - 0.03) * 0.5, z), Vector3(0.105, post_top + 0.03, 0.105), BARK)
-	_mid.box(Vector3(x, post_top + 0.026, z), Vector3(0.48, 0.052, 0.52), IVORY)
-
-	var body_y := post_top + 0.242
-	_mid.box(Vector3(x, body_y, z), Vector3(0.36, 0.38, 0.36), _accent)
-	# Proud dark entry aperture and dowel perch (no 6 mm coplanar disc).
-	_near.box(Vector3(x, body_y + 0.04, z + 0.192), Vector3(0.11, 0.11, 0.024), IRON)
-	_near.box(Vector3(x, body_y - 0.065, z + 0.235), Vector3(0.036, 0.036, 0.13), IVORY)
-
-	var eave_y := body_y + 0.19
-	var peak_y := eave_y + 0.165
-	for sz: int in [-1, 1]:
-		var fz := z + float(sz) * 0.18
-		if sz > 0:
-			_mid.face(Vector3(x - 0.18, eave_y, fz), Vector3(x + 0.18, eave_y, fz),
-					Vector3(x, peak_y, fz), _accent.lightened(0.05))
-		else:
-			_mid.face(Vector3(x + 0.18, eave_y, fz), Vector3(x - 0.18, eave_y, fz),
-					Vector3(x, peak_y, fz), _accent.darkened(0.06))
-	var slope_angle := atan2(0.165, 0.18)
-	for sx: int in [-1, 1]:
-		_tilted_box(_mid, Transform3D(Basis(Vector3.BACK, -float(sx) * slope_angle),
-				Vector3(x + float(sx) * 0.125, eave_y + 0.072, z)),
-				Vector3(0.275, 0.042, 0.50), CEDAR.darkened(0.12))
-	_mid.box(Vector3(x, peak_y + 0.024, z), Vector3(0.072, 0.048, 0.51), CEDAR)
+	_models.birdhouse(Vector3(x, 0.0, z), _accent)
 	_solid(Vector3(x, 0.90, z), Vector3(0.46, 1.80, 0.46))
 	_shrub(Vector3(x, 0.0, z), Vector3(0.32, 0.44, 0.30), false)
 
@@ -1400,31 +1145,8 @@ func _birdhouse(x: float, z: float) -> void:
 # with a grounded planter trough and climbing rose / clematis vines.
 func _lattice_trellis(pier_xf: Transform3D, width: float, height: float, bloom_col: Color) -> void:
 	_set_frame(pier_xf)
-	var post_x := width * 0.5
 	var soil_y := _curbed_bed(0.0, 0.21, width + 0.14, 0.34, 0.24, 0.065, CLAY, SOIL, false)
-
-	for sx: int in [-1, 1]:
-		var px := float(sx) * post_x
-		_mid.box(Vector3(px, (height - 0.03) * 0.5, 0.145), Vector3(0.058, height + 0.03, 0.058), IVORY)
-		for cy: float in [0.52, height - 0.16]:
-			_mid.box(Vector3(px, cy, 0.072), Vector3(0.052, 0.052, 0.092), IVORY.darkened(0.10))
-
-	_mid.box(Vector3(0.0, height + 0.028, 0.145), Vector3(width + 0.16, 0.056, 0.074), IVORY)
-	_mid.box(Vector3(0.0, height + 0.072, 0.150), Vector3(width + 0.26, 0.036, 0.115), IVORY.lightened(0.04))
-	_mid.box(Vector3(0.0, 0.32, 0.145), Vector3(width - 0.05, 0.044, 0.048), IVORY.darkened(0.06))
-
-	# Stepped 3D lattice grid: vertical laths at z = 0.136, horizontal laths at z = 0.154 (zero coplanar faces).
-	var inner_w := width - 0.06
-	var v_count := maxi(3, floori(inner_w / 0.165))
-	for i in v_count:
-		var lx := -inner_w * 0.5 + (float(i) + 0.5) * (inner_w / float(v_count))
-		_near.box(Vector3(lx, (height + 0.34) * 0.5, 0.136), Vector3(0.028, height - 0.34, 0.016), IVORY.darkened(0.05))
-	var h_span := height - 0.42
-	var h_count := maxi(4, floori(h_span / 0.185))
-	for j in h_count:
-		var ly := 0.40 + (float(j) + 0.5) * (h_span / float(h_count))
-		_near.box(Vector3(0.0, ly, 0.154), Vector3(inner_w, 0.028, 0.016), IVORY)
-
+	_models.trellis(Vector3.ZERO, width, height)
 	_burn(15)
 	for k in 5:
 		var t := float(k) / 4.0
@@ -1438,71 +1160,15 @@ func _lattice_trellis(pier_xf: Transform3D, width: float, height: float, bloom_c
 func _hose_caddy(wall_xf: Transform3D, wheeled: bool) -> void:
 	_jobs.append("watering")
 	_set_frame(wall_xf)
-	_mid.box(Vector3(-0.22, 0.56, 0.036), Vector3(0.09, 0.09, 0.024), IRON)
-	_tube(_near, Vector3(-0.22, 0.56, 0.045), Vector3(-0.22, 0.56, 0.145), 0.022, 0.020, BRASS, 6, false, true)
-	_near.box(Vector3(-0.22, 0.605, 0.115), Vector3(0.075, 0.022, 0.024), BRASS.lightened(0.12))
-
+	_models.garden_tap(Vector3.ZERO)
 	if wheeled:
 		var cz := 0.46
-		for sx: int in [-1, 1]:
-			var wx := float(sx) * 0.225
-			_tube(_mid, Vector3(wx - 0.026, 0.120, cz - 0.08), Vector3(wx + 0.026, 0.120, cz - 0.08),
-					0.126, 0.126, RUBBER, 8, true, true)
-			_tube(_near, Vector3(wx - 0.030, 0.120, cz - 0.08), Vector3(wx + 0.030, 0.120, cz - 0.08),
-					0.055, 0.055, GALVANIZED, 6, true, true)
-			_tube(_mid, Vector3(wx * 0.84, -0.02, cz + 0.13), Vector3(wx * 0.84, 0.32, cz),
-					0.018, 0.018, STEEL, 5, false, false)
-			_tube(_mid, Vector3(wx * 0.88, 0.120, cz - 0.08), Vector3(wx * 0.84, 0.78, cz - 0.18),
-					0.018, 0.018, STEEL, 5, false, true)
-		_mid.box(Vector3(0.0, 0.010, cz + 0.13), Vector3(0.38, 0.032, 0.036), RUBBER)
-		_mid.box(Vector3(0.0, 0.78, cz - 0.18), Vector3(0.40, 0.036, 0.038), CLAY)
-
-		var axle_y := 0.33
-		_tube(_mid, Vector3(-0.18, axle_y, cz - 0.02), Vector3(0.18, axle_y, cz - 0.02),
-				0.075, 0.075, GALVANIZED.darkened(0.12), 8, true, true)
-		for c_idx in 4:
-			var cx := -0.115 + float(c_idx) * 0.076
-			_hose_ring(Vector3(cx, axle_y, cz - 0.02), Vector3.RIGHT, 0.145, 0.026,
-					HOSE_GREEN.lightened(0.03 * float(c_idx % 2)))
-		_tube(_near, Vector3(-0.22, 0.54, 0.135), Vector3(-0.17, axle_y + 0.08, cz - 0.02),
-				0.020, 0.020, HOSE_GREEN.darkened(0.08), 5, false, false)
-		_tube(_near, Vector3(0.12, axle_y + 0.145, cz + 0.02), Vector3(0.18, axle_y + 0.19, cz + 0.10),
-				0.020, 0.014, BRASS, 6, false, true)
-
-		var can_base := Vector3(0.40, 0.0, cz - 0.02)
-		var can_col := Color("#e05344") if (_rng.randi() % 2 == 0) else Color("#e9b53b")
-		_tube(_mid, can_base - Vector3.UP * 0.02, can_base + Vector3.UP * 0.27, 0.115, 0.105, can_col, 8, false, true)
-		_tube(_near, can_base + Vector3(0.0, 0.09, 0.09), can_base + Vector3(0.0, 0.29, 0.25),
-				0.026, 0.018, can_col.darkened(0.08), 5, false, false)
-		_tube(_near, can_base + Vector3(0.0, 0.28, 0.24), can_base + Vector3(0.0, 0.31, 0.28),
-				0.018, 0.042, IVORY, 6, false, true)
-		_near.box(can_base + Vector3(0.0, 0.31, -0.02), Vector3(0.028, 0.085, 0.17), can_col.darkened(0.10))
+		_models.hose_cart(Vector3(0.0, 0.0, cz))
+		_models.watering_can(Vector3(0.40, 0.0, cz - 0.02), Color("#e05344") if (_rng.randi() % 2 == 0) else Color("#e9b53b"))
 		_solid_xf(wall_xf, Vector3(0.08, 0.39, cz), Vector3(0.88, 0.78, 0.56))
 	else:
-		_mid.box(Vector3(0.02, 0.01, 0.28), Vector3(0.56, 0.06, 0.42), CONCRETE)
-		_mid.box(Vector3(0.08, 0.68, 0.038), Vector3(0.14, 0.24, 0.028), IRON)
-		_mid.box(Vector3(0.08, 0.68, 0.14), Vector3(0.06, 0.06, 0.20), IRON)
-		_tube(_mid, Vector3(0.08, 0.68, 0.12), Vector3(0.08, 0.68, 0.27), 0.185, 0.185, STEEL, 8, true, true)
-		for r_idx in 3:
-			_hose_ring(Vector3(0.08, 0.68, 0.15 + float(r_idx) * 0.042), Vector3.BACK, 0.165, 0.024,
-					HOSE_GREEN.lightened(0.03 * float(r_idx % 2)))
-		_tube(_near, Vector3(-0.22, 0.55, 0.135), Vector3(-0.06, 0.64, 0.17), 0.020, 0.020, HOSE_GREEN, 5, false, false)
-		_hose_ring(Vector3(0.04, 0.062, 0.29), Vector3.UP, 0.135, 0.022, HOSE_GREEN.darkened(0.06))
+		_models.hose_reel(Vector3.ZERO)
 		_solid_xf(wall_xf, Vector3(0.0, 0.44, 0.22), Vector3(0.62, 0.88, 0.44))
-
-
-func _hose_ring(center: Vector3, axis: Vector3, major_r: float, tube_r: float, tint: Color) -> void:
-	var n := axis.normalized()
-	var ref := Vector3.BACK if absf(n.x) > 0.82 else Vector3.RIGHT
-	var u := n.cross(ref).normalized()
-	var v := n.cross(u).normalized()
-	var segs := 8
-	for i in segs:
-		var a0 := TAU * float(i) / float(segs)
-		var a1 := TAU * float(i + 1) / float(segs)
-		var p0 := center + (u * cos(a0) + v * sin(a0)) * major_r
-		var p1 := center + (u * cos(a1) + v * sin(a1)) * major_r
-		_tube(_near, p0, p1, tube_r, tube_r, tint, 5, false, false)
 
 
 # Galvanized steel T-post clothesline with catenary cords and a grounded laundry basket. The washing itself
@@ -1510,31 +1176,9 @@ func _hose_ring(center: Vector3, axis: Vector3, major_r: float, tube_r: float, t
 func _clothesline(yard_xf: Transform3D, span: float) -> void:
 	_jobs.append("laundry")
 	_set_frame(yard_xf)
-	var half_s := span * 0.5
 	var top_y := 1.88
-	var bar_half := 0.36
-
-	for sx: int in [-1, 1]:
-		var px := float(sx) * half_s
-		_tube(_mid, Vector3(px, -0.03, 0.0), Vector3(px, top_y, 0.0), 0.034, 0.032, GALVANIZED, 6, false, true)
-		_tube(_mid, Vector3(px, top_y, -bar_half - 0.04), Vector3(px, top_y, bar_half + 0.04),
-				0.026, 0.026, GALVANIZED, 6, true, true)
-		for sz: int in [-1, 1]:
-			_tube(_near, Vector3(px, top_y - 0.38, 0.0), Vector3(px, top_y - 0.02, float(sz) * 0.25),
-					0.015, 0.015, STEEL, 4, false, false)
-
 	var sag := 0.065
-	var line_zs: Array[float] = [-0.28, 0.28]
-	for lz: float in line_zs:
-		var segs := 4
-		for i in segs:
-			var t0 := float(i) / float(segs)
-			var t1 := float(i + 1) / float(segs)
-			var x0 := lerpf(-half_s, half_s, t0)
-			var x1 := lerpf(-half_s, half_s, t1)
-			var y0 := top_y - sag * 4.0 * t0 * (1.0 - t0)
-			var y1 := top_y - sag * 4.0 * t1 * (1.0 - t1)
-			_tube(_near, Vector3(x0, y0, lz), Vector3(x1, y1, lz), 0.011, 0.011, IVORY.darkened(0.18), 4, false, false)
+	_models.clothesline(Vector3.ZERO, span, top_y, sag)
 
 	var slots: Array[Vector3] = [
 		Vector3(-0.33, 0.0, -0.28),
@@ -1555,76 +1199,39 @@ func _clothesline(yard_xf: Transform3D, span: float) -> void:
 			c_main = Color("#3b5d8c")
 		laundry.append([yard_xf * Transform3D(Basis.IDENTITY, Vector3(gx, gy, gz)), kind, c_main, c_trim])
 
-	var b_at := Vector3(-span * 0.24, 0.0, 0.02)
 	var raw_basket: Color = CLOTH_TINTS[_rng.randi() % CLOTH_TINTS.size()]
-	var folded_cloth: Color = CLOTH_TINTS[1]
-	_curbed_bed(b_at.x, b_at.z, 0.52, 0.36, 0.27, 0.045, raw_basket.darkened(0.12), IVORY, false)
-	_mid.box(b_at + Vector3(0.0, 0.26, 0.0), Vector3(0.38, 0.06, 0.24), folded_cloth)
+	_models.laundry_basket(Vector3(-span * 0.24, 0.0, 0.02), raw_basket.darkened(0.12))
 	_solid_xf(yard_xf, Vector3(0.0, 0.95, 0.0), Vector3(span + 0.16, 1.90, 0.84))
 
 
-# Saturday yard work in progress: either a rotary push mower + clippings basket
-# or a contractor wheelbarrow + raked 3D leaf mound + leaning fan rake.
+# Saturday yard work in progress: a mower with a basket of clippings, or a barrow of soil beside a heap of raked leaves.
 func _yard_work(work_xf: Transform3D, variant: int) -> void:
 	_jobs.append(JOBS[variant])
 	_set_frame(work_xf)
 	var paint_col: Color = MOWER_TINTS[_rng.randi() % MOWER_TINTS.size()]
-
 	if variant == 0:
-		_mid.box(Vector3(0.0, 0.132, 0.04), Vector3(0.50, 0.10, 0.62), paint_col)
-		_mid.box(Vector3(0.0, 0.242, 0.06), Vector3(0.28, 0.13, 0.30), STEEL.darkened(0.14))
-		_near.box(Vector3(0.0, 0.328, 0.08), Vector3(0.17, 0.055, 0.18), paint_col.lightened(0.06))
-		_near.box(Vector3(0.09, 0.278, -0.05), Vector3(0.085, 0.075, 0.085), RUBBER)
-
-		for sx: int in [-1, 1]:
-			for wz: float in [-0.20, 0.26]:
-				var wx := float(sx) * 0.268
-				_tube(_mid, Vector3(wx - 0.024, 0.090, wz), Vector3(wx + 0.024, 0.090, wz),
-						0.096, 0.096, RUBBER, 8, true, true)
-				_tube(_near, Vector3(wx - 0.028, 0.090, wz), Vector3(wx + 0.028, 0.090, wz),
-						0.042, 0.042, IVORY, 6, true, true)
-			_tube(_near, Vector3(float(sx) * 0.20, 0.17, -0.24), Vector3(float(sx) * 0.20, 0.95, -0.78),
-					0.017, 0.017, GALVANIZED, 5, false, true)
-		_near.box(Vector3(0.0, 0.95, -0.78), Vector3(0.43, 0.034, 0.034), RUBBER)
-		_near.box(Vector3(0.0, 0.62, -0.55), Vector3(0.40, 0.026, 0.026), GALVANIZED)
-		_tilted_box(_mid, Transform3D(Basis(Vector3.RIGHT, 0.28), Vector3(0.0, 0.30, -0.42)),
-				Vector3(0.32, 0.24, 0.40), CREAM.darkened(0.14))
-
-		var bag := Vector3(0.56, 0.0, -0.10)
-		var clip_mid: Color = OAK_GREENS[2]
-		var clip_dark: Color = OAK_GREENS[0]
-		_tube(_mid, bag - Vector3.UP * 0.02, bag + Vector3.UP * 0.46, 0.18, 0.22, CEDAR.lightened(0.14), 8, false, false)
-		_dome_puff(_mid, bag + Vector3.UP * 0.47, Vector3(0.21, 0.12, 0.21),
-				clip_mid.lightened(0.14), clip_mid, clip_dark.darkened(0.16), 7)
+		_models.mower(paint_col)
+		_set_frame(work_xf * Transform3D(_any_way(), Vector3(0.56, 0.0, -0.10)))
+		_models.grass_basket()
 		_solid_xf(work_xf, Vector3(0.16, 0.46, -0.16), Vector3(1.16, 0.92, 1.18))
 	else:
-		_tube(_mid, Vector3(-0.032, 0.154, 0.50), Vector3(0.032, 0.154, 0.50), 0.160, 0.160, RUBBER, 8, true, true)
-		_tube(_near, Vector3(-0.036, 0.154, 0.50), Vector3(0.036, 0.154, 0.50), 0.068, 0.068, STEEL, 6, true, true)
-		for sx: int in [-1, 1]:
-			var fx := float(sx)
-			_tube(_mid, Vector3(fx * 0.065, 0.154, 0.50), Vector3(fx * 0.24, 0.52, -0.62),
-					0.024, 0.026, CEDAR.lightened(0.10), 5, true, true)
-			_tube(_mid, Vector3(fx * 0.19, 0.34, -0.22), Vector3(fx * 0.21, -0.02, -0.20),
-					0.017, 0.017, STEEL, 4, false, false)
-			_tube(_mid, Vector3(fx * 0.17, 0.26, 0.04), Vector3(fx * 0.21, -0.02, -0.20),
-					0.017, 0.017, STEEL, 4, false, false)
-		_tilted_box(_mid, Transform3D(Basis(Vector3.RIGHT, -0.14), Vector3(0.0, 0.42, 0.04)),
-				Vector3(0.54, 0.25, 0.76), paint_col)
-		_dome_puff(_mid, Vector3(0.0, 0.54, 0.03), Vector3(0.22, 0.11, 0.29),
-				SOIL.lightened(0.10), SOIL, SOIL.darkened(0.15), 7)
-
-		var pile := Vector3(-0.62, 0.13, 0.08)
-		_dome_puff(_mid, pile, Vector3(0.42, 0.22, 0.38),
-				Color("#eb9b38"), Color("#c8642d"), Color("#8e4324"), 7, true, -0.025)
-
-		var rake_head := Vector3(-0.56, 0.07, -0.18)
-		var rake_top := Vector3(-0.18, 0.70, 0.16)
-		var rake_neck := rake_head.lerp(rake_top, 0.22)
-		_tube(_near, rake_neck, rake_top, 0.018, 0.018, CREAM.darkened(0.22), 5, true, true)
-		for t_i in 5:
-			var spread := float(t_i - 2) * 0.068
-			_tube(_near, rake_neck, rake_head + Vector3(spread, -0.03, -0.06), 0.010, 0.008, paint_col, 4, false, true)
+		_models.barrow(paint_col)
+		_any_way()    # only for its draws: the soil in the barrow had bumps too
+		# The rake lies in front of the leaves with its handle on the barrow.
+		var head := Vector3(-0.63, 0.035, 0.50)
+		var along := (Vector3(-0.19, 0.785, 0.14) - head).normalized()
+		var down := (along * along.y - Vector3.UP).normalized()
+		_set_frame(work_xf * Transform3D(Basis(along.cross(down), along, down), head))
+		_models.rake(paint_col)
+		_set_frame(work_xf * Transform3D(_any_way(), Vector3(-0.62, 0.0, 0.08)))
+		_models.leaf_pile()
 		_solid_xf(work_xf, Vector3(-0.22, 0.38, 0.0), Vector3(1.42, 0.76, 1.32))
+
+
+# A heap or a sack is turned another way each time. It takes three draws, as many as its bumps once did: everything
+# that comes after it in the yard depends on their number.
+func _any_way() -> Basis:
+	return Basis(Vector3.UP, _rng.randf_range(0.0, TAU) + _rng.randf_range(0.0, TAU) + _rng.randf_range(0.0, TAU))
 
 
 # Realistic household garbage & recycling setup on a raised concrete utility pad,
@@ -1634,53 +1241,22 @@ func _garbage_setup(pad_xf: Transform3D, screened: bool, _count: int) -> void:
 	var pad_w := 1.62
 	var pad_d := 0.84
 	var slab_top := 0.048
-	_far.box(Vector3(0.0, (slab_top - 0.025) * 0.5, 0.0), Vector3(pad_w, slab_top + 0.025, pad_d), CONCRETE)
-
-	if screened:
-		var scr_h := 1.08
-		var z_back := -pad_d * 0.5 + 0.045
-		var x_end := pad_w * 0.5 - 0.045
-		for px: float in [-pad_w * 0.5 + 0.05, x_end]:
-			_mid.box(Vector3(px, (scr_h - 0.03) * 0.5, z_back), Vector3(0.075, scr_h + 0.03, 0.075), CEDAR.darkened(0.14))
-		_mid.box(Vector3(x_end, (scr_h - 0.03) * 0.5, pad_d * 0.5 - 0.06), Vector3(0.075, scr_h + 0.03, 0.075), CEDAR.darkened(0.14))
-		for row in 4:
-			var sy := 0.22 + float(row) * 0.24
-			_mid.box(Vector3(0.0, sy, z_back + 0.038), Vector3(pad_w - 0.06, 0.14, 0.026), CEDAR.lightened(0.04 * float(row % 2)))
-			_mid.box(Vector3(x_end + 0.038, sy, -0.01), Vector3(0.026, 0.14, pad_d - 0.10), CEDAR)
-
-	var can_pos := Vector3(-0.38, slab_top - 0.005, 0.04)
-	_tube(_mid, can_pos, can_pos + Vector3.UP * 0.70, 0.215, 0.245, GALVANIZED.darkened(0.06), 10, false, true)
-	_tube(_near, can_pos + Vector3.UP * 0.34, can_pos + Vector3.UP * 0.38, 0.236, 0.238, STEEL, 10, false, false)
-	_tube(_near, can_pos + Vector3.UP * 0.65, can_pos + Vector3.UP * 0.69, 0.252, 0.254, STEEL, 10, false, false)
-	var ajar := _rng.randf() < 0.42
-	if ajar:
-		_dome_puff(_near, can_pos + Vector3(0.03, 0.70, 0.02), Vector3(0.19, 0.11, 0.19),
-				IRON.lightened(0.10), IRON, IRON.darkened(0.18), 7)
-	var lid_tilt := Basis(Vector3.BACK, -0.14) if ajar else Basis.IDENTITY
-	var lid_center := can_pos + Vector3(0.02 if ajar else 0.0, 0.74 if ajar else 0.71, 0.0)
-	var saved := _mid.frame
-	_mid.frame = saved * Transform3D(lid_tilt, lid_center)
-	_near.frame = _mid.frame
-	_tube(_mid, Vector3.ZERO, Vector3.UP * 0.065, 0.262, 0.16, GALVANIZED.lightened(0.06), 10, true, true)
-	_near.box(Vector3(0.0, 0.082, 0.0), Vector3(0.14, 0.034, 0.032), IRON)
-	_mid.frame = saved
-	_near.frame = saved
-
-	var cart_x := 0.28
-	_mid.box(Vector3(cart_x, slab_top + 0.41, 0.02), Vector3(0.46, 0.82, 0.48), RECYCLE_BLUE)
-	_mid.box(Vector3(cart_x, slab_top + 0.84, 0.02), Vector3(0.50, 0.056, 0.52), RECYCLE_BLUE.darkened(0.20))
-	_near.box(Vector3(cart_x, slab_top + 0.81, -0.25), Vector3(0.42, 0.038, 0.055), IRON)
-	for sx: int in [-1, 1]:
-		var wx := cart_x + float(sx) * 0.245
-		_tube(_near, Vector3(wx - 0.022, slab_top + 0.10, -0.18), Vector3(wx + 0.022, slab_top + 0.10, -0.18),
-				0.10, 0.10, RUBBER, 8, true, true)
-
+	_models.bin_pad(Vector2(pad_w, pad_d), slab_top, screened)
+	var can := pad_xf.translated_local(Vector3(-0.38, slab_top, 0.04))
+	_set_frame(can)
+	_models.dustbin()
+	if _rng.randf() < 0.42:
+		_set_frame(can * Transform3D(_any_way(), Vector3(0.02, 0.60, 0.01)))
+		_models.sack(0.205, 0.150, false)
+		_set_frame(can * Transform3D(Basis(Vector3.BACK, -0.14), Vector3(0.02, 0.728, 0.0)))    # so the lid does not close
+	else:
+		_set_frame(can.translated_local(Vector3(0.0, 0.698, 0.0)))
+	_models.dustbin_lid()
+	_set_frame(pad_xf.translated_local(Vector3(0.28, slab_top, 0.02)))
+	_models.recycling_cart()
 	if _rng.randf() < 0.55:
-		var bag_at := Vector3(-0.04, slab_top + 0.16, 0.22)
-		_dome_puff(_mid, bag_at, Vector3(0.17, 0.19, 0.16),
-				IRON.lightened(0.12), IRON, IRON.darkened(0.20), 7, true, slab_top - 0.005)
-		_near.box(bag_at + Vector3(0.0, 0.18, 0.0), Vector3(0.065, 0.055, 0.065), IRON.lightened(0.16))
-
+		_set_frame(pad_xf * Transform3D(_any_way(), Vector3(-0.04, slab_top - 0.004, 0.23)))
+		_models.sack(0.172, 0.300, true)
 	_solid_xf(pad_xf, Vector3(0.0, 0.52, 0.0), Vector3(pad_w, 1.04, pad_d))
 
 
@@ -1689,20 +1265,14 @@ func _kitchen_garden(x: float, z: float) -> void:
 	_jobs.append("vegetables")
 	_burn(45)
 	_plant(&"vegetables", Vector3(x, 0.0, z), 0.0, 1.0, Vector3(0.77, 1.0, 0.75))
+	_models.kitchen_garden(Vector3(x, 0.0, z))
 	_solid(Vector3(x, 0.12, z), Vector3(2.44, 0.25, 1.52))
 
 
 # Shared apartment courtyard bench on a raised stone paver apron.
 func _courtyard_bench(bench_xf: Transform3D) -> void:
 	_set_frame(bench_xf)
-	_far.box(Vector3(0.0, 0.012, 0.04), Vector3(1.74, 0.064, 0.86), LIMESTONE.darkened(0.12))
-	for sx: int in [-1, 1]:
-		var lx := float(sx) * 0.64
-		_mid.box(Vector3(lx, 0.24, 0.0), Vector3(0.095, 0.42, 0.44), IRON)
-		_mid.box(Vector3(lx, 0.62, -0.19), Vector3(0.075, 0.52, 0.075), IRON)
-	for i in 3:
-		_mid.box(Vector3(0.0, 0.46, -0.14 + float(i) * 0.14), Vector3(1.52, 0.055, 0.115), CEDAR.lightened(0.06))
-		_mid.box(Vector3(0.0, 0.60 + float(i) * 0.13, -0.15), Vector3(1.52, 0.10, 0.048), CEDAR)
+	_models.bench()
 	_solid_xf(bench_xf, Vector3(0.0, 0.44, 0.0), Vector3(1.56, 0.88, 0.56))
 
 
@@ -1714,25 +1284,8 @@ func _porch_chair(xf: Transform3D) -> void:
 	_set_frame(xf)
 	var wood: Color = [IVORY, HONEY, CEDAR, HOSE_GREEN, RECYCLE_BLUE][_rng.randi() % 5]
 	var cloth: Color = CLOTH_TINTS[_rng.randi() % CLOTH_TINTS.size()]
-	var dark := wood.darkened(0.14)
-	for side: int in [-1, 1]:
-		var x := side * 0.222
-		_mid.box(Vector3(x, 0.300, 0.205), Vector3(0.046, 0.640, 0.056), dark)
-		_mid.box(Vector3(x, 0.200, -0.200), Vector3(0.046, 0.440, 0.056), dark)
-		_mid.box(Vector3(x, 0.365, 0.0), Vector3(0.028, 0.060, 0.360), dark)
-		_mid.box(Vector3(x, 0.634, -0.005), Vector3(0.082, 0.028, 0.540), wood)
-	_mid.box(Vector3(0.0, 0.365, 0.215), Vector3(0.400, 0.066, 0.026), dark)
-	var seat := Transform3D(Basis(Vector3.RIGHT, -0.07), Vector3(0.0, 0.408, 0.0))
-	for i in 4:
-		_tilted_box(_mid, seat.translated_local(Vector3(0.0, 0.0, (i - 1.5) * 0.114)), Vector3(0.450, 0.020, 0.100), wood)
-	_tilted_box(_mid, seat.translated_local(Vector3(0.0, 0.032, 0.02)), Vector3(0.390, 0.044, 0.370), cloth.darkened(0.10))
-	_tilted_box(_mid, seat.translated_local(Vector3(0.0, 0.062, 0.02)), Vector3(0.340, 0.022, 0.320), cloth)
 	var back := Transform3D(Basis(Vector3.RIGHT, -0.22), Vector3(0.0, 0.400, -0.205))
-	for i in 5:
-		var tall := 0.600 - 0.024 * (i - 2) * (i - 2)
-		_tilted_box(_mid, back.translated_local(Vector3((i - 2) * 0.086, tall * 0.5, 0.0)), Vector3(0.070, tall, 0.020), wood)
-	for y: float in [0.120, 0.420]:
-		_tilted_box(_mid, back.translated_local(Vector3(0.0, y, -0.021)), Vector3(0.410, 0.050, 0.022), dark)
+	_models.porch_chair(wood, cloth, back)
 	_solid_xf(xf, Vector3(0.0, 0.22, 0.01), Vector3(0.52, 0.44, 0.50))
 	_solid_xf(xf * back, Vector3(0.0, 0.30, 0.0), Vector3(0.46, 0.60, 0.06))
 
@@ -1740,81 +1293,28 @@ func _porch_chair(xf: Transform3D) -> void:
 # A coir mat beside the door, with a grown-up's and a child's boots on it. One small boot fell over.
 func _boot_mat(xf: Transform3D) -> void:
 	_set_frame(xf)
-	_mid.box(Vector3(0.0, 0.014, 0.34), Vector3(0.620, 0.036, 0.400), MULCH)
-	_mid.box(Vector3(0.0, 0.017, 0.34), Vector3(0.550, 0.036, 0.330), WEATHERED.darkened(0.08))
+	_models.boot_mat()
 	var side := 1.0 if _rng.randf() < 0.5 else -1.0
 	var big: Color = [HOSE_GREEN.darkened(0.3), IRON, REDWOOD][_rng.randi() % 3]
 	var small: Color = [Color("#ffcc53"), Color("#df594e"), WATER_BLUE][_rng.randi() % 3]
 	for foot in 2:
 		_boot(xf * Transform3D(Basis(Vector3.UP, _rng.randf_range(-0.12, 0.12)),
-				Vector3(side * (0.09 + 0.125 * foot), 0.035, 0.26)), 1.0, big)
-	_boot(xf * Transform3D(Basis(Vector3.UP, side * 0.1), Vector3(side * -0.05, 0.035, 0.25)), 0.72, small)
+				Vector3(side * (0.09 + 0.125 * foot), 0.035, 0.26)), 1.0, big, false)
+	_boot(xf * Transform3D(Basis(Vector3.UP, side * 0.1), Vector3(side * -0.05, 0.035, 0.25)), 0.72, small, false)
 	_boot(xf * Transform3D(Basis(Vector3.UP, side * 0.35) * Basis(Vector3.BACK, side * PI * 0.5),
-			Vector3(side * -0.11, 0.072, 0.31)), 0.72, small)
+			Vector3(side * -0.11, 0.072, 0.31)), 0.72, small, true)
 
 
-# One rubber boot of a grown-up's size, toe to +Z.
-func _boot(xf: Transform3D, size: float, tint: Color) -> void:
+# One rubber boot, toe to +Z. At a size of 1 it fits a grown-up. `lies`: it has fallen over and shows its sole.
+func _boot(xf: Transform3D, size: float, tint: Color, lies: bool) -> void:
 	_set_frame(xf.scaled_local(Vector3.ONE * size))
-	var rings: Array[PackedVector3Array] = []
-	# From heel to toe: how far along, half width, height.
-	for s: Vector3 in [Vector3(-0.056, 0.040, 0.060), Vector3(0.015, 0.042, 0.106), Vector3(0.095, 0.052, 0.086),
-			Vector3(0.160, 0.047, 0.064), Vector3(0.190, 0.028, 0.042)]:
-		var half := PackedVector3Array([Vector3(s.y, 0.0, s.x), Vector3(s.y, 0.016, s.x),
-				Vector3(s.y * 0.95, s.z * 0.62, s.x), Vector3(s.y * 0.52, s.z, s.x)])
-		var ring := PackedVector3Array()
-		for v: Vector3 in half:
-			ring.append(v * Vector3(-1.0, 1.0, 1.0))
-		half.reverse()
-		ring.append_array(half)
-		rings.append(ring)
-	for i in 4:
-		for j in 8:
-			var k := (j + 1) % 8
-			_near.face(rings[i][j], rings[i + 1][j], rings[i + 1][k],
-					RUBBER if j in [0, 6, 7] else tint.lightened(0.08 * (3 - absi(j - 3))), rings[i][k])
-	var heel := rings[0]
-	var toe := rings[4]
-	for j in 3:
-		var skin := RUBBER if j == 0 else tint
-		_near.face(heel[j], heel[j + 1], heel[6 - j], skin, heel[7 - j])
-		_near.face(toe[7 - j], toe[6 - j], toe[j + 1], skin, toe[j])
-	_tube(_near, Vector3(0.0, 0.050, -0.010), Vector3(0.0, 0.275, -0.016), 0.047, 0.056, tint, 7, false, false)
-	_tube(_near, Vector3(0.0, 0.275, -0.016), Vector3(0.0, 0.300, -0.016), 0.060, 0.060, RUBBER, 7)
+	_models.boot(tint, lies)
 
 
-# The morning paper, folded once and dropped. The printing is only bars and a grey picture.
+# The morning paper, folded once and dropped.
 func _newspaper(xf: Transform3D) -> void:
 	_set_frame(xf)
-	var paper := IVORY
-	var edge := IVORY.darkened(0.22)
-	# From the fold to the open edge: how far along and how high the upper half lies.
-	var page: Array[Vector2] = [Vector2(-0.140, 0.020), Vector2(-0.098, 0.056), Vector2(0.066, 0.044), Vector2(0.136, 0.022)]
-	_near.box(Vector3(0.0, 0.006, 0.0), Vector3(0.284, 0.026, 0.340), edge)
-	for i in 3:
-		var a := page[i]
-		var b := page[i + 1]
-		_near.face(Vector3(a.x, a.y, 0.17), Vector3(b.x, b.y, 0.17), Vector3(b.x, b.y, -0.17),
-				paper.darkened(0.10) if i == 0 else paper, Vector3(a.x, a.y, -0.17))
-		for z: float in [0.17, -0.17]:
-			var p := [Vector3(a.x, 0.018, z), Vector3(b.x, 0.018, z), Vector3(b.x, b.y, z), Vector3(a.x, a.y, z)]
-			if z > 0.0:
-				_near.face(p[0], p[1], p[2], edge, p[3])
-			else:
-				_near.face(p[1], p[0], p[3], edge, p[2])
-	# The page reads from the open edge down to the fold.
-	_print(page[2], page[3], 0.25, 0.80, -0.14, 0.14, IRON)
-	_print(page[1], page[2], 0.10, 0.74, -0.14, -0.01, STEEL)
-	for row in 5:
-		_print(page[1], page[2], 0.08 + row * 0.15, 0.15 + row * 0.15, 0.015, 0.14, STEEL.lightened(0.25))
-
-
-# One bar of printing on the sloping page between two of its edges, as shares of the way from a to b.
-func _print(a: Vector2, b: Vector2, from: float, to: float, z0: float, z1: float, ink: Color) -> void:
-	var p := a.lerp(b, from)
-	var q := a.lerp(b, to)
-	_near.face(Vector3(p.x, p.y + 0.002, z1), Vector3(q.x, q.y + 0.002, z1), Vector3(q.x, q.y + 0.002, z0),
-			ink, Vector3(p.x, p.y + 0.002, z0))
+	_models.newspaper()
 
 
 # A child's kick scooter, either on its stand or dropped on its side.
@@ -1825,22 +1325,7 @@ func _scooter(xf: Transform3D, dropped: bool) -> void:
 	_set_frame(xf)
 	var tint: Color = [MOWER_TINTS[0], WATER_BLUE, Color("#ae8be1"), Color("#ffcc53"), HOSE_GREEN][_rng.randi() % 5]
 	var grip: Color = [IRON, Color("#ef688b"), RECYCLE_BLUE][_rng.randi() % 3]
-	for z: float in [-0.255, 0.275]:
-		_tube(_mid, Vector3(-0.016, 0.076, z), Vector3(0.016, 0.076, z), 0.076, 0.076, RUBBER, 9, true, true)
-		_tube(_near, Vector3(-0.020, 0.076, z), Vector3(0.020, 0.076, z), 0.040, 0.040, IVORY, 6, true, true)
-	_mid.box(Vector3(0.0, 0.086, -0.035), Vector3(0.106, 0.026, 0.370), tint)
-	_near.box(Vector3(0.0, 0.092, -0.045), Vector3(0.078, 0.020, 0.290), IRON)
-	_tilted_box(_mid, Transform3D(Basis(Vector3.RIGHT, 0.30), Vector3(0.0, 0.150, -0.262)), Vector3(0.056, 0.012, 0.130), tint)
-	_tube(_mid, Vector3(0.0, 0.088, 0.130), Vector3(0.0, 0.215, 0.236), 0.020, 0.020, tint, 5)
-	for side: int in [-1, 1]:
-		_tube(_mid, Vector3(side * 0.027, 0.076, 0.275), Vector3(side * 0.024, 0.190, 0.252), 0.009, 0.010, STEEL, 4)
-		_tube(_mid, Vector3(side * 0.090, 0.670, 0.156), Vector3(side * 0.170, 0.670, 0.150), 0.021, 0.021, grip, 6, true, true)
-	_mid.box(Vector3(0.0, 0.192, 0.252), Vector3(0.066, 0.022, 0.040), tint)
-	_tube(_mid, Vector3(0.0, 0.185, 0.253), Vector3(0.0, 0.440, 0.202), 0.020, 0.020, tint, 6)
-	_tube(_mid, Vector3(0.0, 0.440, 0.202), Vector3(0.0, 0.678, 0.154), 0.014, 0.014, GALVANIZED, 6)
-	_tube(_mid, Vector3(-0.095, 0.670, 0.156), Vector3(0.095, 0.670, 0.156), 0.013, 0.013, GALVANIZED, 5)
-	if not dropped:
-		_tube(_near, Vector3(0.030, 0.080, -0.060), Vector3(0.105, 0.004, -0.075), 0.007, 0.007, STEEL, 4)
+	_models.scooter(tint, grip, not dropped)
 	_solid_xf(xf, Vector3(0.0, 0.090, 0.010), Vector3(0.11, 0.18, 0.66))
 	_solid_xf(xf, Vector3(0.0, 0.440, 0.200), Vector3(0.10, 0.52, 0.12))
 
@@ -1849,46 +1334,19 @@ func _scooter(xf: Transform3D, dropped: bool) -> void:
 func _woodpile(xf: Transform3D) -> void:
 	_jobs.append("firewood")
 	_set_frame(xf)
-	for z: float in [0.08, 0.32]:
-		_mid.box(Vector3(0.0, 0.020, z), Vector3(1.340, 0.080, 0.070), CEDAR.darkened(0.25))
-	for side: int in [-1, 1]:
-		_mid.box(Vector3(side * 0.645, 0.400, 0.200), Vector3(0.050, 0.840, 0.070), CEDAR)
-	# Keeps daylight out of the gaps between the logs.
-	_mid.box(Vector3(0.0, 0.360, 0.190), Vector3(1.160, 0.560, 0.260), BARK.darkened(0.45))
+	_models.woodpile()
 	for row in 4:
 		var count := 6 - row % 2
 		for i in count:
 			var r := _rng.randf_range(0.088, 0.104)
 			var at := Vector3((i - (count - 1) * 0.5) * 0.204, 0.160 + row * 0.172, 0.400 + _rng.randf_range(-0.03, 0.03))
-			_log(at, r, 0.38, BARK.lerp(PALE_BARK, _rng.randf_range(0.0, 0.35)))
-	var stump := Vector3(0.36, 0.0, 0.80)
-	_tube(_mid, stump - Vector3.UP * 0.02, stump + Vector3.UP * 0.34, 0.205, 0.185, BARK, 8)
-	_tube(_mid, stump + Vector3.UP * 0.34, stump + Vector3.UP * 0.344, 0.155, 0.155, HONEY.lightened(0.25), 8)
-	# The axe stands with its edge in the block.
-	var axe := Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, -0.55), stump + Vector3(0.0, 0.40, 0.0))
-	_mid.frame = xf * axe
-	_tube(_mid, Vector3(0.0, 0.0, -0.05), Vector3(0.0, 0.02, 0.56), 0.016, 0.019, HONEY, 5, true, true)
-	_mid.box(Vector3(0.0, -0.015, 0.0), Vector3(0.034, 0.150, 0.062), MOWER_TINTS[0])
-	_mid.box(Vector3(0.0, -0.075, 0.0), Vector3(0.018, 0.060, 0.090), GALVANIZED)
+			_log(xf.translated_local(at), r, _rng.randf_range(0.0, 0.35))
 	_solid_xf(xf, Vector3(0.0, 0.40, 0.21), Vector3(1.34, 0.80, 0.42))
-	_solid_xf(xf, stump + Vector3.UP * 0.17, Vector3(0.36, 0.34, 0.36))
+	_solid_xf(xf, Vector3(0.36, 0.17, 0.80), Vector3(0.36, 0.34, 0.36))    # the block
 
 
-# A six-sided log that runs back from `at`: bark outside, pale wood inside.
-func _log(at: Vector3, r: float, long: float, bark: Color) -> void:
-	var turn := _rng.randf_range(0.0, TAU)
-	var rim := PackedVector3Array()
-	var wood := PackedVector3Array()
-	for i in 6:
-		var d := Vector3(cos(turn + TAU * i / 6.0), sin(turn + TAU * i / 6.0), 0.0)
-		rim.append(at + d * r)
-		wood.append(at + d * r * 0.80 + Vector3.BACK * 0.002)
-	for i in 6:
-		var a := rim[i]
-		var b := rim[(i + 1) % 6]
-		_mid.face(a, a - Vector3.BACK * long, b - Vector3.BACK * long, bark.lightened(0.10 * signf(a.y + b.y - at.y * 2.0)), b)
-	var pale := HONEY.lightened(_rng.randf_range(0.28, 0.48))
-	for ring: Array in [[rim, bark.darkened(0.15)], [wood, pale]]:
-		var p: PackedVector3Array = ring[0]
-		_mid.face(p[0], p[1], p[2], ring[1], p[3])
-		_mid.face(p[0], p[3], p[4], ring[1], p[5])
+# One of a few logs, turned another way each time. `bleached`: how long it has dried.
+func _log(xf: Transform3D, r: float, bleached: float) -> void:
+	var turned := Basis(Vector3.BACK, _rng.randf_range(0.0, TAU))
+	_set_frame((xf * Transform3D(turned, Vector3.ZERO)).scaled_local(Vector3.ONE * (r / 0.096)))    # drawn at 96 mm
+	_models.firewood(int(_rng.randf_range(0.28, 0.48) * 1000.0) % 5, int(bleached / 0.12))

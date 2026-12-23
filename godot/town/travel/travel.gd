@@ -224,7 +224,7 @@ func _update_area() -> void:
 
 
 func _blocked() -> bool:
-	return _app.get_meta("town_driving", false) or _player.pointer.enabled or _player._changing or _app.seasons.is_open()
+	return _app.get_meta("town_driving", false) or _player.pointer.enabled or _player._changing or _app.seasons.is_open() or _app.opening.active
 
 
 func driving_changed(on: bool) -> void:

@@ -1,0 +1,30 @@
+{
+ "floor": "carpet",
+ "threshold *": "carpet",
+ "rug": "carpet",
+
+ "moving linen closet door *": "painted_wood/y",
+ "moving linen closet knob *": "brass",
+ "linen closet casing *": "painted_wood",
+ "linen closet": "wicker",
+ "linen shelf *": "painted_wood",
+ "* towel *": "towel",
+ "face cloth *": "carpet",
+ "folded blanket": "knit",
+ "folded sheet": "linen",
+
+ "moving picture * mat": "paper",
+ "moving picture * picture": "glass",
+ "moving picture family": "brass",
+ "moving picture maggie": "brass",
+ "moving picture *": "oak",
+ "wall pictures": "steel",
+
+ "side table*": "painted_wood",
+ "photo lisa": {"#8A5A2B": "oak", "*": "card"},
+ "photo marge": {"#8A5A2B": "oak", "*": "card"},
+ "photo piano": {"picture_maggie": "glass", "#000000": "glass", "*": "oak"},
+
+ "light switch": "dull_plastic",
+ "ceiling lamp *": {"#FFFBD0": "glass", "*": "brass"}
+}

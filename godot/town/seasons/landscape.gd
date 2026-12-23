@@ -92,10 +92,17 @@ var _kept := []
 
 
 func _init() -> void:
-	outdoors.shader = OUTDOORS
-	roofs.shader = OUTDOORS
+	for paint: ShaderMaterial in [outdoors, roofs]:
+		paint.shader = Stuff.version(OUTDOORS)
+		_sow(paint)
 	roofs.set_shader_parameter("roof_only", true)
 	asphalt.shader = preload("res://town/asphalt.gdshader")
+
+
+func _sow(paint: ShaderMaterial) -> void:
+	Stuff.give(paint)
+	paint.set_shader_parameter("turf", Stuff.kind("lawn"))
+	paint.set_shader_parameter("slab", Stuff.kind("concrete"))
 
 
 func setup(town: Node) -> void:
@@ -369,7 +376,8 @@ func _twin(paint: Material) -> Material:
 		return paint
 	if not props.has(plain):
 		var twin := ShaderMaterial.new()
-		twin.shader = OUTDOORS
+		twin.shader = Stuff.version(OUTDOORS)
+		_sow(twin)
 		twin.set_shader_parameter("roof_only", true)
 		twin.set_shader_parameter("linear_paint", not plain.vertex_color_is_srgb)
 		twin.set_shader_parameter("finish", plain.roughness)
@@ -549,6 +557,7 @@ func _apply() -> void:
 	for paint: StandardMaterial3D in _yard:
 		var dry: Color = _yard[paint]
 		paint.albedo_color = Color(dry.r * dim, dry.g * dim, dry.b * dim, dry.a)
+		Stuff.follow(paint, paint.get_meta("lit", dry) * dim)
 	winter.show_snow(ground.snow)
 	_melt()
 	var beads: Material = _beads if ground.wet > .35 and ground.snow == 0.0 else null
@@ -593,6 +602,8 @@ func sunlight(hour: float, overcast: float) -> void:
 	_low = low.lerp(Color(.155, .21, .30) * dim + Color(.012, .020, .060) * (w.w / sum), grey)
 	_high = high.lerp(Color(.048, .075, .135) * dim + Color(.006, .010, .034) * (w.w / sum), grey)
 	_mirror(0.0)
+	var day := smoothstep(5.8, 7.4, hour) * (1.0 - smoothstep(17.3, 19.4, hour))
+	_tell("daylight", day * (1.0 - overcast * .48))   # for lacquer that mirrors the sky
 	var fair := (1.0 - smoothstep(.10, .60, overcast)) * w.x / sum
 	_tell("shade", Vector3(.30 * fair, .35 + .65 * minf(1.0, _wind.length()), w.w / sum))
 	relight()

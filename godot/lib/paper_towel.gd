@@ -88,8 +88,8 @@ func absorb(litres: float, tint: Color) -> void:
 static func folded_mesh() -> ArrayMesh:
 	if _mesh:
 		return _mesh
-	const ACROSS := 16
-	const ROWS := 24
+	var ACROSS := 44 if Settings.pc_detail else 16
+	var ROWS := 36 if Settings.pc_detail else 24
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in ROWS + 1:

@@ -489,8 +489,16 @@ static func stream_tip(bottle: Node) -> Vector3:
 
 
 # Where the stream, as the bottle is held now and squeezed as the test trigger squeezes it (0.9), first
-# meets the faces drawn of the meshes `seen`: in its own straight steps, as lighter_fluid.gd casts it.
+# meets the faces drawn of the meshes `seen`: in its own straight steps, as lighter_fluid.gd casts it. In
+# millimetres, because in metres Godot's line goes straight through the small triangles that coals are made
+# of (scorch_patch.gd, meet), and the test would look for the stream below the coals that you see.
 static func seen_landing(bottle: Node, seen: Array) -> Vector3:
+	var to_mm := Transform3D.IDENTITY.scaled(Vector3.ONE * 1000.0)
+	var drawn: Array[TriangleMesh] = []
+	for mi: MeshInstance3D in seen:
+		var faces := TriangleMesh.new()
+		faces.create_from_faces(to_mm * mi.mesh.get_faces())
+		drawn.append(faces)
 	var dir: Vector3 = bottle.spout_dir()
 	var start: Vector3 = bottle.spout_world() + dir * 0.006
 	var v0 := dir * lerpf(bottle.JET_SPEED_MIN, bottle.JET_SPEED_MAX, 0.9)
@@ -499,11 +507,14 @@ static func seen_landing(bottle: Node, seen: Array) -> Vector3:
 		var tt := float(k) * 0.024
 		var nxt := start + v0 * tt + Vector3(0, -4.9 * tt * tt, 0)
 		var best := Vector3.INF
-		for mi: MeshInstance3D in seen:
-			var to_mesh := mi.global_transform.affine_inverse()
-			var hit := mi.mesh.generate_triangle_mesh().intersect_segment(to_mesh * prev, to_mesh * nxt)
-			if not hit.is_empty() and (best == Vector3.INF or prev.distance_to(mi.global_transform * (hit.position as Vector3)) < prev.distance_to(best)):
-				best = mi.global_transform * (hit.position as Vector3)
+		for i in seen.size():
+			var to_mesh: Transform3D = to_mm * (seen[i] as MeshInstance3D).global_transform.affine_inverse()
+			var hit := drawn[i].intersect_segment(to_mesh * prev, to_mesh * nxt)
+			if hit.is_empty():
+				continue
+			var met: Vector3 = to_mesh.affine_inverse() * (hit.position as Vector3)
+			if best == Vector3.INF or prev.distance_to(met) < prev.distance_to(best):
+				best = met
 		if best != Vector3.INF:
 			return best
 		prev = nxt

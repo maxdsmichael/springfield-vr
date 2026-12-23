@@ -4,8 +4,6 @@ extends Node3D
 
 const LIFT := .013
 const WASH_STEP := .05
-static var _cap_mesh: ArrayMesh
-static var _slot_mesh: ArrayMesh
 
 var closed := false
 var grip := Holdable.new()
@@ -35,10 +33,8 @@ func fit(basin: Vessel, app: Node, spout: Vector3) -> void:
 	var cap := MeshInstance3D.new()
 	cap.name = "moving basin stopper"
 	cap.set_meta("extras", {"tag": "moves"})
-	if not _cap_mesh:
-		_cap_mesh = _make_cap()
-	cap.mesh = _cap_mesh
 	_spring.add_child(cap)
+	load("res://lib/pc_shapes/waterworks.gd").stopper(cap)
 	grip.within = .038
 	grip.locks_hand = false
 	grip.priority = -1   # a loose bar of soap sitting on the cap wins
@@ -98,19 +94,13 @@ func _fit_slot(spout: Vector3) -> void:
 		_basin._surface_mat.set_shader_parameter("bowl", rim)
 	var normal: Vector3 = (hit.normal as Vector3).slide(toward.cross(Vector3.UP)).normalized()
 	var across := normal.cross(Vector3.UP).normalized()
-	if not _slot_mesh:
-		_slot_mesh = _turn(PackedVector2Array([
-			Vector2(.007, -.003), Vector2(.007, .002), Vector2(.006, .003),
-			Vector2(.005, .003), Vector2(.005, .001), Vector2(0, .001)]),
-			PackedColorArray([Color("#758AA1"), Color("#CAD7E3"), Color("#F4F9FF"),
-					Color("#526276"), Color("#2B2B3C")]))
 	var slot := MeshInstance3D.new()
 	slot.name = "Basin overflow"
-	slot.mesh = _slot_mesh
 	slot.set_meta("no_ink", true)
 	slot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	slot.transform = Transform3D(Basis(across * 2.6, normal, across.cross(normal)), hit.position - _basin.position)
+	slot.transform = Transform3D(Basis(across, normal, across.cross(normal)), hit.position - _basin.position)
 	_basin.add_child(slot)
+	load("res://lib/pc_shapes/waterworks.gd").overflow(slot)
 
 
 func _push(_hand: XRController3D) -> void:
@@ -194,42 +184,3 @@ func tidy() -> void:
 	_spring.position.y = LIFT
 	set_process(false)
 	_wake()
-
-
-# The stem, dark gasket, bevels and bright lip are rings on a single
-# shared mesh. House warms its vertex colours along with the room.
-static func _make_cap() -> ArrayMesh:
-	var rings := PackedVector2Array([
-		Vector2(.005, -LIFT), Vector2(.005, 0), Vector2(.021, 0),
-		Vector2(.024, .001), Vector2(.024, .003), Vector2(.026, .003),
-		Vector2(.026, .006), Vector2(.024, .008), Vector2(.018, .009),
-		Vector2(.000, .01)])
-	var colours := PackedColorArray([
-		Color("#768C9A"), Color("#404553"), Color("#242536"), Color("#242536"),
-		Color("#8197A6"), Color("#BBCBD6"), Color("#F0F9FE"), Color("#D7E7ED"), Color("#AEBDC7")])
-	return _turn(rings, colours)
-
-
-static func _turn(rings: PackedVector2Array, colours: PackedColorArray) -> ArrayMesh:
-	const STEPS := 32
-	const BAND := [0, 1, 2, 0, 2, 3]
-	const CROWN := [0, 1, 2]
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var paint := Water.paint(Color.WHITE)
-	paint.vertex_color_use_as_albedo = true
-	paint.vertex_color_is_srgb = true
-	surface.set_material(paint)
-	for i in STEPS:
-		var a := Vector2.from_angle(TAU * i / STEPS)
-		var b := Vector2.from_angle(TAU * (i + 1) / STEPS)
-		for j in colours.size():
-			var line := (rings[j + 1] - rings[j]).normalized()
-			for corner in (CROWN if j == colours.size() - 1 else BAND):
-				var direction := a if corner == 0 or corner == 3 else b
-				var ring := rings[j + 1] if corner >= 2 else rings[j]
-				surface.set_normal(Vector3(direction.x * line.y, -line.x, direction.y * line.y))
-				surface.set_color(colours[j])
-				surface.add_vertex(Vector3(direction.x * ring.x, ring.y, direction.y * ring.x))
-	surface.index()
-	return surface.commit()

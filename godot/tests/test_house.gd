@@ -51,7 +51,9 @@ func _ready() -> void:
 		await _stairs()   # last: it moves the body, and the hands with it
 	print("HOUSE TEST %s" % ("ok" if failed == 0 else "%d FAILED" % failed))
 	app.process_mode = Node.PROCESS_MODE_DISABLED
-	for p in app.find_children("*", "AudioStreamPlayer3D", true, false):
+	# From here and not from the app: Sounds.play hangs its players on the running scene, which is this test. One that still
+	# rings when the game ends counts as a leak.
+	for p in find_children("*", "AudioStreamPlayer3D", true, false):
 		(p as AudioStreamPlayer3D).stop()
 	for p in app.find_children("*", "AudioStreamPlayer", true, false):
 		(p as AudioStreamPlayer).stop()

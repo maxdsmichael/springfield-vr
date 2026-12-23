@@ -65,6 +65,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	nozzle = data[0]
 	aim = (data[1] as Vector3).normalized()
 	foams = String(prop.name) in FOAMS
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/bottles.gd").spray_can(prop)
 	if foams:
 		_foam = Smears.of(Smears.Kind.FOAM, app)
 	else:
@@ -121,8 +123,8 @@ func _build_mist() -> void:
 		_mist_mesh = SphereMesh.new()
 		_mist_mesh.radius = 0.004
 		_mist_mesh.height = 0.008
-		_mist_mesh.radial_segments = 6
-		_mist_mesh.rings = 3
+		_mist_mesh.radial_segments = 12 if Settings.pc_detail else 6
+		_mist_mesh.rings = 6 if Settings.pc_detail else 3
 		_mist_mesh.material = mist_paint()
 		_mist_fade = Gradient.new()
 		_mist_fade.set_color(0, Color(1, 1, 1, 0.6))

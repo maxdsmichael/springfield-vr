@@ -21,6 +21,9 @@ func sweep(path: PackedVector3Array, profile: Array, sides: int, squash := Vecto
 	var tints := PackedColorArray()
 	var tint := Color.WHITE
 	var last := Vector2.INF
+	var widest := 0.0
+	var low := INF
+	var high := -INF
 	for item: Variant in profile:
 		if item is Color:
 			tint = item
@@ -44,8 +47,13 @@ func sweep(path: PackedVector3Array, profile: Array, sides: int, squash := Vecto
 				frames[k + 1].get_rotation_quaternion(), clampf(t, 0, 1)))
 		rings.push_back(_ring(path[k].lerp(path[k + 1], t), pose, stop.x * squash, sides))
 		tints.push_back(tint)
+		widest = maxf(widest, stop.x * maxf(squash.x, squash.y))
+		low = minf(low, stop.y)
+		high = maxf(high, stop.y)
 		last = stop
-	skin(rings, tints)
+	# The grain of a leg runs along it. A seat or a drum head is cut flat across.
+	var along := path[-1] - path[0]
+	skin(rings, tints, along if widest * 2.0 < high - low and along.length() > .001 else frames[0].x)
 
 
 # Turned on a lathe. Distances in the profile run along the axis from "at".
@@ -121,12 +129,16 @@ func raise(outline: PackedVector2Array, spine: Vector2, layers: Array) -> void:
 			ring.push_back(Vector3(q.x, q.y, item.y))
 		rings.push_back(ring)
 		tints.push_back(tint)
-	skin(rings, tints)
+	var reach := Rect2(outline[0], Vector2.ZERO)
+	for p in outline:
+		reach = reach.expand(p)
+	skin(rings, tints, Vector3.RIGHT if reach.size.x > reach.size.y else Vector3.UP)
 
 
-# Join rings of equal size. Points run counterclockwise seen from the far end.
-func skin(rings: Array[PackedVector3Array], tints: PackedColorArray) -> void:
+# Join rings of equal size. Points run counterclockwise seen from the far end. `grain`: which way it runs.
+func skin(rings: Array[PackedVector3Array], tints: PackedColorArray, grain := Vector3.RIGHT) -> void:
 	var n := rings[0].size()
+	var first := _points.size()
 	var walls: Array[PackedVector3Array] = []
 	for j in rings.size() - 1:
 		var low := rings[j]
@@ -148,6 +160,8 @@ func skin(rings: Array[PackedVector3Array], tints: PackedColorArray) -> void:
 			_triangle(below + i, below + k, above + k)
 			_triangle(below + i, above + k, above + i)
 		below = above
+	if made and _points.size() > first:
+		_piece(first, grain)
 
 
 # Copy the finished prop into another batch, in that batch's current frame.
@@ -159,6 +173,20 @@ func stamp(target: Batch, at := Transform3D.IDENTITY) -> void:
 	target._colors.append_array(_colors)
 	for i in _indices:
 		target._indices.push_back(first + i)
+	if _own:
+		# Every copy is cut from another piece of the same stuff.
+		var big := absf(pose.basis.get_scale().x)
+		var dice := hash(pose.origin)
+		var shift := Vector3(dice % 97, dice / 97 % 89, dice / 8633 % 83) * .031
+		var own := _own.duplicate()
+		own.resize(_points.size() * 4)
+		for i in range(0, own.size(), 4):
+			if own[i + 3] > 0.0:
+				own[i] = own[i] * big + shift.x
+				own[i + 1] = own[i + 1] * big + shift.y
+				own[i + 2] = own[i + 2] * big + shift.z
+		target._own.resize(first * 4)
+		target._own.append_array(own)
 
 
 # Round off the corners of a line of points, as a tube bender would. One radius

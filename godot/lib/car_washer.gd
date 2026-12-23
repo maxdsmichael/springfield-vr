@@ -50,7 +50,7 @@ func fit(car: Node, drawings: Dictionary, paint: Material) -> void:
 	holds = .60
 	position = BASE + CENTRE
 	car.frame.add_child(self)
-	_part("washer bottle", drawings["washer-tank"], paint, -CENTRE)
+	_part("washer bottle", load("res://lib/pc_shapes/cabins.gd").tank(drawings["washer-tank"]), paint, -CENTRE)
 	gauge = _part("washer level", drawings["washer-level"], paint, Vector3.UP * EMPTY_MARK - CENTRE)
 	var shell := BoxShape3D.new()
 	shell.size = Vector3(.184, .186, .225)

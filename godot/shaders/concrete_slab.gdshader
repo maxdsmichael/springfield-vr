@@ -7,6 +7,9 @@
 // - Lived-in garage storytelling: twin station-wagon tire wear lanes and an engine-oil drip spot
 shader_type spatial;
 render_mode cull_back, specular_disabled;
+#ifdef STUFF
+#include "res://shaders/pc_stuff.gdshaderinc"   // on the PC the sand and the pores of the concrete are drawn
+#endif
 
 uniform vec3 base_colour : source_color = vec3(0.698, 0.682, 0.643);   // #B2AEA4 warm poured concrete
 uniform vec3 joint_colour : source_color = vec3(0.455, 0.443, 0.412);  // #747169 saw-cut groove
@@ -42,12 +45,16 @@ float fbm2(vec2 p) {
 
 void vertex() {
 	slab_xy = vec2(VERTEX.x, -VERTEX.z);
+#ifdef STUFF
+	own = place(VERTEX, vec4(0.0));
+#endif
 }
 
 void fragment() {
 	vec2 p = slab_xy;
 	vec3 col = base_colour;
 
+#ifndef STUFF
 	// 1. Subtle 3-band cel-stepped trowelled concrete swirl (classic Simpsons flat-cel background feel):
 	float swirl = fbm2(p * 0.92 + vec2(1.4, 2.7));
 	float cel_band = (swirl < 0.37) ? -0.026 : ((swirl > 0.65) ? 0.022 : 0.0);
@@ -58,6 +65,7 @@ void fragment() {
 	float fleck_dark = smoothstep(0.84, 0.89, fleck_n);
 	float fleck_light = smoothstep(0.86, 0.91, vnoise(p * 9.3 + vec2(11.2, 4.8)));
 	col *= (1.0 - 0.038 * fleck_dark + 0.030 * fleck_light);
+#endif
 
 	// 2. Perimeter wall-curing border & workbench foot-traffic scuff zone:
 	float wall_d = min(min(p.x, room_size.x - p.x), room_size.y - p.y);
@@ -129,6 +137,11 @@ void fragment() {
 		col = mix(col, joint_colour, j_groove * 0.92);
 	}
 
+#ifdef STUFF
+	vec3 normal = NORMAL;
+	stuff(col, normal, VERTEX, VIEW, mat3(INV_VIEW_MATRIX));
+	NORMAL = normal;
+#endif
 	ALBEDO = col * tint;
 	ROUGHNESS = 1.0;
 }

@@ -1,0 +1,22 @@
+{
+ "floor": "floorboards/z",
+ "threshold *": "floorboards/x",
+ "* velvet": "velvet",
+ "* platform": "oak",
+ "alto stand": "oak",
+ "brass stand": "oak",
+ "counter cabinet": "maple",
+ "counter kick": "mahogany",
+ "display base": "mahogany",
+ "display deck": "painted_wood",
+ "entry left": "oak/y",
+ "entry right": "oak/y",
+ "entry head": "oak/x",
+ "reed cabinet": "mahogany",
+ "woodwind case": "mahogany",
+ "woodwind top": "maple",
+ "register": "enamel",
+ "sax stand yoke": "rubber",
+ "sax stand *": "painted_metal",
+ "shop alto": {"#1E1A1A": "plastic", "#F4F1E6": "ivory", "#5A3A10": "cork"}
+}

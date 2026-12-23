@@ -47,6 +47,8 @@ The Quest 3 has 13.9 ms for each frame at 72 Hz, for everything: drawing, script
 | TV, record player, fridge | `godot/behaviours/` |
 | How far sounds carry, muffling through walls | `godot/lib/sounds.gd`, `godot/lib/sound_walls.gd` |
 | Colours and line weights | `docs/style.md` |
+| What things are made of, on the PC | `rooms/stuff.json`, `tools/stuff.py`, described in `docs/materials.md` |
+| Props drawn again for the PC | `tools/blender/pc_props/`, `tools/pc_props.py`, described in `docs/pc-props.md` |
 
 ## Coordinates
 

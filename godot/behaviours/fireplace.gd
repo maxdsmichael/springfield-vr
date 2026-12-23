@@ -76,6 +76,8 @@ func setup(p: Node3D, main: Node) -> void:
 	_fire_light.visible = false
 	_hearth_root.add_child(_fire_light)
 	_fire_light.position = Vector3(0.06, 0.13, 0.0)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").hearth_flames(_flames, _fire_light)
 
 	set_physics_process(true)
 
@@ -155,6 +157,7 @@ func _apply_cel_brick_shader(fp_mi: MeshInstance3D) -> bool:
 		fp_mi.mesh = new_mesh
 		for s in mats.size():
 			fp_mi.set_surface_override_material(s, mats[s])
+		Stuff.whole(fp_mi, "painted_wood/z")
 	return builtin_tris >= 12
 
 
@@ -177,6 +180,8 @@ func _build_hearth_logs(fp_mi: MeshInstance3D, has_builtin_logs: bool) -> void:
 	ember_mi.material_override = _ember_mat
 	ember_mi.position = Vector3(-0.03, EMBER_FLOOR, 0.0)
 	_hearth_root.add_child(ember_mi)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").embers(ember_mi, _ember_mat, EMBER_BED)
 	_seen.append(ember_mi)
 
 	if not has_builtin_logs:

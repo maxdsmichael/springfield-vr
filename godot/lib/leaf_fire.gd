@@ -61,8 +61,8 @@ func setup(leaves: Node, house: House) -> void:
 	tongue.radial_segments = 6
 	tongue.rings = 5
 	var ball := SphereMesh.new()
-	ball.radial_segments = 7
-	ball.rings = 3
+	ball.radial_segments = 36 if Settings.pc_detail else 7      # the shader folds small lobes into the puffs
+	ball.rings = 18 if Settings.pc_detail else 3
 	_flames = _batch(tongue, LIMIT * 7, 1)
 	_smoke = _batch(ball, LIMIT * PUFFS, 2)
 	_ash = _batch(ball, ASH, 0)
@@ -78,6 +78,8 @@ func setup(leaves: Node, house: House) -> void:
 		_can_ash.scale = Vector3(.326,.046,.326)
 		_can_ash.hide()
 		field.can.add_child(_can_ash)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").leaf_fire(get_child(-3), get_child(-1), _can_ash)
 
 
 static func paint(kind: int) -> ShaderMaterial:
@@ -293,7 +295,7 @@ func _flicker(bed: Bed, index: int, heat: float, fade: float) -> int:
 	var time := bed.age * 13.0
 	var spread := .058 + heat * .052
 	var h := (.155 + heat * .41) * fade
-	for i in 7:
+	for i in 1 if Settings.pc_detail else 7:      # there the first one is the whole fire
 		var a := i * 2.4
 		var high := h * (.81 + .19 * sin(time + i * 1.56)) * (1.0 if i == 0 else .72)
 		var width := spread * (1.6 if i == 0 else 1.04) * fade

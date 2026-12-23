@@ -75,13 +75,14 @@ func _build_vials() -> void:
 	# Open bands let the bubble pass behind the ink without cutting it in two.
 	tube.cap_top = false
 	tube.cap_bottom = false
-	var tubes := _batch("Tubes", tube, VIALS.size(), Color(0.74, 0.96, 0.18, 0.68))
-	var marks := _batch("Hairlines", tube, VIALS.size() * 2, Color(0.08, 0.08, 0.09))
+	var drawn := Settings.pc_detail
+	var tubes := _batch("Tubes", tube, VIALS.size(), Color(0.74, 0.96, 0.18, 0.68)) if not drawn else null
+	var marks := _batch("Hairlines", tube, VIALS.size() * 2, Color(0.08, 0.08, 0.09)) if not drawn else null
 	var bubble := CapsuleMesh.new()
 	bubble.radius = 0.74
 	bubble.height = 2.15
-	bubble.radial_segments = 10
-	bubble.rings = 4
+	bubble.radial_segments = 24 if drawn else 10
+	bubble.rings = 8 if drawn else 4
 	_bubbles = _batch("Bubbles", bubble, VIALS.size(), Color(1.0, 0.99, 0.88))
 
 	for i in VIALS.size():
@@ -92,10 +93,14 @@ func _build_vials() -> void:
 		var axes := Basis(up.cross(Vector3.BACK), up, Vector3.BACK)
 		var vial := Transform3D(frame * axes, frame * (spec[0] as Vector3))
 		_vials.append(vial)
+		if drawn:
+			continue
 		tubes.set_instance_transform(i, tube_transform(i))
 		for j in 2:
 			var mark := vial.translated_local(Vector3.UP * (2 * j - 1) * radius * 1.15)
 			marks.set_instance_transform(2 * i + j, mark.scaled_local(Vector3(radius * 1.04, 0.001, radius * 1.04)))
+	if drawn:
+		load("res://lib/pc_shapes/toolbox.gd").vials(prop, _vials, VIALS, prop.get_node("Bubbles"))
 
 
 # Pose of the unit cylinder in the housing. Keep it available to geometry checks

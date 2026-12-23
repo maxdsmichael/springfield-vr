@@ -17,6 +17,26 @@ uniform sampler2D slabs : filter_linear, repeat_disable;     // where the ground
 uniform vec2 streets[16];
 uniform int street_count = 0;
 
+#include "res://town/seasons/landscape/grain.gdshaderinc"
+#ifdef STUFF
+// The things in it know what they are made of (lib/pc_stuff.gd). What does not keeps the grain of masonry.
+#include "res://shaders/pc_stuff.gdshaderinc"
+uniform float turf = 0.0;       // which of them a lawn is
+uniform float slab = 0.0;       // and a path
+
+// Lawns and paths are one sheet over the whole town: where a spot lies in the world is where it lies in the pattern.
+vec3 sown(vec3 paint, inout vec3 normal, vec2 at, vec2 dx, vec2 dy, float kind, mat3 to_eye) {
+	vec4 a = texelFetch(looks, ivec2(0, int(kind)), 0);
+	vec4 b = texelFetch(looks, ivec2(1, int(kind)), 0);
+	vec4 d = texelFetch(looks, ivec2(3, int(kind)), 0);
+	vec4 t = tile(floor(a.x), at, dx, dy, a.zw);
+	normal = normalize(normal - to_eye * vec3(t.x, 0., t.y) * STEEP * b.x);
+	float tone = t.z * b.y;
+	vec3 hue = paint / max(max(paint.r, max(paint.g, paint.b)), .02);
+	return paint * max(1. + tone, .05) * mix(vec3(1.), hue, clamp(-tone * d.z, 0., .8));
+}
+#endif
+
 varying vec3 world;
 varying vec3 facing;
 varying float exposed;
@@ -32,6 +52,9 @@ vec3 autumn(float swatch) {
 }
 
 void vertex() {
+#ifdef STUFF
+	own = place(VERTEX, CUSTOM0);
+#endif
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	tall = world.y - ground_under(world.xz);
 	facing = normalize(MODEL_NORMAL_MATRIX * NORMAL);
@@ -100,7 +123,32 @@ bool in_pit(vec3 p, vec3 up) {
 }
 
 void fragment() {
+#ifdef STUFF
 	vec3 paint = COLOR.rgb;
+	vec3 smoothed = NORMAL;
+	Feel feel = Feel(vec3(0.), finish, .32, 0., 0., vec3(0.), 0.);
+	float tagged = COLOR.a;
+	vec2 dx = dFdx(world.xz);
+	vec2 dy = dFdy(world.xz);
+	if (own.w < 1.0 && !roof_only && facing.y > .6 && tagged > .84 && (tagged < .925 || tagged > .97)) {
+		vec3 normal = NORMAL;
+		paint = sown(paint, normal, world.xz, dx, dy, tagged < .9 ? turf : slab, mat3(VIEW_MATRIX));
+		NORMAL = normal;
+		// No lawn is the same green all over.
+		paint *= 1. + (tagged < .9 ? .26 : .07) * (texture(drifts, world.xz * vec2(.31, .27)).r - .5);
+	} else if (own.w < 1.0) {
+		paint = surface_grain(COLOR.rgb, world, facing, COLOR.a, roof_only, length(CAMERA_POSITION_WORLD - world));
+	} else {
+		vec3 normal = NORMAL;
+		feel = stuff(paint, normal, VERTEX, VIEW, mat3(INV_VIEW_MATRIX));
+		NORMAL = normal;
+		paint += feel.shine;
+	}
+	float rough = feel.rough;
+#else
+	vec3 paint = surface_grain(COLOR.rgb, world, facing, COLOR.a, roof_only, length(CAMERA_POSITION_WORLD - world));
+	float rough = finish;
+#endif
 	vec3 light = vec3(0.);
 	float tag = COLOR.a;
 	bool plant = !roof_only && tag < .84;
@@ -122,7 +170,7 @@ void fragment() {
 		// A wall under the eaves or the hood of a bay gets wet all the same. Under a porch it stays dry.
 		// A deck with a roof of its own (.92) is dry to its very edge, where the squares of the roof map would show.
 		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
-				: !roof_only && tag > .9 && tag < .93 ? 0.
+				: !roof_only && tag > .9 && tag < .925 ? 0.      // not .93, the mark of a roof and of a coping
 				: open_sky(world + up * mix(.75, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
 		bool sheltered = open == 0.;
 		if (sheltered && ground && !roof_only && tag > .97) {
@@ -253,15 +301,27 @@ void fragment() {
 			}
 			cover *= 1. - water * .9;
 			paint = mix(paint, powder, cover);
+#ifdef STUFF
+			NORMAL = normalize(mix(NORMAL, smoothed, cover));
+			feel.metal *= 1. - cover;
+			feel.coat *= 1. - cover;
+#endif
 			light *= 1. - cover;
 			sheen *= 1. - cover;
 		}
 	}
 	ALBEDO = paint * cloud_light(world.xz);
 	EMISSION = light;
-	ROUGHNESS = finish - .62 * sheen;
+	ROUGHNESS = max(rough - .62 * sheen, .1);
 	if (lamplight > 0.0 && !roof_only && tall < -0.12 && exposed > 0.0) {
 		EMISSION += exposed * street_light(world, CAMERA_POSITION_WORLD, ALBEDO);
 	}
+#ifdef STUFF
+	SPECULAR = feel.specular + .3 * sheen;
+	METALLIC = feel.metal * .5;
+	CLEARCOAT = feel.coat;
+	CLEARCOAT_ROUGHNESS = .12;
+#else
 	SPECULAR = .32 + .3 * sheen;
+#endif
 }

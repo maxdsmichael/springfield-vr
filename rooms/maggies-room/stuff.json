@@ -1,0 +1,40 @@
+{
+ "crib": {"#FF8600": "linen", "*": "pine"},
+
+ "mobile": "painted_metal",
+ "moving mobile": {"#7583E7": "painted_wood", "#181A1D": "linen", "*": "plastic"},
+ "moving mobile cross bar": "painted_wood",
+ "moving mobile thread *": "linen",
+ "moving mobile *": "plastic",
+
+ "changing chest*": "painted_wood",
+ "changing table deck": "painted_wood",
+ "changing pad*": "vinyl",
+ "closed pin *": {"#99E6E0": "plastic", "*": "painted_metal"},
+ "pacifier": {"#F2D7A0": "rubber", "*": "plastic"},
+
+ "toy shelf back": "painted_wood",
+ "toy shelf *": {"#F6B575": "pine", "*": "painted_wood"},
+ "block *": "painted_wood",
+ "play *": "painted_wood",
+ "bowling pin ?": "enamel",
+
+ "xylophone": {"#994F00": "oak", "*": "painted_wood"},
+ "xylophone rail *": "pine",
+ "moving xylophone bar ?": "painted_metal",
+ "xylophone mallet": {"#E8C38A": "pine", "*": "painted_wood"},
+
+ "star night light": "plastic",
+ "night light rim": "plastic",
+ "star shade *": "plastic",
+ "moving star shade": "plastic",
+
+ "sash window and curtains": "painted_wood",
+ "curtain bracket *": "painted_wood",
+ "moving curtain *": "linen",
+
+ "ceiling lamp": {"#FFFBD0": "glass", "*": "painted_metal"},
+ "threshold *": "carpet",
+ "upstairs hall door": "painted_wood",
+ "upstairs hall knob*": "brass"
+}

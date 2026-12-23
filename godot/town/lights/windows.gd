@@ -265,9 +265,10 @@ func _drapes(w: float, h: float, key: int) -> void:
 			_inside.face(q, waist, crown, cloth.lightened(.09), r)
 
 
+# A tint that brings a number of its own keeps it, so the sides of a door lamp burn with its front.
 func highlight(frame: Transform3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
 	_batch.frame = frame
-	_batch.face(a, b, c, _open(tint), d)
+	_batch.face(a, b, c, tint if tint.a < 1.0 else _open(tint), d)
 
 
 func luminous(frame: Transform3D, glyph: String, at: Vector3, w: float, h: float, tint: Color) -> void:

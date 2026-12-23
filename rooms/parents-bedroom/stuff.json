@@ -1,0 +1,45 @@
+{
+ "bed": {"#AF8589": "painted_wood", "#BA5DB4": "painted_wood", "#198AD7": "painted_wood", "cap bed": "painted_wood"},
+
+ "bedside table *": "painted_wood",
+ "bedside top *": "painted_wood",
+ "bedside lamp *": {"#CA952B": "brass", "*": "china"},
+ "lamp shade*": "linen",
+ "lamp bulb*": "glass",
+ "moving lamp chain *": "brass",
+
+ "bedside phone": "dull_plastic",
+ "moving phone handset": "dull_plastic",
+ "phone keypad": "dull_plastic",
+ "alarm clock body": "oak",
+ "alarm clock face": "glass",
+ "alarm clock": "dull_plastic",
+ "moving alarm *": "dull_plastic",
+
+ "dresser *": "painted_wood",
+ "vanity mirror": {"#5377A1": "painted_wood", "*": "glass"},
+ "vanity stool": {"#93E2A1": "velvet", "*": "oak"},
+ "vanity *": "painted_wood",
+ "perfume": {"#033D77": "rubber", "#FEC824": "brass", "*": "glass"},
+ "hairbrush": {"#FFE3B3": "rubber", "#FFC555": "brass", "*": "plastic"},
+ "comb": "plastic",
+ "lipstick": {"#E8B93C": "brass", "*": "plastic"},
+ "tissue box": {"#FFFFFF": "paper", "*": "card"},
+ "revolver": "steel",
+
+ "closet frame": "painted_wood",
+ "moving closet door *": "painted_wood",
+ "closet pull *": "brass",
+ "closet rail": "chrome",
+ "closet shelf": "painted_wood",
+ "marge dress ?": "linen",
+ "homer shirt ?": "linen",
+ "undershirt": "linen",
+ "socks": "knit",
+ "moving * curtain *": "linen",
+
+ "ceiling lamp": {"#FFFBD0": "glass", "*": "painted_metal"},
+ "threshold *": "carpet",
+ "upstairs hall door": "painted_wood",
+ "upstairs hall knob*": "brass"
+}

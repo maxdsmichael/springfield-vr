@@ -26,6 +26,8 @@ func setup(prop: Node3D, main: Node) -> void:
 		var peg := prop.find_child("mitten peg 1" if right else "mitten peg 2", false, false) as MeshInstance3D
 		var hanging := MeshInstance3D.new()
 		hanging.mesh = wrap.mitten.mesh
+		if Settings.pc_detail:             # the lamp of the hall darkens a copy, not the pair on your hands
+			hanging.set_surface_override_material(0, wool.duplicate())
 		hanging.set_meta("no_ink", true)
 		peg.add_child(hanging)
 		# Hang by the cuff, with both embroidered backs facing into the hall.

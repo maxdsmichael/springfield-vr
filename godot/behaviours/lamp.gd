@@ -36,6 +36,7 @@ var lights_room := false   # a ceiling lamp: it is the room's light
 var plugged := true
 var switches: Array[PushButton] = []
 var glows: Array[MeshInstance3D] = []
+var trims := {}   # part -> [off, lit]: catches the light of the glows, as the disc behind the star does. Only the PC has one
 var _pulls: Array[Node3D] = []
 
 var _glow_mats: Array[Array] = []   # per-glow-mesh array of ShaderMaterial/null (by surface)
@@ -171,6 +172,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		app.house.mains_changed.connect(func(_powered: bool):
 			if on:
 				_show(true, false))
+		app.house.finished_loading.connect(func() -> void:   # after PCDetail has fitted the other parts of the lamp
+			load("res://lib/pc_shapes/housefittings.gd").lamp(self), CONNECT_ONE_SHOT)
 	if lights_room:   # the room's light switch switches it too: off with the room, on with it
 		app.house.lit.connect(func(where: Node3D, lights_on: bool):
 			if where == room and lights_on != on:
@@ -355,7 +358,11 @@ func replace_finish(part: MeshInstance3D, off: Material, lit: Material) -> void:
 	if i >= 0:
 		_off_mats[i] = [off]
 		_glow_mats[i] = [lit]
-		part.material_override = lit if on else off
+	elif trims.has(part):
+		trims[part] = [off, lit]
+	else:
+		return
+	part.material_override = lit if on else off
 
 
 func _show(lit: bool, refresh_room := true) -> void:
@@ -375,6 +382,11 @@ func _show(lit: bool, refresh_room := true) -> void:
 			for s in mats.size():
 				if mats[s] != null:
 					mi.set_surface_override_material(s, mats[s] if lit else offs[s])
+					if not lit:
+						Stuff.show(mi, s)
+	for part in trims:
+		if is_instance_valid(part):
+			part.material_override = trims[part][1 if lit else 0]
 	for h: MeshInstance3D in _halos:
 		if is_instance_valid(h):
 			h.visible = lit

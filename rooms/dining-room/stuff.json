@@ -1,0 +1,44 @@
+{
+ "table": {"#994F00": "mahogany", "*": "linen"},
+ "dining chair *": {"#8A2E38": "velvet", "*": "mahogany"},
+ "rug": "carpet",
+ "floor": "oak",
+ "threshold *": "oak",
+ "napkin *": "linen",
+
+ "hutch pull *": "brass",
+ "hutch": "painted_wood",
+ "hutch body": "painted_wood",
+ "hutch base door ?": {"fitted door": "painted_wood/y", "fitted knob": "china"},
+ "hutch base drawer 1": {"fitted knob": "china"},
+ "moving hutch door *": "painted_wood",
+
+ "buffet* door 1": {"fitted blue": "painted_wood/y", "fitted brass": "brass"},
+ "buffet flowers": {"#40989B": "china", "#FFF1C5": "china", "#7C4A36": "soil", "*": "leaf"},
+ "buffet*": {"fitted plum": "painted_wood", "fitted blue": "painted_wood", "fitted brass": "brass"},
+
+ "still life picture": {"sim_abstractwallpainting": "linen", "*": "oak"},
+ "art light bracket": "brass",
+ "art light bulb": "glass",
+ "art light*": "painted_metal",
+ "moving art pull chain*": "brass",
+
+ "arched plate rack": {"#FFD59A": "oak/y", "*": "oak"},
+ "plate stand": "oak",
+ "* mill": "painted_wood/y",
+ "berry pie": {"#6888D4": "china", "*": "food"},
+ "dessert spoon *": "chrome",
+ "dining candlestick *": {"#F4F1E6": "wax", "*": "brass"},
+ "tea tray": {"#FFCA54": "brass", "*": "oak"},
+
+ "high chair": "painted_wood",
+ "teething ring": "plastic",
+
+ "ceiling chandelier": "painted_metal",
+ "chandelier bulb ?": "glass",
+ "chandelier candle ?": "wax",
+ "chandelier *": "brass",
+ "dimmer": "dull_plastic",
+ "moving dimmer knob": "dull_plastic",
+ "moving dining curtain *": "linen"
+}

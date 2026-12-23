@@ -232,7 +232,8 @@ static func _bark(grown: Growth, mesh: Mesh, frame: Transform3D) -> void:
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		var first := grown.points.size()
 		for k in points.size():
-			grown._point(points[k], frame.basis * normals[k], tint, Vector2(0.0, points[k].y), .5)
+			# These trunks never say how far round a corner is. Below 0 the shader works that out (foliage.gdshader).
+			grown._point(points[k], frame.basis * normals[k], tint, Vector2(-.25, points[k].y), .5)
 		for k: int in arrays[Mesh.ARRAY_INDEX]:
 			grown.index.push_back(first + k)
 

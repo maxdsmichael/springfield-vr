@@ -40,6 +40,10 @@ var _pouch_node: Node3D
 var _pouch_mesh: MeshInstance3D
 var _band_l: MeshInstance3D
 var _band_r: MeshInstance3D
+var _folded: MeshInstance3D        # on the PC: the pouch bent round a marble. At rest it hangs flat
+var _slack := Vector3.ZERO         # where the right band ends, seen from the pouch: at rest,
+var _ear := Vector3.ZERO           # and from the bent pouch. The left band ends on its other side
+var _rest_basis := Basis.IDENTITY
 var _fork_l_local := FORK_L
 var _fork_r_local := FORK_R
 var _pouch_rest_local := POUCH_REST
@@ -103,8 +107,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	pm.size = Vector3(0.044, 0.026, 0.016)
 	_pouch_mesh.mesh = pm
 	_pouch_mesh.material_override = _flat_mat(POUCH_COLOUR)
+	Stuff.whole(_pouch_mesh, "leather")
 	_pouch_node.add_child(_pouch_mesh)
-	app.house.box_lines(_pouch_mesh, AABB(-pm.size * 0.5, pm.size))
+	if not Settings.pc_detail:
+		app.house.box_lines(_pouch_mesh, AABB(-pm.size * 0.5, pm.size))
 
 	var band_cyl := CylinderMesh.new()
 	band_cyl.top_radius = 0.0038
@@ -115,6 +121,16 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	var band_mat := _flat_mat(BAND_COLOUR)
 	_band_l = _make_band(band_cyl, band_mat, "band left")
 	_band_r = _make_band(band_cyl, band_mat, "band right")
+	if Settings.pc_detail:
+		var drawn: GDScript = load("res://lib/pc_shapes/toolbox.gd")
+		_folded = drawn.pouch(_pouch_mesh)
+		drawn.ties(prop, _fork_l_local, _fork_r_local)
+		app.house.outline(_pouch_mesh)
+		app.house.outline(_folded)
+		_slack = Vector3(0.0, 0.0, 0.0044)
+		_ear = Vector3(0.0207, 0.0, -0.0035)
+		var right := ((_fork_r_local - _fork_l_local) * Vector3(1, 0, 1)).normalized()   # it hangs in line with the fork
+		_rest_basis = Basis(right, Vector3.UP, right.cross(Vector3.UP))
 
 	pouch_grip = PouchGrip.new(self)
 	_pouch_node.add_child(pouch_grip)
@@ -153,6 +169,7 @@ func _make_band(mesh: CylinderMesh, mat: StandardMaterial3D, band_name: String) 
 	mi.mesh = mesh
 	mi.material_override = mat
 	prop.add_child(mi)
+	Stuff.whole(mi, "rubber")
 	return mi
 
 
@@ -239,9 +256,20 @@ func _fork_mid_world() -> Vector3:
 
 # The pouch back between the fork tips, the bands slack. In the slingshot's own frame, so it stays put on it.
 func _rest_pose() -> void:
-	_pouch_node.transform = Transform3D(Basis.IDENTITY, _pouch_rest_local)
-	_place_band(_band_l, _fork_l_local, _pouch_rest_local, 1.0)
-	_place_band(_band_r, _fork_r_local, _pouch_rest_local, 1.0)
+	_pouch_node.transform = Transform3D(_rest_basis, _pouch_rest_local)
+	_place_bands(1.0)
+
+
+# Both bands, from the fork to the pouch where it is now.
+func _place_bands(thin_scale: float) -> void:
+	var to := _slack
+	if _folded:
+		_folded.visible = loaded_item != null or pouch_grip.holder != null
+		_pouch_mesh.visible = not _folded.visible
+		if _folded.visible:
+			to = _ear
+	_place_band(_band_l, _fork_l_local, _pouch_node.transform * (to * Vector3(-1, 1, 1)), thin_scale)
+	_place_band(_band_r, _fork_r_local, _pouch_node.transform * to, thin_scale)
 
 
 # A band from `a` to `b`, both in the slingshot's own frame.
@@ -288,6 +316,8 @@ func load_ammo(item: Carried) -> bool:
 	loaded_item.body.angular_velocity = Vector3.ZERO
 	if carried.holder:
 		Haptics.tick(carried.holder, 0.42)
+	if pouch_grip.holder == null:
+		_rest_pose()
 	return true
 
 
@@ -327,6 +357,8 @@ func _make_marble(mat: Material, number: int) -> Carried:
 	var box := AABB(Vector3.ONE * -0.017, Vector3.ONE * 0.034)
 	Matter.apply(body, box, {"material": "rubber", "mass": 0.045})
 	add_child(body)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/toolbox.gd").marble(mi)
 	body.global_transform = Transform3D(Basis.IDENTITY, prop.to_global(_pouch_rest_local))
 	var c := Carried.new()
 	c.box = box
@@ -468,10 +500,11 @@ func _physics_process(dt: float) -> void:
 		var up := right.cross(forward).normalized()
 		if up.length_squared() < 0.01:
 			up = Vector3.UP
+		if _folded:   # it lies square to the pull, for the bands to lie along both of its ears
+			right = forward.cross(up)
 		_pouch_node.global_transform = Transform3D(Basis(right, up, -forward).orthonormalized(), pouch_at)
 		var thin := lerpf(1.0, 0.62, clampf(_draw_dist / MAX_DRAW, 0.0, 1.0))
-		_place_band(_band_l, _fork_l_local, _pouch_node.position, thin)
-		_place_band(_band_r, _fork_r_local, _pouch_node.position, thin)
+		_place_bands(thin)
 		if absf(_draw_dist - _last_tick_dist) >= 0.065:
 			_last_tick_dist = _draw_dist
 			var strain := clampf(_draw_dist / MAX_DRAW, 0.15, 1.0)
@@ -485,9 +518,13 @@ func _physics_process(dt: float) -> void:
 	if loaded_item != null:
 		if not is_instance_valid(loaded_item.body) or loaded_item.holder != null:
 			loaded_item = null
+			if pouch_grip.holder == null:
+				_rest_pose()
 		else:
 			var pouch_at := _pouch_node.global_position
 			var aim := (fork_mid - pouch_at).normalized() if _draw_dist > 0.015 else prop.global_basis.z
+			if _folded:   # always inside the bent leather
+				aim = -_pouch_node.global_basis.z
 			var center_off := loaded_item.box.get_center()
 			loaded_item.body.global_transform = Transform3D(_pouch_node.global_basis, pouch_at + aim * 0.018 - _pouch_node.global_basis * center_off)
 

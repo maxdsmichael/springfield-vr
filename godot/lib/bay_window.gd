@@ -123,6 +123,8 @@ class Casement extends Hinge:
 		build(pivot, pivot + Vector3.UP * end, [0.0, THROW], house._solids)
 		set_pull(pull)
 		_fit_glass()
+		if Settings.pc_detail:
+			load("res://lib/pc_shapes/housefittings.gd").casement(part, pull, Vector2(width, height), end, crank)
 		body.set_meta("surface", "glass")
 		body.angular_damp = 10.0
 		stay_open_within = deg_to_rad(3.0)

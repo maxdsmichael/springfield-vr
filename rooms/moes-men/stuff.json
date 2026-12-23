@@ -1,0 +1,10 @@
+{
+ "floor": "lino",
+ "threshold *": "lino",
+ "landing door": "painted_wood/y",
+ "landing frame": "painted_wood",
+ "* knob*": "brass",
+ "* lock": "brass",
+ "* flush lever": "chrome",
+ "* urinal": {"#ABA8C3": "chrome", "#403753": "chrome"}
+}

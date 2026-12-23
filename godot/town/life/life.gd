@@ -7,6 +7,7 @@ extends Node3D
 ## Washing is taken in or hung out only while nobody is looking at it.
 
 const Shapes := preload("res://town/life/shapes.gd")
+const Solids := preload("res://town/exteriors/solids.gd")
 const Stock := preload("res://town/flora/stock.gd")
 const Flora := preload("res://town/flora/flora.gd")
 const Shore := preload("res://town/valley/shape.gd")
@@ -608,26 +609,103 @@ func _river() -> void:
 	ducks(Vector3(pond.x, _land.G + _land.height(pond.x, pond.y) + .235, pond.y), 1.7, 3)
 
 
-# Parts as on the sparrow, and 5 its wake. The water line is at y 0.
+# A duck is one skin from the tip of its tail over the breast and up the neck to the crown. Each row is a place on
+# its back (x, y), the place on its belly across from that, and half its width between them.
+const DUCK_LINE := [
+	[-0.250, 0.172, -0.250, 0.172, 0.0], [-0.222, 0.162, -0.232, 0.124, 0.028], [-0.184, 0.145, -0.205, 0.068, 0.060],
+	[-0.136, 0.136, -0.168, 0.012, 0.089], [-0.080, 0.141, -0.112, -0.030, 0.108], [-0.022, 0.150, -0.045, -0.046, 0.118],
+	[0.030, 0.154, 0.032, -0.045, 0.118], [0.066, 0.154, 0.104, -0.032, 0.110], [0.086, 0.155, 0.158, -0.002, 0.098],
+	[0.095, 0.160, 0.187, 0.042, 0.084], [0.098, 0.169, 0.195, 0.084, 0.069], [0.098, 0.181, 0.191, 0.122, 0.056],
+	[0.096, 0.196, 0.182, 0.154, 0.046], [0.093, 0.213, 0.175, 0.182, 0.041], [0.089, 0.232, 0.176, 0.204, 0.042],
+	[0.085, 0.252, 0.188, 0.219, 0.049], [0.084, 0.272, 0.204, 0.232, 0.056], [0.089, 0.291, 0.214, 0.249, 0.058],
+	[0.101, 0.307, 0.217, 0.269, 0.055], [0.119, 0.318, 0.212, 0.289, 0.046], [0.139, 0.323, 0.200, 0.306, 0.033],
+	[0.158, 0.323, 0.185, 0.317, 0.017], [0.171, 0.321, 0.173, 0.3205, 0.0]]
+const BILL := [
+	[0.186, 0.291, 0.186, 0.250, 0.025], [0.206, 0.283, 0.205, 0.2490, 0.0265], [0.224, 0.2705, 0.224, 0.2460, 0.0250],
+	[0.241, 0.2615, 0.241, 0.2440, 0.0262], [0.257, 0.2570, 0.257, 0.2430, 0.0288], [0.270, 0.2560, 0.270, 0.2430, 0.0272],
+	[0.2785, 0.2545, 0.2785, 0.2435, 0.0185], [0.2835, 0.2490, 0.2835, 0.2490, 0.0]]
+const JAW := [
+	[0.186, 0.250, 0.186, 0.231, 0.022], [0.216, 0.2460, 0.216, 0.2330, 0.0215], [0.242, 0.2435, 0.242, 0.2340, 0.0232],
+	[0.260, 0.2430, 0.260, 0.2350, 0.0225], [0.271, 0.2430, 0.271, 0.2375, 0.0130], [0.275, 0.2415, 0.275, 0.2415, 0.0]]
+
+
+# Parts as on the sparrow, and 5 its wake. The water line is at y 0. It is drawn with its beak towards +x and turned to
+# +z at the end. Body, neck and head are one skin, so UV.y says how much of the nod reaches a point.
 func _drake(paint: Material) -> Mesh:
+	const BROWN := Color("#a98362")
+	const GREEN := Color("#2f7a56")
+	const ORANGE := Color("#f0a03c")
+	const LIGHT := Color("#cfeaf2")
+	var shape := Solids.new()
+	var skin := _between(DUCK_LINE, 2)
+	var tints := PackedColorArray()
+	for j in skin.size():
+		tints.push_back(Color("#fff4dc") if j in [25, 26] else GREEN if j > 26 else BROWN)
+	var rings := _rings(skin, 24)
+	for j: int in [25, 26]:      # its collar stands out a little
+		var middle := (rings[j][0] + rings[j][12]) * 0.5
+		for i in 24:
+			rings[j][i] = middle + (rings[j][i] - middle) * 1.03
+	shape.skin(rings, tints)
+	# Paler towards the water, darker along the back, and a dark breast.
+	for i in shape._points.size():
+		if shape._colors[i] != BROWN:
+			continue
+		var p := shape._points[i]
+		var tint := BROWN.lerp(BROWN.lightened(0.26), smoothstep(0.095, 0.02, p.y) * (1.0 - smoothstep(0.08, 0.13, p.x)))
+		tint = tint.lerp(BROWN.darkened(0.10), smoothstep(0.11, 0.15, p.y) * (1.0 - smoothstep(0.08, 0.10, p.x)))
+		shape._colors[i] = tint.lerp(BROWN.darkened(0.28), smoothstep(0.075, 0.130, p.x))
+	for way: float in [-1.0, 1.0]:
+		# A folded wing: two long feathers over the tail, a broad one, and the shoulder on top.
+		_feather(shape, skin, Vector2(0.000, 0.080), Vector2(-0.252, 0.100), 0.026, 0.0015, 0.006, BROWN.darkened(0.40), way)
+		_feather(shape, skin, Vector2(0.020, 0.050), Vector2(-0.226, 0.052), 0.027, 0.0045, 0.005, BROWN.darkened(0.32), way)
+		_feather(shape, skin, Vector2(0.066, 0.058), Vector2(-0.172, 0.058), 0.052, 0.0075, 0.004, BROWN.darkened(0.24), way)
+		_feather(shape, skin, Vector2(0.098, 0.062), Vector2(-0.082, 0.072), 0.056, 0.0115, 0.0, BROWN.darkened(0.13), way)
+		var place := _on(skin, 36, way * 2.09)
+		var out := place.basis.z
+		var right := Vector3.UP.cross(out).normalized()
+		shape.frame = Transform3D(Basis(right, out.cross(right), out), place.origin - out * 0.0018)
+		shape.ball(Vector3.ZERO, Vector3(0.0115, 0.0138, 0.0060), INK, 16, 8)
+		shape.ball(Vector3(way * 0.0030, 0.0050, 0.0046), Vector3(0.0036, 0.0040, 0.0018), Color.WHITE, 8, 4)
+		shape.frame = Transform3D.IDENTITY
+		shape.ball(Vector3(0.2285, 0.2672, way * 0.0088), Vector3(0.0050, 0.0016, 0.0022), ORANGE.darkened(0.45), 8, 4)
+	for part: Array in [[BILL, ORANGE], [JAW, ORANGE.darkened(0.22)]]:
+		rings = _rings(_between(part[0], 2), 16)
+		tints = PackedColorArray()
+		tints.resize(rings.size())
+		tints.fill(part[1])
+		shape.skin(rings, tints)
+	for k: int in [-2, 2, -1, 1, 0]:      # the tail is a fan of round feathers
+		var rise := 0.52 - 0.05 * absi(k)
+		var long := Vector3(-cos(0.26 * k) * cos(rise), sin(rise), sin(0.26 * k) * cos(rise))
+		var side := long.cross(Vector3.UP).normalized()
+		shape.frame = Transform3D(Basis(long, side.cross(long), side),
+				Vector3(-0.190, 0.1340 + 0.0024 * (2 - absi(k)), 0) + long * (0.046 - 0.004 * absi(k)))
+		shape.ball(Vector3.ZERO, Vector3(0.052, 0.0065, 0.0215), BROWN.lightened(0.42 - 0.08 * (k & 1)), 16, 6)
+	shape.frame = Transform3D.IDENTITY
+	var curl := PackedVector3Array([Vector3(-0.200, 0.135, 0)])
+	for i in 14:
+		var a := -0.1 + 4.4 * i / 13.0
+		curl.push_back(Vector3(-0.220 - 0.021 * sin(a), 0.186 - 0.021 * cos(a), 0))
+	shape.pipe(curl, 0.008, 0.002, GREEN.darkened(0.45), 8)
+
 	var s := Shapes.new()
-	var grey := Color("#b9a994")
-	s.ball(Vector3(0, .055, -.01), Vector3(.105, .085, .180), grey, Basis(Vector3.RIGHT, .10), Color("#cbbfae"), -.2, 14, 9)
-	s.ball(Vector3(0, .062, .095), Vector3(.078, .078, .085), Color("#7b4a33"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 12, 7)
-	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * .082, .085, -.035), Vector3(.032, .050, .125), Color("#8e7c69"), Basis(Vector3.RIGHT, .16), Color.TRANSPARENT, 0.0, 10, 6)
-		s.ball(Vector3(side * .106, .078, -.062), Vector3(.010, .020, .040), Color("#4d74b8"), Basis(Vector3.RIGHT, .16), Color.TRANSPARENT, 0.0, 8, 4)
-	s.tube([Vector3(0, .080, -.150), Vector3(0, .108, -.205), Vector3(0, .122, -.232), Vector3(0, .124, -.236)], [.046, .034, .018, 0], Color("#f0e8d8"), 8)
-	s.tube([Vector3(0, .118, -.180), Vector3(0, .150, -.196), Vector3(0, .158, -.178), Vector3(0, .150, -.166)], [.012, .010, .008, 0], INK, 6)
-	s.part(2)
-	s.tube([Vector3(0, .10, .125), Vector3(0, .165, .140), Vector3(0, .172, .141)], [.048, .040, .042], Color("#2f7a55"), 12)
-	s.tube([Vector3(0, .150, .137), Vector3(0, .160, .139)], [.0435, .0425], Color("#f4efe2"), 12)
-	s.ball(Vector3(0, .215, .152), Vector3(.054, .056, .062), Color("#2f7a55"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 14, 9)
-	s.ball(Vector3(0, .200, .222), Vector3(.025, .011, .040), Color("#eda63a"), Basis(Vector3.RIGHT, .12), Color.TRANSPARENT, 0.0, 9, 5)
-	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * .043, .230, .183), Vector3.ONE * .0095, INK, Basis.IDENTITY, Color.TRANSPARENT, 0.0, 7, 5)
-	# Two lines on the water spread out behind it, thick at the breast and thin at the end.
+	var turn := Basis(Vector3.UP, -PI / 2)
+	for i in shape._points.size():
+		var p := shape._points[i]
+		s.point(turn * p, turn * shape._normals[i], shape._colors[i], Vector2(0, smoothstep(0.14, 0.24, p.y) * smoothstep(0.05, 0.10, p.x)))
+	s._i.append_array(shape._indices)
+	# The water shines along its sides.
 	s.part(5)
+	for i in 41:
+		var a := TAU * i / 40
+		var wide := 0.010 + 0.006 * sin(3.0 * a + 0.6)
+		var rim := s.point(Vector3(sin(a) * (0.116 + wide), .016, cos(a) * (0.176 + wide) - 0.006), Vector3.UP, LIGHT)
+		s.point(Vector3(sin(a) * 0.085, .016, cos(a) * 0.140 - 0.006), Vector3.UP, LIGHT)
+		if i:
+			s.face(rim - 2, rim - 1, rim + 1)
+			s.face(rim - 2, rim + 1, rim)
+	# Two lines on the water spread out behind it, thick at the breast and thin at the end.
 	for side: float in [-1.0, 1.0]:
 		for wave in 2:
 			var first := s._p.size()
@@ -641,6 +719,83 @@ func _drake(paint: Material) -> Mesh:
 					s.face(first + k * 2 - 2, first + k * 2 - 1, first + k * 2 + 1)
 					s.face(first + k * 2 - 2, first + k * 2 + 1, first + k * 2)
 	return s.mesh(paint)
+
+
+# One layer of a folded wing: a round leaf from `front` to `tip` (x along the duck, metres up round its side) that lies
+# on its skin, `lift` metres off it and `loose` metres more at the tip.
+static func _feather(shape: Solids, skin: Array[PackedFloat32Array], front: Vector2, tip: Vector2, half: float, lift: float,
+		loose: float, tint: Color, way: float) -> void:
+	const COUNT := 30
+	const LAYERS := [Vector2(0.03, -1.0), Vector2(0.0, 0.0012), Vector2(0.05, 0.0034), Vector2(0.18, 0.0054), Vector2(0.45, 0.0068),
+			Vector2(1.0, 0.0072)]      # how far in from the rim, how high
+	var run := tip - front
+	var up := Vector2(run.y, -run.x).normalized()
+	var rings: Array[PackedVector3Array] = []
+	var crest := PackedVector3Array()
+	var tints := PackedColorArray()
+	for layer: Vector2 in LAYERS:
+		var ring := PackedVector3Array()
+		crest.clear()
+		for i in COUNT:
+			var a := TAU * (i if way > 0.0 else COUNT - 1 - i) / COUNT
+			var along := 0.5 - 0.5 * cos(a)
+			var wide := half * signf(sin(a)) * pow(absf(sin(a)), 0.8) * (1.12 - 0.34 * along)
+			var t := lerpf(along, clampf(along, 0.2, 0.8), layer.x)
+			var p := front + run * t + up * wide * (1.0 - layer.x)
+			# The place on the skin with this x, on the line `p.y` metres up from the widest one.
+			var turn := way * (PI / 2 - p.y / 0.105)
+			var k := 1      # the first row is a point and has no sides
+			while k < 20 and _round(skin[k + 1], turn).x < p.x:
+				k += 1
+			var low := _on(skin, k, turn)
+			var high := _on(skin, k + 1, turn)
+			var part := clampf((p.x - low.origin.x) / (high.origin.x - low.origin.x), -1.5, 1.2)
+			var out := low.basis.z.lerp(high.basis.z, part).normalized()
+			ring.push_back(low.origin.lerp(high.origin, part) + out * (-0.004 if layer.y < 0.0 else lift + layer.y + loose * t * t))
+			crest.push_back(out)
+		rings.push_back(ring)
+		tints.push_back(tint)
+	shape.skin(rings, tints)
+	for i in COUNT:      # the ridge is as round as the body under it
+		shape._normals[shape._normals.size() - COUNT + i] = crest[i]
+
+
+# Smooth rows between the rows of numbers that a duck is made of.
+static func _between(rows: Array, steps: int) -> Array[PackedFloat32Array]:
+	var line: Array[PackedFloat32Array] = []
+	for i in (rows.size() - 1) * steps + 1:
+		var k := mini(i / steps, rows.size() - 2)
+		var row := PackedFloat32Array()
+		for n in 5:
+			row.push_back(cubic_interpolate(rows[k][n], rows[k + 1][n], rows[maxi(k - 1, 0)][n], rows[mini(k + 2, rows.size() - 1)][n],
+					float(i - k * steps) / steps))
+		line.push_back(row)
+	return line
+
+
+static func _rings(rows: Array[PackedFloat32Array], sides: int) -> Array[PackedVector3Array]:
+	var rings: Array[PackedVector3Array] = []
+	for row in rows:
+		var ring := PackedVector3Array()
+		for i in sides:
+			ring.push_back(_round(row, TAU * i / sides))
+		rings.push_back(ring)
+	return rings
+
+
+# A point on the ring of a row, by its angle from the back.
+static func _round(row: PackedFloat32Array, a: float) -> Vector3:
+	var back := Vector3(row[0], row[1], 0)
+	var belly := Vector3(row[2], row[3], 0)
+	return (back + belly) * 0.5 + (back - belly) * 0.5 * cos(a) + Vector3(0, 0, row[4] * sin(a))
+
+
+# The same point, with the way out of the skin as its Z.
+static func _on(rows: Array[PackedFloat32Array], k: int, a: float) -> Transform3D:
+	var at := _round(rows[k], a)
+	var along := (_round(rows[k + 1], a) - _round(rows[k - 1], a)).normalized()
+	var out := (_round(rows[k], a + 0.01) - at).cross(along).normalized()
+	return Transform3D(Basis(along, out.cross(along), out), at)
 
 
 # --- in the wind -------------------------------------------------------------------------------------

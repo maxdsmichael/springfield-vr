@@ -117,6 +117,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	var tape := Trim.block(blower.looks, "masking tape", Vector3(-.334,.024,.091),
 			Vector3(.142,.029,.002), "#FDE3AE")
 	tape.rotation.z = -.035
+	var drawn: GDScript = load("res://lib/pc_shapes/toolbox.gd") if Settings.pc_detail else null
+	if drawn:
+		drawn.masking_tape(tape)
 	Trim.letter(tape, "N. FLANDERS", Vector3(0,0,.0015), .013, Color("#444665"))
 	var drift := MultiMeshInstance3D.new()
 	drift.name = "under the shutter"
@@ -130,13 +133,14 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	drift.global_transform = global_transform
 	var paper := StandardMaterial3D.new()
 	paper.vertex_color_use_as_albedo = true
+	paper.vertex_color_is_srgb = drawn != null
 	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
 	drift.material_override = paper
 	_at.resize(COUNT)
 	_speed.resize(COUNT)
 	_turn.resize(COUNT)
-	_leaf_mesh = _leaves()
-	_clump = _powder()
+	_leaf_mesh = drawn.leaf() if drawn else _leaves()
+	_clump = drawn.clump() if drawn else _powder()
 	_pile.mesh = _leaf_mesh
 	tidy()
 

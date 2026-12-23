@@ -151,6 +151,8 @@ func _build_muzzle_flash() -> void:
 	_flash.position = _muzzle_local + _aim_local * 0.012
 	_flash.visible = false
 	prop.add_child(_flash)
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/toolbox.gd").flash(_flash, _aim_local)
 
 
 func _on_taken(hand: XRController3D) -> void:

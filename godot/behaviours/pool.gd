@@ -37,6 +37,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	global_transform = prop.global_transform.translated_local(Vector3.UP * 0.069)
 	add_child(furniture)
 	furniture.build()
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/poolroom.gd").cabinet(prop)
 	add_child(balls)
 	balls.build(table)
 	add_child(cue)

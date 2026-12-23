@@ -1,0 +1,48 @@
+{
+ "floor": "floorboards/z",
+ "threshold street": "floorboards/z",
+ "runner": "carpet",
+ "columns": "veined_marble",
+ "drapes": "velvet",
+ "chair back": "velvet",
+ "guest chair *": "velvet",
+ "bench cushion": "velvet",
+ "desk leather": "leather",
+ "visitor ledger": "leather",
+ "throne trim": {"fitted brass": "brass", "*": "velvet"},
+ "guest side table": "oak",
+ "typist stool": "velvet",
+ "* chair": {"#3F7260": "leather", "*": "oak"},
+ "date stamp": "brass",
+ "tower model *": "pine",
+
+ "coat stand": {"#4E7C86": "linen", "#2F505B": "linen", "#5A2F35": "linen", "#C9A063": "velvet", "#E0A83C": "brass", "*": "oak"},
+ "reception umbrella": {"#C53241": "linen", "#E6433D": "linen", "#91A2B6": "chrome", "#EBB84C": "brass", "*": "plastic"},
+ "reception lamp": {"#E0A83C": "brass", "*": "glass"},
+ "floor lamp": "painted_metal",
+ "lamp shade": {"#2B2830": "painted_metal", "*": "linen"},
+ "lamp bulb": "glass",
+ "lamp switch": "brass",
+ "moving lamp button": "plastic",
+ "ceiling lamp *": {"#C9A43A": "brass", "*": "glass"},
+ "air vent": "painted_metal",
+ "water cooler": {"#EDE4CF": "painted_metal", "#FBF6E8": "paper", "*": "plastic"},
+ "desk paper basket": {"#F6F0DF": "paper", "#E0A83C": "brass", "*": "painted_metal"},
+
+ "* plant": {"#C44843": "clay", "#FF9671": "clay", "#613032": "soil", "*": "leaf"},
+ "record box *": {"#F4EEDC": "paper", "#4A3446": "paper", "*": "cardboard"},
+ "reception folder box": {"#C8553F": "card", "#4F8068": "card", "#F4EEDC": "paper", "#4A3446": "paper", "*": "cardboard"},
+ "sorting box": {"#C8553F": "card", "#4F8068": "card", "#F4EEDC": "paper", "#4A3446": "paper", "*": "cardboard"},
+ "* papers": "paper",
+ "* letters": "paper",
+ "output chart": {"fitted frame": "mahogany", "fitted chart": "paper", "*": "card"},
+ "valley print": {"#824333": "mahogany", "#F4AC4B": "painted_wood", "*": "paper"},
+
+ "*": {
+  "fitted cabinet": "mahogany",
+  "fitted door": "mahogany",
+  "fitted kick": "mahogany",
+  "fitted frame": "mahogany",
+  "* skirting": "mahogany"
+ }
+}

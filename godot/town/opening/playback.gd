@@ -5,6 +5,7 @@ extends Node
 const Bar := preload("res://town/opening/bar.gd")
 const Screen := preload("res://town/opening/screen.gd")
 const Picker := preload("res://town/seasons/picker.gd")
+const Ride := preload("res://town/opening/ride.gd")
 const DIM := 0.75          # seconds from the town to black
 const LIGHTS := 0.5        # and from black to the picture, or back
 const TILT := 0.30         # radians the desktop view lifts toward the clouds as it darkens
@@ -13,12 +14,15 @@ const LOUD := -2.0         # decibels
 const SYNC_WINDOW := 0.5 / 72.0   # half a display frame at 72 Hz
 enum Phase { REST, ENTER, FIRST_PICTURE, RUN, LEAVE, RETURN }
 
-var cinema := false        # on a screen in the world, for a headset. Set before start()
+var cinema := false        # for a headset, with your own eyes on it. Set before start()
+var ride := true           # then on a cloud through the film, or on a screen in the world
 var paused := false
 var seconds := 0.0         # how far into the film
 var _town: Node
 var _tour: Node
-var _screen: Screen
+var _screen: Screen        # the one in use
+var _theater: Screen
+var _ride: Ride
 var _bar := Bar.new()      # the desktop's. The headset's hangs under its screen
 var _over := CanvasLayer.new()
 var _matte := ColorRect.new()
@@ -36,14 +40,15 @@ var _hidden := false
 var _look := preload("res://town/opening/look_around.gd").new()
 var _classic := false
 var _phase := Phase.REST
-var _age := 0.0            # seconds in this phase
+var _age := 0.0            # seconds in this phase, or since the picture came up from black
+var _ran := 0.0            # seconds in this phase
 var _fresh := false        # the first tick after a slow one: its time doesn't count
 var _again := false        # at the next black, start over instead of leaving
 var _frame := -1
 var _shown := 0.0          # seconds the controls still have
 var _second := -1
 var _cursor := Input.MOUSE_MODE_VISIBLE
-var _feet := Vector3.ZERO
+var _eyes := Vector3.ZERO
 var _yaw := 0.0
 var _moved := false        # the headset was recentred during the film
 
@@ -55,6 +60,7 @@ func setup(town: Node, tour: Node) -> void:
 	process_priority = -15   # before RoomView, which shows the rooms this frame's camera sees
 	set_process(false)
 	cinema = get_viewport().use_xr
+	ride = town.settings.ride
 	add_child(_music)
 	_mix = AudioServer.bus_count
 	AudioServer.add_bus()
@@ -110,10 +116,45 @@ func _exit_tree() -> void:
 
 
 func _build_screen() -> void:
-	_screen = Screen.new()
-	add_child(_screen)
-	_screen.setup(_town.player.head, preload("res://town/sky/suburbs.gdshader"), _town.seasons, toggle_picker)
-	_screen.bar.chosen.connect(_choose)
+	_theater = Screen.new()
+	add_child(_theater)
+	_theater.setup(_town.player.head, preload("res://town/sky/suburbs.gdshader"), _town.seasons, toggle_picker)
+	_ride = Ride.new()
+	add_child(_ride)
+	_ride.board(_town, _tour)
+	for each: Screen in [_theater, _ride]:
+		each.bar.chosen.connect(_choose)
+
+
+func _open_screen() -> void:
+	_screen.open(_tour.camera, [_tour.camera, _tour._cards._fade.get_parent()] as Array[Node])
+	_town.house.view.film = null if ride else _tour.camera   # the rooms follow the film, or your own eyes
+
+
+func _close_screen() -> void:
+	_town.house.view.film = null
+	_screen.close()
+
+
+# From the cloud to the screen, or back, at the same moment of the film.
+func _change(on: bool) -> void:
+	if _phase != Phase.RUN or ride == on:
+		return
+	ride = on
+	_town.settings.ride = on
+	_town.settings.save()
+	_picking = false
+	_look.reset(_tour.camera)
+	_close_screen()
+	_screen.fade(0.0)   # after it is closed: then no blink is left either
+	_screen = _ride if ride else _theater
+	_open_screen()
+	_frame = -1
+	_age = 0.0   # up from black again
+	_fresh = true
+	_shade(1.0)
+	_show_frame()
+	_wake()
 
 
 func running() -> bool:
@@ -139,11 +180,13 @@ func start(classic := false) -> void:
 	_town.seasons.close()
 	if _town.menu.visible:
 		_town._show_menu(false)
-	if cinema and not _screen:
-		_build_screen()
+	if cinema:
+		if not _theater:
+			_build_screen()
+		_screen = _ride if ride else _theater
 	_say("")
 	_cursor = Input.mouse_mode
-	_feet = _town.player.body.global_position
+	_eyes = _town.player.head.global_position
 	var ahead: Vector3 = _town.player.head.global_basis.z
 	_yaw = atan2(ahead.x, ahead.z)
 	_moved = false
@@ -193,7 +236,8 @@ func toggle_picker() -> void:
 
 func refresh_picker(settings: Settings, id: String, holiday: String) -> void:
 	if cinema:
-		_screen.picker.refresh(settings, id, holiday)
+		for each: Screen in [_theater, _ride]:   # you may change to the other one
+			each.picker.refresh(settings, id, holiday)
 		_screen.draw_picker()
 	else:
 		_picker.refresh(settings, id, holiday)
@@ -204,8 +248,24 @@ func remix() -> void:
 	_classic = false
 	_start_bed()
 	_ambience.pause(paused)
+	var lens: Transform3D = _tour.camera.global_transform
+	var clouds: Transform3D = _tour._cards._clouds.global_transform
+	if _tour.lay_tracks():   # it ran the shots to do that
+		_tour.pose(_at())
+	if _look.moved:
+		_tour.camera.global_transform = lens
+		_tour._cards._clouds.global_transform = clouds
+	elif cinema:
+		_screen.follow(_at())
+	if cinema:
+		_screen.weathered()
 	_redraw()
 	_wake()
+
+
+# The film's frame that shows now.
+func _at() -> float:
+	return float(_frame) if cinema and not ride else seconds * _tour.RATE
 
 
 func _start_bed() -> void:
@@ -230,6 +290,8 @@ func _reset_view() -> void:
 	if _look.moved:
 		_look.reset(_tour.camera)
 		_tour._cards._fade.visible = seconds < 1.57
+		if cinema:
+			_screen.follow(_at())   # the cloud goes back too
 		_town.house.view.settle()
 		_redraw()
 
@@ -237,7 +299,7 @@ func _reset_view() -> void:
 func _redraw() -> void:
 	if _look.moved:
 		_tour._cards._fade.hide()
-	_town.squalls.film_frame(_frame / _tour.RATE if cinema else seconds)
+	_town.squalls.film_frame(_at() / _tour.RATE)
 	if cinema:
 		_screen.draw_frame()
 	if _look.moved and (_screen.bar if cinema else _bar).explore.disabled:
@@ -272,6 +334,11 @@ func recenter(moved := false) -> void:
 	if cinema and _phase in [Phase.FIRST_PICTURE, Phase.RUN, Phase.LEAVE]:
 		_screen.recenter()
 		_wake()
+		if moved:   # the headset tells where your head is now a moment later
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if _screen.visible:
+				_screen.recenter()
 
 
 func _choose(what: StringName) -> void:
@@ -281,6 +348,8 @@ func _choose(what: StringName) -> void:
 		&"explore": explore()
 		&"replay": replay()
 		&"recenter": recenter()
+		&"ride": _change(true)
+		&"screen": _change(false)
 		&"skip": skip()
 
 
@@ -419,7 +488,7 @@ static func _mix_position(position: float, since_mix: float, running_for: float)
 func _advance(dt: float) -> void:
 	var next := seconds + minf(dt, 0.1)
 	if _music.playing:
-		var heard := _mix_position(_music.get_playback_position(), AudioServer.get_time_since_last_mix(), _age) - _late
+		var heard := _mix_position(_music.get_playback_position(), AudioServer.get_time_since_last_mix(), _ran) - _late
 		var gap := heard - next
 		if _resuming:
 			# Audio pauses on a mix boundary. Rejoin it once, holding the paused
@@ -441,6 +510,7 @@ func _enter(phase: Phase) -> void:
 		_clear_controls()
 	_phase = phase
 	_age = 0.0
+	_ran = 0.0
 	_fresh = true
 	set_process(true)
 
@@ -454,6 +524,7 @@ func _process(dt: float) -> void:
 		dt = 0.0
 		_fresh = false
 	_age += dt
+	_ran += dt
 	match _phase:
 		Phase.REST:
 			set_process(_notice.visible)
@@ -479,6 +550,9 @@ func _process(dt: float) -> void:
 					_enter(Phase.LEAVE)
 				else:
 					_show_frame()
+			elif cinema and ride:
+				if _ride.drift(dt, _look):
+					_redraw()
 			elif _look.step(_tour.camera, _town.player, cinema, dt):
 				_redraw()
 			_step_bar(dt)
@@ -502,9 +576,10 @@ func _process(dt: float) -> void:
 # Behind the black: the slow work of the change.
 func _raise_curtain() -> void:
 	_town.seasons.begin_film(_classic)
+	_tour.lay_tracks()
 	if cinema:
-		_screen.open(_tour.camera, [_tour.camera, _tour._cards._fade.get_parent()] as Array[Node])
-		_town.house.view.film = _tour.camera
+		_open_screen()
+	_town.house.view.set_window_tiers("film")
 	_music.stream = _take_track()
 	# Let the recording supply its own street and room sounds.
 	if _music.stream and not AudioServer.is_bus_mute(0):
@@ -518,6 +593,7 @@ func _roll() -> void:
 	_again = false
 	_resuming = false
 	paused = false
+	_look.reset(_tour.camera)
 	seconds = 0.0
 	_frame = -1
 	_tour._previous = -1
@@ -531,11 +607,11 @@ func _roll() -> void:
 	_wake()
 
 
-# A window shows every moment of the film. The headset's screen has the film's own 24 frames a second,
-# so the town is drawn no more often than that.
+# A window shows every moment of the film, and so does the ride. The headset's screen has the film's own
+# 24 frames a second, so the town is drawn no more often than that.
 func _show_frame() -> void:
 	var at: float = seconds * _tour.RATE
-	if cinema:
+	if cinema and not ride:
 		var whole := floori(at)
 		if whole == _frame:
 			return
@@ -543,13 +619,16 @@ func _show_frame() -> void:
 		at = whole
 		_screen.draw_frame()
 	_tour.pose(at)
+	if cinema:
+		_screen.follow(at)
 	_town.squalls.film_frame(at / _tour.RATE)
 	_ambience.frame(at / _tour.RATE, _tour.camera.global_position)
 
 
 # Still dark, or never darkened: everything back in its place.
+# A view you flew to stays until the picture is dark.
 func _clear_controls() -> void:
-	_look.reset(_tour.camera)
+	_look.dragging = false
 	_hidden = false
 	_picking = false
 	_picker.hide()
@@ -561,6 +640,7 @@ func _clear_controls() -> void:
 
 func _give_back() -> void:
 	_clear_controls()
+	_look.reset(_tour.camera)
 	_ambience.stop()
 	_music.stop()
 	_music.stream_paused = false
@@ -572,8 +652,7 @@ func _give_back() -> void:
 	paused = false
 	_town.seasons.end_film()
 	if _screen and _screen.visible:
-		_town.house.view.film = null
-		_screen.close()
+		_close_screen()
 	_tour.close()
 	_bar.hide()
 	if Input.mouse_mode != _cursor:
@@ -581,9 +660,21 @@ func _give_back() -> void:
 	# A menu button still held down would open the settings.
 	_town._menu_was_down = _town.player.left.is_button_pressed("menu_button")
 	get_tree().paused = false
-	if _moved and not _town.player.seated:
-		_town.player.spawn(_feet, _yaw)
+	if _moved:
+		_put_back()
 	_town.house.view.process_mode = PROCESS_MODE_INHERIT
+
+
+# The headset's centre is somewhere else now. Your eyes go back to where they were.
+func _put_back() -> void:
+	var player: XROrigin3D = _town.player
+	var eye: Transform3D = player.head.global_transform
+	var turn := Basis(Vector3.UP, player.global_rotation.y + _yaw - atan2(eye.basis.z.x, eye.basis.z.z))
+	var at: Vector3 = (player.seat_eye if player.seated else _eyes) - turn * player.head.position
+	if not player.seated:
+		at.y = player.global_position.y
+	player.global_transform = Transform3D(turn, at)
+	player.moved_at = Engine.get_physics_frames()
 
 
 func _settle() -> void:

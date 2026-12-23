@@ -43,6 +43,7 @@ func _init(size: Vector2, letters := 16, colour := Color(0.45, 1.0, 0.9)) -> voi
 	dark.metallic_specular = .12
 	dark.albedo_color = Color(0.03, 0.06, 0.07)
 	glass.material_override = dark
+	Stuff.whole(glass, "wax")   # matt and without grain: glass would mirror a bright room and hide the letters
 	add_child(glass)
 	if _font == null:
 		_font = SystemFont.new()
