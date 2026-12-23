@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons' house. People send pull requests here, often written with an agent. Read this, then [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md), before changing anything. Before touching anything a hand does, read [docs/interactions.md](docs/interactions.md).
+You're working on Springfield VR, a free fan-made VR walkthrough of the Simpsons' house. People send pull requests here, often written with an agent. Start with the one-page map in [docs/start-here.md](docs/start-here.md). Read this, then [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/architecture.md](docs/architecture.md), before changing anything. Before touching anything a hand does, read [docs/interactions.md](docs/interactions.md).
 
 ## Rules
 
