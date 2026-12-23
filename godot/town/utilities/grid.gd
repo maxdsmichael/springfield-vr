@@ -90,8 +90,8 @@ var _lots: Array = []        # LotRecord, by index
 var _by_id := {}             # id String -> index
 var _blocks := {}            # name String -> BlockMains
 var _block_list: Array = []
-var _tripped: Array[String] = []    # dark since a strike (trip)
-var _switching: Array[String] = []  # of those, the ones still to go off or on
+var _open_breakers := {}           # blocks the player switched off, independent of the supply
+var _switching: Array[String] = []  # blocks still waiting for a supply change
 var _fed := true
 var _active: Array[int] = [] # lots with water moving
 var _pending: Array[int] = []
@@ -115,6 +115,9 @@ func setup(app: Node, lots: Array) -> void:
 	_by_id.clear()
 	_blocks.clear()
 	_block_list.clear()
+	_open_breakers.clear()
+	_switching.clear()
+	_fed = true
 	_active.clear()
 	roof_flow = false
 	_pending.clear()
@@ -317,15 +320,14 @@ func storm(index: int, litres: float) -> float:
 
 # --- power -----------------------------------------------------------------
 
-# A breaker. While lightning has cut the supply it only decides whether the block comes back with the others.
+# A local switch can move before the blackout has even reached this block.
 func set_power(block: String, on: bool) -> void:
-	if not _fed or not _tripped.is_empty():
-		_tripped.erase(block)
-		if on:
-			_tripped.append(block)
-	if _fed:
-		_switching.erase(block)
-		_feed(block, on)
+	if on:
+		_open_breakers.erase(block)
+	else:
+		_open_breakers[block] = true
+	_switching.erase(block)
+	_feed(block, _fed and on)
 
 
 func _feed(block: String, on: bool) -> void:
@@ -338,15 +340,13 @@ func _feed(block: String, on: bool) -> void:
 	power_changed.emit(block, on)
 
 
-# A fault in the supply darkens every block, a few in each frame. Blocks that were off before it stay off
-# after it.
+# A quick retry may interrupt either queue. Only switch blocks that still need it.
 func trip(on: bool) -> void:
-	if _tripped.is_empty():
-		for b in _block_list:
-			if b.power_on:
-				_tripped.append(b.block_name)
 	_fed = on
-	_switching = _tripped.duplicate()
+	_switching.clear()
+	for b in _block_list:
+		if b.power_on != (on and not _open_breakers.has(b.block_name)):
+			_switching.append(b.block_name)
 	_wake()
 
 
@@ -357,8 +357,6 @@ func _switch() -> void:
 		# A block with rooms you can walk into costs as much as ten others. It has the frame to itself.
 		if Time.get_ticks_usec() - from > 1000:
 			break
-	if _fed and _switching.is_empty():
-		_tripped.clear()
 
 
 func has_power(index: int) -> bool:
