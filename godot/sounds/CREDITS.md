@@ -199,7 +199,7 @@ The two pouring loops and six surface impacts below use the listed excerpts at 2
 | `hood_fan.wav` | [Operate the extractor hood](https://freesound.org/people/edhutschek/sounds/214354/) by edhutschek | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `blender_run.wav` | [Immersion Blender Mixing Tomato Sauce and Vegetables](https://freesound.org/people/MLVF2020/sounds/809281/) by MLVF2020 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `stove_burn.wav` | [Gas stovetop.wav](https://freesound.org/people/sethlind/sounds/264990/) by sethlind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `skateboard_roll.wav` | [skate board rolling](https://freesound.org/people/bruno.auzet/sounds/836284/) by bruno.auzet | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `skateboard_roll.wav` | [skate board rolling](https://freesound.org/people/bruno.auzet/sounds/836284/) by bruno.auzet. Steady roll from 100.8 to 122.7 s with a 100 ms overlap. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `drill_whir.wav` | [Electric drill](https://freesound.org/people/Throndronis/sounds/799512/) by Throndronis | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `fire_crackle.wav` | [Fireplace wood crackling](https://freesound.org/people/Sadiquecat/sounds/707262/) by Sadiquecat | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `water_run.ogg` | [Running Water Into Metal Sink Basin](https://freesound.org/people/JakIsDead/sounds/171377/) by JakIsDead | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

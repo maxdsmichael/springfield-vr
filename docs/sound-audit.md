@@ -470,7 +470,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `scorchbug_roar.ogg` | Keep. Recorded balloon burner, CC0. Listen for one strong start and an even roar over two loop joins. Check the balance on Quest. |
 | `scorchbug_tail.ogg` | Keep. The same burner shutting off, CC0. A quick second burst cuts the tail short. Dousing or dropping the prop should be silent. |
 | `shower_curtain_rings.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
-| `skateboard_roll.wav` | Recorded Freesound edit. CC0. |
+| `skateboard_roll.wav` | Recorded wheels at a steady roll. Quiet start removed, 100 ms crossfade. CC0. |
 | `slide_knock.wav` | Keep. Previously credited recording or layered recording. |
 | `slide_knock_take2.wav` | Keep. Previously credited recording or layered recording. |
 | `slide_shut.wav` | Keep. Previously credited recording or layered recording. |
