@@ -296,7 +296,7 @@ func _clear_paper() -> void:
 
 func begin(hand: XRController3D) -> bool:
 	if water < LOW_MARK:
-		Sounds.play("knob_click", _wc.handle.part.global_position, -8.0)
+		Sounds.play("knob_click", _wc.handle.part.global_position, -16.0)
 		if hand:
 			Haptics.tick(hand, .22, 115.0)
 		return false

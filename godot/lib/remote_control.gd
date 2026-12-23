@@ -255,7 +255,7 @@ func _rock(axis: Vector2, dt: float) -> void:
 
 
 func _press(key: String) -> void:
-	Sounds.play("knob_click", carried.body.global_position, -8.0, 1.8)   # a small plastic click
+	Sounds.play("knob_click", carried.body.global_position, -16.0, 1.8)   # a small plastic click
 	pressed.emit(key)
 
 

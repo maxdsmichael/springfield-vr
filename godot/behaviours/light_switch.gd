@@ -31,7 +31,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	touch = TouchPoints.new({"switch": _middle}, 0.045)
 	# Keep the click local even when leaning in. The normal distance gain
 	# otherwise brings an ear-height switch right back up to full volume.
-	click.volume_db = -14.0
+	click.volume_db = -21.0
 	click.max_db = -9.0
 	click.unit_size = 0.8
 	add_child(click)

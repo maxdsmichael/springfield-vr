@@ -18,6 +18,9 @@ var _cells := {}
 var travel := preload("res://town/travel/travel.gd").new()
 var organ := preload("res://town/organ/organ.gd").new()
 var car := preload("res://town/vehicle/car.gd").new()
+# board
+var board_ride := preload("res://lib/interact/board_ride.gd").new()
+# board end
 var console := preload("res://town/console/console.gd").new()
 var opening := preload("res://town/opening/director.gd").new()
 var landscape := preload("res://town/seasons/landscape.gd").new()
@@ -222,6 +225,14 @@ func _build_city() -> void:
 	net.setup(self, destinations)
 	_attach(car, "Family sedan")
 	car.setup(self, Vector3(7,-.34,15))
+	# board: it waits by the front walk, nose to the street and clear of the letter box, and it carries you
+	_attach(board_ride, "Board ride")
+	for b: Node in house.behaviours:
+		if b.name.begins_with("skateboard"):
+			board_ride.setup(self, player, b)
+			board_ride.lay(Vector3(6.6, -.34, 8.6), PI - .26)
+	opening.visibility_changed.connect(func() -> void: board_ride.leave_picture(opening.visible))
+	# board end
 	if not get_viewport().use_xr:
 		var meter := preload("res://town/instruments/panel.gd").new()
 		_attach(meter, "Public works")
@@ -262,6 +273,14 @@ func _spawn() -> void:
 		opening.playback.recenter(true)
 	else:
 		super._spawn()
+
+
+# You may sit in the film: there too the screen comes to you, not you to the seat.
+func _recentred() -> void:
+	if opening.playback.running():
+		_spawn()
+	else:
+		super._recentred()
 
 
 func _horizon() -> void:

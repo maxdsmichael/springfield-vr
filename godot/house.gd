@@ -406,9 +406,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	if Settings.pc_detail:
 		out.append(Water.spray_paint())
 	out.append(Fire.Patch.paint())
-	var puff := StandardMaterial3D.new()   # as Fire.spawn_puff paints smoke and steam
-	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.append(puff)
+	out.append(Fire.puff_paint())   # smoke and steam
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",

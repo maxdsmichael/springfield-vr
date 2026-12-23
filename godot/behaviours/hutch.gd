@@ -21,7 +21,7 @@ func setup(the_prop: Node3D, _main: Node) -> void:
 
 func _sounds(hinge: Hinge, shut: String) -> void:
 	hinge.shut.connect(func(): Sounds.play(shut, hinge.part.global_position))
-	hinge.opened.connect(func(): Sounds.play("knob_click", hinge.part.global_position, -8.0, 0.8))
+	hinge.opened.connect(func(): Sounds.play("knob_click", hinge.part.global_position, -16.0, 0.8))
 
 
 func _fit_door_glass(frame: MeshInstance3D) -> void:

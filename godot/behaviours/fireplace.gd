@@ -62,8 +62,8 @@ func setup(p: Node3D, main: Node) -> void:
 	_crackle = AudioStreamPlayer3D.new()
 	_crackle.stream = Sounds.looping("fire_crackle")
 	_crackle.unit_size = 1.5
-	_crackle.max_distance = 9.0
-	_crackle.volume_db = -6.0
+	_crackle.max_distance = 6.0
+	_crackle.volume_db = -10.5
 	_hearth_root.add_child(_crackle)
 
 	_fire_light = OmniLight3D.new()

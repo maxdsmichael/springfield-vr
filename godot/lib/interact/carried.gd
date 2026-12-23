@@ -646,9 +646,21 @@ func _on_released(c: XRController3D) -> void:
 			return
 	if _sit_down():   # or set down on a seat: a pot on a burner
 		return
+	if Player.carrier and Player.carrier.keep(self):   # or let go in the car you ride in: it has its places
+		return
+	body.linear_velocity += Player.carried_speed()   # thrown off a board or out of a window, it goes as fast as you did
 	# Prevent a vertical thin rod (like a screwdriver) dropped with synthetic zero angular velocity from balancing on its point.
 	if box.size.y > maxf(box.size.x, box.size.z) * 3.5 and absf(body.global_basis.y.normalized().y) > 0.92 and body.angular_velocity.length_squared() < 0.04:
 		body.angular_velocity += Vector3(0.35, 0.0, 0.22)
+
+
+# You are carried along (Player.ride), and it comes with you: moved by `d`, not pulled there by the hand.
+# Unless something holds it back, as a hose does at its end. Then your hand lets go, as at a wall.
+func ride(d: Transform3D) -> void:
+	body.global_transform = d * body.global_transform
+	_wanted = d * _wanted
+	if holder and _let_go_if_far():
+		body.linear_velocity = Vector3.ZERO   # it was held back: it does not fly on as you do
 
 
 # Into its place, as if let go there: it lies in it, still, with the sound of it going in, and says
@@ -970,9 +982,10 @@ func _walled_off(want: Transform3D) -> bool:
 	return not body.get_world_3d().direct_space_state.intersect_ray(ask).is_empty()
 
 
-# Walled off from your real hand: once it is LETS_GO from where you hold the thing, the hand lets go,
-# and the thing falls on this side. Measured at your grip, not its middle: a mop caught by its head
-# while your wrist turns is still in your hand. Any hand that holds it lets go. Whether it was let go.
+# Walled off from your real hand, or held back as you ride on: once it is LETS_GO from where you hold the
+# thing, the hand lets go, and the thing falls on this side. Measured at your grip, not its middle: a mop
+# caught by its head while your wrist turns is still in your hand. Any hand that holds it lets go. Whether
+# it was let go.
 func _let_go_if_far() -> bool:
 	var gripped_at := body.global_transform * _grip.affine_inverse().origin
 	# A heavy thing hangs up to SAG below the hand even with no wall in the way (_wanted_pose): that is the

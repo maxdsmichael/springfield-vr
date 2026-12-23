@@ -402,7 +402,7 @@ func _play(slot: int) -> void:
 	else:
 		var tone: AudioStreamWAV = load("res://sounds/dial_tone.wav")
 		tone.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		tone.loop_end = int(tone.get_length() * tone.mix_rate)
+		tone.loop_end = int(tone.get_length() * tone.mix_rate) - 1   # as Sounds.looping has it, or it ticks once a round
 		voice.stream = tone
 		print("PHONE dial tone")
 	voice.play()

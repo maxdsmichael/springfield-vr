@@ -46,7 +46,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	_hour_rest = hour_hand.global_transform
 	_minute_rest = minute_hand.global_transform
 	_tick.stream = Sounds.stream("mantel_clock_tick")
-	_tick.volume_db = -16.0
+	_tick.volume_db = -28.0
 	_tick.unit_size = 0.6
 	_tick.max_distance = 4.0
 	add_child(_tick)

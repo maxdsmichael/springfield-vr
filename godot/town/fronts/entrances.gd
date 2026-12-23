@@ -232,7 +232,7 @@ func _swing(_sensor: Area3D, root: Node3D, sliding: bool, opening: bool) -> void
 	if sliding and opening and absf(root.get_child(0).position.x) < 1.2:
 		Sounds.play("shop_door_open", at + Vector3.UP, -9.0)
 		if root.name == &"kwik":
-			Sounds.play("shop_bell", at + Vector3(0, 1.3, -.5), -6.0)
+			Sounds.play("shop_bell", at + Vector3(0, 1.3, -.5), -16.0)
 	var pair := create_tween()
 	motion[root.name] = pair
 	if not opening:

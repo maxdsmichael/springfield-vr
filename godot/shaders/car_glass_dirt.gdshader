@@ -1,8 +1,13 @@
 // Transparent washable automotive window glass for Marge's station wagon:
 // Dusty/mud-splattered when unwashed, stripping cleanly with a soapy suds frontier into crystal-clear
 // see-through tinted glass as the player power-washes the windshield, side doors, and tailgate glass.
+// On a body drawn for the PC (the STUFF version, lib/pc_stuff.gd) the pane also mirrors the sky.
 shader_type spatial;
+#ifdef STUFF
+render_mode cull_disabled;
+#else
 render_mode cull_disabled, specular_disabled;
+#endif
 
 uniform vec4 base_color : source_color = vec4(0.72, 0.92, 0.94, 0.22);
 uniform vec3 tint : source_color = vec3(1.0);
@@ -142,10 +147,27 @@ void fragment() {
 	}
 	float frost = sky.y * (1.0 - clear) * residual * smoothstep(.22,.63, marks.r + (1.0-car_point.y));
 	float stripe = 1.0 - smoothstep(.014, .019, abs(fract(panel.x - panel.y * .63) - .53));
+#ifdef STUFF
+	stripe = 0.0;                // it mirrors the real sky here, and needs no painted sign for glass
+#endif
 	float white = clamp(frontier*.65 + drops*.92 + shine + frost + stripe*.34 + crest, 0.0, 1.0);
 	col = mix(col, vec3(0.96, 0.99, 1.0), white);
 
 	ALBEDO = col * tint;
 	ALPHA = clamp(mix(base_color.a * 0.72 + wet * 0.05, 0.71, dust) + white * 0.72, 0.13, 0.9);
 	ROUGHNESS = mix(0.15, 0.95, dust);
+#ifdef STUFF
+	vec3 normal = FRONT_FACING ? NORMAL : -NORMAL;
+	float along = pow(1.0 - clamp(dot(normal, VIEW), 0.0, 1.0), 5.0);
+	float mirror = (0.10 + 0.62 * along) * (1.0 - dust) * (1.0 - white);
+	vec3 seen = street(mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normal), 0.0);
+	// The image lies over what is behind the pane: it counts by how much of it there is, not by the tint of the glass.
+	float whole = ALPHA + mirror * (1.0 - ALPHA);
+	EMISSION = seen * mirror / whole * tint;
+	ALBEDO *= ALPHA * (1.0 - mirror) / whole;
+	ALPHA = whole;
+	SPECULAR = 0.5;
+	ROUGHNESS = mix(0.06, 0.95, dust);
+	NORMAL = normal;
+#endif
 }

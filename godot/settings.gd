@@ -9,7 +9,9 @@ static var pc_detail := OS.get_name() in ["Windows", "Linux", "macOS"] and "--pc
 static var file := "user://pc-detail.cfg" if pc_detail else "user://settings.cfg"
 const SNOW_LEVELS := {"flurries": 1, "snow": 2, "blizzard": 3, "snowed_in": 4}
 var welcomed := false
+var boarded := false       # you have ridden the skateboard, so its label does not come again
 var ride := true           # in a headset, Play Intro flies you through the film. Off: a flat screen
+var gentle := false        # the calmer way to be driven. Switched in the car, so it is no row on the panel
 const OPTIONS := [
 	{"key": "turn", "group": "Comfort", "label": "Turning", "help": "Use the right stick to turn.",
 	 "values": ["snap30", "snap45", "smooth"],
@@ -89,7 +91,9 @@ func _init() -> void:
 	if f.load(file) != OK:
 		return
 	welcomed = f.get_value("settings", "welcomed", false) == true
+	boarded = f.get_value("settings", "boarded", false) == true
 	ride = f.get_value("settings", "ride", true) == true
+	gentle = f.get_value("settings", "gentle", false) == true
 	for o: Dictionary in OPTIONS:
 		chosen[o.key] = clampi(f.get_value("settings", o.key, chosen[o.key]), 0, o.values.size() - 1)
 	if not pc_detail and value("weather") == "hurricane":
@@ -103,7 +107,9 @@ func save() -> void:
 		f.set_value("settings", key, chosen[key])
 	f.set_value("settings", "floor_measured", floor_measured)
 	f.set_value("settings", "welcomed", welcomed)
+	f.set_value("settings", "boarded", boarded)
 	f.set_value("settings", "ride", ride)
+	f.set_value("settings", "gentle", gentle)
 	f.save(file)
 
 

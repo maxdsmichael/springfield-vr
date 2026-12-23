@@ -431,7 +431,7 @@ func _wash_glass(hand: XRController3D) -> void:
 		wash.washer(washer_tank.pump(hand))
 		return
 	wash.washer()
-	Sounds.play("hose_rewind", frame.to_global(Vector3(0,.86,-1)), -14, 1.5)
+	Sounds.play("hose_rewind", frame.to_global(Vector3(0,.86,-1)), -16, 1.5)
 
 
 func _blade_angle(t: float) -> void:

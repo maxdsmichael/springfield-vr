@@ -135,7 +135,7 @@ func _settle(hand: XRController3D) -> void:
 	if opened != _was_open:
 		_was_open = opened
 		Haptics.tick(hand, .39)
-		Sounds.play("knob_click", cap.part.global_position, -12, 1.12 if opened else .91)
+		Sounds.play("knob_click", cap.part.global_position, -14, 1.12 if opened else .91)
 
 
 func catches(from: Vector3) -> float:
@@ -197,7 +197,7 @@ func pump(hand: XRController3D) -> float:
 	_level()
 	set_physics_process(true)
 	Haptics.tap(hand, .36)
-	Sounds.play("spray_mist", _car.frame.to_global(Vector3(0, .856, -1.024)), -9.0, 1.08)
+	Sounds.play("spray_mist", _car.frame.to_global(Vector3(0, .856, -1.024)), -19.0, 1.08)
 	return minf(dose / SHOT, 1.0)
 
 

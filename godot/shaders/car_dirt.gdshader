@@ -1,8 +1,16 @@
 // The car keeps its palette and lighting. One higher-resolution 3D RG8 wash mask (R = remaining
 // grime, G = fresh pressurized wet sheen & suds frontier) and one seamless detail texture render
 // crisp PowerWash-style stripping, soapy foam edge feedback, and wet-paint gleam in a single pass.
+//
+// The bodies drawn for the PC (tools/blender/pc_props) wear the STUFF version (lib/pc_stuff.gd): lacquer over the colour,
+// chrome that mirrors, rubber and steel. There the road dust is a thin even film that lies low and takes the shine away.
 shader_type spatial;
+#ifdef STUFF
+#include "res://shaders/pc_stuff.gdshaderinc"
+uniform vec4 colour : source_color = vec4(1.0);
+#else
 render_mode cull_disabled, specular_disabled;
+#endif
 
 uniform vec3 tint : source_color = vec3(1.0);
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
@@ -20,6 +28,9 @@ varying vec3 car_normal;
 void vertex() {
 	car_point = (rest_pose * vec4(VERTEX, 1.0)).xyz;
 	car_normal = mat3(rest_pose) * NORMAL;
+#ifdef STUFF
+	own = place(VERTEX, CUSTOM0);
+#endif
 }
 
 vec2 mask_pixel(vec3 p, float slice) {
@@ -54,6 +65,18 @@ void fragment() {
 	float mud_density = 0.09 + low * (0.09 + 0.16 * arch)
 		+ marks.r * 0.05 + low * low * (marks.g * 0.18 + fine.g * 0.06);
 	vec3 paint = COLOR.rgb;
+#ifdef STUFF
+	paint *= colour.rgb;
+	mud_density = 0.09 + low * low * (0.16 + 0.20 * arch) + low * low * low * (fine.g * 0.16 + marks.r * 0.10);
+	vec3 normal = NORMAL;
+	vec3 grained = paint;
+	Feel feel = stuff(grained, normal, VERTEX, VIEW, mat3(INV_VIEW_MATRIX));
+	float metal = min(feel.metal * 1.8, 1.0);
+	vec3 plain = paint;
+	if (metal < 0.01) {
+		paint = grained;
+	}
+#endif
 
 	// Crisp PowerWash stripping threshold so partial brush edges read as sharp clean vs. caked mud:
 	float caked = smoothstep(0.04, 0.62, residual) * mud_density * (outside ? 0.48 : 0.66);
@@ -73,9 +96,29 @@ void fragment() {
 	surface_col = mix(surface_col, vec3(0.83, 0.91, 1.0), snow);
 	surface_col = mix(surface_col, vec3(0.95, 0.98, 1.0), clamp(suds * 0.72 + polish(car_point, zone, gleam), 0.0, 0.91));
 
+#ifdef STUFF
+	// What lies on the paint does not shine: soil, snow and suds.
+	float bare = clamp(1.0 - 1.9 * caked, 0.0, 1.0) * (1.0 - snow) * (1.0 - clamp(suds, 0.0, 1.0));
+	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normal);
+	float along = pow(1.0 - clamp(dot(normal, VIEW), 0.0, 1.0), 5.0);
+	vec3 seen = street(ray, feel.rough * 0.5);
+	float lacquer = feel.coat * (1.0 - metal);
+	vec3 mirrored = seen * lacquer * (0.10 + 0.60 * along) + mix(vec3(dot(seen, vec3(0.3, 0.55, 0.15))), seen, 0.55) * plain * metal * (0.80 + 0.35 * along);
+	// Paint gives up what the lacquer over it mirrors. Metal has no colour of its own but a dull rest.
+	surface_col = mix(surface_col, surface_col * mix(1.0 - 0.35 * along * lacquer, 0.22, metal), bare);
+	NORMAL = normal;
+	ALBEDO = surface_col * tint;
+	EMISSION = mirrored * bare * tint;
+	ROUGHNESS = mix(0.92, mix(feel.rough, 0.12, wet * 0.6), bare);
+	SPECULAR = feel.specular * bare;
+	METALLIC = feel.metal * 0.4 * bare;
+	CLEARCOAT = feel.coat * bare;
+	CLEARCOAT_ROUGHNESS = 0.10;
+#else
 	ALBEDO = surface_col * tint;
 	ROUGHNESS = mix(1.0, 0.35, wet * (1.0 - caked));
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
+#endif
 }
