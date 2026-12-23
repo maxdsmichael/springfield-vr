@@ -456,7 +456,10 @@ func _playground() -> void:
 			_beam(Vector3(x+s*.22,.46,-28),Vector3(x+s*.305,.55,-28),.065,.28,RUBBER)
 			_beam(Vector3(x+s*.305,.55,-28),Vector3(x+s*.42,2.82,-28),.027,.027,STEEL,true)
 			_box(x+s*.42,2.79,-28,.094,.23,.18,IRON)
-	# Three cypress stand between the classroom's windows and the front court.
+	# Two trees outside the low classroom windows, east of the path through the middle sash.
+	_cypress(-120.55, 7.55, 4.25)
+	_cypress(-118.0, 8.25, 5.1)
+	# A row of cypresses borders the front court.
 	for i in 3:
 		_cypress(-114+.28*sin(i*2.4),3.5-i*1.87,5.9+.62*cos(i*1.9))
 	# The kitchen's yard, behind its fence on Oak Avenue.

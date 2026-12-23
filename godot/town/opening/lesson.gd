@@ -34,10 +34,11 @@ const MADE_STATION := {INK: "painted_metal", GOLD: "painted_metal", METAL: "pain
 		PLATE: "enamel", LETTER: "painted_metal", TREFOIL: "painted_metal", LIP: "enamel", INSIDE: "enamel", FLOOR: "enamel",
 		CHALK: "painted_metal", SHELL: "plastic", SHAFT: "steel", ARM: "enamel"}
 const MADE_PAD := {INK: "rubber"}
-const CLASS := Vector3(-121.4,1.22,-6.42)
+# Keep the chalk animation in board coordinates. Its local +X runs north along the west wall.
+const CLASS := Vector3(-125.62,1.22,-.68)
 ## Where the push through the window ends and the lesson begins.
-const START := Vector3(-121.5,1.33,-3.95)
-const AIM := Vector3(-118.5,.83,-6.42)
+const START := Vector3(-123.15,1.33,-.58)
+const AIM := Vector3(-125.62,.83,-3.58)
 const FOV := 40.
 const BAY := Vector3(169,-.34,130)
 
@@ -60,17 +61,19 @@ var _jaws: Array[Node3D] = []
 var _rod := Node3D.new()
 
 
-func setup(_app: Node) -> void:
+func setup(app: Node) -> void:
 	for paint: StandardMaterial3D in [_paint,_solid]:
 		paint.vertex_color_use_as_albedo = true
 		paint.vertex_color_is_srgb = true
 	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_solid.roughness = .8
 	_school.position = CLASS
+	_school.rotation.y = PI * .5
 	_plant.position = BAY
 	add_child(_school)
 	add_child(_plant)
 	_classroom()
+	_bell(app)
 	_station()
 
 
@@ -117,8 +120,7 @@ func _classroom() -> void:
 				Vector2(.0110,.0040),Vector2(.0110,.0800),Vector2(.0102,.0866),Vector2(.0078,.0908),Vector2(.0042,.0930),
 				Vector2(0,.0936)],16)
 	var side := Basis(Vector3.UP,-PI*.5)
-	_clock(b,Transform3D(side,Vector3(4.348,.69,.70)))
-	_bell(b,Transform3D(side,Vector3(4.388,.96,1.90)))
+	_clock(b,Transform3D(side,Vector3(5.756,.69,2.19)))
 	b.frame = Transform3D.IDENTITY
 	b.bake(_school,"Classroom things",_solid,0)
 
@@ -145,8 +147,7 @@ func _classroom() -> void:
 	felt.bake(_eraser,"Felt",_solid,0)
 
 
-# The side wall faces west. Its clock covers the room's own, so that the
-# minute hand can reach the hour.
+# Cover the clock on the corridor wall so the minute hand can reach the hour.
 func _clock(b: Fittings, place: Transform3D) -> void:
 	b.frame = place
 	b.turn(Vector3.ZERO,Vector3.BACK,[INK,Vector2(.262,-.030),Vector2(.262,.010),Vector2(.2600,.0140),RED,Vector2(.2585,.0215),
@@ -171,9 +172,16 @@ func _clock(b: Fittings, place: Transform3D) -> void:
 	hand.bake(_minute,"Minute",_solid,0)
 
 
-# The electric bell sits over the door: a gong on a stalk, and a striker that swings on a bracket beside it.
-func _bell(b: Fittings, place: Transform3D) -> void:
-	b.frame = place
+# The bell belongs to the room, including outside the film. The chassis is
+# 66 mm deep behind its origin, flush against the wall by the hinged door.
+func _bell(app: Node) -> void:
+	var school: Dictionary = app.lots[app.index.school]
+	var origin := Vector3(school.rect.position.x, school.floor, school.rect.end.y)
+	var mount := Node3D.new()
+	mount.name = "Hall bell"
+	app.house.get_node("school").add_child(mount)
+	mount.global_transform = Transform3D(Basis.IDENTITY, origin + Vector3(13.96, 2.62, -11.414))
+	var b := _batch(MADE_CLASS)
 	b.casing(Rect2(-.1905,-.163,.381,.326),[INK,Vector2(0,-.066),Vector2(0,.0480),Vector2(-.0022,.0575),Vector2(-.0075,.0638),
 			Vector2(-.0150,.0660),Vector2(-INF,.0660)],.038)
 	b.turn(Vector3.ZERO,Vector3.BACK,[RED,Vector2(.030,.066),Vector2(.030,.074),Vector2(.1360,.0745),Vector2(.1440,.0755),
@@ -187,8 +195,11 @@ func _bell(b: Fittings, place: Transform3D) -> void:
 			Vector2(.0095,.0400)],20)
 	for at: Vector3 in [Vector3(-.163,-.1355,.0655),Vector3(-.163,.1355,.0655),Vector3(.163,.1355,.0655),Vector3(.145,-.1435,.0736)]:
 		Way.screw(b,at,.0115,at.x*9+at.y*4)
-	_school.add_child(_hammer)
-	_hammer.transform = b.frame*Transform3D(Basis.IDENTITY,Vector3(.277,-.141,.124))
+	b.bake(mount,"Gong",_solid,32)
+	mount.add_child(_hammer)
+	_hammer.position = Vector3(.277,-.141,.124)
+	_school.visibility_changed.connect(_rest_hammer)
+	_rest_hammer()
 	var striker := _batch(MADE_CLASS)
 	striker.turn(Vector3.ZERO,Vector3.BACK,[METAL,Vector2(.0095,-.0100),Vector2(.0185,-.0095),Vector2(.0200,-.0075),Vector2(.0200,.0050),
 			Vector2(.0185,.0070),Vector2(0,.0070)],24)
@@ -197,7 +208,11 @@ func _bell(b: Fittings, place: Transform3D) -> void:
 	striker.sweep(arm,[METAL,Vector2(.0088,0),Vector2(.0068,.150),INK,Vector2(.0135,.1505),Vector2(.0150,.1540),Vector2(.0150,.1620),
 			Vector2(.0120,.1680),Vector2(.0100,.2000)],14)
 	striker.ball(Vector3(0,.216,.012),Vector3.ONE*.034,INK,28,16)
-	striker.bake(_hammer,"Bell striker",_solid,0)
+	striker.bake(_hammer,"Bell striker",_solid,32)
+
+
+func _rest_hammer() -> void:
+	_hammer.rotation.z = .08
 
 
 # Small baseline shifts break the rows up. The letters are the teacher's (wayfinding.gd).
@@ -226,11 +241,11 @@ func _write(board: Fittings, text: String, x: float, y: float, animate: int) -> 
 
 
 func _class_pose(camera: Camera3D, seconds: float) -> void:
-	var slide := smoothstep(16.72,18.85,seconds)
-	# Close on the end of the board, then follow the chalk round the corner.
-	var eye := START.lerp(Vector3(-122.35,1.44,-1.75),slide)
-	var focus := AIM.lerp(Vector3(-117.4,.72,-5.0),slide)
-	_view(camera,eye,focus,FOV+5*slide)
+	# Pull back across the desks and turn towards the bell and clock on the right.
+	var slide := smoothstep(16.08,17.42,seconds)
+	var eye := START.lerp(Vector3(-118.2,1.42,-1.2),slide)
+	var focus := AIM.lerp(Vector3(-125.6,1.28,-2.6),slide)
+	_view(camera,eye,focus,lerpf(FOV,62.,slide))
 	var progress := clampf((seconds-15.055)/.98,0,1)*_marks.size()
 	for i in _marks.size():
 		_marks[i].visible = progress>i

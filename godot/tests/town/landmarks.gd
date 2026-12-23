@@ -156,6 +156,13 @@ func _opening_cues(pilot: Node) -> void:
 	var resting: float = pilot._lesson._hammer.rotation.z
 	pilot.pose(416.)
 	_check(pilot._lesson._hammer.rotation.z > resting, "hammer strikes on the school bell")
+	# Check the narrower 4:3 picture even on the square headless viewport.
+	var camera: Camera3D = pilot.camera
+	var slope := tan(deg_to_rad(camera.fov) * .5)
+	for part: Node3D in [pilot._lesson._hammer, pilot._lesson._minute]:
+		var p := camera.to_local(part.global_position)
+		_check(maxf((absf(p.x) + .27) * .75, absf(p.y) + .27) < -p.z * slope,
+				"hall bell and clock framed at the strike")
 	var entry: Node3D = pilot._entry.get_child(0)
 	var live_angle := entry.rotation.y
 	pilot.pose(476.)
@@ -376,6 +383,13 @@ func run(app: Node) -> void:
 	capsule.height = 1.74
 	capsule.radius = .207
 	sweep.shape = capsule
+	# From the middle seat the back wall and corridor wall must be solid at both heights.
+	for height in [.59, 2.2]:
+		for across: PackedVector3Array in [
+				PackedVector3Array([Vector3(-117.6,height,-.74), Vector3(-116.7,height,-.74)]),
+				PackedVector3Array([Vector3(-123.9,height,-6.2), Vector3(-123.9,height,-6.9)])]:
+			var ray := PhysicsRayQueryParameters3D.create(across[0], across[1], Layers.WORLD | Layers.FURNITURE)
+			_check(not space.intersect_ray(ray).is_empty(), "solid classroom wall at " + str(across[0]))
 	# The oak pair to the cubby corridor starts shut. Open it for its walk.
 	var oak: Array[Hinge] = []
 	for side: String in ["south", "north"]:
@@ -396,6 +410,9 @@ func run(app: Node) -> void:
 					Vector2(-134.66,-4.9),Vector2(-134.66,.25)]),
 			PackedVector2Array([Vector2(-128,2.34),Vector2(-131.7,2.34),Vector2(-134.5,2.0),
 					Vector2(-135.9,2.0),Vector2(-135.9,4.1)]),
+			# Turn from the cubby corridor through the working classroom door and walk the right aisle.
+			PackedVector2Array([Vector2(-128,-8.27), Vector2(-125.04,-8.27), Vector2(-125.04,-5.1),
+					Vector2(-118.15,-5.1)]),
 			PackedVector2Array([Vector2(-128,-8.27),Vector2(-117.55,-8.3)]),
 			# In past the till, then right round the drinks island.
 			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-.75),

@@ -19,18 +19,22 @@ The room measures 22 m east to west and 15 m south to north. Its ceiling is 4 m 
 
 ## Layout
 
-Follow the lockers to the rear playground. The classroom to the east has a long black board across its north wall, desks and a reading corner. The corner beside the board is a solid green wall with a closed side door and the clock. The windows start south of it. The double blue doors past the west lockers lead to the music room.
+Follow the lockers to the rear playground. The double blue doors past the west lockers lead to the music room. Across the hall, walk through the oak doors and turn right into the fourth grade classroom.
+
+Compare the classroom scenes in [Kamp Krusty](https://www.simpsonsarchive.com/episodes/8F24.html) (season 4, episode 1). The bell, clock, switch, bulletin board and low bookcase with the globe go on the corridor side.
+
+Sit at a desk facing west. The teacher’s desk and chalkboard are ahead. The three red windows on the left look south over trees in the front yard. The back wall is solid, with a map and the art and science tables. The door on the right leads to the cubby corridor. The opening camera enters through the middle window and turns towards the board.
 
 The general office is just inside the front doors on the west side. A hatch with a wooden shutter faces the entrance, so whoever sits there sees who comes in. The office door is beside it. The principal’s office is behind the general office. Visitors pass the first room to reach the second.
 
-The oak double doors opposite the music room lead to the cubby corridor. It runs along the north side of the classroom, with two windows onto the playground. The doors start shut. An open doorway at the east end, at y 12.25 to 14.25, leads into [the commons wing](../school-commons/sheet.md).
+The oak double doors opposite the music room lead to the cubby corridor. It runs along the north side of the classroom, with two windows onto the playground. The doors start shut and swing into the main hall, leaving the turn into class clear. An open doorway at the east end, at y 12.25 to 14.25, leads into [the commons wing](../school-commons/sheet.md).
 
 The narrow door by the playground exit goes to the upper storey. It is for staff and stays shut.
 
 | Room | x | y | Way in |
 |---|---|---|---|
 | Hall | 8.80–13.20 | 0–15 | street and playground doors, 2.0 m |
-| Classroom | 13.32–22 | 0–11.48 | two doors from the hall |
+| Classroom | 13.32–22 | 0–11.48 | one hall door, 1.02 m |
 | Music room | 0–8.68 | 4.12–15 | blue double doors |
 | General office | 3.86–8.68 | 0–4 | 1.0 m door |
 | Principal’s office | 0–3.74 | 0–4 | 1.0 m door |
@@ -52,8 +56,8 @@ The sign script `godot/town/wayfinding/wayfinding.gd` draws everything printed o
 
 | Object | Size check in metres | Tag | Source |
 |---|---|---|---|
-| chalk eraser | x 0.15–0.17, y 0.05–0.065 | grabbable | wall_box |
-| chalkboard slate | x 6.5–6.7, z 1.5–1.6 | fixed | room geometry |
+| chalk eraser | x 0.05–0.065, y 0.15–0.17 | grabbable | wall_box |
+| chalkboard slate | y 6.5–6.7, z 1.5–1.6 | fixed | room geometry |
 | stair door | y 0.88–0.92, z 2.1–2.18 | fixed | room geometry |
 | hatch counter | x 0.58–0.62, y 1.55–1.65 | fixed | room geometry |
 | hall locker pair | y 1.15–1.25, z 1.78–1.86 | fixed | room geometry |
@@ -76,11 +80,11 @@ Move the mail at the entrance. Try the chalk eraser, teacher’s ruler and locke
 - **Health corner:** draw the curtain, sit on the cot and open the first aid cupboard by its knob.
 - **Principal:** sit on any of the three chairs, or drag them. Open the top drawer. Take the red or the blue book out.
 - **Corridor:** take a coat by its collar and hang it up again. Look through the lost property box. Sit on the bench. The switch by the doors turns the school’s lights.
-- **Classroom:** lift the saxophone out of its cradle and let go of it over the cradle to put it back. At your mouth it plays while you pull the trigger. With your own episodes it starts with its concert solo, then plays Lisa's.
+- **Classroom.** Open the green door, reach the switch and spin the globe on the bookcase. Lift the saxophone out of its cradle and let go of it over the cradle to put it back. At your mouth it plays while you pull the trigger. With your own episodes it starts with its concert solo, then plays Lisa's.
 
 ## Checks
 
-The room has 13 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
+The room has 15 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
 
 ## Headset walkthrough
 
