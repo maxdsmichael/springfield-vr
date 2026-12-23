@@ -30,8 +30,11 @@ const MADE_FLOOR := {Color("dca872"): "lino", Color("a66e3e"): "lino", Color("a5
 const MADE_PAPER := {IVORY: "paper", INK: "paper", GOLD: "paper", BLUE: "paper", GREEN: "paper", RED: "paper", MINT: "paper",
 		RIVER: "paper", Color("b6d6e4"): "paper", Color("e5a2b4"): "paper", Color("f5efe0"): "paper", Color("94cab7"): "paper",
 		Color("e06754"): "paper", Color("f2d45c"): "paper", Color("4fa35a"): "paper", Color("8e63b8"): "paper",
+		Color("ffe396"): "paper", Color("ffad81"): "paper", Color("78c1df"): "paper", Color("89bd53"): "paper",
 		CORK: "cork", WALNUT: "oak", STEEL: "steel"}
 const MADE_FRAMED := {IVORY: "paper", GOLD: "painted_wood", RED: "linen"}
+const SPINES: Array[Color] = [Color("bb3647"), Color("49759d"), Color("f2d45c"), Color("4fa35a"),
+		IVORY, Color("e06754"), Color("4f8c94"), Color("8e63b8")]
 const MADE_BOOKS := {Color("bb3647"): "leather", Color("49759d"): "leather", Color("f2d45c"): "leather", Color("4fa35a"): "leather",
 		IVORY: "leather", Color("e06754"): "leather", Color("4f8c94"): "leather", Color("8e63b8"): "leather",
 		GOLD: "brass", GREEN: "leather", PAGES: "paper"}    # and the green pad on the desk
@@ -83,7 +86,7 @@ func setup(app: Node, lots: Array) -> void:
 		_b.made = MADE
 		match site.id:
 			"school":
-				_classroom_transoms(app)
+				_office_transoms(app)
 				_school()
 			"plant":
 				_district = site.block
@@ -161,10 +164,10 @@ func _hang(w: float, h: float, rise: float, face: Color) -> void:
 			_b.frame = saved
 
 
-func _classroom_transoms(app: Node) -> void:
+func _office_transoms(app: Node) -> void:
 	# Keep the solid panes and their collision meshes. The stair door's and
 	# the corridor pair's transoms stay frosted.
-	var glass := app.house.get_node_or_null("school/classroom transoms") as MeshInstance3D
+	var glass := app.house.get_node_or_null("school/office transoms") as MeshInstance3D
 	if glass == null:
 		return
 	var tint := StandardMaterial3D.new()
@@ -177,19 +180,16 @@ func _classroom_transoms(app: Node) -> void:
 
 func _school() -> void:
 	_front_block()
-	# Both entrances lead to the same class. Fix the signs above the
-	# transoms, clear of the hinged door and its small host at 3.08 m.
-	for north: float in [2.35, 9.71]:
-		_mount(13.2, north, 3.37, Vector3.LEFT)
-		_plate(1.18, 0.29, BLUE)
-		_text("GRADE 4", 0.0, 0.0, 0.9, 0.16, IVORY)
+	_mount(13.96, 11.61, 2.60, Vector3.FORWARD)
+	_plate(1.18, 0.29, BLUE)
+	_text("GRADE 4", 0.0, 0.0, 0.9, 0.16, IVORY)
 	_mount(11.0, 0.88, 2.89)
 	_hang(3.45, 0.47, 1.11, GREEN)
 	_arrow(-1.47, 0.0, PI, 0.25, GOLD)
 	_text("OFFICE", -0.72, 0.0, 1.04, 0.19, IVORY)
 	stroke(_b, [Vector2(0, -.135), Vector2(0, .135)], .016, .0285, IVORY)
 	_text("GRADE 4", 0.72, 0.0, 1.06, 0.19, IVORY)
-	_arrow(1.47, 0.0, 0.0, 0.25, GOLD)
+	_arrow(1.47, 0.0, PI * 0.25, 0.25, GOLD)
 	_mount(11.0, 9.04, 3.24)
 	_hang(2.98, .38, .5, BLUE)
 	_arrow(-1.23, 0., PI, .224, GOLD)
@@ -213,7 +213,7 @@ func _front_block() -> void:
 	_mount(3.86, 3.2, 3.12, Vector3.RIGHT)
 	_room_sign("PRINCIPAL", 1.02, Color("7f9fc0"))
 	_mount(13.2, 13.27, 3.1, Vector3.LEFT)
-	_room_sign("CUBBIES", 1.36, Color("5fb7bd"))
+	_room_sign("GRADE 4 + CUBBIES", 2.05, Color("5fb7bd"))
 	_mount(8.8, 14.23, 3.1, Vector3.RIGHT)
 	_room_sign("STAFF STAIRS", 0.96, Color("c9c4d6"))
 	_mount(13.328, 13.27, 3.1, Vector3.RIGHT)
@@ -531,7 +531,6 @@ func _health_corner() -> void:
 
 # Books, a chart of the race the school is proud of, and the desk's labels.
 func _principal_study() -> void:
-	var spines: Array[Color] = [Color("bb3647"), Color("49759d"), Color("f2d45c"), Color("4fa35a"), IVORY, Color("e06754"), Color("4f8c94"), Color("8e63b8")]
 	var set_sizes := [6, 1, 2, 1, 1, 9, 1, 3, 1, 1, 4, 1, 1, 2]
 	_b.made = MADE_BOOKS
 	var n := 0      # which set of matching volumes, and how many of it are left
@@ -545,8 +544,8 @@ func _principal_study() -> void:
 			if x + wide > row[2] - 0.004:
 				break
 			if book == null:
-				var tint := spines[(n * 5) % spines.size()]
-				book = _book(wide - 0.0022, 0.205 + 0.013 * ((n * 5) % 7), tint, GOLD if tint != spines[2] else INK, n)
+				var tint := SPINES[(n * 5) % SPINES.size()]
+				book = _book(wide - 0.0022, 0.205 + 0.013 * ((n * 5) % 7), tint, GOLD if tint != SPINES[2] else INK, n)
 			_mount(x + wide * 0.5, 3.83 - 0.008 * ((n * 3) % 4), row[0])
 			book.stamp(_b)
 			x += wide
@@ -801,48 +800,129 @@ func _leaf() -> Fittings:
 	return b
 
 
+func _hall_wall() -> void:
+	_b.made = MADE_PAPER
+	_mount(17.92, 11.42, 2.055)
+	_card(-1.23, 0.13, 0.08, 0.54, 0.54, IVORY, ["BOOK", "FAIR", "FRIDAY"], BLUE)
+	_card(-0.62, -0.17, -0.13, 0.38, 0.31, MINT, ["BRING", "A BAG"])
+	_card(0.13, 0.02, -0.04, 0.87, 0.43, Color("ffe396"), ["FIELD TRIP", "SLIPS DUE MONDAY"])
+	_card(0.81, 0.14, 0.03, 0.34, 0.47, IVORY, ["MATH", "CLUB", "3 PM"])
+	_card(1.28, -0.18, 0.16, 0.44, 0.36, Color("ffad81"), ["LOST", "HAMSTER"])
+	# Each row has one solid block in the spec. Stamp the same bound books
+	# as the principal's study into the school mesh, reusing each binding.
+	_b.made = MADE_BOOKS
+	var editions: Array[Fittings] = []
+	for i in 15:
+		editions.append(_book(.071, .245 + (i * 3 % 7) * .019, SPINES[i % SPINES.size()], GOLD, i))
+	for bay in 3:
+		for tier in 2:
+			for i in 14:
+				var k := i + 5 * bay + 3 * tier
+				_mount(16.36 + 1.12 * bay + .074 * i, 11.25 - .003 * (k % 4), .1 + .44 * tier)
+				editions[k % editions.size()].stamp(_b)
+
+
+# Loose atlas outlines in longitude and latitude on the pull-down map.
+func _continent(coast: Array, tint: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(0, coast.size(), 2):
+		points.append(Vector2(coast[i] / 300.0, coast[i + 1] / 225.0))
+	flat(_b, points, .006, tint)
+
+
+func _wall_map() -> void:
+	_b.made = MADE_PAPER
+	_mount(21.953, 9.685, 1.79, Vector3.LEFT)
+	for i in range(-3, 4):
+		_b.panel(i * 0.15, 0, 0.002, 0.004, 0.92, Color("78c1df"))
+	for i in range(-2, 3):
+		_b.panel(0, i * 0.15, 0.003, 1.25, 0.004, Color("78c1df"))
+	var land := Color("89bd53")
+	_continent([-170,54, -165,68, -140,71, -119,68, -96,74, -74,70, -82,56, -62,60,
+			-55,49, -73,42, -81,25, -91,29, -96,19, -78,9, -89,10, -112,23, -128,50, -151,62], land)
+	_continent([-81,4, -71,12, -54,6, -47,-4, -35,-8, -47,-25, -65,-43, -68,-56,
+			-74,-50, -72,-26, -82,-5], GOLD)
+	_continent([-57,61, -72,78, -19,81, -28,69], IVORY)
+	_continent([-17,15, -5,35, 12,37, 32,31, 42,11, 51,12, 39,-7, 36,-20, 22,-35,
+			15,-27, 10,2, -8,5], GOLD)
+	_continent([-10,37, -7,46, 10,55, 4,62, 25,71, 43,63, 69,72, 102,76, 140,68, 176,66,
+			163,51, 140,55, 121,37, 122,20, 106,8, 98,21, 88,23, 78,6, 67,25, 51,27,
+			42,15, 34,34, 24,39, 10,43], land)
+	_continent([113,-22, 132,-12, 141,-17, 144,-10, 154,-26, 146,-39, 133,-32, 114,-35], GOLD)
+	_continent([-173,-79, -126,-71, -82,-74, -62,-65, -39,-77, 30,-70, 66,-66,
+			130,-72, 175,-78, 151,-86, -141,-86], IVORY)
+	_text("THE WORLD", 0, 0.412, 0.56, 0.062, IVORY, 0.008)
+
+
+func _student_art() -> void:
+	_b.made = MADE_PAPER
+	# Three paper cutouts on the board above the art cupboard.
+	_mount(21.944, 8.35, 1.73, Vector3.LEFT)
+	_b.panel(0, -0.06, 0.002, 0.18, 0.14, IVORY)
+	_b.face(Vector3(-0.15, 0.01, 0.004), Vector3(0.15, 0.01, 0.004), Vector3(0, 0.14, 0.004), BLUE)
+	_b.panel(0, -0.08, 0.006, 0.057, 0.1, GREEN)
+	_oval(0.15, 0.12, 0.042, 0.042, GOLD, 0.005)
+	_mount(21.944, 7.68, 1.63, Vector3.LEFT)
+	_b.panel(0, -0.13, 0.002, 0.52, 0.12, BLUE)
+	_boat(0, 0, 0.32, IVORY, 0.004)
+	_mount(21.944, 7.01, 1.73, Vector3.LEFT)
+	_b.panel(0, -0.075, 0.002, 0.014, 0.15, GREEN)
+	for i in 6:
+		var petal := Vector2.from_angle(i * TAU / 6.0) * 0.07
+		_oval(petal.x, petal.y + 0.04, 0.04, 0.04, RED, 0.004)
+	_oval(0, 0.04, 0.038, 0.038, IVORY, 0.006)
+
+
 func _classroom_details() -> void:
+	_hall_wall()
+	_wall_map()
+	_student_art()
 	# Inlaid linoleum changes the finish, keeping the same collision floor for the stools.
 	_b.made = MADE_FLOOR
 	_mount(17.66, 5.74, 0.002)
 	_b.frame.basis = Basis(Vector3.RIGHT, -PI * 0.5)
 	_b.panel(0, 0, 0, 8.68, 11.48, Color("4a2f26"))
 	_flag()
-	# Match the original red sashes around the new through-openings. They are seen from the lawn as well.
+	# Line the three street windows on the pupils' left. Academy builds the exterior halves.
 	_b.made = MADE_WINDOW
 	var sash := Color("9a4845")
 	for i in 3:
-		var north: float = [1.525, 3.455, 5.385][i]
-		var clear_w := 1.73
-		_mount(21.955, north, 2.375, Vector3.LEFT)
-		_b.casing(Rect2(-clear_w / 2, -1.035, clear_w, 2.07), [sash, Vector2(0, -.036), Vector2(.007, -.045), Vector2(.053, -.045),
+		var east: float = [14.02, 16.60625, 19.79875][i]
+		var clear_w := .99 if i == 0 else 2.7425
+		var half_h := .60 if i == 0 else .93
+		var center := 1.55 if i == 0 else 2.09
+		var rail := (2 * half_h + .15) * .14
+		_mount(east, .045, center, Vector3.FORWARD)
+		_b.casing(Rect2(-clear_w / 2, -half_h, clear_w, 2 * half_h), [sash, Vector2(0, -.036), Vector2(.007, -.045), Vector2(.053, -.045),
 				Vector2(.060, -.039), Vector2(.060, .039), Vector2(.054, .045), Vector2(.014, .045), Vector2(.007, .040),
 				Vector2(.0055, .034), Vector2(0, .031), Vector2(0, -.036)])
-		_b.casing(Rect2(0, -1.036, 0, 2.072), [sash, Vector2(0, -.044), Vector2(.015, -.044), Vector2(.022, -.036), Vector2(.022, .031),
+		_b.casing(Rect2(0, -half_h - .001, 0, 2 * half_h + .002), [sash, Vector2(0, -.044), Vector2(.015, -.044), Vector2(.022, -.036), Vector2(.022, .031),
 				Vector2(.016, .034), Vector2(.0145, .040), Vector2(.009, .044), Vector2(0, .044)])
-		_b.casing(Rect2(-clear_w / 2 - .001, .07, clear_w + .002, 0), [sash, Vector2(0, -.043), Vector2(.018, -.043), Vector2(.025, -.036),
+		_b.casing(Rect2(-clear_w / 2 - .001, rail, clear_w + .002, 0), [sash, Vector2(0, -.043), Vector2(.018, -.043), Vector2(.025, -.036),
 				Vector2(.025, .031), Vector2(.019, .034), Vector2(.0175, .0395), Vector2(.012, .043), Vector2(0, .043)])
 		for side: float in [-1.0, 1.0]:
-			_sash_lock(Vector3(side * clear_w * .25, .07, .0425), side)
+			_b.casing(Rect2(side * clear_w * .25, rail + .025, 0, half_h - rail - .025), [sash, Vector2(0, -.043),
+					Vector2(.017, -.037), Vector2(.017, .035), Vector2(.012, .043), Vector2(0, .043)])
+			_sash_lock(Vector3(side * clear_w * .25, rail, .0425), side)
 			# A hook to lift it by.
-			_b.casing(Rect2(side * clear_w * .25 - .035, -1.078, .070, .024), [GOLD, Vector2(0, .0445), Vector2(0, .0465), Vector2(-.0015, .0480),
+			_b.casing(Rect2(side * clear_w * .25 - .035, -half_h - .043, .070, .024), [GOLD, Vector2(0, .0445), Vector2(0, .0465), Vector2(-.0015, .0480),
 					Vector2(-INF, .0480)], .008)
-			_b.moulding(Vector3(side * clear_w * .25 - .026, -1.066, .047), .052, [Vector2(0, .006), Vector2(.013, .003), Vector2(.018, .0045),
+			_b.moulding(Vector3(side * clear_w * .25 - .026, -half_h - .031, .047), .052, [Vector2(0, .006), Vector2(.013, .003), Vector2(.018, .0045),
 					Vector2(.021, .012), Vector2(.0235, .012), Vector2(.0225, .001), Vector2(.0155, -.004), Vector2(0, -.004)], GOLD)
 		# Stagger the shade pulls along the window wall.
-		_mount(21.893, north, 3.43, Vector3.LEFT)
-		_shade(1.81, [0.35, 0.53, 0.32][i])
+		_mount(east, .107, center + half_h + .02, Vector3.FORWARD)
+		_shade(clear_w + .08, [0.35, 0.53, 0.32][i])
 	_print()
 	# Numerals for the red clock on the side wall.
-	_mount(21.951, 10.72, 2.25, Vector3.LEFT)
+	_mount(15.57, 11.439, 2.25)
 	for i in 12:
 		var at := Vector3.UP.rotated(Vector3.FORWARD, TAU * i / 12.)
 		_text(str(12 if i == 0 else i), at.x * .16, at.y * .16, .06, .045, INK, 0.)
 	# Exercise books left in the rear row. Keep the front desks clear for the loose props.
 	for i in [0, 2, 4, 5]:
 		var col := int(i) % 3
-		_mount(15.5 + 2.1 * col, 2.45 if i < 3 else 4.8, 0.68)
-		_b.frame.basis = Basis(Vector3.UP, -0.125 if i == 0 else 0.14)
+		_mount(19.99 if i < 3 else 18.47, 2.99 + 2.75 * col, 0.68)
+		_b.frame.basis = Basis(Vector3.UP, PI * .5 + (-.125 if i == 0 else .14))
 		var tint: Color = [GOLD, MINT, BLUE][col]
 		_b.frame.basis *= Basis(Vector3.RIGHT, -PI * 0.5)
 		# Two covers of card with round corners, the pages between them, a tape round the back and a label.
@@ -860,7 +940,7 @@ func _classroom_details() -> void:
 # Cotton that hangs from a sleeve round a brass pole. The folds grow towards the free end, which sinks a little.
 func _flag() -> void:
 	_b.made = MADE_FLAG
-	_mount(13.79, 11.42, 2.83)
+	_mount(13.38, 1.87, 2.83, Vector3.RIGHT)
 	var pole := Vector3(-.27, 0, .035)
 	_b.turn(pole + Vector3.DOWN * 1.17, Vector3.UP, [GOLD, Vector2(0, 0), Vector2(.011, 0), Vector2(.0150, .004), Vector2(.0150, 1.555),
 			Vector2(.0205, 1.558), Vector2(.0225, 1.564), Vector2(.0205, 1.570), Vector2(.0120, 1.574), Vector2(.0095, 1.582),
@@ -965,7 +1045,7 @@ func _shade(width: float, drop: float) -> void:
 # A tall print hangs in the corner between the board and the side wall: a plain bust on a gold ground.
 func _print() -> void:
 	_b.made = MADE_PAPER
-	_mount(21.68, 11.455, 1.62)
+	_mount(13.345, 9.76, 1.62, Vector3.RIGHT)
 	mitred(_b, Vector2(.278, .618), [Vector2(0, -.026), Vector2(0, .009), Vector2(.002, .0135), Vector2(.006, .0160), Vector2(.0100, .0150),
 			Vector2(.0120, .0115), Vector2(.0145, .0105), Vector2(.0165, .0080), Vector2(.0165, 0)], WALNUT)
 	_b.panel(0, .02, .0012, .19, .46, GOLD)
@@ -1002,9 +1082,9 @@ func _print() -> void:
 # What the class did today, in chalk on the slate.
 func _lesson() -> void:
 	_b.made = MADE_SLATE
-	_mount(18.0, 11.4535, 1.44)
+	_mount(13.3465, 6.08, 1.44, Vector3.RIGHT)
 	slate(_b, Rect2(-3.3, -.78, 6.6, 1.56), 0, SLATE)
-	_mount(18.0, 11.4535, 1.5)
+	_mount(13.3465, 6.08, 1.5, Vector3.RIGHT)
 
 	chalk(_b, "TIMES TABLE", Vector2(-2.02, 0.38), 1.18, 0.12, GOLD)
 	draw(_b, [Vector2(-2.62, .247), Vector2(-2.1, .254), Vector2(-1.42, .249)], IVORY)
@@ -1051,7 +1131,7 @@ func _lesson() -> void:
 
 
 func _alphabet_strip() -> void:
-	var centers: Array[float] = [15.6, 16.54, 17.48, 18.42, 19.36, 20.35]
+	var centers: Array[float] = [3.68, 4.62, 5.56, 6.50, 7.44, 8.43]
 	var groups: Array[String] = [
 		"Aa Bb Cc Dd", "Ee Ff Gg Hh", "Ii Jj Kk Ll",
 		"Mm Nn Oo Pp", "Qq Rr Ss Tt Uu", "Vv Ww Xx Yy Zz"
@@ -1059,7 +1139,7 @@ func _alphabet_strip() -> void:
 	var rule: Color = Color("c48a28")
 	for i: int in 6:
 		var span: float = 0.82 if i < 5 else 0.78
-		_mount(centers[i], 11.44, 2.47)
+		_mount(13.36, centers[i], 2.47, Vector3.RIGHT)
 		_b.panel(0.0, 0.074, 0.005, span, 0.010, rule)
 		_b.panel(0.0, -0.074, 0.005, span, 0.010, rule)
 		_text(groups[i], 0.0, 0.0, span - 0.04, 0.108, INK, 0.007)

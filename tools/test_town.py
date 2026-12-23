@@ -100,6 +100,33 @@ class TownTest(unittest.TestCase):
         x, _, width, _ = self.index['school']['rect']
         self.assertAlmostEqual(self.index['school-commons']['rect'][0] - (x+width), .12)
 
+    def test_classroom_from_a_pupils_seat(self):
+        school = json.loads((ROOMS/'school'/'spec.json').read_text(encoding='utf8'))
+        boxes = {part['name']: part['box'] for part in school['boxes']}
+        props = {part['name']: part for part in school['props']}
+        # Every pupil faces west. Left is south (the yard), right is north (the cubbies).
+        self.assertLess(boxes['chalkboard slate'][1][0], boxes['teacher desk top'][0][0])
+        for i in range(1, 10):
+            seat = boxes[f'student bench {i} seat']
+            desk = boxes[f'student desk {i} top']
+            self.assertLess(desk[1][0], seat[0][0])
+            self.assertAlmostEqual(desk[0][1] + desk[1][1], seat[0][1] + seat[1][1])
+            self.assertLess(boxes['teacher desk top'][1][0], desk[0][0])
+            self.assertLess(seat[1][0], boxes['classroom rear wall'][0][0])
+        front = boxes['chalkboard slate'][0][0]
+        hall = boxes['classroom north wall upper'][0][1]
+        windows = [op for op in school['openings'] if op['type'] == 'window']
+        self.assertEqual(sum(op['wall'] == 'south' and op['from'] > front for op in windows), 3)
+        self.assertFalse(any(op['wall'] == 'east' and op['from'] < hall for op in windows))
+        door = props['classroom front door']['add'][0]
+        self.assertIn('hinge', door)
+        self.assertAlmostEqual(door['box'][1][1], hall, delta=.01)
+        self.assertAlmostEqual(props['classroom wall clock']['at']['y'], hall, delta=.03)
+        for part in school['boxes']:
+            lo, hi = part['box']
+            if part.get('wall') and hi[0] > front and lo[1] <= hall < hi[1]:
+                self.assertNotEqual(part.get('surface'), 'glass', part['name'])
+
     def test_separate_destinations(self):
         house = json.loads((ROOT/'house.json').read_text(encoding='utf8'))
         self.assertFalse(set(house['rooms']) & set(town.PLACES))

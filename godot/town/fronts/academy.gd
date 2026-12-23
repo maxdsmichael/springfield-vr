@@ -55,7 +55,9 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		var center := x - side * 0.24
 		for row in 2:
 			var y := 2.02 if row == 0 else h + 1.31
-			_classrooms(shell, detail, lights, center, y, span - 1.16, row + int(side + 1))
+			var grade_four := side > 0 and row == 0
+			_classrooms(shell, detail, lights, center, 2.09 if grade_four else y,
+					span - 1.16, row + int(side + 1), grade_four)
 		shell.pierced(x, roof * .5, .08, span, roof, WALL, _holes)
 		# Close the return to the side skin, including the lower floor.
 		_flush(shell, Vector3(side*(half_w+.04), roof*.5, .04), Vector3(.08,roof,.08), WALL)
@@ -102,14 +104,16 @@ func _upper_wall(shell: RefCounted, detail: RefCounted, lights: Node,
 
 
 func _classrooms(shell: RefCounted, detail: RefCounted, lights: Node,
-		x: float, y: float, width: float, offset: int) -> void:
+		x: float, y: float, width: float, offset: int, grade_four := false) -> void:
+	# The two low library windows have a view from a pupil's seat. Their blinds are inside.
+	var height := 2.01 if grade_four else 1.46
 	var bank_w := (width - 0.30) * 0.5
 	for i in 2:
 		var cx := x + (i - 0.5) * (bank_w + 0.30)
-		_window(shell, detail, lights, cx, y, bank_w, 1.46, 0.08, 3, offset + i)
-	shell.box(Vector3(x, y, 0.12), Vector3(0.30, 1.46, 0.08), PIER)
-	shell.box(Vector3(x, y - 0.79, 0.15), Vector3(width + 0.14, 0.12, 0.14), LIP)
-	shell.box(Vector3(x, y + 0.78, 0.13), Vector3(width + 0.10, 0.10, 0.10), PIER)
+		_window(shell, detail, lights, cx, y, bank_w, height, 0.08, 2 if grade_four else 3, -1 if grade_four else offset + i)
+	shell.box(Vector3(x, y, 0.12), Vector3(0.30, height, 0.08), PIER)
+	shell.box(Vector3(x, y - height * .5 - .06, 0.15), Vector3(width + 0.14, 0.12, 0.14), LIP)
+	shell.box(Vector3(x, y + height * .5 + .05, 0.13), Vector3(width + 0.10, 0.10, 0.10), PIER)
 
 
 func _window(shell: RefCounted, detail: RefCounted, lights: Node,
@@ -155,7 +159,7 @@ func _entry(shell: RefCounted, detail: RefCounted, lights: Node, roof: float) ->
 		shell.box(Vector3(side * 2.02, 2.92, .195), Vector3(.484, .12, .19), PIER)
 		shell.box(Vector3(side * 1.40, 0.35, 0.155), Vector3(0.80, 0.70, 0.07), BLUE)
 		_window(shell, detail, lights, side * 1.40, 1.505, 0.80, 1.61, 0.12, 1, -1, BLUE)
-		_window(shell, detail, lights, side * 3.02, 1.55, 1.14, 1.35, 0.12, 2, 1)
+		_window(shell, detail, lights, side * 3.02, 1.55, 1.14, 1.35, 0.12, 2, -1 if side > 0 else 1)
 		shell.pierced(x, 1.155, .12, CENTER-1.0, 2.31, PEACH, _holes)
 		shell.box(Vector3(side * 3.02, 0.815, 0.19), Vector3(1.26, 0.12, 0.14), LIP)
 		lamp.stamp(detail, Transform3D(Basis.IDENTITY, Vector3(side * 2.02, 2.54, .26)))

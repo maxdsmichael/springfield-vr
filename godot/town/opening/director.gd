@@ -373,15 +373,15 @@ func pose(frame: float) -> void:
 				_move(Vector3(-128,4.17,47),Vector3(-128,2.97,12.95),Vector3(-128,3.32,5),
 						Vector3(-128,2.59,5),54,51,u)
 			266:
-				_move(Vector3(-128,2.97,12.95),Vector3(-122.33,1.36,6.94),Vector3(-128,2.59,5),
-						Vector3(-121.9,1.32,5),51,46,u)
+				_move(Vector3(-128,2.97,12.95),Vector3(-122.88,1.36,6.94),Vector3(-128,2.59,5),
+						Vector3(-122.94,1.32,5),51,46,u)
 			312:
-				_move(Vector3(-122.33,1.36,6.94),_lesson.START,Vector3(-121.9,1.32,5),
+				_move(Vector3(-122.88,1.36,6.94),_lesson.START,Vector3(-122.94,1.32,5),
 						_lesson.AIM,46,_lesson.FOV,u)
 			452:
 				# Out through the same window, then along the wall to the doors.
-				_move(Vector3(-122.33,1.36,7.05),Vector3(-123,1.83,9.15),
-						Vector3(-121.75,1.3,5),Vector3(-128,1.03,5),46,63,v)
+				_move(Vector3(-122.88,1.36,7.05),Vector3(-123,1.83,9.15),
+						Vector3(-122.94,1.3,5),Vector3(-128,1.03,5),46,63,v)
 			483:
 				# The sidestep and the backward track are one camera move.
 				_move(Vector3(-123,1.83,9.15),KICK_EYE,Vector3(-128,1.03,5),KICK_AIM,63,62,v)

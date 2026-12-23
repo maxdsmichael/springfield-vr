@@ -1,8 +1,9 @@
 {
- "school partitions": {"fitted oak": "oak/y", "fitted dark oak": "oak", "fitted transom": "glass", "fitted skirting": "painted_wood", "fitted band orange": "painted_wood/y", "fitted band trim": "painted_wood", "fitted band blue": "painted_wood", "fitted side door": "painted_wood/y", "fitted side trim": "painted_wood"},
- "school trim": {"fitted dark oak": "oak", "fitted cork": "oak/y", "fitted board frame": "dull_plastic", "fitted locker*": "painted_metal", "fitted steel": "steel", "fitted brass": "brass", "fitted transom": "glass", "fitted chalkboard": "glass", "fitted sash": "painted_wood", "*": "paper"},
+ "school partitions": {"fitted oak": "oak/y", "fitted dark oak": "oak", "fitted transom": "glass", "fitted skirting": "painted_wood", "fitted band orange": "painted_wood/y", "fitted band trim": "painted_wood", "fitted band blue": "painted_wood", "fitted side trim": "painted_wood"},
+ "school trim": {"fitted wainscot": "plaster", "fitted dark oak": "oak", "fitted cork": "oak/y", "fitted board frame": "dull_plastic", "fitted locker*": "painted_metal", "fitted steel": "steel", "fitted brass": "brass", "fitted transom": "glass", "fitted chalkboard": "glass", "fitted sash": "painted_wood", "*": "paper"},
  "commons casing": "oak",
- "classroom transoms": "glass",
+ "office transoms": "glass",
+ "classroom shelves": {"fitted cork": "cork", "*": "painted_wood"},
 
  "floor": "lino",
  "threshold *": "lino",
