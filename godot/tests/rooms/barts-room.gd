@@ -5,6 +5,7 @@
 extends RefCounted
 
 const ROOM := "barts-room"
+const CLIP := "res://tests/media/clips/tv-room/phone/1.ogg"   # 0.6 s: lent to what talks, since the tests have no episodes
 const OFFSET := Vector3(6.98, 0.6, 2.74)   # the room's offset in the house (x east, y north, z up)
 
 var _camera: Camera3D   # looking at the toy box with the yard drawn, while the toy box is tested
@@ -26,6 +27,7 @@ func run(t: Node) -> void:
 	await _bat(t)
 	await _slingshot_and_batting(t)
 	await _lamp(t)
+	await _poster(t)
 	await _closet(t)
 	var b_clock: Node = _mine(t, "mantel_clock")
 	t.check("Bart's bedside table has a working local-time clock", b_clock != null)
@@ -506,3 +508,85 @@ func _mine(t: Node, script: String, prop_name := "") -> Node:
 				and (prop_name == "" or (prop is Node and prop.name == prop_name)):
 			return b
 	return null
+
+
+# The poster over the bed answers a knuckle, once the knock is over. The rest of the same knock doesn't stop it, a
+# later one does. In the dark it has something else to say.
+func _poster(t: Node) -> void:
+	var poster: Node = t._behaviour("knock_answer (krusty poster)")
+	t.check("the poster has its behaviour", poster != null)
+	if poster == null:
+		return
+	var picture := t.app.house.get_node(ROOM).find_child("krusty poster", true, false) as MeshInstance3D
+	var face := picture.global_transform * picture.get_aabb().get_center()
+	var room: Node3D = t.app.house.get_node(ROOM)
+	t.app.player.spawn(face + Vector3(1.0, 0, 0) - Vector3(0, face.y - OFFSET.z, 0), PI / 2)
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("without episodes a knock on it is only a knock", poster._rapped_at > 0.0 and not poster.voice.talking() and not poster.dark.talking())
+	poster.voice.lend([CLIP, CLIP])
+	poster.dark.lend([CLIP])
+	poster.tidy()
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("with them it is about to speak, after the knock", poster.voice.talking() and not poster.voice.player.playing)
+	t.check("and speaks from where it hangs", await _begins(t, poster.voice, 1) and poster.voice.player.global_position.distance_to(face) < 0.05)
+	poster._rapped_at = Time.get_ticks_msec() / 1000.0
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("the end of the same knock doesn't stop it", poster.voice.talking())
+	poster._rapped_at = -10.0
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("another knock does", not poster.voice.talking() and await _quiet(t, poster.voice))
+	poster._rapped_at = -10.0
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("the next brings the next line", await _begins(t, poster.voice, 2) and await _quiet(t, poster.voice))
+	t.app.house.light(room, false)
+	poster._rapped_at = -10.0
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("in the dark it tells the other one", not poster.voice.talking() and await _begins(t, poster.dark, 1) and await _quiet(t, poster.dark))
+	poster.dark._quiet_until = 0.0   # minutes later
+	poster._rapped_at = -10.0
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("but never twice running, however long you wait", not poster.dark.talking() and await _begins(t, poster.voice, 1) and await _quiet(t, poster.voice))
+	poster._rapped_at = -10.0
+	await _rap(t, face, Vector3.RIGHT)
+	t.check("after a usual line it tells it again", await _begins(t, poster.dark, 1) and await _quiet(t, poster.dark))
+	for line in [2, 1]:
+		poster._rapped_at = -10.0
+		await _rap(t, face, Vector3.RIGHT)
+		t.check("right after it only the usual lines come (%d)" % line, not poster.dark.talking() and await _begins(t, poster.voice, line) and await _quiet(t, poster.voice))
+	poster.dark._quiet_until = 0.0
+	poster._rapped_at = -10.0
+	await _rap(t, face, Vector3.RIGHT)
+	await _begins(t, poster.dark, 1)
+	t.app.house.light(room, true)
+	poster.tidy()
+	t.check("tidying silences it", not poster.dark.talking() and await _quiet(t, poster.dark))
+	t.app.player.clear_singe()   # as tidying the whole house does
+	t.check("after tidying each hand still raps with its finger, not with the air before it",
+			[t.left, t.right].all(func(hand: XRController3D) -> bool: return is_instance_valid(t.app.player._surface_knocks[hand].finger)))
+	poster.voice.lend([])
+	poster.dark.lend([])
+
+
+# A knuckle comes at a point from `out` and crosses it, as the hand does (lib/surface_knocks.gd).
+func _rap(t: Node, face: Vector3, out: Vector3) -> void:
+	var hand := SurfaceKnocks.new()
+	var space: PhysicsDirectSpaceState3D = t.app.house.get_world_3d().direct_space_state
+	for i in 6:
+		hand.step(space, Transform3D.IDENTITY, face + out * (0.06 - 0.02 * i), 1.0 / 90.0)
+	await t._frames(2)
+
+
+# Waits for something that takes as long as the sound does.
+func _until(t: Node, ok: Callable, seconds := 4.0) -> bool:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not ok.call() and Time.get_ticks_msec() < end:
+		await t.get_tree().process_frame
+	return ok.call()
+
+
+func _begins(t: Node, voice: Node, number: int) -> bool:
+	return await _until(t, func() -> bool: return voice.player.playing and voice.talking() and not voice.is_processing()) and voice.number == number
+
+
+func _quiet(t: Node, voice: Node) -> bool:
+	return await _until(t, func() -> bool: return not voice.talking() and not voice.player.playing)

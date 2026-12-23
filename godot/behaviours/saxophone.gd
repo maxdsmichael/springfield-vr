@@ -8,7 +8,8 @@
 # With your own episodes, it plays Lisa's solos from the show's opening (rooms/lisas-room/clips.json, cut
 # by `python tools/media.py clips`): each new blow plays the next solo, faded in on its first note. Let go
 # of the trigger, take it from your mouth, or reach the solo's end, and it fades away. Only one solo plays
-# at a time: a new blow hurries the last one out first.
+# at a time: a new blow hurries the last one out first. The horns of the school and of the music shop start with
+# the clips of their own rooms, and then play Lisa's too.
 #
 # Without them (a fresh install, the desktop) it plays one recorded note as a short blues line, a note
 # every half second while the trigger is kept pulled; letting go stops the note, and each new pull starts
@@ -18,6 +19,8 @@
 # nobody holds it: it only watches while it is in a hand.
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
+const LISAS := "lisas-room"
 # Where the mouthpiece's tip and the middle of the bell are, in the prop's own frame (metres, Godot axes:
 # y up, z south). Measured from models/saxophone.glb at the 0.715 m Lisa's room gives it.
 const MOUTHPIECE := Vector3(0, 0.686, 0.171)
@@ -40,7 +43,7 @@ var prop: Node3D
 var sax: Carried
 var playing: AudioStreamPlayer3D           # the note sounding now, or null
 var notes_played := 0                      # how many notes since the room was built, for tests
-var solos: Array[AudioStream] = []         # Lisa's solos, from your own episodes; empty without them
+var solos: Array[AudioStream] = []         # the solos, from your own episodes; empty without them
 var solo: AudioStreamPlayer3D              # plays them, from the bell; made only when there are solos
 var solos_played := 0                      # for tests
 var _next := 0                             # the next note of the line
@@ -64,15 +67,18 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	set_process(false)
 	if Settings.pc_detail:
 		load("res://lib/pc_shapes/records.gd").sax_stand(prop, self, app.house)
+	for path in solo_files():
+		_reading.append(Media.Ahead.new(path))
+
+
+# The solos of its own room, then Lisa's. `find` is another one only in a test, which has no episodes.
+func solo_files(find: Callable = ShowVoice.find) -> Array[String]:
 	var room: Node = get_meta("room") if has_meta("room") else null
-	var folder := Media.folder("clips/%s/sax" % (room.name if room else "lisas-room"))
-	if DirAccess.dir_exists_absolute(folder):
-		var files := Array(DirAccess.get_files_at(folder)).filter(func(f: String) -> bool:
-			return f.get_extension() == "ogg" and f.get_basename().is_valid_int())
-		files.sort_custom(func(a: String, b: String) -> bool: return int(a.get_basename()) < int(b.get_basename()))
-		for f: String in files:
-			_reading.append(Media.Ahead.new(folder + "/" + f))
-	Media.detail("SAX found %d solos in %s" % [_reading.size(), folder])
+	var own := String(room.name) if room else LISAS
+	var files: Array[String] = []
+	for owner_room: String in [own] if own == LISAS else [own, LISAS]:
+		files.append_array(find.call(owner_room + "/sax").values())
+	return files
 
 
 # Where the mouthpiece is now, in the world.
@@ -147,6 +153,7 @@ func _has_solos() -> bool:
 
 # The next solo, faded in. One still sounding is faded out quickly first, so two never play together.
 func _solo(hand: XRController3D) -> void:
+	ShowVoice.hush(prop.global_position)
 	_ending = true
 	var tween := _new_fade()
 	if solo.playing:

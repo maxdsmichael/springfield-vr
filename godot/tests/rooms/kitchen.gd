@@ -2,6 +2,9 @@
 # kitchen that the house test doesn't already walk through.
 extends RefCounted
 
+const Spoken := preload("res://tests/spoken.gd")
+const DrinkTalk := preload("res://lib/drink_talk.gd")
+
 
 func run(t: Node) -> void:
 	_glass_grip(t)
@@ -456,6 +459,235 @@ func run(t: Node) -> void:
 			and (mw == null or (not mw.running and mw.readout.text == House.time_text(t.app.house.time_dict())))
 			and (fridge_beh == null or fridge_beh.bottles.all(func(b: Bottle) -> bool: return b.sealed and not b.jagged and not b.carried.broken and absf(b.vessel.water - Bottle.CAPACITY) < 0.001)))
 	t.get_tree().node_added.disconnect(listen)
+	if mw:
+		await _somebody_waits(t, mw)
+	if fridge_beh:
+		await _remarks(t, fridge_beh)
+		await _cold_air(t, fridge_beh)
+
+
+# With episodes somebody waits beside the microwave through the first of every four long runs, and calls the end
+# as the bell rings.
+func _somebody_waits(t: Node, mw: Node) -> void:
+	var him: Node = mw.hungry
+	t.check("without episodes nobody waits by the microwave", not await _long_run(t, mw, 20.0))
+	mw.tidy()
+	him.lend(["res://sounds/cooler_hum.ogg"])   # 30 s
+	t.check("nor through a run of 12 seconds", not await _long_run(t, mw, 12.0))
+	mw._press_pad_key("stop")
+	t.check("but through a longer one somebody does", await _long_run(t, mw, 20.0))
+	t.check("beginning so that his bing meets the bell (%.2f s before it)" % mw.time_left, await Spoken.begins(t, him, 1)
+			and absf(mw.time_left - mw.BING) < 0.15)
+	mw._on_start_pressed(null)
+	t.check("more time on the clock silences him", mw.running and not him.talking())
+	mw._press_pad_key("stop")
+	for i in 3:
+		t.check("long run %d after it he misses" % (i + 1), not await _long_run(t, mw, 20.0))
+		mw._press_pad_key("stop")
+	t.check("the next one he is there again", await _long_run(t, mw, 20.0) and await Spoken.begins(t, him, 1))
+	mw.time_left = 0.02
+	await t._frames(4)
+	t.check("the bell doesn't cut him off", not mw.running and mw.readout.text == "END" and him.talking())
+	mw._on_eject_pressed(null)
+	t.check("opening the door does", mw.door_is_open() and not him.talking() and await Spoken.quiet(t, him))
+	t.app.house.tidy()
+	await t._frames(4)
+	t.check("the first long run after tidying has him again", await _long_run(t, mw, 20.0))
+	mw.tidy()
+	t.check("and tidying silences him", not him.talking() and await Spoken.quiet(t, him))
+	him.lend([])
+
+
+# A run of that many seconds, taken on to where he would begin. Gives back whether he does.
+func _long_run(t: Node, mw: Node, seconds: float) -> bool:
+	mw.typed_digits = str(int(seconds))
+	mw._on_start_pressed(null)
+	mw.time_left = mw.BING + 0.02
+	mw._ran = seconds - mw.time_left
+	await t._frames(4)
+	return mw.hungry.talking()
+
+
+# With episodes, one remark over a drink and then none for some minutes, but a round of three gets its song.
+func _remarks(t: Node, fridge: Node) -> void:
+	var bottles: Array[Bottle] = fridge.bottles
+	bottles[0].uncap()
+	var said := {}
+	for group: String in DrinkTalk.GROUPS:
+		said[group] = DrinkTalk._voice(t.app, group)
+	var none := func() -> bool: return said.values().all(func(voice: Node) -> bool: return not voice.talking())
+	t.check("without episodes nobody remarks on a bottle", none.call())
+	for group: String in said:
+		said[group].lend([Spoken.CLIP, Spoken.CLIP])
+	t.app.house.tidy()
+	await t._frames(3)
+	bottles[0].uncap()
+	t.check("with them the cap comes off first", said.cap.talking() and not said.cap.player.playing)
+	t.check("and then somebody remarks on it, from the bottle", await Spoken.begins(t, said.cap, 1)
+			and said.cap.player.global_position.distance_to(bottles[0].body.global_position) < 0.2)
+	await Spoken.quiet(t, said.cap)
+	bottles[1].uncap()
+	t.check("nobody remarks on the next one", none.call())
+	bottles[2].uncap()
+	t.check("the third of a round gets the song", said.song.talking() and not said.cap.talking() and await Spoken.begins(t, said.song, 1))
+	await Spoken.quiet(t, said.song)
+	for i in [3, 4, 5]:
+		bottles[i].uncap()
+	t.check("and the round after it nothing", none.call())
+
+	# Broken: only with beer in it.
+	t.app.house.tidy()
+	await t._frames(3)
+	for i in [0, 1]:
+		bottles[i].carried.knock_free()
+		bottles[i].body.global_position = Vector3(7.35, 0.5, -1.2 + 0.3 * i)
+	bottles[0].uncap()
+	DrinkTalk.tidy(t.app)
+	bottles[0].vessel.water = 0.0
+	bottles[0].carried.shatter()
+	await t._frames(3)
+	t.check("an empty bottle breaks without a word", bottles[0].carried.broken and none.call())
+	bottles[1].carried.shatter()
+	await t._frames(3)
+	t.check("a full one is mourned, after the crash", said.spill.talking() and not said.spill.player.playing and await Spoken.begins(t, said.spill, 1))
+
+	# A toast: one bottle in each hand, knocked together.
+	t.app.house.tidy()
+	await t._frames(3)
+	var door: Hinge = fridge._fridge_hinge
+	door.set_angle(deg_to_rad(95.0))
+	door.opened.emit()
+	await t._frames(5)
+	var middle := Vector3(6.2, 1.25, -0.75)
+	for i in [0, 1]:
+		var hand: XRController3D = [t.left, t.right][i]
+		var b: Bottle = bottles[i]
+		await t._go(hand, middle + Vector3(-0.2 + 0.4 * i, 0, 0))
+		b.carried.knock_free()
+		b.body.global_transform = Transform3D(Basis.IDENTITY, hand.global_position)
+		await t._grip(hand, true)
+	t.check("a bottle in each hand", bottles[0].carried.holder == t.left and bottles[1].carried.holder == t.right and none.call())
+	t._go(t.left, middle + Vector3(-0.02, 0, 0), 9)
+	await t._go(t.right, middle + Vector3(0.02, 0, 0), 9)
+	t.check("knocked together they get a toast", said.toast.talking() and await Spoken.begins(t, said.toast, 1)
+			and not bottles[0].carried.broken and not bottles[1].carried.broken)
+	await t._go(t.left, middle + Vector3(-0.25, 0, 0))
+	await t._grip(t.left, false)
+	await t._grip(t.right, false)
+
+	# The last bottle out of the pack.
+	t.app.house.tidy()
+	await t._frames(3)
+	door.set_angle(deg_to_rad(95.0))
+	door.opened.emit()
+	await t._frames(5)
+	for i in range(1, 6):
+		bottles[i].carried.knock_free()
+		bottles[i].body.global_position = Vector3(6.2, 0.3, -3.6 + 0.3 * i)
+	fridge.pack._weigh()
+	t.check("nobody remarks while there is one left in the pack", fridge.pack._left == 1 and none.call())
+	var last := bottles[0].body.global_position
+	await t._go(t.left, last + Vector3(-0.35, 0, 0))
+	await t._go(t.left, last)
+	await t._grip(t.left, true)
+	t.check("the last one leaves it empty, and somebody says so", bottles[0].carried.holder == t.left and fridge.pack._left == 0
+			and said.empty.talking() and await Spoken.begins(t, said.empty, 1))
+	await t._go(t.left, last + Vector3(-0.4, 0.1, 0))
+	await t._grip(t.left, false)
+	t.app.house.tidy()
+	t.check("tidying silences them all", none.call() and await Spoken.quiet(t, said.empty))
+
+	# No room has a can yet, so one is made here.
+	var tin := MeshInstance3D.new()
+	var shape := CylinderMesh.new()
+	shape.top_radius = 0.033
+	shape.bottom_radius = 0.033
+	shape.height = 0.122
+	tin.mesh = shape
+	t.app.house.add_child(tin)
+	tin.global_position = middle
+	tin.set_meta("carried", Carried.make(tin, t.app.house.get_node("Solids"), {"tag": "grabbable", "kind": "prop", "material": "metal", "mass": 0.38}))
+	var can: Node = load("res://behaviours/soda_can.gd").new()
+	t.app.house.add_child(can)
+	can.setup(tin, t.app)
+	can.open_can()
+	t.check("an opened can fizzes, and is remarked on", said.cola.talking() and not said.cola.player.playing and await Spoken.begins(t, said.cola, 1))
+	can.tidy()
+	t.check("until it is tidied", none.call())
+	for group: String in said:
+		said[group].lend([])
+	can.queue_free()
+	tin.get_meta("carried").body.queue_free()
+	tin.queue_free()
+	await t._frames(3)
+
+
+# With episodes somebody enjoys the cold when a hand has opened both doors of the fridge wide. One open door is for
+# a bottle.
+func _cold_air(t: Node, fridge: Node) -> void:
+	var voice: Node = fridge.voice
+	var lower: Hinge = fridge._fridge_hinge
+	var upper: Hinge = fridge._freezer_hinge
+	t.app.house.tidy()
+	await t._frames(3)
+	await _by_hand(t, lower, 0.0, 85.0)
+	await _by_hand(t, upper, 0.0, 85.0)
+	t.check("both doors of the fridge open wide by hand (%.0f and %.0f degrees)" % [rad_to_deg(lower.angle()), rad_to_deg(upper.angle())],
+			lower.angle() > fridge.WIDE and upper.angle() > fridge.WIDE)
+	t.check("without episodes that is all", not voice.talking() and voice.said == 0)
+	t.app.house.tidy()
+	await t._frames(3)
+	voice.lend([Spoken.LONG, Spoken.LONG])
+	await _by_hand(t, lower, 0.0, 85.0)
+	t.check("one open door gets no remark", lower.angle() > fridge.WIDE and not voice.talking())
+	await _by_hand(t, upper, 0.0, 85.0)
+	t.check("both get one, a moment after the doors", voice.talking() and not voice.player.playing)
+	t.check("from inside the fridge", await Spoken.begins(t, voice, 1) and fridge._cooler_box.grow(0.05).has_point(voice.player.global_position))
+	await _by_hand(t, upper, 85.0, 80.0)
+	t.check("a hand on a door ends it, and then it is quiet for some time", voice.pause >= 60.0 and not voice.talking() and await Spoken.quiet(t, voice))
+	voice._quiet_until = 0.0   # that time is over
+	await _by_hand(t, upper, 80.0, 85.0)
+	t.check("after that comes the next", await Spoken.begins(t, voice, 2))
+	lower.set_angle(0.0)
+	lower.shut.emit()
+	t.check("a door that falls shut ends it", not voice.talking() and await Spoken.quiet(t, voice))
+	lower.set_angle(deg_to_rad(85.0))
+	lower.opened.emit()
+	voice._quiet_until = 0.0
+	t.check("a door that opens by itself starts nothing", not voice.talking())
+	fridge.supply_changed(false)
+	await _by_hand(t, upper, 85.0, 80.0)
+	t.check("nor does a fridge without power", not voice.talking())
+	fridge.supply_changed(true)
+	await _by_hand(t, upper, 80.0, 85.0)
+	t.check("with power again it does", await Spoken.begins(t, voice, 1))
+	fridge.supply_changed(false)
+	t.check("until the power goes", not voice.talking() and await Spoken.quiet(t, voice))
+	fridge.supply_changed(true)
+	voice._quiet_until = 0.0
+	await _by_hand(t, upper, 85.0, 80.0)
+	await Spoken.begins(t, voice, 2)
+	t.app.house.tidy()
+	t.check("tidying shuts the doors and silences it", not voice.talking() and await Spoken.quiet(t, voice) and voice.number == 0
+			and absf(lower.angle()) < 0.01 and absf(upper.angle()) < 0.01)
+	voice.lend([])
+
+
+# A hand takes a door of the fridge near its free edge and swings it, from so many degrees to so many.
+func _by_hand(t: Node, door: Hinge, from: float, to: float) -> void:
+	var part := door.part as MeshInstance3D
+	var box := part.mesh.get_aabb()
+	var pivot := part.global_transform.affine_inverse() * door._pivot
+	var edge := box.position.z + 0.04 if absf(pivot.z - box.end.z) < absf(pivot.z - box.position.z) else box.end.z - 0.04
+	var shut_at: Vector3 = Transform3D(Basis(door._axis, -door.angle()), Vector3.ZERO) * (part.to_global(Vector3(box.position.x, box.get_center().y, edge)) - door._pivot) + door._pivot
+	var now: Vector3 = door._pivot + Basis(door._axis, deg_to_rad(from)) * (shut_at - door._pivot)
+	await t._go(t.left, now + Vector3(-0.25, 0, 0))
+	await t._go(t.left, now)
+	await t._grip(t.left, true)
+	t.check("a hand has the %s" % part.name, door.holder == t.left)
+	await t._swing(t.left, door, shut_at, to, from)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(-0.25, 0, 0))
 
 
 # Move the sealed bottle between physics ticks. The drink follows the same

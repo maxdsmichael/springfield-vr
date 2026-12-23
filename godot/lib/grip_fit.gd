@@ -219,6 +219,14 @@ func ball(radius: float, bends: Dictionary) -> Vector3:
 	return -_seat(at, normal, surface, bends).origin
 
 
+# A round handle fixed to something: `frame` is its place in the world, and its y runs along the handle.
+func handle(frame: Transform3D, radius: float, low: float, high: float, reach: Transform3D, bends: Dictionary) -> Transform3D:
+	var box := AABB(Vector3(-radius, low, -radius), Vector3(2 * radius, high - low, 2 * radius))
+	var surface := Surface.new(box, null)
+	surface.radius = radius + CLEARANCE
+	return frame * _wrap(frame.affine_inverse() * reach, box, surface, bends)
+
+
 func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D:
 	var surface := Surface.new(thing.box, null)
 	var parts: Array[Surface] = []
@@ -264,7 +272,6 @@ func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D
 	var thin: int = axes[0]
 	var wide: int = axes[1]
 	var long: int = axes[2]
-	var wrist := hand * Hands.PALM - centre
 	var normal := Vector3.ZERO
 	var at := Transform3D()
 	flat = false
@@ -288,32 +295,7 @@ func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D
 		at.basis = Basis(along, up, normal) * Basis.from_euler(tilt)
 		at.origin = centre + normal * half[edge] + along * _along(half, palm, along) - up * (half[thin] * 0.42)
 	elif half[wide] < 0.061:
-		# Wrap across a handle, glass or bottle. Use the side approached, with
-		# the thumb on the wrist side and room for the fingertips on the far side.
-		# A handle can make a mug wider than it is tall. A round cross
-		# section is a better clue than length in that case.
-		if half[long] < half[wide] * 1.08 or (half[long] < half[wide] * 1.3 and half[wide] > half[thin] * 1.05):
-			long = hand.basis.y.abs().max_axis_index()
-		var axis := Vector3.ZERO
-		axis[long] = 1.0 if hand.basis.y[long] >= 0.0 else -1.0
-		var across := (hand.basis.x * _side).slide(axis)
-		var radial := palm.slide(axis)
-		if radial.length() < 0.004:
-			radial = wrist.slide(axis)
-		var toward := radial.normalized()
-		var around := toward.cross(axis) * _side
-		normal = (toward - around * 0.55 + across * 1.2).normalized()
-		if normal.is_zero_approx():
-			normal[(long + 1) % 3] = _side
-		at.basis = Basis(normal * _side, axis, normal.cross(axis) * _side)
-		at.origin = centre + axis * _along(half, palm, axis) + normal * half[wide] + at.basis.z * SEAT
-		# A broad handle can catch the open thumb before any finger gets
-		# near it. Seat it farther into the fingers or open the thumb wide.
-		for i in 2:
-			if not surface.meets(at, _digits["Thumb"][0], _areas["Thumb"][0]):
-				break
-			at.origin += at.basis.z * 0.010
-		flat = surface.meets(at, _digits["Thumb"][0], _areas["Thumb"][0])
+		return thing.body.global_transform * _wrap(hand, box, surface, bends)
 	else:
 		# For a broad surface lay the palm flat, preserving wrist roll.
 		var face := (palm.abs() / half).max_axis_index()
@@ -348,6 +330,48 @@ func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D
 						shifted += 1
 		return thing.body.global_transform * at
 	return thing.body.global_transform * _seat(at, normal, surface, bends)
+
+
+func _wrap(hand: Transform3D, box: AABB, surface: Surface, bends: Dictionary) -> Transform3D:
+	var centre := box.get_center()
+	var palm := hand * Hands.GRIP - centre
+	var wrist := hand * Hands.PALM - centre
+	var half := box.size * 0.5
+	var axes := [0, 1, 2]
+	axes.sort_custom(func(a: int, b: int) -> bool: return half[a] < half[b])
+	var thin: int = axes[0]
+	var wide: int = axes[1]
+	var long: int = axes[2]
+	var normal := Vector3.ZERO
+	var at := Transform3D()
+	flat = false
+	# Wrap across a handle, glass or bottle. Use the side approached, with
+	# the thumb on the wrist side and room for the fingertips on the far side.
+	# A handle can make a mug wider than it is tall. A round cross
+	# section is a better clue than length in that case.
+	if half[long] < half[wide] * 1.08 or (half[long] < half[wide] * 1.3 and half[wide] > half[thin] * 1.05):
+		long = hand.basis.y.abs().max_axis_index()
+	var axis := Vector3.ZERO
+	axis[long] = 1.0 if hand.basis.y[long] >= 0.0 else -1.0
+	var across := (hand.basis.x * _side).slide(axis)
+	var radial := palm.slide(axis)
+	if radial.length() < 0.004:
+		radial = wrist.slide(axis)
+	var toward := radial.normalized()
+	var around := toward.cross(axis) * _side
+	normal = (toward - around * 0.55 + across * 1.2).normalized()
+	if normal.is_zero_approx():
+		normal[(long + 1) % 3] = _side
+	at.basis = Basis(normal * _side, axis, normal.cross(axis) * _side)
+	at.origin = centre + axis * _along(half, palm, axis) + normal * half[wide] + at.basis.z * SEAT
+	# A broad handle can catch the open thumb before any finger gets
+	# near it. Seat it farther into the fingers or open the thumb wide.
+	for i in 2:
+		if not surface.meets(at, _digits["Thumb"][0], _areas["Thumb"][0]):
+			break
+		at.origin += at.basis.z * 0.010
+	flat = surface.meets(at, _digits["Thumb"][0], _areas["Thumb"][0])
+	return _seat(at, normal, surface, bends)
 
 
 # A chair back or a sloping cushion can be well inside its enclosing box.

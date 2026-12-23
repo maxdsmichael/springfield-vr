@@ -1,0 +1,33 @@
+{
+  "about": "The school stage. The sound stays with the owner.",
+  "stage": [
+    {
+      "episode": "S04E15",
+      "seconds": 33.03,
+      "fingerprint": "GKTZHiiguB4qoLgaKqD4Oi6QWDoukRg6boEaOk2AGjlMgBo4zEQ5OMgcKDj4GCk46DtqOKo6ujiqKrgo6iqYKMoqmDjKLsh7yqYIe8qiCnveos553pKPecaChHvFpYR61LyAeuScQTpk1AdaJFAGeixADnp8AR56XAdaes8P2zmOOogYjirIGK4qSBi+Lk8Yj3ZOWM1CzVjcwtxYbIKceGyin3pdop56zqaPWg==",
+      "note": "The presidents' song from the school pageant.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S09E02",
+      "seconds": 15.33,
+      "fingerprint": "gCtahoAKW8KQGlnCoB7IwqQziMKkA4jCrAGYwqUxfMLlVCzCIfgswgPoLMIC6CxCAumsREL7pkRC+qJEMsqizCLKIMwimiDMIqskyAKrJMgCqWzLBqmsyja5q9oiuarfI7q53eCKmfzgijv80Is/dMCIF2DAiANgUPwDI2BsAiJgLAIiYzwCI2IIwiBiCYIgUwqFMAEKjTAAGowwQDqNEMD6jhCAvo4QgL6OMA==",
+      "note": "The pupils sing about their headmaster.",
+      "fade": 0.5
+    },
+    {
+      "episode": "S10E20",
+      "seconds": 25.4,
+      "fingerprint": "WplfgEqZH4BKuR7ASrk/wUq4PcFK8D1DSvA9QkrwH0Z68ApGa/EKRunyC0bo9ghH+JpIRdiaSEXIuknEyKpJxciryc3Z6YnP++SLj//gio7usY6O7oGOhu7DzYL2w0yD9sNMgffNTYDl+M+AdGhPgFRoTYAEOEyABRsMgQFfToEDd96DYuPfg2LDjIPm0cyD5tFMgebTTIHu0w2A/vJOgN1mToDNe02AzDkMgA==",
+      "note": "School performance.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S01E01",
+      "seconds": 32.48,
+      "fingerprint": "g6keVoLJHlaCDT9WkgEvVqIBLnaiMe52oiGsdqIhpH5SIaR+AyOgXQMjoEwBkqBMBIKgTBSS41wlvmFcJbtgXBaJcFsOqPZaDqx2Wg6wNloKAD5aCgAqegoBKvsqByr5Khqq+GsKqPjrCqj8yy6o/IlmqFyIY2hcmOFoXLjg6VSo4OpUqPHqUKjxelCsxxpQjJ8IUIyaCHCIighxiIoIc4iOGnKIjjpyiI4qcg==",
+      "note": "The very first Christmas show, with two spoken remarks inside.",
+      "fade": 0.05
+    }
+  ]
+}

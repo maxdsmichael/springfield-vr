@@ -230,7 +230,7 @@ static func player(r: Node) -> void:
 	_tone_arm(r)
 	_rest(r)
 	_bezel(r)
-	_stand(r)
+	_stand(r, r.stands[0])
 	for key: String in r.BUTTONS:
 		_sign(r._part("moving record button " + key).get_node("sign"), r)
 	_album(r)
@@ -422,8 +422,8 @@ static func _bezel(r: Node) -> void:
 
 
 # The boards of the stand in one piece: a lip with a scoop, so that the front of a cover shows, and felt for it to stand on.
-static func _stand(r: Node) -> void:
-	var boards: Array = r.stand.find_children("*", "MeshInstance3D", false, false)
+static func _stand(r: Node, stand: Dictionary) -> void:
+	var boards: Array = stand.body.find_children("*", "MeshInstance3D", false, false)
 	var d := Sketch.new({STAND: "painted_wood", FELT: "velvet", BRASS: "brass", BLACK: "dull_plastic"})
 	d.look(Vector3.RIGHT, Vector3.FORWARD)
 	d.stack(Sketch.moved(Sketch.plate(Vector2(334, 104), 9, 5), Vector2(0, 3)), [STAND, [1.2, 0.0], [0.0, 1.4], [0.0, 12.6], [.8, 14.3], [2.6, 15.0]])
@@ -441,7 +441,7 @@ static func _stand(r: Node) -> void:
 	d.look(back.x, back.y, Vector3(0, 75, -45))
 	d.board(Sketch.round_off([Vector2(-160, -66), Vector2(160, -66), Vector2(160, 65), Vector2(-160, 65)], [3, 3, 26, 26], .2), -4, 4, 2.2, STAND)
 	_wear(boards[0], d.mesh_with(null), r, r.app.house)
-	boards[0].transform = Transform3D.IDENTITY
+	boards[0].transform = Transform3D(Basis.from_scale(Vector3(stand.width / r.STAND_WIDTH, 1, 1)), Vector3.ZERO)
 	boards[1].hide()
 	boards[2].hide()
 
@@ -570,13 +570,25 @@ static func _album(r: Node) -> void:
 	_panel(r.cover, r, r.COVER_COLOUR, [_front, _sunrise.bind(-1.0)])
 	for i in r.sleeves.size():
 		_sleeve(r.sleeves[i], r, r.LABEL_COLOURS[i])
-	var middle: Vector2 = r._flat(r._at(r.PLATTER))
 	for i in r.discs.size():
-		var count: int = r.discs[i].tracks.size()
-		var starts := PackedFloat32Array()
-		for k in range(1, mini(count, 13)):
-			starts.push_back(r._flat(r._stylus(lerpf(r.swing_first, r.swing_last, float(k) / count))).distance_to(middle))
-		_record(r.discs[i].body, r, r.LABEL_COLOURS[i], starts)
+		_record(r.discs[i].body, r, r.LABEL_COLOURS[i], _starts(r, r.discs[i].tracks.size()))
+
+
+# The show's record, its sleeve and its stand. Their pictures are drawn already (lib/show_record_art.gd).
+static func show_album(r: Node) -> void:
+	_panel(r.show_album.body, r, r.ShowArt.GROUND, [])
+	_record(r.show_disc.body, r, r.ShowArt.PAPER, _starts(r, r.show_disc.tracks.size()))
+	if r.stands.size() > 1:
+		_stand(r, r.stands[1])
+
+
+# How far from the middle each track but the first begins.
+static func _starts(r: Node, count: int) -> PackedFloat32Array:
+	var middle: Vector2 = r._flat(r._at(r.PLATTER))
+	var starts := PackedFloat32Array()
+	for k in range(1, mini(count, 13)):
+		starts.push_back(r._flat(r._stylus(lerpf(r.swing_first, r.swing_last, float(k) / count))).distance_to(middle))
+	return starts
 
 
 # What _slab() of the record player made for one flat thing: its body, and what lies on its two sides.

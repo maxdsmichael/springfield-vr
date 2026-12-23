@@ -10,6 +10,8 @@
 extends RefCounted
 
 const ROOM := "back-yard"
+const CLIP := "res://tests/media/clips/tv-room/phone/1.ogg"   # 0.6 s: lent to what talks, since the tests have no episodes
+const LONG := "res://sounds/cooler_hum.ogg"   # 30 s
 const OFFSET := Vector3(0.0, -0.34, -4.84)   # house (0, 4.84, -0.34) -> Godot (x, z, -y)
 
 
@@ -21,12 +23,14 @@ func run(t: Node) -> void:
 	await _patio_door_and_kitchen_window_sky(t)
 	await _west_path_and_treehouse_climb(t)
 	await _lantern(t)
+	await _club_answers(t)
 	await _barbecue_retention_fireball_and_water_douse(t)
 	await _barbecue_stream_and_trail(t)
 	await _barbecue_in_the_rain(t)
 	await _barbecue_weight_and_clang(t)
 	await _barbecue_lid(t)
 	await _barbecue_hangs_heavy(t)
+	await _barbecue_voices(t)
 	await _hammock_cellar_and_yard_props(t)
 	await t._room_light("tv-room", ROOM)   # the back light, by its switch inside the patio door
 	t.app._spawn()
@@ -1010,5 +1014,194 @@ func _hammock_cellar_and_yard_props(t: Node) -> void:
 		player.stick = real_stick
 		t.check("pushing the stick stands you back up onto the backyard grass beside the hammock",
 				not player.seated and absf(player.body.global_position.y + 0.34) < 0.05)
+		await _hammock_talk(t, hammock_b, pat)
 	t.app.house.tidy()
 	await t._frames(4)
+
+
+# With episodes somebody talks to you once you lie in the hammock, and stops when you get up.
+func _hammock_talk(t: Node, hammock: Node, pat: Vector3) -> void:
+	var player: Player = t.app.player
+	var voice: Node = hammock.voice
+	t.check("without episodes nobody talks at the hammock, and it does no work", voice.said == 0 and not voice.talking() and not hammock.is_processing())
+	voice.lend([LONG, CLIP])
+	await _lie_down(t, pat)
+	t.check("with them it stays quiet until you see again", player.seated and voice.talking() and not voice.player.playing and player._fade < 0.01)
+	t.check("then somebody talks, in front of you", await _begins(t, voice, 1) and voice.player.global_position.distance_to(player.seat_eye) < 1.2)
+	await _get_up(t)
+	t.check("getting up ends it", not player.seated and not voice.talking() and await _quiet(t, voice) and not hammock.is_processing())
+	await _lie_down(t, pat)
+	t.check("lie down again at once and it is quiet", player.seated and voice.pause >= 60.0 and not voice.talking() and not hammock.is_processing())
+	await _get_up(t)
+	voice._quiet_until = 0.0   # some minutes later
+	await _lie_down(t, pat)
+	t.check("minutes later there is the next talk", await _begins(t, voice, 2))
+	await _quiet(t, voice)
+	await t._frames(4)
+	t.check("over, the hammock does no work, and you still lie there", player.seated and not hammock.is_processing())
+	await _get_up(t)
+	voice._quiet_until = 0.0
+	await _lie_down(t, pat)
+	await _begins(t, voice, 1)
+	t.app.house.tidy()
+	t.check("tidying silences it", not voice.talking() and await _quiet(t, voice) and voice.number == 0)
+	await _get_up(t)
+	voice.lend([])
+
+
+func _lie_down(t: Node, pat: Vector3) -> void:
+	await t._go(t.left, pat + Vector3(0.3, 0.25, 0), 8)
+	await t._go(t.left, pat, 6)
+	await t._grip(t.left, true)
+	await _until(t, func() -> bool: return t.app.player.seated and not t.app.player._changing)
+	await t._grip(t.left, false)
+
+
+func _get_up(t: Node) -> void:
+	t.app.player.stand()
+	await _until(t, func() -> bool: return not t.app.player.seated and not t.app.player._changing)
+	await t._frames(6)
+
+
+# With episodes a dancing line comes by over the lawn once per lighting. Shutting the lid or dousing the coals
+# ends it. Dropping the lid or knocking the grill over starts an argument instead, but not the blast's own work.
+func _barbecue_voices(t: Node) -> void:
+	var bbq: Node = t._behaviour("barbecue", ROOM)
+	var grill: Carried = t._holdable("Loose barbecue", ROOM)
+	var lid: Carried = t._holdable("Loose barbecue lid", ROOM)
+	var lights := func() -> void:
+		bbq.add_lighter_fluid(0.02)
+		bbq.ignite()
+	lights.call()
+	t.check("without episodes nobody comes by", bbq.lit and not bbq.dancers.talking())
+	t.app.house.tidy()
+	await t._frames(3)
+	bbq.dancers.lend(["res://sounds/cooler_hum.ogg"])   # 30 s
+	bbq.builder.lend([CLIP, CLIP])
+	lights.call()
+	t.check("with them the fire is heard first", bbq.dancers.talking() and not bbq.dancers.player.playing)
+	bbq.dancers._due = 0.1
+	t.check("then a dancing line comes by, from the lawn", await _begins(t, bbq.dancers, 1)
+			and bbq.dancers.player.global_position.distance_to(bbq.coals_world()) > 4.0)
+	var from: Vector3 = bbq.dancers.player.global_position
+	await t._frames(72)
+	t.check("and moves on over it (%.2f m)" % from.distance_to(bbq.dancers.player.global_position),
+			from.distance_to(bbq.dancers.player.global_position) > 0.1)
+	lights.call()
+	t.check("more fluid doesn't start it over", bbq.dancers.said == 1 and bbq.dancers.player.playing)
+	var rim: Vector3 = bbq.coals_world() + Vector3.UP * 0.249
+	lid.knock_free()
+	lid.body.freeze = false
+	lid.body.linear_velocity = Vector3.ZERO
+	lid.body.global_transform = Transform3D(bbq.LID_FLAT, rim - bbq.LID_LIP + Vector3.UP * 0.01)
+	lid._hand_speed = 0.0   # the last hand on it may have thrown it
+	lid._hand_speed_was = 0.0
+	bbq._place_lid(t.left)
+	t.check("shutting the lid ends it", lid.seat == grill and not bbq.dancers.talking() and await _quiet(t, bbq.dancers))
+	t.app.house.tidy()
+	await t._frames(3)
+	lights.call()
+	bbq.dancers._due = 0.1
+	await _begins(t, bbq.dancers, 1)
+	bbq.douse_at(bbq.coals_world(), 0.05, 0.2)
+	t.check("and so does dousing the coals", not bbq.lit and not bbq.dancers.talking() and await _quiet(t, bbq.dancers))
+
+	# Thrown off by a knock, and then dropped by a hand.
+	lights.call()
+	bbq.dancers._due = 0.1
+	await _begins(t, bbq.dancers, 1)
+	for by_hand in [false, true]:
+		lid.knock_free()
+		lid.body.freeze = false
+		lid.body.global_position = at(5.8, 1.6, 0.8)
+		lid.body.linear_velocity = Vector3.ZERO
+		lid.body.angular_velocity = Vector3.ZERO
+		if by_hand:
+			lid.released.emit(t.left)
+		await t._frames(60)
+		t.check("a lid that a hand dropped starts an argument" if by_hand else "a lid that only fell off says nothing",
+				bbq.builder.talking() == by_hand)
+	t.check("in place of the dancers, by the grill", not bbq.dancers.talking() and await _begins(t, bbq.builder, 1)
+			and bbq.builder.player.global_position.distance_to(grill.body.global_position) < 1.5)
+	await _quiet(t, bbq.builder)
+	lid.body.global_position = at(5.8, 1.6, 0.8)
+	lid.body.linear_velocity = Vector3.ZERO
+	lid.released.emit(t.left)
+	await t._frames(60)
+	t.check("but not every time", not bbq.builder.talking())
+	t.app.house.tidy()
+	await t._frames(3)
+	grill.body.freeze = false
+	grill.body.global_transform = Transform3D(Basis(Vector3.FORWARD, deg_to_rad(70)), at(5.0, 3.5, 0.55))
+	grill.hit.emit(grill.body, grill.body.global_position, 0.0)
+	t.check("the grill knocked over starts it too", await _begins(t, bbq.builder, 1) and grill.body.global_basis.y.y < 0.5)
+	await t._frames(60)
+	t.check("once, however long it rolls about", bbq.builder.said == 2 and not bbq._watch.is_stopped())
+	t.app.house.tidy()
+	t.check("tidying silences it", not bbq.builder.talking() and await _quiet(t, bbq.builder))
+	bbq.dancers.lend([])
+	bbq.builder.lend([])
+	await t._frames(4)
+
+
+# Somebody in the treehouse answers a knock on its boards from outside, and stops at the next. A visitor inside
+# hears nobody.
+func _club_answers(t: Node) -> void:
+	var club: Node = t._behaviour("knock_answer (entrance header)")
+	t.check("the treehouse has its behaviour", club != null)
+	if club == null:
+		return
+	var board := at(7.4, 9.08, 4.0)   # a plank left of the doorway, from the deck
+	var before := at(7.4, 8.7, 2.8)
+	t.app.player.spawn(before, 0.0)
+	await t._frames(10)
+	await _rap(t, board, Vector3.BACK)
+	t.check("without episodes a knock on it is only a knock", club._rapped_at > 0.0 and not club.voice.talking())
+	club.voice.lend([CLIP, CLIP])
+	club.tidy()
+	await _rap(t, board, Vector3.BACK)
+	t.check("with them somebody is about to answer, after the knock", club.voice.talking() and not club.voice.player.playing)
+	t.check("from inside", await _begins(t, club.voice, 1) and club._club.has_point(club.voice.player.global_position))
+	# The shouts in the clips reach full scale (+0.8 dB), and each ear gets 3 dB less of them than that.
+	t.check("they call out, but not so loud that it cracks close by", club.voice.player.volume_db > 3.0 and club.voice.player.max_db <= 2.0)
+	club._rapped_at = -10.0
+	await _rap(t, board, Vector3.BACK)
+	t.check("another knock stops them", not club.voice.talking() and await _quiet(t, club.voice))
+	club._rapped_at = -10.0
+	await _rap(t, at(8.4, 9.02, 5.02), Vector3.BACK)
+	t.check("the board over the door answers too, with the next", await _begins(t, club.voice, 2))
+	club.tidy()
+	t.check("tidying silences them", not club.voice.talking() and await _quiet(t, club.voice))
+	t.app.player.spawn(at(8.4, 10.2, 2.83), 0.0)
+	await t._frames(10)
+	club._rapped_at = -10.0
+	club._knocked(board, 2.0)
+	t.check("from inside nobody answers", club._club.has_point(t.app.head.global_position) and not club.voice.talking())
+	club.voice.lend([])
+	t.app._spawn()
+	await t._frames(8)
+
+
+# A knuckle comes at a point from `out` and crosses it, as the hand does (lib/surface_knocks.gd).
+func _rap(t: Node, face: Vector3, out: Vector3) -> void:
+	var hand := SurfaceKnocks.new()
+	var space: PhysicsDirectSpaceState3D = t.app.house.get_world_3d().direct_space_state
+	for i in 6:
+		hand.step(space, Transform3D.IDENTITY, face + out * (0.06 - 0.02 * i), 1.0 / 90.0)
+	await t._frames(2)
+
+
+# Waits for something that takes as long as the sound does.
+func _until(t: Node, ok: Callable, seconds := 4.0) -> bool:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not ok.call() and Time.get_ticks_msec() < end:
+		await t.get_tree().process_frame
+	return ok.call()
+
+
+func _begins(t: Node, voice: Node, number: int) -> bool:
+	return await _until(t, func() -> bool: return voice.player.playing and voice.talking() and not voice.is_processing()) and voice.number == number
+
+
+func _quiet(t: Node, voice: Node) -> bool:
+	return await _until(t, func() -> bool: return not voice.talking() and not voice.player.playing)

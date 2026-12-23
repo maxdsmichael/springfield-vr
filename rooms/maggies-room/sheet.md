@@ -4,7 +4,7 @@ The nursery is upstairs at the front of the house. It measures 2.56 by 3.96 m wi
 
 ## Things to try
 
-- Turn the mobile by its sun or brush it with an open hand. The music box plays Brahms’ Lullaby at the speed of the mobile. It slows and stops with it.
+- Turn the mobile by its sun or brush it with an open hand. The music box plays Brahms’ Lullaby at the speed of the mobile. It slows and stops with it. With [clips from your own episodes](../../docs/audio-and-clips.md), somebody sings to the baby after a long spin. Turn the mobile again to hear the music box instead.
 - Strike any of the six xylophone bars with a finger, the mallet or a block. The long bar sounds lowest. Stack the six wooden blocks or knock the tower down.
 - Reach for the pacifier on the changing table. Hold it near your mouth, listen for the two sounds and feel two taps. Move it away to stop. Try picking up the powder bottle and each closed pin.
 - Open a drawer by a knob. Take out a teether with your free hand. Put it in another drawer, close the drawer and open it again. Try both knobs on a wide drawer.

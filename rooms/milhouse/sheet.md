@@ -26,10 +26,13 @@ The entry and mudroom open into the television lounge and dinette. The bedroom h
 | reflex speed ball | z 0.74–0.82 | opens | reflex_bag |
 | squeaky duck | x 0.11–0.16 | grabbable | rubber_duck |
 | bowling ball | x 0.16–0.2 | grabbable | practice_ball |
+| doorbell push | button 1.15 above the ground | fixed, button | built from sizes |
 
 ## Interactive
 
 Take the mail or lounge remote. Pull out a bedside drawer. Look under the television and around the aerial to check the fitted chassis.
+
+**Doorbell** (`behaviours/doorbell.gd`): the push is on the street side, to the right of the opening. Its bell rings in this house only. With [clips from your own episodes](../../docs/audio-and-clips.md), each press brings the next answer from inside. Late at night you hear other answers, and they are not pleased. Press again or walk in and they stop.
 
 ## Checks
 

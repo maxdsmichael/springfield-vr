@@ -4,6 +4,12 @@ In the PC town the short east wall of the study faces Walnut Street. The town tu
 
 The [daylight exterior](https://simpsons.fandom.com/wiki/File:Moe%27s_Tavern.PNG) guides the timberwork, door and diamond windows. Compare the bar and rear wall in [Homer Loves Flanders](https://simpsons.fandom.com/wiki/File:Homer_Loves_Flanders_46.JPG) and [Eeny Teeny Maya Moe](https://simpsons.fandom.com/wiki/File:Eeny_Teeny_Maya_Moe_(051).jpg). Dimensions and back rooms follow the local study.
 
+## Love tester and telephone
+
+The love tester stands in the corner by the street window. Squeeze its grip and hold on. The lamps climb, flutter and settle on one of seven verdicts, never the same twice in a row. Let go early and they drop. The words on it are our own. The [first script](../../godot/behaviours/love_tester.gd) makes it work, the [second](../../godot/lib/pc_shapes/love_tester.gd) draws its case on the PC.
+
+The telephone on the bar is the same free model as the one in the school's office, in red, with calls of its own. The study has a love tester and a telephone too, but nothing on them moves. The build leaves those two out.
+
 ## Pool practice
 
 The west door by the dartboard opens onto a landing. Use the Classic study with the back rooms for the furnished men's room and office. The earlier study supplies the bar alone. Both versions use three working passage doors and four separate acoustic spaces. The office and restroom furnishings are fixed scenery. The room builder creates the walls and moving doors. The landing and the two rooms behind it share the tavern's coordinate system, separate from the house.

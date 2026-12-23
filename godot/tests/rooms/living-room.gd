@@ -4,6 +4,8 @@
 extends RefCounted
 
 const ROOM := "living-room"
+const ShowVoice := preload("res://lib/show_voice.gd")
+const Spoken := preload("res://tests/spoken.gd")
 
 
 func run(t: Node) -> void:
@@ -201,6 +203,7 @@ func _music_and_bench(t: Node) -> void:
 		await t._frames(5)
 		t.check("placed back on the piano's music ledge, the sheet music stays there", music.body.freeze)
 		await t._go(t.left, music_at + Vector3(0.35, 0.2, 0), 10)
+		await _folio(t, music)
 
 	# The piano bench is movable (11 kg wood) and supports two-handed carrying.
 	var bench: Carried = t._holdable("Loose piano bench", ROOM)
@@ -225,6 +228,75 @@ func _music_and_bench(t: Node) -> void:
 		await t._frames(30)
 		await t._go(t.left, b_mid + Vector3(0.5, 0.6, 0.3), 10)
 		await t._go(t.right, b_mid + Vector3(0.5, 0.6, -0.3), 10)
+
+
+# A hand folds the folio shut and open again on its desk. Without clips that is all. With clips (here two of the
+# project's own recordings) the piano plays at each opening, and shutting it, a key or tidying ends that.
+func _folio(t: Node, music: Carried) -> void:
+	var piano: Node = _mine(t, "piano")
+	var song: ShowVoice = piano._song
+	if not song.has_clips():   # a local media run has real ones
+		await _fold(t, piano, 150.0)
+		t.check("a hand folds the folio shut", piano._folio_shut and piano._leaf_grip.holder == null)
+		await _fold(t, piano, 0.0)
+		t.check("and open again, and without clips the piano says nothing", not piano._folio_shut and not song.talking())
+	var files: Dictionary = song._files.duplicate()
+	var long := "res://sounds/cooler_hum.ogg"   # 30 s
+	song.lend([long, long])
+	t.check("the open folio on the desk starts nothing by itself", not song.talking())
+	await _fold(t, piano, 150.0)
+	t.check("shutting the folio starts nothing", not song.talking())
+	await _fold(t, piano, 0.0)
+	t.check("opening the folio is heard before the song", song.talking() and not song.player.playing)
+	await t.get_tree().create_timer(1.2).timeout
+	t.check("then the piano plays its song, from the piano", song.player.playing and song.number == 1
+			and song.player.global_position.distance_to(piano.prop.global_position) < 1.5)
+	await _fold(t, piano, 150.0)
+	t.check("shutting the folio ends the song", not song.talking())
+	await _fold(t, piano, 0.0)
+	await t.get_tree().create_timer(1.2).timeout
+	t.check("the next opening plays the other one", song.player.playing and song.number == 2)
+	piano.play(40)
+	t.check("a key ends it, fading out", not song.talking() and song.player.playing)
+	await t.get_tree().create_timer(0.4).timeout
+	t.check("and then the song is silent", not song.player.playing)
+	await _fold(t, piano, 150.0)
+	await _fold(t, piano, 0.0)
+	await t.get_tree().create_timer(1.2).timeout
+	t.check("and opened once more, it plays again", song.player.playing)
+	var at := music.body.global_transform * music.box.get_center()
+	await t._go(t.left, at + Vector3(0.25, 0, 0))
+	await t._go(t.left, at)
+	await t._grip(t.left, true)
+	t.check("taking the folio away ends the song", music.holder == t.left and not song.talking())
+	await t._grip(t.left, false)
+	await t._go(t.left, at + Vector3(0.25, 0, 0))
+	await _fold(t, piano, 150.0)
+	piano.tidy()
+	await t.get_tree().create_timer(0.4).timeout
+	t.check("tidying opens the folio without a song", not piano._folio_shut and is_zero_approx(piano._leaf_angle)
+			and not song.talking() and not song.player.playing)
+	song._files = files
+	song.tidy()
+	await t._go(t.left, at + Vector3(0.35, 0.2, 0), 10)
+
+
+# The left hand takes the folio's front leaf at its free edge and turns it to an angle.
+func _fold(t: Node, piano: Node, degrees: float) -> void:
+	var edge := func(angle: float) -> Vector3:
+		return piano._folio.to_global(piano._leaf_pivot
+				+ Basis(piano.FOLIO_AXIS, angle) * (piano._leaf_rest * piano._leaf_edge - piano._leaf_pivot))
+	var from: float = piano._leaf_angle
+	var start: Vector3 = edge.call(from)
+	await t._go(t.left, start + Vector3(0.2, 0.1, 0), 8)
+	await t._go(t.left, start, 8)
+	await t._grip(t.left, true)
+	t.check("a hand takes the folio's leaf at %.0f degrees" % rad_to_deg(from), piano._leaf_grip.holder == t.left)
+	for i in 30:
+		t.left.global_position = edge.call(lerpf(from, deg_to_rad(degrees), (i + 1) / 30.0))
+		await t.get_tree().physics_frame
+	await t.get_tree().process_frame
+	await t._grip(t.left, false)
 
 
 # The lid's front edge, in the world, when it is shut: as far again from the hinge line as its middle.
@@ -412,6 +484,32 @@ func _fireplace_and_armchair(t: Node) -> void:
 		t.check("doused out, the coals go grey (heat %.2f)" % heat.call(), not fp.lit and heat.call() == 0.0)
 		t.app.house.tidy()
 		await t._frames(3)
+		await _hearth_song(t, fp)
+
+
+# With episodes somebody sings before each new fire, some seconds after it caught, until it is doused.
+func _hearth_song(t: Node, fp: Node) -> void:
+	var catches := func() -> void:
+		fp.add_lighter_fluid(0.02)
+		fp.ignite()
+	catches.call()
+	t.check("without episodes nobody sings", fp.lit and not fp.singer.talking())
+	fp.tidy()
+	fp.singer.lend(["res://sounds/cooler_hum.ogg"])   # 30 s
+	catches.call()
+	t.check("with them the fire is heard first", fp.singer.talking() and not fp.singer.player.playing)
+	t.check("then somebody sings before the hearth", await Spoken.begins(t, fp.singer, 1)
+			and fp.singer.player.global_position.distance_to(fp.coals_world()) < 0.9)
+	fp.add_lighter_fluid(0.02)
+	fp.ignite()
+	t.check("more fluid on the fire doesn't start it over", fp.singer.said == 1 and fp.singer.player.playing)
+	fp.douse_at(fp.coals_world(), 0.05, 0.12)
+	t.check("dousing the fire ends the song", not fp.lit and not fp.singer.talking() and await Spoken.quiet(t, fp.singer))
+	catches.call()
+	t.check("a new fire gets it again", fp.singer.talking())
+	fp.tidy()
+	t.check("tidying ends it", not fp.singer.talking() and await Spoken.quiet(t, fp.singer))
+	fp.singer.lend([])
 
 
 # Each bay curtain: an open hand pressed on it rests on it, in front of the window (it hangs behind the

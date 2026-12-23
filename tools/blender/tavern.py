@@ -20,12 +20,13 @@ spec = json.loads(room.read_text(encoding='utf-8'))
 bar = spec['room'] == 'moes'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-# Read geometry only. The room spec owns the floor, walls, ceiling and playable table.
+# Read geometry only. The room spec owns the floor, walls, ceiling and playable table, the love tester (10) and
+# the phone on the bar (04c).
 with bpy.data.libraries.load(str(source), link=False) as (library, into):
     if '06   Pool and pendant' not in library.collections:
         raise ValueError('Expected the Classic tavern study with a Pool and pendant collection.')
     into.collections = [c for c in library.collections if c[:2].isdigit() and
-                        ((bar and int(c[:2]) <= 17 and c[:2] != '06') or 30 <= int(c[:2]) <= 40)]
+                        ((bar and int(c[:2]) <= 17 and c.split()[0] not in ('06', '10', '04c')) or 30 <= int(c[:2]) <= 40)]
 for collection in into.collections:
     scene.collection.children.link(collection)
 for obj in scene.objects:
@@ -124,8 +125,7 @@ def refit(part, name, collection):
 
 
 # Things that shine by themselves. They keep their colour in the dark.
-GLOWS = {'01 Lens', '01 Exit plate', '01 Exit', '07 Record window', '10 Marquee face', '10 Letter', '10 Lamp', '10 Dial face', '10 Strip',
-         '10 Reading', '10 Red beacon', '10 Beacon glint', '12 Header face', '12 Vending', '13 Beer sign face', '13 Sign', '17 Tube',
+GLOWS = {'01 Lens', '01 Exit plate', '01 Exit', '07 Record window', '12 Header face', '12 Vending', '13 Beer sign face', '13 Sign', '17 Tube',
          '17 Neon', '37 Lamp', '40 Strip', '40 Reflector'}
 
 

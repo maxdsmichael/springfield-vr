@@ -17,8 +17,12 @@
 #     the jaw's whole run, anticlockwise to open. Only the handle moves the jaw: a hand can't pull it.
 #   - Wound in onto a loose thing that lies between the jaws, the jaw stops at it and holds it: the
 #     handle turns no further in, and no hand can take the thing until the handle is wound back.
+#
+# The home-made spice rack at the end of the bench: with your own episodes, pick it up and you hear about such
+# racks (clips/garage/spice-rack, docs/audio-and-clips.md). Pick it up again and the voice stops.
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
 # In the drill's own frame: it hangs bit down (-y), its handle sticking out north (-z).
 const BIT_TIP_LOCAL := Vector3(0.002, -0.253, 0.063)
 const CHUCK_LOCAL := Vector3(0.002, -0.0175, 0.0635)   # the middle of its chuck
@@ -29,6 +33,8 @@ const SELECTOR_LOCAL := Vector3(0.0, 0.143, 0.035)     # through the barrel, ove
 # faces -x on a right hand, with its front edge at the knuckles, so the fingers go round its front.
 const IN_HAND := Vector3(-HANDLE_THICK / 2.0 - 0.012, -0.012, 0.008)
 const VICE_TURNS := 2.0
+const RACK_AFTER := 0.5     # seconds from picking up the spice rack to the voice
+const RACK_REST := 120.0    # seconds of quiet after it
 const VICE_LOOSE := 0.003   # metres the jaw is wound back off a thing before it lets go of it
 
 var app: Node
@@ -40,6 +46,8 @@ var drill_speed := 0.0         # 0..1 current variable trigger speed
 var direction_toggles := 0
 var vice_knob: Knob
 var gripped: Carried           # what the vice holds
+var rack: Carried              # the crooked spice rack
+var rack_voice: ShowVoice
 
 var _chuck_spinner: Node3D
 var _dir_bolt: MeshInstance3D
@@ -58,7 +66,19 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	prop = the_prop
 	_setup_drill()
 	_setup_vice()
+	_setup_rack()
 	set_physics_process(false)
+
+
+func _setup_rack() -> void:
+	var looks := prop.get_parent().find_child("spice rack", true, false)
+	if looks == null:
+		return
+	rack = looks.get_meta("carried")
+	rack_voice = ShowVoice.on(looks, "garage/spice-rack", rack.box.get_center())
+	rack_voice.pause = RACK_REST
+	rack_voice.player.process_mode = Node.PROCESS_MODE_ALWAYS   # walk away and it is said to its end
+	rack.taken.connect(func(_hand): rack_voice.toggle(RACK_AFTER))
 
 
 func _setup_drill() -> void:
@@ -485,6 +505,8 @@ func _physics_process(dt: float) -> void:
 
 
 func tidy() -> void:
+	if rack_voice:
+		rack_voice.tidy()
 	_stop_drill()
 	direction = 1
 	_show_direction()

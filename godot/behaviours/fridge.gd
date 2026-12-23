@@ -4,13 +4,21 @@
 # Parts it expects in the prop (split off in the room's spec.json):
 #   "moving fridge door", "moving freezer door"   each door with its handle and whatever is stuck on it
 #   "fridge front"                                 the game's solid wall behind the doors, which is hidden
+#
+# With your own episodes, somebody enjoys the cold (clips/kitchen/open-fridge, docs/audio-and-clips.md): open both
+# doors wide by hand and leave them like that. Touch a door and they stop. One open door is for getting a drink, and
+# says nothing.
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
 const SixPack := preload("res://behaviours/six_pack.gd")
 const WALL := 0.035                  # thickness of the cabinet around the liner
 const LINER_LIT := Color(0.98, 0.96, 0.84)   # warm bulb glow when the fridge door opens
 const LINER_OFF := Color(0.82, 0.89, 0.88)
 const SHELF := Color(0.72, 0.86, 0.90)
+const WIDE := deg_to_rad(45.0)       # both doors open further than this: you want the cold, not a bottle
+const AFTER := 0.8                   # seconds from letting go of the door to the voice
+const REST := 180.0                  # seconds of quiet after it
 const BULB := 0.8                    # how bright the light in it is on the PC, in a kitchen with its lamps on
 
 var app: Node
@@ -35,6 +43,7 @@ var _frame_st: SurfaceTool
 # The liner as it looks with the bulb on, never shown. While it lives, Godot keeps the lit liner's shader;
 # with nothing else using that shader, it was thrown away at every shut and built again at every open.
 var _lit_keeper: StandardMaterial3D
+var voice: ShowVoice
 
 
 func setup(prop: Node3D, main: Node) -> void:
@@ -134,6 +143,15 @@ func setup(prop: Node3D, main: Node) -> void:
 		app.house.mains_changed.connect(func(_powered: bool): _set_bulb(_bulb_switch))
 		app.house.lit.connect(func(_room: Node3D, _on: bool): _set_bulb(_bulb_switch))
 	_sync_interior_visibility()
+	voice = ShowVoice.on(fridge, "kitchen/open-fridge", fridge.to_local(_cooler_box.get_center()))
+	voice.pause = REST
+	voice.player.process_mode = Node.PROCESS_MODE_ALWAYS   # walk away and it is said to its end
+	for hinge: Hinge in [_fridge_hinge, _freezer_hinge]:
+		hinge.taken.connect(func(_hand): voice.stop())
+		hinge.shut.connect(voice.stop)
+		hinge.released.connect(func(_hand):
+			if absf(_fridge_hinge.angle()) > WIDE and absf(_freezer_hinge.angle()) > WIDE:
+				voice.say(AFTER))
 	if _fridge_liner_mat and not _drawn:
 		_lit_keeper = _fridge_liner_mat.duplicate()
 		_lit_keeper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -463,7 +481,13 @@ func _sync_interior_visibility() -> void:
 		item.looks.visible = open or not support.lies_still() or not _cabinet_box.encloses(support.body.global_transform * support.box)
 
 
+# No cold without power.
+func supply_changed(powered: bool) -> void:
+	voice.powered = powered
+
+
 func tidy() -> void:
+	voice.tidy()
 	if pack:
 		pack.tidy()
 	_set_bulb(_fridge_hinge.angle() > 0.03)

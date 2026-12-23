@@ -7,8 +7,14 @@
 # The prop needs one split part with a "button" that is pushed down (rooms/kitchen/spec.json):
 #   "moving toaster lever"
 # Only the detailed appliance has a heat fade and a browning control.
+#
+# With the player's own episodes, pushed down with no bread in it, somebody remembers some advice about
+# toasters. The lever stays down until he has finished, or until a hand takes it to lift it. Two pieces,
+# then some minutes of just the toaster (clips/kitchen/toaster, docs/audio-and-clips.md).
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
+const REST := 240.0   # seconds of just the toaster after the last piece
 const TOASTS := 2.0   # seconds
 const STEP := PI / 5.0
 const WARM := .35
@@ -22,6 +28,7 @@ var _case: MeshInstance3D
 var _timer: Timer
 var _powered := true
 var bread: Array[Carried] = []
+var voice: ShowVoice
 var shade := PackedFloat32Array([0.0, 0.0])
 var _slots := PackedInt32Array([0, 1])
 const FACING := Basis(Vector3.UP, PI / 6.0)
@@ -36,6 +43,13 @@ func setup(prop: Node3D, _main: Node) -> void:
 	_timer.timeout.connect(_pop)
 	add_child(_timer)
 	lever.pressed.connect(_on_pressed)
+	voice = ShowVoice.on(prop, "kitchen/toaster", prop.to_local(lever.part.global_position))
+	voice.rest = REST
+	voice.ended.connect(func(_whole: bool) -> void: _pop())
+	if lever.grip:
+		lever.grip.taken.connect(func(_hand: XRController3D) -> void:
+			if voice.talking():
+				_pop())
 
 
 func fit_controls(shell: MeshInstance3D, drawings: Dictionary, paint: Material) -> void:
@@ -145,7 +159,7 @@ func _set_shade(_hand: XRController3D) -> void:
 	var setting := roundi(dial.angle / STEP)
 	dial.turn_to(setting * STEP)
 	var next := TOASTS + setting * .32
-	if lever.stays:
+	if lever.stays and not _timer.is_stopped():
 		# Keep the time already toasted if the dial moves mid-cycle.
 		_timer.start(maxf(.01, _timer.time_left + next - duration))
 	duration = next
@@ -174,6 +188,7 @@ func supply_changed(powered: bool) -> void:
 		lever.stays = false   # the magnet releases the spring without the toast-ready bell
 		set_process(heat > 0.0)
 		Sounds.play("toaster_pop", lever.part.global_position)
+	voice.powered = powered
 
 
 func _on_pressed(hand: XRController3D) -> void:
@@ -186,7 +201,9 @@ func _on_pressed(hand: XRController3D) -> void:
 	if hand:
 		Haptics.clack(hand, 0.75)
 	Sounds.play("toaster_down", lever.part.global_position)
-	_timer.start(duration)
+	var empty := bread.all(func(slice: Carried) -> bool: return slice.seat != lever.thing)
+	if not empty or not voice.say(0.7):   # talking, the voice's end is what pops it
+		_timer.start(duration)
 	set_process(dial != null)
 
 
@@ -194,6 +211,7 @@ func _pop() -> void:
 	if not lever.stays:
 		return
 	lever.stays = false
+	voice.stop()
 	set_process(heat > 0.0)
 	Sounds.play("toaster_pop", lever.part.global_position)
 	Sounds.play("toaster_ding", lever.part.global_position)
@@ -204,6 +222,7 @@ func tidy() -> void:
 	if _timer:
 		_timer.stop()
 	lever.stays = false
+	voice.tidy()
 	if dial:
 		for i in bread.size():
 			_slots[i] = i

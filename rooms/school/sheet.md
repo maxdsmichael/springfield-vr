@@ -61,6 +61,7 @@ The sign script `godot/town/wayfinding/wayfinding.gd` draws everything printed o
 | office desk top | top z 0.74–0.78 | fixed | room geometry |
 | principal desk top | top z 0.74–0.79 | fixed | room geometry |
 | cubby seat | top z 0.38–0.42 | fixed | room geometry |
+| hall and office loudspeakers | two at 3.0, one at 2.4 above the floor | fixed | room geometry |
 
 The classroom saxophone stands on the reading shelf, in a wooden cradle of our own. The film sees its bell through the front window, so it keeps that place and size. Its solid shape is one rounded block. The cradle fits close round the bow and holds it up. A new horn model must keep its size and origin, or the cradle must change with it.
 
@@ -69,11 +70,13 @@ The classroom saxophone stands on the reading shelf, in a wooden cradle of our o
 Move the mail at the entrance. Try the chalk eraser, teacher’s ruler and locker doors. Try both handles of the blue doors and walk between the risers. Pull the hatch shutter down to its counter and push it up again. Open the oak doors with a hand on either side of the gap. Return through the playground.
 
 - **Hatch:** ring the two brass tubes with a finger. Pick up the visitor book.
+- **Announcements** (`behaviours/microphone.gd`): take the microphone from the counter under the west window and pull the trigger. It clicks. With [clips from your own episodes](../../docs/audio-and-clips.md), the next announcement comes from the wooden loudspeakers in the hall and the office. Pull again, or put it back, to cut it off.
+- **Office phone** (`behaviours/phone.gd`): pick up the handset on the clerk's desk. It has the dial tone, or calls for the school from your own episodes. Hang up and the next pickup brings the next call.
 - **Office:** lift the handset for the dial tone. Open the desk and file drawers. Play the six chime bars, turn the dials on their box and crank the copier. Throw the paper ball in the bin.
 - **Health corner:** draw the curtain, sit on the cot and open the first aid cupboard by its knob.
 - **Principal:** sit on any of the three chairs, or drag them. Open the top drawer. Take the red or the blue book out.
 - **Corridor:** take a coat by its collar and hang it up again. Look through the lost property box. Sit on the bench. The switch by the doors turns the school’s lights.
-- **Classroom:** lift the saxophone out of its cradle and let go of it over the cradle to put it back.
+- **Classroom:** lift the saxophone out of its cradle and let go of it over the cradle to put it back. At your mouth it plays while you pull the trigger. With your own episodes it starts with its concert solo, then plays Lisa's.
 
 ## Checks
 

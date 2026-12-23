@@ -51,6 +51,11 @@
     {"name": "stair rail east", "from": [12.45, 11.05, 0.0], "to": [12.45, 13.35, 1.0], "height": 1.1}
   ],
   "props": [
+    {"name": "doorbell", "material": "plastic", "tag": "fixed", "behaviour": "doorbell",
+     "note": "The bell push outside, on the stone beside the street doors. It rings deep inside this house.",
+     "source": {"model": "wall_box"}, "colour": "#B98F3E", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 12.18, "y": -0.177, "z": {"centre": 1.158}},
+     "add": [{"name": "doorbell plate", "shape": "box", "box": [[12.142, -0.198, 1.1], [12.218, -0.168, 1.216]], "colour": "#B98F3E"},
+             {"name": "moving doorbell button", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[12.155, -0.219, 1.133], [12.205, -0.198, 1.183]], "colour": "#F4F1E6", "button": {"push": [0, 1, 0], "travel": 0.008}}]},
     {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "Beside the street opening on its east side. It switches the three ceiling domes.",
      "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 12.3, "flush": "south", "z": {"centre": 1.2}}},
     {"name": "ceiling lamp hall", "surface": "metal", "tag": "fixed", "behaviour": "lamp",

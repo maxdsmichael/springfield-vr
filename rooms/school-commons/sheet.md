@@ -85,12 +85,13 @@ The day runs in one direction. Collect a tray by the garden doors, pass the serv
 | hoop | rim 2.44 m up, 0.45 m across | fixed | models/wall_hoop |
 | lectern | 1.10 m | fixed | models/lectern |
 | microphone stand | 1.26 m | fixed, loose microphone | models/microphone_stand |
+| stage loudspeaker, 2 | 0.9 m high, from 2.2 m up | fixed | built from sizes |
 
 The rest are the project's own models too, made by `tools/blender/make_school.py` and `tools/blender/make_school_art.py`. Every notice, sign and mural is our own drawing.
 
 ## Interactive
 
-Nothing here has a script of its own. Everything uses what the house already has.
+Only the stage microphone has a script made for the school. Everything else uses what the house already has.
 
 - **Doors:** the reading room, kitchen and near stall doors swing by the knob or the free edge.
 - **Water:** four basins and two kitchen tubs have taps, two urinals flush, and one toilet flushes. All of it goes down their drains.
@@ -99,6 +100,7 @@ Nothing here has a script of its own. Everything uses what the house already has
 - **Range, oven and dishwasher:** `stove`, `oven` and `dishwasher`. They stand against the north wall because those scripts expect to face south.
 - **Cupboards and drawers:** the prep and cold cupboards, the index drawers and both sides of the issue desk open. The kitchen ones have milk, pots and bowls inside.
 - **Stage curtains:** cloth. Take hold and draw them along.
+- **Stage microphone** (`behaviours/microphone.gd`): lift it off its stand, hold it to your mouth and keep the trigger pulled. With [clips from your own episodes](../../docs/audio-and-clips.md), the next number plays over the two loudspeakers beside the stage. Let go or lower it and it fades. Without them it only clicks.
 - **Lights:** four lamps, with switches by the school doorway and the garden doors. One lamp in the corridor also lights the reading room and both toilet rooms.
 - **Clock:** over the servery. It shows the house's time. Turn its minute hand and every clock follows.
 - **Sit on:** the beanbags and the desk chair. The school chairs are carried, like the chairs in the house's kitchen.

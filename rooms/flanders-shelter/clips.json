@@ -1,0 +1,27 @@
+{
+  "about": "Moments that belong to the shelter: what Homer foretold, and the song. The sound stays with the owner.",
+  "comet": [
+    {
+      "episode": "S06E14",
+      "seconds": 13.35,
+      "fingerprint": "AvA23tIANt6SACXfshAl/aItIX2iLmF9pg6xfcYOk3XGJoV/RSaEXwzmhF9cp9RffKUVX/ylNV9srDQdZJwkHHeEZBzW1GIc9mByXPYgMlymIDZdphIWX6YC1l/yAp9fRiKdXwZmlF0G5rTNHu50zT7/Nc0+zzbdLo1+3261vt/9pJ/ezJSc3syMnN7sjDjWrKg41rTdKpaEdyqXxDIql+QCrpZkAq+WZSKslw==",
+      "note": "Homer foretells the size of what will be left.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E14",
+      "seconds": 14.95,
+      "fingerprint": "6gMSFKoSwhSqIoAUqi6AFJoqgBWKCoQTisqEEpqPjRKZkZ1SiJGUU8ixtFYooXRWKKUkViyoJFYt+CVePlgmHj4IJjY+HC4+3gAuf54BenyeArp8nUK6XJzCuVz87rhcbOr4WS3pGEo++RlKPnlaTj49Ws4mU9rONkP63hbC+swGsrrMBqa6zEeOu9SQirjUoLp41KC+KNSgmijUpPso/6QZKP6kCWj+xAsq/g==",
+      "note": "The first voices of the song in the shelter.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E14",
+      "seconds": 38.7,
+      "fingerprint": "JoEYFiaDCBbygwpUgo0KVIGpClSAmDtchIgrHITJKhyQSyod8F7rXyJSqVciEqlWIjOoViMw+F8jIDhfAyA6X0EgOk7EATpOxAqqDsYKqw/mGqkPZiq4DiZ6uA4mXzgP0vE4BYKhOgWCoDoEg5AqBIGAKgCRhCsAsYkvALGbbhChmu5QoZqvUKGatFEgqvTTIK5s0ySmLPIk8yzyJLFs8iSwrfMksK7xNdGu8A==",
+      "note": "Everybody sings it on the hill.",
+      "fade": 0.08
+    }
+  ]
+}

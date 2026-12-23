@@ -33,7 +33,7 @@ The angled outer panes on both bays stop hands at the glass. Daylight reflects b
 
 - Brown gutters collect rain from the house, porch and garage. The garage ridge runs back from the street. Its gutter follows the east edge and feeds the downpipe beside the shutter. Water spills from the downpipes into small grates. Buried pipes take it to the storm drain by the kerb.
 - The birdbath also catches rain. Its surface ripples as it fills.
-- **Doorbell** (`behaviours/doorbell.gd`): push or strike with a thrown prop to chime "ding-dong" inside the front hall.
+- **Doorbell** (`behaviours/doorbell.gd`): push or strike with a thrown prop to chime "ding-dong" inside the front hall. With [clips from your own episodes](../../docs/audio-and-clips.md), somebody inside answers (see the [hall](../front-hall/sheet.md)).
 - **Front door.** From the step, push the violet knob on the left to open the door into the hall. The silver eagle carries a swinging ring. From inside, look through the peephole just above it.
 - **Mailbox**: fold down `moving mailbox door` to grab the rolled-up `morning newspaper`, and flip `moving mailbox flag` up or down.
 - **Stone birdbath**: catches water sprayed out onto the lawn from the garage garden hose.

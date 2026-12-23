@@ -4,6 +4,7 @@
 extends RefCounted
 
 const ROOM := "front-porch"
+const CLIP := "res://tests/media/clips/tv-room/phone/1.ogg"   # 0.6 s: lent to what talks, since the tests have no episodes
 const FACE := 5.48   # Godot z of the house front's outside face (house y -5.48); the hall's own wall is 5.24
 
 var t: Node
@@ -22,6 +23,7 @@ func run(test: Node) -> void:
 	t = test
 	await _start()
 	await _doorbell()
+	await _somebody_answers()
 	await _door_from_outside()
 	await _walk_in_and_out()
 	await _front_steps()
@@ -555,3 +557,101 @@ func _knocker_strength_and_carry(front: Door) -> void:
 		var into := walls.room_of(mid - face * 0.04)
 		t.check("a rap on the shut front door is heard on the side it was knocked (outside: %s, inside: %s)" % [out, into],
 				out == "front-porch" and into == "front-hall")
+
+
+# With clips somebody in the hall answers the bell, once, then keeps quiet for a while. The knocker and a rap are
+# answered too. Five quick rings jam the bell. Opening the door silences whoever talks.
+func _somebody_answers() -> void:
+	var bell: Node = t._behaviour("doorbell (doorbell)")
+	var button: PushButton = t._button("moving doorbell button", ROOM)
+	var door: Door = t._holdable("front door", "front-hall")
+	if bell == null or bell.front == null:
+		t.check("the bell knows the front door", false)
+		return
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	bell.tidy()
+	await t._press(button)
+	await t._frames(60)
+	t.check("without episodes nobody answers the bell", bell.voices.values().all(func(v: Node) -> bool: return not v.talking() and not v.has_clips()))
+	door.knocked.emit(1.0)
+	t.check("nor a knock", not bell._speaking() and not bell.voices.knock.talking() and not bell.voices.answer.talking())
+	for title: String in bell.voices:
+		bell.voices[title].lend([CLIP, CLIP])
+	bell.tidy()
+	var answer: Node = bell.voices.answer
+	await t._press(button)
+	await t._frames(50)
+	t.check("the dong comes first, then somebody", answer.talking() and not answer.player.playing)
+	t.check("in the hall", await _begins(t, answer, 1) and answer.player.global_position.z < 5.24)
+	t.check("the shut door is between you", t.app.house.walls.heard_db(answer.player) < answer.player.volume_db - 10.0)
+	# The street is loud, so at the push each voice has to be about as loud as those behind the town's open doors.
+	var push := button.part.global_position
+	var stood: Vector3 = t.app.head.global_position
+	t.app.player.spawn(Vector3(push.x - 0.2, push.y - 1.15, push.z + 0.7), 0.0)
+	await t._frames(4)
+	var reach := {}
+	for title: String in bell.voices:
+		var voice: Node = bell.voices[title]
+		reach[title] = snappedf(t.app.house.walls.heard_db(voice.player) - voice.player.volume_db + voice.loud, 0.1)   # one that has not spoken yet stands at 0
+	t.check("and yet they are heard above the street (dB at the push: %s)" % reach, reach.size() == 3 and reach.values().all(func(db: float) -> bool: return db > -6.0 and db < 2.0))
+	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
+	await t._frames(4)
+	await _quiet(t, answer)
+	await t._press(button)
+	await t._frames(60)
+	t.check("the next ring is only the bell", not answer.talking())
+	bell._quiet_until = 0.0
+	door.knocked.emit(0.1)
+	t.check("later a soft knock brings the next answer", await _begins(t, answer, 2))
+	await t._press(button)
+	await t._frames(60)
+	t.check("a ring while they talk silences them, and brings nobody else", not answer.talking() and await _quiet(t, answer))
+	bell._quiet_until = 0.0
+	door.knocked.emit(0.2)
+	door.knocked.emit(0.9)
+	t.check("hard knocking has its own answer", bell.voices.knock.talking() and not answer.talking() and await _begins(t, bell.voices.knock, 1))
+	await _quiet(t, bell.voices.knock)
+	bell.tidy()
+	var chimed: int = bell.rang
+	for i in 5:
+		bell._ding(null)
+		await t._frames(4)
+		bell._dong()
+	t.check("five quick rings jam it: the fifth is the clip's own bell", bell.rang == chimed + 4 and await _begins(t, bell.voices.stuck, 1) and not answer.talking())
+	bell._ding(null)
+	t.check("the next press brings the end of that", bell.rang == chimed + 4 and await _begins(t, bell.voices.stuck, 2))
+	await _quiet(t, bell.voices.stuck)
+	bell.tidy()
+	door.knocked.emit(0.1)
+	await _begins(t, answer, 1)
+	door.set_angle(0.6)
+	await t._frames(4)
+	t.check("opening the door silences them", not answer.talking() and await _quiet(t, answer))
+	bell._quiet_until = 0.0
+	door.knocked.emit(0.1)
+	t.check("nobody calls out through an open door", not answer.talking())
+	door.tidy()
+	await t._frames(4)
+	door.knocked.emit(0.1)
+	await _begins(t, answer, 2)
+	bell.tidy()
+	t.check("tidying silences them", not answer.talking() and await _quiet(t, answer))
+	for voice: Node in bell.voices.values():
+		voice.lend([])
+	bell.chime.tidy()
+
+
+# Waits for something that takes as long as the sound does.
+func _until(t: Node, ok: Callable, seconds := 4.0) -> bool:
+	var end := Time.get_ticks_msec() + seconds * 1000.0
+	while not ok.call() and Time.get_ticks_msec() < end:
+		await t.get_tree().process_frame
+	return ok.call()
+
+
+func _begins(t: Node, voice: Node, number: int) -> bool:
+	return await _until(t, func() -> bool: return voice.player.playing and voice.talking() and not voice.is_processing()) and voice.number == number
+
+
+func _quiet(t: Node, voice: Node) -> bool:
+	return await _until(t, func() -> bool: return not voice.talking() and not voice.player.playing)

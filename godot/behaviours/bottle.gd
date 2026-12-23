@@ -1,6 +1,7 @@
 # Behaviour "bottle": a capped glass malt-beverage bottle that you can crack open, pour out, drink from,
 # shatter into a puddle sized to how much is left inside (dry shards if empty!), or smash against a counter
-# while holding the neck to make an impromptu jagged broken-bottle weapon.
+# while holding the neck to make an impromptu jagged broken-bottle weapon. Opened, knocked against another
+# in a toast, or broken with beer in it, somebody may remark on it (lib/drink_talk.gd).
 class_name Bottle
 extends Node3D
 
@@ -15,6 +16,7 @@ const Contents := preload("res://lib/bottle_liquid.gd")
 const CAP_GOLD := Color("#E8B83A")
 const DRINK_NEAR := 0.16        # metres from the headset's mouth to sip
 const DRINK_RATE := 0.11        # litres a second while sipping
+const DrinkTalk := preload("res://lib/drink_talk.gd")
 
 var app: Node
 var prop: Node3D
@@ -102,7 +104,19 @@ func setup(the_prop: Node3D, main: Node, label: StandardMaterial3D = null) -> vo
 		_cap_trigger_ready = not app.grabber.pulling_trigger(hand)
 		set_process(true))
 	carried.released.connect(func(_h): set_process(false))
+	carried.hit.connect(_clink)
+	DrinkTalk.fit(app)
 	set_process(false)
+
+
+# A toast: two whole bottles, each in a hand, knocked together.
+func _clink(by: Node3D, at: Vector3, _speed: float) -> void:
+	var other := Holdable.of(by) as Carried if by else null
+	if carried.holder == null or jagged or other == null or other == carried or other.holder == null:
+		return
+	var its: Variant = other.looks.get_meta("behaviour", null)
+	if its is Bottle and not its.jagged:
+		DrinkTalk.remark(app, "toast", at, 0.6)
 
 
 func _find_or_make_vessel() -> Vessel:
@@ -294,6 +308,7 @@ func uncap(by_hand: XRController3D = null) -> void:
 	elif carried.holder:
 		Haptics.clack(carried.holder, 0.55)
 	_spawn_flying_cap(top)
+	DrinkTalk.opened(app, top)
 	set_process(carried.holder != null)
 
 
@@ -349,6 +364,8 @@ func _on_bottle_break(holder_now: XRController3D, _speed: float) -> bool:
 	var remaining := vessel.empty()   # its stream's too
 	vessel.sealed = true
 	var where := body.global_position
+	if remaining > 0.01:   # beer, not a last drop
+		DrinkTalk.remark(app, "spill", where, 1.2)
 	var ignore: Array[RID] = [body.get_rid()]
 	if holder_now != null and not jagged:
 		_break_pending = true

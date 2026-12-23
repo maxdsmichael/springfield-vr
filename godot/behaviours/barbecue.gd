@@ -12,8 +12,20 @@
 #     haptics, gentle radial prop impulse, nuclear-orange night-sky flash (`house.flash_sky`), and a
 #     towering 3.8 m cel-outlined rolling mushroom cloud outdoors / when the garage door is open (or a
 #     ceiling-hugging rolling fireball + warm orange garage flash if set off with the door shut).
+# - With the player's own episodes, a dancing line comes by over the lawn once per lighting, until the lid
+#   is shut or the coals are doused. A dropped lid, or the grill knocked over, starts an argument about
+#   grills (clips/back-yard/barbecue and barbecue-knocked, docs/audio-and-clips.md).
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
+const DANCE_AFTER := 4.5      # seconds: the fireball has rolled away
+# Their way over the lawn, in metres from the grill's own place on the patio: in from the north-east, past
+# it, and off to the north-west.
+const LAWN: Array[Vector3] = [Vector3(1.6, 1.3, -6.0), Vector3(-1.2, 1.3, -2.4), Vector3(-5.4, 1.3, -6.4)]
+const AT_HOME := 4.0          # metres: with the grill carried further off than this, they pass where it is
+const DROPPED := 1.5          # metres a second: a lid that lands slower was put down
+const ARGUE_AGAIN := 180.0    # seconds
+const TIPPED := 0.5           # the cosine: the grill lies on its side
 # Litres of lighter fluid needed for the giant Homer mushroom cloud: about 5 s of squeezing the bottle hard
 # (lighter_fluid.gd flow_rate), a quarter of it. Far more than the dash that lights a fire, but not a chore.
 const FIREBALL_THRESHOLD := 0.12
@@ -64,6 +76,13 @@ var _ash_dust_mat: StandardMaterial3D
 var _wet_sheen: MeshInstance3D
 var _wet_sheen_mat: ShaderMaterial
 var _flame_tongues: Array[Node3D] = []
+var dancers: ShowVoice
+var builder: ShowVoice      # whoever had to put the thing together
+var _walk: Tween
+var _home: Vector3          # where the grill stands in the yard
+var _lid_dropped := false   # let go in the air: the next hard landing is a drop
+var _down := false          # the grill lies on its side, and that has been said
+var _watch: Timer           # looks whether a grill that was moved or struck has fallen over, until it rests
 var _crackle_loop: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
@@ -124,11 +143,65 @@ func setup(p: Node3D, main: Node) -> void:
 	_crackle_loop.max_distance = 10.0
 	_crackle_loop.volume_db = -5.0
 	add_child(_crackle_loop)
+	dancers = ShowVoice.on(self, "back-yard/barbecue")
+	dancers.began.connect(_dance_by)
+	dancers.ended.connect(func(_whole: bool) -> void:
+		if _walk:
+			_walk.kill())
+	builder = ShowVoice.on(self, "back-yard/barbecue-knocked")
+	builder.pause = ARGUE_AGAIN
+	_home = carried.body.global_position
+	_watch = Timer.new()
+	_watch.wait_time = 0.3
+	_watch.timeout.connect(_look_for_fall)
+	add_child(_watch)
+	carried.taken.connect(func(_hand: XRController3D) -> void: _watch.start())
+	carried.hit.connect(func(_by: Node3D, _at: Vector3, _speed: float) -> void: _watch.start())
+	carried.body.sleeping_state_changed.connect(func() -> void:
+		if not carried.body.sleeping:
+			_watch.start())
+	if _lid:
+		_lid.taken.connect(func(_hand: XRController3D) -> void: _lid_dropped = false)
+		_lid.body.body_entered.connect(_lid_lands)
 
 	set_physics_process(false)
 
 
+# The line dances along over the lawn for as long as the clip lasts.
+func _dance_by(_number: int) -> void:
+	if carried.body.global_position.distance_to(_home) > AT_HOME:
+		return
+	var each: float = dancers.player.stream.get_length() / (LAWN.size() - 1)
+	dancers.player.global_position = _home + LAWN[0]
+	_walk = create_tween()
+	for i in range(1, LAWN.size()):
+		_walk.tween_property(dancers.player, "global_position", _home + LAWN[i], each)
+
+
+func _lid_lands(_on: Node) -> void:
+	if _lid_dropped and _lid.seat == null and _lid.impact_speed(_lid.body.global_position) > DROPPED:
+		_lid_dropped = false
+		_argue()
+
+
+func _look_for_fall() -> void:
+	if carried.holder:
+		return
+	var tipped := carried.body.global_basis.y.y < TIPPED
+	if tipped and not _down:
+		_argue()
+	_down = tipped
+	if carried.body.sleeping or carried.body.freeze:
+		_watch.stop()
+
+
+func _argue() -> void:
+	builder.player.global_position = carried.body.global_position + Vector3.UP * 1.3
+	builder.say(0.8)
+
+
 func _place_lid(hand: XRController3D) -> void:
+	_lid_dropped = _lid.seat == null
 	if _lid.seat != null:
 		return   # already back on the hook
 	var grill := carried.body.global_transform
@@ -144,6 +217,9 @@ func _place_lid(hand: XRController3D) -> void:
 	# Centre the two rings and level the dome, keeping the turn of the handle.
 	var level := Basis(Quaternion(dome.basis.y.normalized(), Vector3.UP)) * dome.basis
 	_lid.settle_on(carried, grill * Transform3D(level * LID_FLAT, rim - level * LID_LIP), hand)
+	if _lid.seat != null:
+		_lid_dropped = false
+		dancers.stop()
 
 
 func _build_charcoal_bed() -> void:
@@ -539,6 +615,9 @@ func _is_outdoors_or_vented() -> Dictionary:
 func ignite() -> void:
 	var c := coals_world()
 	var soaked := fluid_litres >= FIREBALL_THRESHOLD
+	if not lit:   # not for more fluid on a burning grill
+		dancers.player.global_position = c + Vector3.UP * 0.7
+		dancers.say(DANCE_AFTER)
 	lit = true
 	Fire.changed()
 	_burn_heat = 1.0
@@ -732,6 +811,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 		fl.visible = false
 	if _crackle_loop != null:
 		_crackle_loop.stop()
+	dancers.stop()
 	_update_coal_colour()
 	_refresh_room_glow(0.0)
 	Fire.spawn_steam_burst(self, c + Vector3(0.0, 0.16, 0.0), 1.0)
@@ -750,6 +830,11 @@ func tidy() -> void:
 		fl.visible = false
 	if _crackle_loop != null:
 		_crackle_loop.stop()
+	dancers.tidy()
+	builder.tidy()
+	_lid_dropped = false
+	_down = false
+	_watch.stop()
 	_update_coal_colour()
 	_refresh_room_glow(0.0)
 	if _fireball_pool != null and is_instance_valid(_fireball_pool):

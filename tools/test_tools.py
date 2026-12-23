@@ -753,6 +753,118 @@ class ClipCues(unittest.TestCase):
         self.assertGreater(differ, media.MATCH)
 
 
+@unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'needs ffmpeg')
+class ClipCutting(unittest.TestCase):
+    """The cutter, on made tones: 440 Hz stands for the voice, 3000 Hz for the music beside it."""
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.dir)
+
+    def made(self, name: str, tones: str, layout: str, seconds: float = 6) -> Path:
+        import subprocess
+        path = self.dir / name
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f"aevalsrc=exprs='{tones}':c={layout}:s=48000:d={seconds}",
+                        '-c:a', 'flac', str(path)], check=True, stdin=subprocess.DEVNULL)
+        return path
+
+    def surround(self, name: str, voice: float, music: float) -> Path:
+        v, m = f'{voice}*sin(2*PI*440*t)', f'{music}*sin(2*PI*3000*t)'
+        return self.made(name, '|'.join([m, m, v, '0', m, m]), '5.1(side)')
+
+    def cut(self, source: Path, item: dict, seconds: float = 2.0) -> list[float]:
+        import array
+        import subprocess
+        import media
+        clip = self.dir / 'cut.ogg'
+        media.cut_clip(source, clip, 1.0, seconds, item)
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(clip), '-ar', '16000', '-f', 'f32le', '-'], capture_output=True,
+                             check=True, stdin=subprocess.DEVNULL).stdout
+        return list(array.array('f', raw))
+
+    @staticmethod
+    def tone(samples: list[float], hz: float) -> float:
+        """How strong one tone is in the middle of the clip."""
+        part = samples[8000:24000]
+        s = sum(x * math.sin(2 * math.pi * hz * i / 16000) for i, x in enumerate(part))
+        c = sum(x * math.cos(2 * math.pi * hz * i / 16000) for i, x in enumerate(part))
+        return 2 * math.hypot(s, c) / len(part)
+
+    def test_a_voice_comes_from_the_centre_alone(self):
+        film = self.surround('film.mka', 0.2, 0.2)
+        alone, mixed = self.cut(film, {'voice': True}), self.cut(film, {'fade': 0.05})
+        self.assertGreater(self.tone(alone, 440), 0.05)
+        self.assertLess(self.tone(alone, 3000), self.tone(alone, 440) / 100)
+        self.assertGreater(self.tone(mixed, 3000), self.tone(mixed, 440) / 2)
+
+    def test_without_a_centre_a_voice_is_cut_from_the_mix(self):
+        old = self.made('old.mka', '.1*sin(2*PI*440*t)|.1*sin(2*PI*3000*t)', 'stereo')
+        heard = self.cut(old, {'voice': True})
+        self.assertGreater(self.tone(heard, 440), 0.03)
+        self.assertGreater(self.tone(heard, 3000), 0.03)
+
+    def test_whisper_and_shout_come_out_alike_and_peaks_stay_low(self):
+        import media
+        levels = [self.tone(self.cut(self.surround(f'{i}.mka', loud, 0), {'voice': True}), 440) for i, loud in enumerate((0.02, 0.9))]
+        self.assertAlmostEqual(20 * math.log10(levels[0] / levels[1]), 0.0, delta=0.3)
+        self.assertAlmostEqual(20 * math.log10(levels[0]), media.LOUDNESS + 3.7, delta=1.0)   # a sine's peak lies about 3.7 dB above its LUFS
+        # One loud click in a quiet voice: turned up only until the click is as loud as it may be.
+        click = self.made('click.mka', '.02*sin(2*PI*440*t)+if(between(t\\,2\\,2.002)\\,.9\\,0)', 'mono')
+        self.assertLess(20 * math.log10(max(map(abs, self.cut(click, {'fade': 0.05})))), media.PEAK + 0.5)
+
+    def test_both_ends_fade(self):
+        film = self.surround('ends.mka', 0.3, 0)
+        def peak(part): return max(map(abs, part))
+        plain, long = self.cut(film, {'voice': True}), self.cut(film, {'voice': True, 'fade': 1.0})
+        self.assertAlmostEqual(len(plain) / 16000, 2.0, delta=0.01)
+        full = peak(plain[8000:24000])
+        self.assertLess(peak(plain[:16]), full * 0.3)          # the first millisecond
+        self.assertGreater(peak(plain[240:480]), full * 0.8)   # up again after 15
+        self.assertLess(peak(plain[31984:32000]), full * 0.3)
+        self.assertGreater(peak(plain[30400:31100]), full * 0.8)
+        self.assertAlmostEqual(peak(long[23900:24100]) / peak(long[8000:12000]), 0.5, delta=0.1)   # half way down
+
+    def test_older_cues_are_cut_as_they_always_were(self):
+        import media
+        with mock.patch.object(media.subprocess, 'run') as run:
+            media.cut_clip(Path('film.mkv'), Path('1.ogg'), 271.5, 17.0, {'episode': 'S02E08', 'seconds': 17.0, 'fingerprint': 'x'})
+        run.assert_called_once_with(
+            ['ffmpeg', '-v', 'error', '-y', '-ss', '271.500', '-t', '17.0', '-i', 'film.mkv', '-map', '0:a:0', '-ac', '1',
+             '-c:a', 'libvorbis', '-q:a', '2', '1.ogg'], check=True, stdin=media.subprocess.DEVNULL)
+        self.assertEqual(media.cue_stamp({'episode': 'S02E08', 'seconds': 17, 'fingerprint': 'x', 'note': 'n'}),
+                         {'episode': 'S02E08', 'seconds': 17.0, 'fingerprint': 'x'})
+
+    def test_clips_of_a_place_with_no_room_sheet_are_cut_and_verified(self):
+        import subprocess
+        import media
+        if 'chromaprint' not in subprocess.run(['ffmpeg', '-v', 'error', '-muxers'], capture_output=True, text=True).stdout:
+            self.skipTest('this ffmpeg has no chromaprint')
+        episodes = self.dir / 'episodes'
+        episodes.mkdir()
+        # A tune with no repeats, so that its fingerprint has one place.
+        tune = '.3*sin(2*PI*t*(300+40*floor(mod(t*t\\,17))))'
+        made = self.made('tune.mka', '|'.join([tune, tune, tune, '0', tune, tune]), '5.1(side)', 40)
+        episode = Path(shutil.move(made, episodes / 'Show S01E01 A tune.mkv'))
+        values = media.fingerprint(episode, 12.0, media.CUE_SECONDS)
+        cue = {'episode': 'S01E01', 'seconds': 3.0, 'fingerprint': media.pack(values), 'note': 'A tune', 'voice': True}
+        church = self.dir / 'rooms' / 'church'
+        church.mkdir(parents=True)
+        (church / 'clips.json').write_text(json.dumps({'about': 'x', 'organ': [cue]}), encoding='utf-8')
+        with mock.patch.object(media, 'ROOMS', self.dir / 'rooms'), mock.patch.object(media, 'OUT', self.dir / 'out'), \
+             mock.patch.object(media, 'folder', return_value=episodes), mock.patch('builtins.print') as printed, \
+             mock.patch.object(media, 'pc_userdata_dir', return_value=self.dir / 'pc'):
+            media.verify([])
+            media.verify(['church'])
+            media.clips(['--pc'])
+        self.assertIn('church organ 1: OK S01E01 at 0:12', str(printed.call_args_list))
+        self.assertTrue((self.dir / 'pc' / 'clips' / 'church' / 'organ' / '1.ogg').is_file())
+        # Between two values of the fingerprint the start is still found to a hundredth or two.
+        for start in (12.0, 15.31, 21.777):
+            values = media.fingerprint(episode, start, media.CUE_SECONDS)
+            near, _ = media.find_start(values, media.fingerprint(episode))
+            self.assertAlmostEqual(media.exact_start(episode, values, near), start, delta=0.021)
+
+
 class PropDrawings(unittest.TestCase):
     def test_every_drawing_is_of_a_prop_that_exists(self):
         root = Path(__file__).resolve().parent
@@ -1004,6 +1116,28 @@ class ClipCuesAndTestShards(unittest.TestCase):
             {'episode': 'S01E03', 'seconds': 12, 'fingerprint': fp, 'note': 'dup'},
         ]}))
 
+    def test_voice_and_fade_are_checked(self):
+        cue = {'episode': 'S01E03', 'seconds': 2.0, 'fingerprint': self._valid_fp(5), 'note': 'A short line'}
+        self.assertEqual(self._problems({'till': [dict(cue, voice=True, fade=0.5)]}), [])
+        for wrong in ({'voice': 'yes'}, {'fade': True}, {'fade': 0}, {'fade': 1.5}, {'loud': 3}):
+            with self.subTest(wrong=wrong):
+                self.assertEqual(len(self._problems({'till': [dict(cue, **wrong)]})), 1)
+
+    def test_a_place_with_only_clips_is_checked(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(validate, 'ROOMS', Path(tmp)), \
+             mock.patch.object(validate, 'check_index'), mock.patch.object(validate, 'check_models'), \
+             mock.patch('builtins.print') as printed:
+            church = Path(tmp) / 'church'
+            church.mkdir()
+            cue = {'episode': 'S07E04', 'seconds': 9.0, 'fingerprint': self._valid_fp(6), 'note': 'A long hymn'}
+            (church / 'clips.json').write_text(json.dumps({'organ': [cue]}), encoding='utf-8')
+            for rooms in ([], ['church']):
+                self.assertEqual(validate.main(rooms), 0)
+            (church / 'clips.json').write_text(json.dumps({'organ': [dict(cue, note='')]}), encoding='utf-8')
+            for rooms in ([], ['church']):
+                self.assertEqual(validate.main(rooms), 1)
+            self.assertIn('rooms/church/clips.json', str(printed.call_args_list))
+
     def test_find_start_ranked_and_stamp_invalidation(self):
         import media
         ep = [((i * 1103515245 + 12345) & 0xFFFFFFFF) for i in range(400)]
@@ -1021,8 +1155,8 @@ class ClipCuesAndTestShards(unittest.TestCase):
             self.assertFalse(media.clip_cache_fresh(clip, item))
             media.write_clip_stamp(clip, item)
             self.assertTrue(media.clip_cache_fresh(clip, item))
-            edited = dict(item, seconds=19.5)
-            self.assertFalse(media.clip_cache_fresh(clip, edited))
+            for edited in (dict(item, seconds=19.5), dict(item, voice=True), dict(item, fade=0.05)):
+                self.assertFalse(media.clip_cache_fresh(clip, edited))
         finally:
             shutil.rmtree(tmp)
 

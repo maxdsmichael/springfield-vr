@@ -6,7 +6,8 @@
 #   cord.join(phone, stub, handset, end, colour)   # each point in that node's own frame
 #   app.house.outline(cord)
 #
-# It is drawn, not simulated: it pulls on nothing and passes through things.
+# It is drawn, not simulated: it pulls on nothing and passes through things. While the thing at its far end lies
+# in its place, nothing runs.
 # ponytail: it stretches without limit. Give it a longest length that tugs the handset back when a
 # phone needs one.
 class_name Cord
@@ -20,12 +21,15 @@ const WIRE := 0.002       # the wire's
 const SLACK := 1.15       # its length at rest, over the gap between its ends when it was joined
 
 const STILL := 0.0005     # metres: an end that moved less than this since the cord was drawn has not moved
+const SETTLED := 10       # frames without a move until it stops looking: what you see of a thing follows its body a little late
 
 var _ends: Array[Node3D] = []
 var _at: Array[Vector3] = []
 var _rest := 0.0
 var _drawn_a := Vector3.INF
 var _drawn_b := Vector3.INF
+var _loose: Carried       # the thing at its far end, if a hand can take it
+var _still := 0           # frames since it was drawn
 var _arrays := []         # the mesh's arrays, kept: only the corners and their normals change
 static var _triangles: PackedInt32Array   # which corners make each triangle: the same for every cord
 var ways: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]   # the way it leaves each of its things, in that node's own frame. For the PC, as is...
@@ -48,6 +52,17 @@ func join(from: Node3D, from_at: Vector3, to: Node3D, to_at: Vector3, colour: Co
 	if Settings.pc_detail:
 		_fine = load("res://lib/pc_shapes/records.gd")
 		Stuff.whole(self, "plastic")
+	if to.has_meta("carried"):
+		_loose = to.get_meta("carried")
+		_loose.taken.connect(wake.unbind(1))
+		_loose.hit.connect(wake.unbind(3))
+		_loose.body.sleeping_state_changed.connect(wake)
+
+
+# Its far end may move now. Needed only after a move that no hand and no knock made (tidying).
+func wake() -> void:
+	_still = 0
+	set_process(true)
 
 
 # The middle line of the coil: `count` + 1 points from a to b, hanging in a curve.
@@ -76,7 +91,12 @@ func _process(_dt: float) -> void:
 	var a := _ends[0].to_global(_at[0])
 	var b := _ends[1].to_global(_at[1])
 	if a.distance_squared_to(_drawn_a) < STILL * STILL and b.distance_squared_to(_drawn_b) < STILL * STILL:
-		return   # nothing moved
+		_still += 1   # nothing moved
+		# Frozen, in no hand and in no drawer: only what calls wake can move it.
+		if _still > SETTLED and _loose and _loose.body.freeze and _loose.holder == null and _loose.seat == null:
+			set_process(false)
+		return
+	_still = 0
 	_drawn_a = a
 	_drawn_b = b
 	if _fine:

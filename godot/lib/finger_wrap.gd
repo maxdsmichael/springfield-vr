@@ -191,6 +191,14 @@ func close_round(touches: Callable, seen: Transform3D) -> void:
 		curl[finger] = found.get(finger, mean)
 
 
+# The same as fit_carried for a round handle that is fixed to something. Then call close_round.
+func fit_handle(frame: Transform3D, radius: float, low: float, high: float, reach: Transform3D) -> Transform3D:
+	_around = true
+	_fit = {}
+	_fitted = _surface.handle(frame, radius, low, high, reach, _fit)
+	return _fitted
+
+
 func fit_ball(radius: float, bends: Dictionary) -> Vector3:
 	return _surface.ball(radius, bends)
 

@@ -118,6 +118,33 @@ static func audio(path: String) -> AudioStream:
 	return null
 
 
+const LISTENS := 64    # to how many moments of a recording `loudness` listens...
+const MOMENT := 1024   # ...and for how many samples
+
+
+# How loud a recording is: the mean of its louder moments, in decibels. It takes some milliseconds, so ask on a
+# worker thread. A few moments tell it as well as the whole recording does.
+static func loudness(recording: AudioStream) -> float:
+	var playback := recording.instantiate_playback()
+	var moments := PackedFloat32Array()
+	var mean := 0.0
+	for i in LISTENS:
+		playback.start(recording.get_length() * i / LISTENS)
+		var sum := 0.0
+		for sample: Vector2 in playback.mix_audio(1.0, MOMENT):
+			sum += sample.length_squared()
+		moments.append(sum / (2.0 * MOMENT))
+		mean += moments[i] / LISTENS
+	playback.stop()
+	var loud := 0.0
+	var count := 0
+	for power in moments:
+		if power >= mean * 0.1:
+			loud += power
+			count += 1
+	return linear_to_db(sqrt(maxf(loud / maxi(count, 1), 0.000001)))
+
+
 # A recording of your own read on a worker thread, for one that will be wanted soon (the next track, the
 # clip being dialled). Reading a whole file and parsing it takes from a few to tens of milliseconds, which
 # would be a dropped frame or several wherever you are when the track changes.
@@ -125,15 +152,23 @@ static func audio(path: String) -> AudioStream:
 class Ahead extends RefCounted:
 	var path: String
 	var _task := -1
-	var _got := []   # the worker puts the recording here
+	var _got := []   # the worker puts the recording here, and how loud it is
 
-	func _init(file: String) -> void:
+	func _init(file: String, measured := false) -> void:
 		path = file
-		_task = Ahead._start(file, _got)
+		_task = Ahead._start(file, measured, _got)
 
 	# The worker gets the file's name and somewhere to put it, not this object, which may be gone first.
-	static func _start(file: String, got: Array) -> int:
-		return WorkerThreadPool.add_task(func() -> void: got.append(Media.audio(file)))
+	static func _start(file: String, measured: bool, got: Array) -> int:
+		return WorkerThreadPool.add_task(func() -> void:
+			var recording := Media.audio(file)
+			got.append(recording)
+			if measured and recording:
+				got.append(Media.loudness(recording)))
+
+	# Whether take() would give it at once, with no wait.
+	func done() -> bool:
+		return _task < 0 or WorkerThreadPool.is_task_completed(_task)
 
 	# The recording, or null if it doesn't load. Waits for the worker if it is still reading. Call it once
 	# for every Ahead, even one no longer wanted: a worker's task must be waited for, to be let go.
@@ -142,6 +177,10 @@ class Ahead extends RefCounted:
 			WorkerThreadPool.wait_for_task_completion(_task)
 			_task = -1
 		return _got[0] if not _got.is_empty() else null
+
+	# How loud it is, if that was asked for (`measured`). After take().
+	func loudness(unknown: float) -> float:
+		return _got[1] if _got.size() > 1 else unknown
 
 
 const AUDIO_EXTENSIONS := ["mp3", "ogg", "wav"]

@@ -34,6 +34,8 @@
     {"name": "stage steps rail", "from": [14.34, 10.16, 0], "to": [15.24, 10.16, 0.6], "height": 0.75}
   ],
   "boxes": [
+    {"name": "stage loudspeaker south", "colour": "oak", "surface": "wood", "box": [[15.78, 4.755, 2.2], [15.9, 4.915, 3.1]], "dots": {"step": 0.03, "size": 0.015, "colour": "#292138"}},
+    {"name": "stage loudspeaker north", "colour": "oak", "surface": "wood", "box": [[15.78, 11.405, 2.2], [15.9, 11.565, 3.1]], "dots": {"step": 0.03, "size": 0.015, "colour": "#292138"}},
     {"name": "reading wall west", "colour": "wall", "wall": true, "box": [[0, 4.28, 0], [5, 4.4, 3.8]]},
     {"name": "reading wall east", "colour": "wall", "wall": true, "box": [[6.1, 4.28, 0], [6.6, 4.4, 3.8]]},
     {"name": "reading door head", "colour": "wall", "wall": true, "box": [[5, 4.28, 2.2], [6.1, 4.4, 3.8]]},
@@ -635,7 +637,7 @@
     {"name": "stage pelmet", "tag": "fixed", "surface": "cloth", "source": {"model": "stage_pelmet"}, "fit": {"x": 6.24}, "rot": 270, "at": {"x": 15.994, "y": 8.16, "z": {"bottom": 2.88}}},
     {"name": "stage curtain rail", "tag": "opens", "surface": "metal", "colour": "#7E878E", "behaviour": "shower_curtain", "source": {"model": "wall_box"}, "fit": {"x": 0.095, "y": 0.02, "z": 0.06}, "at": {"x": 16.0675, "y": 5.03, "z": {"bottom": 2.985}}, "add": [{"name": "stage curtain rod", "surface": "metal", "axis": [0, 1, 0], "shape": "round", "box": [[16.09, 5.03, 3], [16.11, 11.29, 3.02]], "colour": "#7E878E"}, {"name": "stage curtain bracket north", "surface": "metal", "shape": "box", "box": [[16.02, 11.28, 2.985], [16.115, 11.3, 3.045]], "colour": "#7E878E"}, {"name": "moving stage curtain south", "material": "cloth", "shape": "box", "box": [[16.095, 5.09, 0.625], [16.105, 6.13, 2.99]], "colour": "#C4523F", "cloth": "curtain"}, {"name": "moving stage curtain north", "material": "cloth", "shape": "box", "box": [[16.095, 10.19, 0.625], [16.105, 11.23, 2.99]], "colour": "#C4523F", "cloth": "curtain"}]},
     {"name": "stage lectern", "tag": "fixed", "surface": "wood", "source": {"model": "lectern"}, "fit": {"z": 1.0963}, "rot": 262, "at": {"x": 15.6024, "y": 7.0197, "z": {"bottom": 0.6}}},
-    {"name": "stage microphone stand", "tag": "fixed", "surface": "metal", "source": {"model": "microphone_stand"}, "fit": {"z": 1.2599}, "rot": 96, "at": {"x": 15.56, "y": 8.62, "z": {"bottom": 0.6}}, "split": [{"name": "stage microphone", "surface": "metal", "material": "metal", "mass": 0.3, "pieces": true, "loose": true, "box": [[15.4, 8.45, 1.77], [15.75, 8.8, 1.9]]}]},
+    {"name": "stage microphone stand", "tag": "fixed", "behaviour": "microphone", "surface": "metal", "source": {"model": "microphone_stand"}, "fit": {"z": 1.2599}, "rot": 96, "at": {"x": 15.56, "y": 8.62, "z": {"bottom": 0.6}}, "split": [{"name": "stage microphone", "surface": "metal", "material": "metal", "mass": 0.3, "pieces": true, "loose": true, "box": [[15.4, 8.45, 1.77], [15.75, 8.8, 1.9]]}]},
     {"name": "painted hills", "tag": "fixed", "surface": "wood", "source": {"model": "scenery_hills"}, "fit": {"x": 4.9}, "rot": 270, "at": {"x": 17.941, "y": 8.16, "z": {"bottom": 0.6}}},
     {"name": "painted boat", "tag": "fixed", "surface": "wood", "source": {"model": "scenery_boat"}, "fit": {"x": 1.8046}, "rot": 270, "at": {"x": 17.561, "y": 8.62, "z": {"bottom": 0.604}}},
     {"name": "painted waves", "tag": "fixed", "surface": "wood", "source": {"model": "scenery_waves"}, "fit": {"x": 4.7}, "rot": 270, "at": {"x": 17.241, "y": 8.16, "z": {"bottom": 0.6}}},

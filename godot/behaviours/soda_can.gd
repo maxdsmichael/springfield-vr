@@ -6,8 +6,10 @@
 #   open the dark drink aperture, and unseal the `Vessel`.
 # - Once popped open, bring the rim to your mouth to sip it down, or tip it over to pour a golden stream
 #   (which wets floors/vessels and even douses flames systemically!). `Tidy` refills and reseals it.
+# - Opened, somebody may remark on it (lib/drink_talk.gd).
 extends Node3D
 
+const DrinkTalk := preload("res://lib/drink_talk.gd")
 const CAPACITY := 0.355
 const EMPTY_MASS := 0.032
 const DRINK_NEAR := 0.16
@@ -83,7 +85,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			app.grabber.release(hand)
 		open_can(hand))
 	tab_spot.add_child(_tab_hold)
+	DrinkTalk.fit(app)
 
+	vessel.set_process(false)   # shut, there is nothing to show or to pour: it need not look every frame
 	_sync_mass()
 	carried.taken.connect(func(hand: XRController3D):
 		_trigger_armed = not (app != null and "grabber" in app and app.grabber.pulling_trigger(hand))
@@ -114,11 +118,13 @@ func open_can(hand: XRController3D = null) -> void:
 	sealed = false
 	if vessel != null:
 		vessel.sealed = false
+		vessel.set_process(true)
 	if _open_hole != null:
 		_open_hole.visible = true
 	var at := rim_world()
 	Sounds.play("bottle_pop", at, -3.5, 1.14)
 	Sounds.play("bottle_fizz", at, -6.0, 1.05)
+	DrinkTalk.remark(app, "cola", at, 1.6)
 	if hand != null:
 		Haptics.clack(hand, 0.58)
 	Fire.spawn_puff(self, at + Vector3(0.0, 0.015, 0.0), Color(0.98, 0.96, 0.88), 0.016, 0.04, 0.35, false)
@@ -163,5 +169,6 @@ func tidy() -> void:
 		vessel.sealed = true
 	if _open_hole != null:
 		_open_hole.visible = false
+	DrinkTalk.tidy(app)
 	_sync_mass()
 	set_physics_process(false)

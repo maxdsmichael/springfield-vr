@@ -1602,6 +1602,7 @@
     },
     {
       "name": "entrance header",
+      "behaviour": "knock_answer",
       "box": [
         [7.77, 9.02, 4.92],
         [9.03, 9.2, 5.04]

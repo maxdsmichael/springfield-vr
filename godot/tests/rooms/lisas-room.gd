@@ -5,6 +5,7 @@
 extends RefCounted
 
 const ROOM := "lisas-room"
+const Spoken := preload("res://tests/spoken.gd")
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
 
@@ -19,6 +20,7 @@ func run(t: Node) -> void:
 	await _sliding_book(t)
 	await _loose_book(t)
 	await _globe(t)
+	await _globe_talks(t)
 	await _chest(t)
 	await _lamp(t)
 	var sw: Node = null
@@ -154,6 +156,63 @@ func _globe(t: Node) -> void:
 	t.check("it turns with the hand (%.0f degrees)" % rad_to_deg(absf(globe.angle())), absf(globe.angle()) > deg_to_rad(90))
 	t.check("ticking as it goes (%d ticks)" % _played("lisa_globe_tick", since), _played("lisa_globe_tick", since) >= 2)
 	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.2, 0))
+
+
+# With episodes the globe has something to say once it has run out, if it went at least half way round. A hand on
+# it ends that.
+func _globe_talks(t: Node) -> void:
+	var globe: Spin = t._holdable("moving globe", ROOM)
+	var shelf: Node = t._behaviour("bookcase", ROOM)
+	t.check("the globe has a voice", shelf != null and shelf.voice != null and shelf.globe == globe)
+	if shelf == null or shelf.voice == null:
+		return
+	var voice: Node = shelf.voice
+	var still := func() -> bool: return not globe._spinning and globe.holder == null
+	globe.spin_at(5.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("without episodes it only ticks", not voice.talking() and voice.said == 0)
+	voice.lend([Spoken.LONG, Spoken.CLIP])
+	globe.spin_at(1.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("a little push gets no answer", not voice.talking())
+
+	var box := _box(globe.part)
+	var side := Vector3(box.end.x - 0.01, box.get_center().y, box.get_center().z)
+	await t._go(t.left, side + Vector3(0.3, 0, 0))
+	await t._go(t.left, side)
+	await t._grip(t.left, true)
+	await t._swing(t.left, globe, side, 300)
+	t.check("nor does it speak while a hand turns it", globe.holder == t.left and not voice.talking())
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.2, 0))
+	await Spoken._until(t, still, 20.0)
+	var since := heard.size()
+	t.check("turned most of the way round, it answers when it has come to rest", await Spoken.begins(t, voice, 1)
+			and _played("lisa_globe_tick", since) == 0 and voice.player.global_position.distance_to(box.get_center()) < 0.05)
+	await t._go(t.left, side)
+	await t._grip(t.left, true)
+	t.check("a hand on it ends that", globe.holder == t.left and not voice.talking() and await Spoken.quiet(t, voice))
+	await t._grip(t.left, false)
+	await t._go(t.left, side + Vector3(0.3, 0.2, 0))
+	globe.spin_at(5.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("then it only ticks for some time", voice.pause >= 60.0 and not voice.talking())
+	voice._quiet_until = 0.0   # that time is over
+	globe.spin_at(5.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("and after it has the next answer", await Spoken.begins(t, voice, 2))
+	await Spoken.quiet(t, voice)
+	voice._quiet_until = 0.0
+	globe.spin_at(5.0)
+	await Spoken._until(t, still, 20.0)
+	await Spoken.begins(t, voice, 1)
+	t.app.house.tidy()
+	t.check("tidying silences it", not voice.talking() and await Spoken.quiet(t, voice) and voice.number == 0)
+	globe.spin_at(5.0)
+	await t._frames(60)
+	t.app.house.tidy()   # which stops the globe, after a good turn
+	t.check("and a globe stopped by tidying says nothing", still.call() and not voice.talking())
+	voice.lend([])
 
 
 # The chest of drawers under the window: its drawers pull out.

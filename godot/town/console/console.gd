@@ -3,9 +3,12 @@
 extends Node3D
 
 const Batch := preload("res://town/exteriors/batch.gd")
+const ShowVoice := preload("res://lib/show_voice.gd")
 const DIALS := [&"moving core dial", &"moving coolant dial", &"moving flow knob"]
 const BUTTONS := [&"moving start button", &"moving vent button", &"moving scram button", &"moving klaxon lever"]
 const ROUNDS := [Vector3i(1,2,1), Vector3i(2,1,0), Vector3i(1,0,2), Vector3i(0,1,1)]
+const LINES := ["start", "wrong", "vent", "hint", "win"]
+const SPEAKER := Vector3(10.51, 2.45, -26.98)   # the slots beside the screen that says how it went
 const INK := Color("221c37")
 const RIM := Color("474064")
 const GRAY := Color("a899bd")
@@ -29,6 +32,7 @@ var picks := Vector3i.ZERO
 var round_number := 0
 var won := false
 var powered := true
+var voices := {}   # each of LINES -> its clips from the owner's own episodes. Without them it only beeps
 var _district: String
 var _dials: Array[Knob] = []
 var _lamps: Array[MeshInstance3D] = []
@@ -72,6 +76,9 @@ func setup(app: Node, lot: Dictionary) -> void:
 	_case = null
 	_overhead = _lit(_night, "Console glow")
 	_night = null
+	for line: String in LINES:
+		voices[line] = ShowVoice.on(self, "plant/console-" + line, SPEAKER)
+		app.house.tidying.connect(voices[line].tidy)
 	app.grid.power_changed.connect(_power)
 	_power(_district, app.grid.has_power(app.index.plant))
 
@@ -80,6 +87,8 @@ func _power(block: String, on: bool) -> void:
 	if block == _district:
 		powered = on
 		_show(2 if won else 0)
+		for voice: ShowVoice in voices.values():
+			voice.powered = on
 
 
 func _turn(direction: int, column: int) -> void:
@@ -98,25 +107,35 @@ func _press(_hand: XRController3D, button: int) -> void:
 		return
 	var sound := "knob_click"
 	var mode := 0
+	var line := ""
 	match button:
 		0:
 			won = picks == ROUNDS[round_number]
 			mode = 2 if won else 1
 			sound = "toaster_ding" if won else "alarm_clock_click"
+			# The first START is a beginning, whatever the dials say. After that it is a try.
+			var first: bool = voices.start.has_clips() and voices.start.number == 0
+			line = "win" if won else "start" if first else "wrong"
 		1:
 			round_number = (round_number + 1) % ROUNDS.size()
 			won = false
+			line = "vent"
 		2:
 			picks = Vector3i.ZERO
 			for dial in _dials:
 				if dial:
 					dial.turn_to(0.0)
 			won = false
+			voices.start.rewind()
 		3:
 			mode = 2 if won else 3
 			sound = "microwave_ding"
+			line = "hint"
 	_show(mode)
 	Sounds.play(sound, to_global(Vector3(8.78,1.5,-26.92)), -10.0)
+	if not (voices.has(line) and voices[line].say()):
+		for voice: ShowVoice in voices.values():
+			voice.stop()
 
 
 func _show(mode: int) -> void:

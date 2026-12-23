@@ -44,6 +44,8 @@ Walk under the porch and the oak doors swing open. Go down the centre aisle and 
 
 Try a night visit. The sign, porch and hanging lamps go dark together when the district loses power. Press F8 again to bring them back.
 
+With [clips from your own episodes](audio-and-clips.md), lay a hand on the open book on the pulpit to hear a piece of a sermon. Touch it again to end it. On desktop, aim at the page and click or press **Q**. It also ends when you leave the church. The founder's monument in Town Square works the same way. The tablet in front and the one behind it each have their own story.
+
 ### Play the pipe organ
 
 Run `python tools/play_town.py --organ` to start seated. Add `--vr` to start beside the bench in PC VR.
@@ -70,6 +72,8 @@ The four numbered buttons below the manuals recall combinations from quiet to fu
 
 Put a Standard MIDI File named `recital.mid` in the `organ` folder of your private media library. On Windows the default is `%APPDATA%\SpringfieldTownPC\organ\recital.mid`. Restart the town to load a new file. The book shows the title when a playable score is present. You can always play the organ by hand.
 
+With clips of your own in `clips/church/organ`, a hymn sheet stands above the book. Touch it and the congregation joins in from the pews. Touch it again, press any key or touch the stop page to end the hymn. The sheet stops the recital first, and nobody sings while the wind is off.
+
 Run `python tools/play_town.py --organ-play` for an automatic performance. Add `--vr` for PC VR. On an ordinary visit, sit at the console and press **Enter** or the right controller's **A** button to start, pause or resume. You can also click or grip the left page. The right page stops the music. **Backspace** stops it and releases your own notes too.
 
 Play along or stand up to listen from the pews. The music pauses in the settings panel and during the intro. At the end, or when you stop or leave the church, the stops and expression return to their previous settings.
@@ -88,7 +92,7 @@ The rehearsal and saxophone solo in the opening take place in this room.
 
 From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.
 
-The frozen drink machine is on the customer side, on the island between the checkout and the coolers. Hold one of the two mugs beside it, or the one on the checkout, upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
+The frozen drink machine is on the customer side, on the island between the checkout and the coolers. Hold one of the two mugs beside it, or the one on the checkout, upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was. With clips of your own, the clerk speaks after the till has rung.
 
 ## Seasons
 
@@ -281,6 +285,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. The frame at 16:9, 21:9 and 32:9, and each half frame of the headset's ride. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `shop.gd` | | Door bell and doors, till sounds, machine hum and power loss |
+| `show_voices.gd` | | The till, the plant console, the monument, the pulpit and the hymn sheet with a borrowed test clip: the real sound first, one voice at a time, turns, stopping, power loss and tidying. Without clips nothing answers. Add `--media "<empty folder>"` to leave out your own |
 | `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |
 | `surfaces.gd` | `--spots "100,1.3,7;100,1.3,0" --radius 7` | Search nearby, front-facing triangles for overlap. Check each clear sample in motion. A blocked sample can still show from a different angle. |
 

@@ -1,0 +1,45 @@
+{
+  "about": "Ned at his front door. The sound stays with the owner.",
+  "door-with-bell": [
+    {
+      "episode": "S03E24",
+      "seconds": 17.1,
+      "fingerprint": "Ut3pOnKV6Tvyseg58rVoOfa/aDn2umk51rprO9666jre+qo63/qpOtz6uDpI/sk6WO9JOmjdSRpozEkbaMRJG33hSxtK40tbSvLLW1ryy0vq88lJ6rWJSeq9i8j6mYvI2omJyMuNi8jJvYuJiK2LiYi1yZm4nUiZqJ0ImaifC5n8hgqb3IYKn8+GSp/Owkqf1vIan+bhGJ3m4Hi95vB4vPfU+rSV9Lq0hNS6tQ==",
+      "note": "A very long chime, then Ned.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E22",
+      "seconds": 10.1,
+      "fingerprint": "KOAqIChhKiAoIiogKHZvICjeriAIzq4hCUquYgtKrnYKyu12asno9mrUaPbqYCj2yiEo9soxK/faU+rV79O69OXHuvRky7n0YNm89HDtPPRApzT8AOI2/wHyNn8DAjZ+QgY2ftIuPn/iHSs/5gzoP6YMqH+2BKh/jyC5f4wguBa04LgWpLHYFrSXWRaU1x4Xld8OR5bPV0XWl9JVRqeyVRamolU2hqNVJp7kUw==",
+      "note": "The second visit.",
+      "fade": 0.05
+    }
+  ],
+  "door": [
+    {
+      "episode": "S05E16",
+      "seconds": 1.7,
+      "fingerprint": "JuAkdCfhJHQkbyd0JCpmdOQ65vS0GtX0lBrA9IU6QNSHFkLUxkPC1VbBkPM2obDyJ6Sw8iWssPMluLTnNIjX9TSMFvUUhBa1AJAWtwHwNrchYDT/JyU07idmd+4nDr7uFg6+7gYHuqoGZbm6BmS4uh4seLo+ODmZDjk7mA4aOpheCiqYbh6r2G4GqNhuAqjYfgGo2F4RqMheMPiIt9Q4iZaVKsuHtSrLhaU5yw==",
+      "note": "Ned's short greeting.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E05",
+      "seconds": 5.1,
+      "fingerprint": "5lQ43/bcOt/W2HrfRuh63kboet4G7FvaBvRd2hbUXdo2wF3aJ3BfnyFhfp0h8r6cYcK+nODCvZyg0pScofNUnIGxBJyBpQacge0GvJX5RrSnyda0p8jUtabIXLWeeFy1jnwft841H7f/In+3byL/tykC/70oAry9PCL4tA0i6LQPI+iUL3ColC5AqJQuQKiUDkRqlA58PtAPKD7QDSg+0A0oPlBMLD5QzB1dUA==",
+      "note": "Ned at his front door.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E14",
+      "seconds": 6.0,
+      "fingerprint": "mwMKfqsBSn6uAcr+rhGa/I4dmvzPa7q8T2q7nB/6uZwvuricLe64mD1i+JsNIviaHyL4mi4h+JrqMPmaqgT5mqoIWZ6LCFueiXhb3ojtW9+IptvfiKK73Yii+9XIgnjVKZEo1CukKNAqrC7wOuwucDrJbnAfSe5wX0tucF9La3Bn1zlxJWE4cwVxOHMFcChyRTApcnQhenJkN/pTcA7aUVAKy1BRKotUMS6JVA==",
+      "note": "Ned and the full shelter.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

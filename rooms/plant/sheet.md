@@ -28,10 +28,17 @@ Follow the centre aisle to the rail opening. Turn west through it, then north pa
 | storm gauge | z 0.27–0.29 | fixed | round_plate |
 | operator stool | z 0.58–0.66 | grabbable | shop_stool |
 | punch clock | z 0.4–0.5 | fixed | wall_box |
+| punch card | 0.16 high, in the rack by the clock | grabbable | room geometry |
 
 ## Interactive
 
-Turn the three dials to copy the yellow columns in green. Press Start to check them. Vent selects another round, the lever gives a hint and the red button resets the dials. The controls run a lunch puzzle only. Lift the pail by the mug.
+Turn the three dials to copy the yellow columns in green. Press Start to check them. Vent selects another round, the lever gives a hint and the red button resets the dials. The controls run a lunch puzzle only. With [clips from your own episodes](../../docs/audio-and-clips.md), the screens answer after the beep: Start, a wrong try, Vent, the lever and a win each have their own. The red button or a power cut silences them. Lift the pail by the mug.
+
+**Punch clock** (`behaviours/punch_clock.gd`): take the card from the rack beside it and push its end into the slot. The clock draws it in and stamps it. With [clips from your own episodes](../../docs/audio-and-clips.md), the shift begins with a song. Pull the card out to stop it.
+
+**Vending machine** (`town/works/vendor.gd`): push one of the three keys. It lights up, the machine clunks and keeps its goods. With clips, somebody then has trouble with it. A push while they talk stops them. After the last one it is quiet for two minutes.
+
+**Soda can** (`behaviours/soda_can.gd`): on the table in the break room. Take it and pull the trigger to open it, then drink or pour. With clips, somebody remarks on it.
 
 The round gauge above the red feedwater wheel reads rainfall and runoff from the plant roof. Its green light follows the plant district. Turning the wheel leaves both needles alone.
 

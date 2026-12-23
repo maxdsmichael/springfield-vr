@@ -1,0 +1,79 @@
+{
+  "about": "What the house answers when the bell or a knock calls. The sound stays with the owner.",
+  "answer": [
+    {
+      "episode": "S04E17",
+      "seconds": 6.8,
+      "fingerprint": "qC8eE6kNDhG4BU8RuQDPEZlAzxGZ0NxRebCsQSmlrEEpqazBLavswS267MMvuq3DD76uwg6yrsIGkq7GJoOoxua1+NbivHjeopg436LMON3DxTrcQ9I63AFiOtwFAip8dzIpdO8yKHTuJWh0qiioVKoYqNzKGLjcyli63QrYqt0KjGrfC6Fozw+h6c8PsarPH7G6n2elup/ltfmdpYUYnaGBGJ2VwRqdhcFalQ==",
+      "note": "Homer asks who is there and gets an honest reply.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E15",
+      "seconds": 7.12,
+      "fingerprint": "oDvIAqE6jAKiDowCoh6MApJyhANCcocFAnKWBQJj9gUCZ+4EAm2uBEJ9qgXhPKkFoDSoBaRk+AWs4XgFuIEaFdiXOhDYpzsQWK85EFirORAJizkRCYk1Eg2JNxINjTISDbFyEg2w1lIdsdZSLYHVVi+jVFUHl3ZUB9cuVA7xLlUuQGtVLhRoXy4MeV7+CFtenjhbVYY5WlWHOXpUhz/+VIUC7RSVAqQUlRKlFQ==",
+      "note": "Bart and Lisa keep a visitor out.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S01E11",
+      "seconds": 2.9,
+      "fingerprint": "UJIv/nCyLv5g9i7+Yeot/2FpLP1jKOys4wysrMJArq2C8O6tgvDur7L07q6CmO6ugpvuroKa7q7yuu+uY65srifiPK4n4jyvL+I8ry3iNK8t9jSvLc90rT1PdK00W2yldFtspdRNbKT0TWSksExlpLBc5aSwfOWgsHi1oLHol6Cz6JagsuiOobLpzqOy+06i8ttbolL7WaICbnmiEmZ5ohZiK6YWMiumFjIppg==",
+      "note": "Homer leaves the door to Marge.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E09",
+      "seconds": 3.9,
+      "fingerprint": "JASZhiUEu451RLmOVoS4jsas+I7eqXiO/pk5nu6MO57ujDue/pQ6np6wGp6O5Bqejiwan44pGZzOKhqcTgpanB4KmpwuDpmcLnKYlC/jmJQUsZiHRIOYjvSG+I6khniOpK4ojqSuO5+kvjqdpa4anaf9GpyyTRqdsnxenZI4X5WCKF2Xhygdl5UsH5fVJPaX1GW2l/TDppf0w6eXtJOkk+Si7JNklyyTJIMvlw==",
+      "note": "Marge asks Homer to open. It is her sisters.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E06",
+      "seconds": 2.1,
+      "fingerprint": "6qOvwuqhrsLqoa7Sa7Rt0iiIPPIYiD/yDJgq8gysKvIMoCpzDDAqcT8RLmAuEy5gLhIuYCoCfmQ6Bp1kGh6cZAophGQK6YR0S4iEd4mEnleJhd5XiYf5VbnTeFWpc3hUqzdaVKsl3lQrJd5UCy3+VQsN/tVKfW/X7u08V7+tPFaLjTzSmofcUruDnFK7gpxSn4KU0q2Dl9at09bWreH21//Ad9c+xHTTHtwk8w==",
+      "note": "Marge is on her way.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E21",
+      "seconds": 1.8,
+      "fingerprint": "6bkANau6AiGqikJjmoqGYsqFlmIKwL5nDmCudw4g7n8uICw/LSAsPSwxajwsAuo8FAK7PAQGmBwAfpgcAL7YHACuWFgArVhY1LxYWISfWlmEnlp+hJ56foSOena1zj92p248dqZudPauJXT2qgB09ppQNOfO4XblDuDm4D6AruAvgaxhKLCoYTikqGEI6GhjyCgpYpgoKmOoCCpjqTw+YasEdmGKAZIgSzKwIQ==",
+      "note": "Homer wants to be left alone.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "knock": [
+    {
+      "episode": "S07E22",
+      "seconds": 6.14,
+      "fingerprint": "noO9l+6Dv5UmgXmUJqB4nDO8K5wBqCqcAKkrtQCpKbYAmSq2AM0qpuDHKqagQuqipALpoqQCbKG0MiygnDIsoKwSLOCsJGzgrSSs4N8crWAPGKdgDyimYA8obmAf6C5gKaxuYym07mIIha5iCIOs4giGbOJshjzi7IY856yGP+Ws1jrkpMYqpKVH7aynEa6tpzCmr3cg5q8HICavDyF2vj4h/74qIby+KiS8/w==",
+      "note": "Grampa knocks hard.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "stuck-bell": [
+    {
+      "episode": "S10E17",
+      "seconds": 19.23,
+      "fingerprint": "+ggoSwoMK0sKECpLCiBqCgkg6go4YOoK6KFoCqilKBqouSgaqZkoGouZKBqLuGoZiZiqGImc6hiI0GodqDAoHaggKD+oIyk/qTL6Pa3Cuiy/wr4kx6a0NFG+9DQRtDA0EaAgNAGgIDQB8CEUIxAjFCMQIxQiMiIUIhKiFCICphQDBq4VAya9FwUWvAYFN/wGDWX8BhjlfAYYjX4GSI9+FsiPfVbYjmwW+I5sFg==",
+      "note": "The family and the bell that never ends.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S10E17",
+      "seconds": 20.6,
+      "fingerprint": "WufY6xmn2esYoZnrGLC56xjw6OlI8Gjp2NErqenPKquqzmqrqs76q+qO+a46hvyuCqdcrgqjPK8KoX7vG6V+7S7Bfu0uwTmsblA4rO4hOKzaMTrtygE67boBe+WqAbhlqxGpZZgxq2WIJatliC34ZIgvOHSoKjh0qC56dIku/jRLBqw0CkasNBrzrBQqo6wXK6GvFguh7hYJke5eOIFvXii9PF4oqzxeaKoc/g==",
+      "note": "How the bell is brought to an end.",
+      "fade": 0.05
+    }
+  ]
+}

@@ -13,7 +13,14 @@
 # - Idle, the display is a clock: the house's one time. Four digits and START set it, for the whole house
 #   (1-2-3-0, START: half past twelve); a cooking time is three digits at most. END and ERR go back to
 #   the time after a few seconds, or when the door is opened.
+# - With the player's own episodes, somebody waits beside it through some of the longer runs and calls the
+#   end himself, just as the bell rings (clips/kitchen/microwave, docs/audio-and-clips.md).
 extends Node3D
+
+const ShowVoice := preload("res://lib/show_voice.gd")
+const BING := 11.06    # seconds from the start of his piece to the moment he calls the end
+const LONG := 15.0     # seconds: he waits only for a run longer than this,
+const EVERY := 4       # and only for the first of each so many
 
 const STEP_SECONDS := 5.0
 const MAX_SECONDS := 599.0
@@ -43,6 +50,9 @@ var time_left := 0.0
 var typed_digits := ""        # digits punched on the numeric touchpad before pressing START (up to 3 digits)
 var running := false
 var sparked := false          # true if metal inside tripped the safety cutout
+var hungry: ShowVoice         # whoever waits beside it
+var _ran := 0.0               # seconds this run has lasted
+var _long_runs := 0
 
 var _cavity_box := AABB()     # world-space interior box where items sit on the turntable
 var _bulb: OmniLight3D
@@ -136,6 +146,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_hum.volume_db = -5.0
 	add_child(_hum)
 	_hum.global_position = _cavity_box.get_center()
+
+	hungry = ShowVoice.on(prop, "kitchen/microwave", Vector3(-0.3, 0.5, -0.4))   # his head, before the hinge side
 
 	_sparks = _build_sparks()
 	add_child(_sparks)
@@ -451,6 +463,7 @@ func door_is_open() -> bool:
 func _on_door_opened() -> void:
 	# Both a hand pull and the mechanical release move this latch, even without power.
 	_unlatched = true
+	hungry.stop()
 	Sounds.play("microwave_open", prop.to_global(_latch_position))
 	if running:
 		_stop_run(false)
@@ -491,9 +504,11 @@ func _on_start_pressed(hand: XRController3D) -> void:
 		time_left = clampf(entered if entered > 0.0 else STEP_SECONDS, 1.0, MAX_SECONDS)
 	else:
 		time_left = minf(time_left + STEP_SECONDS, MAX_SECONDS)
+	hungry.stop()   # with more time on the clock he would call the end too soon
 	_update_clock()
 	if not running:
 		running = true
+		_ran = 0.0
 		_gather_items_on_platter()
 		_set_light(true)
 		if _hum.stream and not _hum.playing:
@@ -550,7 +565,13 @@ func _physics_process(dt: float) -> void:
 			_stop_run(false)
 			return
 	var prev_sec := ceili(time_left)
+	var due := time_left > BING
 	time_left = maxf(time_left - dt, 0.0)
+	_ran += dt
+	if due and time_left <= BING and _ran + time_left > LONG:
+		if _long_runs % EVERY == 0:
+			hungry.say(0.0)
+		_long_runs += 1
 	if ceili(time_left) != prev_sec:
 		_update_clock()
 	if time_left <= 0.0:
@@ -611,6 +632,8 @@ func _stop_run(finished_cleanly: bool) -> void:
 	if finished_cleanly:
 		readout.text = "END"
 		Sounds.play("microwave_ding", _cavity_box.get_center())
+	else:
+		hungry.stop()
 
 
 # Whether the keypad could feel anything this tick: a fingertip or a loose thing in reach of it, or a touch
@@ -668,6 +691,8 @@ func tidy() -> void:
 	_unlatched = false
 	_clear_program()
 	_set_light(false)
+	hungry.tidy()
+	_long_runs = 0
 
 
 static func _flat(colour: Color) -> StandardMaterial3D:

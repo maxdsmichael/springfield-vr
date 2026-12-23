@@ -27,6 +27,7 @@ func run(t: Node) -> void:
 	await _sit_holding(t, tv)
 	await _carry_tv(t, tv)
 	await _record_lid_and_vhs_eject(t, tv, records)
+	await _show_record(t, records)
 	await _glow_and_outside(t, tv)
 	await t._room_light(ROOM)
 	player.stick = stick
@@ -800,6 +801,106 @@ func _record_lid_and_vhs_eject(t: Node, tv: Node, records: Node) -> void:
 # Playtest: "some force field hitting" by the antennas. An antenna is a thin bent wire, but its body was
 # one box round all of it, so a hand met air and played a knock. Rays through the antenna's box, across
 # it both ways, find its body only where the wire is drawn (within 2 cm), and the wire is still solid.
+# The record with the show's songs: not there without clips. With four (the project's own recordings) it waits
+# on the right speaker, and a hand takes it out of its sleeve, plays it and turns it over.
+func _show_record(t: Node, records: Node) -> void:
+	t.app.house.tidy()
+	var player: AudioStreamPlayer = records.players[0]
+	var folder := "user://show-record-test/"
+	var lent: bool = not records.show_album   # a local media run has the real one
+	if lent:
+		t.check("without clips there is no show record and no stand for it", records.stands.size() == 1
+				and records.items.size() == 1 + records.sleeves.size() + records.discs.size())
+		DirAccess.make_dir_recursive_absolute(folder)
+		var songs := {}
+		for number: int in [1, 2, 7, 8]:   # the first is over in 0.6 s, the others last
+			songs[number] = folder + "%d.ogg" % number
+			DirAccess.copy_absolute("res://tests/media/clips/tv-room/phone/1.ogg" if number == 1 else "res://sounds/cooler_hum.ogg", songs[number])
+		records._make_show_album(songs)
+		records.tidy()
+	var disc: Dictionary = records.show_disc
+	var speaker: MeshInstance3D = records.shelf.get_parent().find_child("speaker right", true, false)
+	var box := speaker.global_transform * speaker.mesh.get_aabb()
+	var sleeve_at: Vector3 = records.show_album.body.global_position
+	await t._frames(3)
+	t.check("the show record stands on the right speaker, and your own album in its old place",
+			absf(sleeve_at.x - box.get_center().x) < 0.02 and sleeve_at.y > box.end.y + 0.1 and sleeve_at.y < box.end.y + 0.2
+			and records.album.body.global_position.distance_to(records.stands[0].at) < 0.2)
+	t.check("the disc shows a little beside its sleeve", disc.body.visible and disc.slide > 0.05 and disc.pocket != null)
+
+	# Out of the sleeve by the edge that shows, and on to the platter.
+	records.lid_hinge.set_angle(records.lid_hinge.high)
+	var edge: Vector3 = disc.body.global_transform * Vector3(disc.half, 0, 0)
+	await t._go(t.left, edge + Vector3(0.1, 0, 0.1))
+	await t._go(t.left, edge)
+	await t._grip(t.left, true)
+	await t._go(t.left, edge + Vector3(0.4, 0, 0), 50)
+	t.check("a hand pulls the disc out of its sleeve", records.held.has(t.left) and is_same(records.held[t.left].item, disc)
+			and disc.pocket == null and records.show_album.body.freeze)
+	await _lay_on(t, records, disc, Basis.IDENTITY)
+	t.check("it lies on the platter with its first side up", is_same(records.on_platter, disc) and disc.tracks == disc.sides[0])
+	await t._press(t._button("moving record button play", ROOM))
+	t.check("the needle runs in the groove before the song", records.needle and not player.playing and records.readout.text == "1 The villain's theme")
+	await _until(t, func() -> bool: return player.playing)
+	t.check("then the first song plays", player.playing and records.track == 0)
+	if lent:
+		await _until(t, func() -> bool: return records.track == 1)
+		t.check("the next song waits for its groove", not player.playing and records.needle)
+		await _until(t, func() -> bool: return player.playing)
+		t.check("and follows by itself", player.playing and records.readout.text == "2 The wardrobe song")
+
+	# Off the platter, turned over in the hand, and back on.
+	var rim: Vector3 = records._at(records.PLATTER) + Vector3(-0.1, 0.005, 0.05)
+	await t._go(t.left, rim + Vector3(0, 0.3, 0.3))
+	await t._go(t.left, rim)
+	await t._grip(t.left, true)
+	await t._go(t.left, rim + Vector3(0, 0.3, 0.3))
+	t.check("a hand takes the disc and the music stops", records.on_platter == null and not records.needle and not player.playing)
+	await _lay_on(t, records, disc, records.TURNED)
+	t.check("turned over, its second side is up", is_same(records.on_platter, disc) and disc.tracks == disc.sides[1]
+			and disc.body.global_basis.y.y < -0.99)
+	await t._press(t._button("moving record button play", ROOM))
+	await _until(t, func() -> bool: return player.playing)
+	t.check("and plays its own songs", player.playing and records.readout.text == "1 The garbage men")
+	await t._press(t._button("moving record button next", ROOM))
+	await _until(t, func() -> bool: return player.playing)
+	t.check("the next button goes to the next song", player.playing and records.readout.text == "2 Mambo for a mean boss")
+	await t._press(t._button("moving record button stop", ROOM))
+	await t._frames(6)
+	t.check("the stop button ends it", not records.needle and not player.playing and records.readout.text.is_empty())
+	await t._press(t._button("moving record button play", ROOM))
+	records.tidy()
+	await t._frames(100)
+	t.check("tidying puts the record away before its song begins", not player.playing and not records._waiting
+			and disc.pocket == records.show_album.pockets[0] and not disc.turned
+			and records.show_album.body.global_position.distance_to(sleeve_at) < 0.005)
+	t.app.house.tidy()
+	await t._go(t.left, rim + Vector3(0, 0.3, 0.5))
+	if lent:
+		for file in DirAccess.get_files_at(folder):
+			DirAccess.remove_absolute(folder + file)
+		DirAccess.remove_absolute(folder)
+
+
+# The left hand holds the disc, turns it this way up and lets the platter take it.
+func _lay_on(t: Node, records: Node, disc: Dictionary, way_up: Basis) -> void:
+	var grip: Transform3D = disc.carried._grip.affine_inverse()
+	var platter: Vector3 = records._at(records.PLATTER)
+	t.left.global_transform = Transform3D(way_up, platter + Vector3(0, 0.3, 0.5)) * grip
+	await t._frames(20)
+	await t._go(t.left, (Transform3D(way_up, platter + Vector3(0, 0.04, 0.4)) * grip).origin, 30)
+	await t._go(t.left, (Transform3D(way_up, platter + Vector3(0, 0.03, 0)) * grip).origin, 40)
+	await t._frames(10)
+	await t._grip(t.left, false)
+	t.left.global_transform = Transform3D(Basis.IDENTITY, platter + Vector3(0, 0.4, 0.5))
+
+
+func _until(t: Node, so: Callable) -> void:   # a few seconds at most
+	var end := Time.get_ticks_msec() + 5000
+	while not so.call() and Time.get_ticks_msec() < end:
+		await t._frames(1)
+
+
 func _antenna_shapes(t: Node, tv: Node) -> void:
 	for ear: Hinge in tv.antennas:
 		var mi := ear.part as MeshInstance3D

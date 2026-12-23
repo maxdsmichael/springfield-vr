@@ -1,0 +1,36 @@
+{
+  "about": "The door of the mansion. The sound stays with the owner.",
+  "door": [
+    {
+      "episode": "S05E05",
+      "seconds": 10.4,
+      "fingerprint": "PPkhIzz7IiYs/iImLHdiLhcH4i4HJXEuBiVQLxYVRS0mV84sJtKabSbWu20Hhqh9Ba6ofQSuaH0Emjl9VJo6fUS/On/0tXp/dPBadtfAXnbGwBVztsQ1cab4NXGm6Tdwpvp2YObap2D3mqVhFbakYwWi5OMF8mfjBcIu4zfiLuMiYy3jYjMs46YDPGOmDRxjhglYY5YJS2OmCIpjpxyZc4Ugm3GEYL5wBOCudA==",
+      "note": "Burns receives guests at night.",
+      "voice": true,
+      "fade": 0.3
+    },
+    {
+      "episode": "S03E19",
+      "seconds": 14.2,
+      "fingerprint": "KgQsRCofLkUZPi5GCC4uRggWbAZIBqwG6FOsBujxrAbo8awG6LGsD2ixrE/ote9P+7XvT7q978+6ve/Lur/ty7qe7Mu6lumLupPpi7qza4u6sWubqrBqn6qwap+p4WqdrOH6naTv+J2k7vid9O54nfT3eJ9U13ueFNFqnjXxap4l4WueNsVrnhZMb58W3G+dFvx+nRb8fpwWXH+cB0U/nAVVfZwVdX+cZHPbnA==",
+      "note": "The dog at the gate.",
+      "fade": 0.5
+    },
+    {
+      "episode": "S02E07",
+      "seconds": 9.6,
+      "fingerprint": "HwG8zmdhvM7nYLTO4+D0zqPUFM+jjRTPsY0Ez4GtBM+ApQXfxKEGX8SxRl0Es85UFIdeVCTPWFQlKhhUZSsYVG8rX1XmGd5W5gzeVpYE1taGANfWxnDVRsbx1Ef2gdRFZqHURGah1xQ2oNcUFuBUBR5kFAUefBcHPkgeBi8IPgZ+CT4Wxh18FsZz3BbO8pwezrKeHk6ynk0Osr5MNrb/TCaefEwm6nxEJmpcRA==",
+      "note": "Visitor at a grand door.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S01E04",
+      "seconds": 10.47,
+      "fingerprint": "qH4N54gyDOfIIRTn+CB17egwpm3pIL5t6yC8fM4kvHy+Jb58rgP+WO4C+1jvAnjZX/Y42Q2uKNsMrmjbDK/o2xy8q1s8vLpbLLS6X21Vul+vFftfrgN+X64DPle+AzZ3ukMWdZrTF3VK/RJ0CrgRdAqoEDUqqDA1KqggIzq8IGMbhS1jKIL+Y+iCnuXogo7l7KLO5UymTu9E5wy/NWMMviczB/4nAUb+JgHX/g==",
+      "note": "Burns sends the staff home from the picnic.",
+      "voice": true,
+      "fade": 0.1
+    }
+  ]
+}
