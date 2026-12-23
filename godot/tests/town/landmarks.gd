@@ -450,7 +450,13 @@ func run(app: Node) -> void:
 	_check(not app.get_node("Entrances").opened["row-03"],"church closes behind player")
 	var start_position := body.global_position
 	var play: Node = pilot.playback
+	var left := Hands.model(app.player.left)
+	var right := Hands.model(app.player.right)
+	var was_visible := left.visible
+	left.hide()
+	var right_visible := right.visible
 	pilot.begin(true)
+	_check(not left.visible and not right.visible, "desktop film hides the stationary hands")
 	_check(pilot._app.house.view.window_tiers == "film", "the house shows its real rooms from across the street")
 	pilot.pose(741.)
 	await _frames(2)
@@ -459,6 +465,8 @@ func run(app: Node) -> void:
 	_check(not play._music.playing and not play.running(), "manual capture is silent")
 	pilot.pose(478.)
 	pilot.finish()
+	_check(not left.visible and right.visible == right_visible, "film restores only the hands it hid")
+	left.visible = was_visible
 	_check(pilot._app.house.view.window_tiers == "street", "and only for the film")
 	for i in 2:
 		var leaf: Node3D = pilot._entry.get_child(i)

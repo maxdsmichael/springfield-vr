@@ -39,6 +39,7 @@ var _staging_entry := false
 var _car_visible := false
 var _travel_awake := false
 var _show_hud := true
+var _hidden_hands: Array[Node3D] = []
 var _return_camera: Camera3D
 var playback := preload("res://town/opening/playback.gd").new()
 var active := false
@@ -138,6 +139,14 @@ func open() -> void:
 	if _app.travel._hud:   # a headset has none
 		_show_hud = _app.travel._hud.visible
 		_app.travel._hud.hide()
+	# The desktop camera can look back at the player's last position. On the VR ride
+	# the hands travel with the viewer and still operate the controls.
+	if not playback.cinema and not get_viewport().use_xr:
+		for controller: XRController3D in [_app.player.left, _app.player.right]:
+			var hand := Hands.model(controller)
+			if hand and hand.visible:
+				_hidden_hands.append(hand)
+				hand.hide()
 	_car_visible = _app.car.visible
 	_app.car.hide()
 	_app.house.wheel_marks.hide()
@@ -161,6 +170,9 @@ func close() -> void:
 	hide()
 	_cards._fade.hide()
 	_return_camera.make_current()
+	for hand in _hidden_hands:
+		hand.show()
+	_hidden_hands.clear()
 	_app.car.visible = _car_visible
 	_app.house.wheel_marks.show()
 	_marks.clear()
