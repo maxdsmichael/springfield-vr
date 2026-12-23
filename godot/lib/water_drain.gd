@@ -69,9 +69,23 @@ static func _mud_share(colour: Color, kind: StringName) -> float:
 static func record_drain(id: StringName, litres: float, colour := Color("#bfe8fb"), kind: StringName = &"fixture") -> void:
 	if litres <= 0.0:
 		return
-	total_drained_litres += litres
 	if is_instance_valid(municipal) and kind not in [&"drunk", &"wipe", &"wiped"]:
 		municipal.receive(id, kind, litres)
+	_log_drain(id, litres, colour, kind)
+
+
+# A basin can hold the water a full sewer refuses. Unlike a flush already
+# in the pipe, this water has not left the fixture or crossed the meter.
+static func drain_basin(id: StringName, litres: float, colour: Color, kind: StringName) -> float:
+	if is_instance_valid(municipal):
+		litres = municipal.drain_basin(id, litres)
+	if litres > 0.0:
+		_log_drain(id, litres, colour, kind)
+	return litres
+
+
+static func _log_drain(id: StringName, litres: float, colour: Color, kind: StringName) -> void:
+	total_drained_litres += litres
 	var mud_l := litres * _mud_share(colour, kind)
 	if not ledger_by_drain.has(id):
 		ledger_by_drain[id] = {

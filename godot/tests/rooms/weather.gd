@@ -419,6 +419,23 @@ func _melt(t: Node, play: Node) -> void:
 	t.check("the batch and physics sleep after the last melt", play._melting == 0
 			and play._air.visible_instance_count == 0 and not play.is_physics_processing())
 	grill.tidy()
+	if t.app.house.has_node("living-room"):
+		var hearth: Node = t._behaviour("fireplace", "living-room")
+		hearth.add_lighter_fluid(.02)
+		hearth.ignite()
+		var centre: Vector3 = hearth.flame_points()[1]
+		var before := WaterDrain.summary(t.get_tree())
+		var packed: float = 4.0 * PI / 3.0 * ball ** 3 * play.PACKED
+		t.check("packed snow hits the centre flame above the logs",
+				play.melt_at_fire(centre + Vector3(.17, .04, 0.), centre, ball, packed))
+		await t._frames(Engine.physics_ticks_per_second)
+		var cold := WaterDrain.summary(t.get_tree())
+		var steam_l: float = cold.evaporated_litres - before.evaporated_litres
+		var runoff_l: float = cold.active_surface_litres - before.active_surface_litres
+		t.check("the cold hearth keeps the rest of the snowball (%.5f L steam, %.5f L wet)" % [steam_l, runoff_l],
+				not hearth.lit and steam_l > .04 and runoff_l > .04
+				and absf(steam_l + runoff_l - packed) < .00001)
+		hearth.tidy()
 	if t.app.house.has_node("dining-room"):
 		var candle: Node = t._behaviour("candlestick (dining candlestick south)")
 		candle.set_lit(true)

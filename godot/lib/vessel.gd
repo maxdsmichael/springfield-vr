@@ -33,6 +33,8 @@ var drains := 0.0     # the share of its water that runs away each second (a bas
 var gain := 1.0       # each litre that falls in counts as this many: a bath fills in a minute, not half an hour
 var overflow_at := 0.0   # litres at the overflow lip of a detailed bath or washbasin
 var _overflow_id: StringName
+var _stalled := 0.0
+var backed_up := false
 var _tap_heat := false
 var round := true     # a disc of water, or a rectangle
 var sealed := false   # a capped bottle neither catches drops nor pours out until uncapped
@@ -395,6 +397,9 @@ func empty() -> float:
 	var litres := water / maxf(gain, 0.001) + falling()
 	water = 0.0
 	_sent = 0.0
+	if _stalled > 0.0:
+		_stalled = 0.0
+		_set_backed_up(false)
 	if _pour != null:
 		_pour.poured = 0.0
 		_pour.flow = 0.0
@@ -461,6 +466,21 @@ func _update_slosh(dt: float, enclosed: bool) -> void:
 		_ripple = minf(_ripple + _slosh_vel.length() * dt * 0.6, 0.75)
 
 
+func _set_backed_up(on: bool) -> void:
+	if on != backed_up:
+		backed_up = on
+		if _strainer:
+			_surface_mat.set_shader_parameter("sink", not on and drains > 0.0)
+
+
+func _drain_basin(id: StringName, amount: float, kind: StringName) -> float:
+	var request := amount / maxf(gain, .001)
+	var taken := WaterDrain.drain_basin(id, request, liquid, kind)
+	# Subtract the exact last drop, even with a non-unit display scale.
+	water = maxf(water - (amount if taken >= request else taken * gain), 0.0)
+	return taken
+
+
 func _process(dt: float) -> void:
 	if water <= 0.0 and _told == 0.0 and _pour.flow == 0.0 and not _surface.visible:
 		return   # empty, and already drawn so: nothing to do this frame
@@ -474,10 +494,9 @@ func _process(dt: float) -> void:
 		# The upper opening can take a full tap plus some of a sudden
 		# refill. Only the excess goes this way, even after shutoff.
 		var excess := minf(water - overflow_at, 2.0 * Water.FULL * gain * dt)
-		water -= excess
 		if _overflow_id == &"":
 			_overflow_id = StringName(String(_drain_endpoint_id()) + "/overflow")
-		WaterDrain.record_drain(_overflow_id, excess / gain, liquid, &"sink_overflow" if _strainer else &"bath_overflow")
+		_drain_basin(_overflow_id, excess, &"sink_overflow" if _strainer else &"bath_overflow")
 	if drains > 0.0 and water > 0.0 and dt > 0.0:
 		var rate := water * drains
 		if overflow_at > 0.0 and drains > 0.01:
@@ -491,8 +510,18 @@ func _process(dt: float) -> void:
 		var drained_v := minf(water, rate * dt)
 		if water - drained_v < 0.00001:
 			drained_v = water   # the last drop runs away too, so an emptied basin comes to rest
-		water = maxf(water - drained_v, 0.0)
-		WaterDrain.record_drain(_drain_endpoint_id(), drained_v / maxf(gain, 0.001), liquid, &"fixture_basin")
+		var taken := _drain_basin(_drain_endpoint_id(), drained_v, &"fixture_basin")
+		if taken <= 0.0:
+			# A busy lateral can pause for one 0.2 s metering window.
+			# Only a sustained blockage should still the eddy.
+			_stalled += dt
+			if _stalled >= .30:
+				_set_backed_up(true)
+		elif _stalled > 0.0:
+			if backed_up and water / gain >= .65 and drains > .01:
+				Sounds.play("drain_gurgle", to_global(_outlet), -17.0, 1.07)
+			_stalled = 0.0
+			_set_backed_up(false)
 	_ring_cd = maxf(_ring_cd - dt, 0.0)
 	var temp := float(get_meta("water_temp", 0.0)) if has_meta("water_temp") else 0.0
 	if temp > 0.001:

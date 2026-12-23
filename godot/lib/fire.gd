@@ -25,6 +25,7 @@ static var mark_looks := 0     # how often the physics has been asked what a fla
 static var _last_owner := RID()
 static var _mark_probe: PhysicsShapeQueryParameters3D
 static var _steam_sound_ms := 0
+static var _steam_tick := -1000
 
 # What burns, asked of every source at most once a frame (_gather). Water asks Fire.douse many times a
 # tick (each stream, each falling segment, each wet cell of a spreading floor sheet), and candles and a
@@ -291,7 +292,14 @@ static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> voi
 		return
 	var s := clampf(strength, 0.15, 1.0)
 	var now := Time.get_ticks_msec()
-	if now - _steam_sound_ms >= 130:
+	# A packed snowball thaws a few millilitres at a time. Let the first
+	# recorded hiss play out even when several drops land together.
+	if Settings.pc_detail:
+		var tick := Engine.get_physics_frames()
+		if tick - _steam_tick >= ceili(.75 * Engine.physics_ticks_per_second):
+			_steam_tick = tick
+			Sounds.play("hand_sizzle", at, lerpf(-17., -7., s), randf_range(.97, 1.04))
+	elif now - _steam_sound_ms >= 130:
 		_steam_sound_ms = now
 		Sounds.play("hand_sizzle", at, lerpf(-10.0, -1.5, s), randf_range(0.86, 1.08))
 	# Water on coals douses them every tick, and each burst used to add its puffs on top of the last

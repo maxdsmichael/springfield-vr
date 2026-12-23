@@ -127,12 +127,12 @@ func _click(hand: XRController3D) -> void:
 func _toggle() -> void:
 	closed = not closed
 	_basin.drains = 0.0 if closed else _rate
-	_basin._surface_mat.set_shader_parameter("sink", not closed)
+	_basin._surface_mat.set_shader_parameter("sink", not closed and not _basin.backed_up)
 	Sounds.play("drain_lever", global_position, -7.0, 1.26 if closed else 1.15)
 	if _basin.water > 0.0:
 		# A stopped pool may have gone to sleep minutes before this click.
 		_basin.stir_ripples_at(global_position)
-		if not closed and _basin.water >= .65:
+		if not closed and not _basin.backed_up and _basin.water >= .65:
 			Sounds.play("drain_gurgle", global_position, -8.0, 1.16)
 	set_process(true)
 

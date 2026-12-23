@@ -354,7 +354,7 @@ func _set_drain(sound: bool) -> void:
 	var now := overflows > 0.0 and draining()
 	if sound and now != _open:
 		Sounds.play("drain_lever", drain.part.global_position if drain else _grate.global_position)
-		if now and basins.size() > 0 and basins[0].water > 1.0:
+		if now and basins.size() > 0 and not basins[0].backed_up and basins[0].water > 1.0:
 			Sounds.play("drain_gurgle", basins[0].global_position)
 	_open = now
 	_set_drains()

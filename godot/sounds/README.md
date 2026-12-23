@@ -155,6 +155,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `bop_hit_1`, `bop_hit_2`, `bop_hit_3`, `reflex_hit_1`, `reflex_hit_2` | The rumpus room's bop bag punched (an inflatable mattress, wet plastic and a beach ball struck) and the reflex ball punched (a speed bag) ([behaviours/bop_bag.gd](../behaviours/bop_bag.gd)) | j1987, 190204 and Luisa_Sanchez on Freesound, CC0 and CC BY 4.0 |
 | `duck_plop_1`, `duck_plop_2`, `drain_gurgle` | The rubber duck dropped into the bath and the bath draining | danhelbling, kgatto and swiftoid on Freesound, CC0 and CC BY 4.0 |
 | `sump_inflow` | Water rising under the basement grate and spilling through its slots on PC | soundofsong on Freesound, CC0 |
+| `sump_motor` | Float switch and running basement pump on PC | Ted_Erski on Freesound, CC0 |
 | `sump_tail` | Last water and drips in the pipe when the pump empties the well on PC | ProductionNow on Freesound, CC0 |
 | `puddle_splash_1`, `puddle_splash_2`, `puddle_splash_3` | PC hands and props entering water, spills and the first surge of a pour. Movement across the surface fades in a continuous wash from `water_stone`. | morganveilleux on Freesound, CC0 |
 | `stove_tick_1`, `stove_tick_2`, `stove_tick_3`, `stove_ignite_1`, `stove_ignite_2`, `hand_sizzle_1`, `hand_sizzle_2` | A gas stove's spark, its burner catching, and a sizzle on a hot pan | iainmccurdy, AppleCorey, Mirors_ and bottles on Freesound, CC0 and CC BY |
