@@ -27,18 +27,29 @@ IMPALA = 'pan=mono|c0=c3+0.2*c2,treble=g=-10:f=1200'
 
 # One microphone of the pair, the nearer to the glass. The thump at each turn stands 20 dB over the rubbing. A gentle
 # compressor brings them nearer to each other, for one should hear the rubber. The blades start from a stand, so it
-# fades in. The rubber squeaks and rasps: a fifth of its power lies between 1.5 and 6 kHz. That is dry glass. For wet
-# glass there is no recording yet in which one hears the rubber: in 636504 there is only the car itself between the
-# thumps. So these are two later strokes of the same blades without their treble, and with a softer turn.
+# fades in. The rubber squeaks and rasps: a fifth of its power lies between 1.5 and 6 kHz. That is dry glass.
 WIPER = 'pan=mono|c0=c0,highpass=f=110,acompressor=threshold=0.012:ratio=1.8:attack=10:release=150,afade=t=in:d=0.1'
-WIPER_WET = ('pan=mono|c0=c0,highpass=f=160,lowpass=f=1200,lowpass=f=1200,'
-             'acompressor=threshold=0.006:ratio=2.5:attack=5:release=120,afade=t=in:d=0.1')
 WIPE = .66
+# Wet glass: a small car in the rain, from inside. There the blade hisses. From 1.5 kHz up a stroke stands 9 to 17 dB over
+# the moment in which the blade stands still. Below that one hears only the car and the motor. So the high-pass takes the
+# rumble, and the two notches the motor, which sings up and down between 650 and 770 Hz. The left microphone hears the
+# rubber 1 to 2 dB better than the right one. The compressor and save()'s limiter only hold the thump down.
+# The game starts a stroke each .6 s and plays it 1.1 times as fast: the next one begins just as this one thumps. So one
+# fades out while the other fades in, over the same TURN seconds and at equal power, and the noise behind the rubber
+# neither swells nor drops there.
+TURN = .2
+WIPER_WET = ('pan=mono|c0=c0,highpass=f=180,bandreject=f=685:width_type=h:w=140,bandreject=f=750:width_type=h:w=140,'
+             'acompressor=threshold=0.003:ratio=1.8:attack=5:release=80,'
+             f'afade=t=in:d={TURN:.2f}:curve=qsin,afade=t=out:st={WIPE:.2f}:d={TURN:.2f}:curve=qsin')
+# The hiss swells by 8 dB for 30 ms in the middle of each strong stroke. Once in a stroke, for minutes, that is a second
+# sound. Only the hiss is turned down there, by calmer().
+SWELL = [(.288, .022, 6, 2000)]
 
 # Name, Freesound number, first and last second, peak in dBFS, lowest frequency kept, then what else it needs:
 #   out     fade-out in seconds
 #   squeeze decibels that save()'s limiter takes off the loudest moments
 #   eq      more ffmpeg filters
+#   calm    moments to turn down, as calmer() takes them
 #   quality Vorbis' own scale, if not 5
 CUTS = [
     # The starter, the catch and the settling. Two bangs in the exhaust stand far above the rest.
@@ -53,8 +64,11 @@ CUTS = [
     # Up the glass and down again: the rubber rubs for WIPE seconds, and then the blades turn round with a thump.
     ('car_wiper_dry_out.ogg', 349188, 5.415 - WIPE, 5.75, -17, 110, dict(eq=WIPER, out=.2, squeeze=4)),
     ('car_wiper_dry_back.ogg', 349188, 4.535 - WIPE, 4.87, -19.5, 110, dict(eq=WIPER, out=.15, squeeze=4)),
-    ('car_wiper_wet_out.ogg', 349188, 19.455 - WIPE, 19.79, -21, 160, dict(eq=WIPER_WET, out=.2, squeeze=4, quality=9)),
-    ('car_wiper_wet_back.ogg', 349188, 20.355 - WIPE, 20.69, -22, 160, dict(eq=WIPER_WET, out=.2, squeeze=4, quality=9)),
+    # On wet glass the blade hisses on one way and hardly on the other (8 dB less over 2 kHz). So both are strokes of the
+    # strong way. These two are the cleanest of nine: no drop of rain in them stands out, and they are alike within 1.5
+    # dB in each band.
+    ('car_wiper_wet_out.ogg', 200975, 11.385 - WIPE, 11.385 + TURN, -18, 180, dict(eq=WIPER_WET, calm=SWELL, out=.005, squeeze=5, quality=9)),
+    ('car_wiper_wet_back.ogg', 200975, 14.789 - WIPE, 14.789 + TURN, -18.5, 180, dict(eq=WIPER_WET, calm=SWELL, out=.005, squeeze=5, quality=9)),
     ('car_indicator_on.ogg', 635999, 3.096, 3.18, -14, 420, dict(eq='highpass=f=420', out=.03)),
     ('car_indicator_off.ogg', 635999, 3.386, 3.55, -13, 420, dict(eq='highpass=f=420', out=.05)),
     ('car_key_in.ogg', 635992, .102, .31, -14, 140, dict(out=.05)),
@@ -147,6 +161,15 @@ def below(x, top, steep=8):
     return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (np.fft.rfftfreq(len(x), 1 / RATE) / top) ** steep), len(x))
 
 
+def calmer(pcm, moments):
+    """Turn a recording down for a moment: second in the file, half width, decibels, and above which frequency (0 is all)."""
+    x = np.array(pcm, dtype=float)
+    for second, wide, less, above in moments:
+        part = x - below(x, above) if above else x
+        x = x - part * (1 - 10 ** (-less / 20)) * np.exp(-((np.arange(len(x)) / RATE - second) / wide) ** 2)
+    return array.array('f', x)
+
+
 def mend(x, tones, limit=4.5, order=48):
     """Take the clicks out of a steady tone. Each sample can be told from the `order` before it, but for a little noise.
     Where one misses that by more than `limit` times the usual, something was on the film. There all that lies above the
@@ -202,6 +225,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     for name, number, start, end, peak, low, more in CUTS:
         pcm = decoded(original(args.sources, number), start, end - start, highpass_hz=low, more_filters=more.get('eq', ''))
+        pcm = calmer(pcm, more.get('calm', []))
         save(args.output / name, faded(pcm, more['out']), peak, fade_out=0, squeeze=more.get('squeeze', 0), quality=more.get('quality', 5))
     for name, number, start, end, peak, low, overlap, eq, in_step in LOOPS:
         pcm = decoded(original(args.sources, number), start, end - start, highpass_hz=low, more_filters=eq)
