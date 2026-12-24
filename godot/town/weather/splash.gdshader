@@ -34,6 +34,8 @@ void vertex() {
 	vec3 p = vec3(xz.x, -0.34 + ground_under(xz) - sunk + 0.006, xz.y);
 	float dist = distance(p, focus);
 	float size = (0.030 + 0.055 * seed.w * seed.w) * (0.6 + 0.6 * rain) * smoothstep(1.0, 0.72, dist / (SPAN * 0.5)) * hard;
+	// Beside a low camera a crown a few centimetres wide is a flat disc as big as a plate.
+	size *= smoothstep(0.7, 2.0, distance(CAMERA_POSITION_WORLD, p));
 	if (in_rain_shadow(p + vec3(0.0, 0.1, 0.0)) || seed.z > rain * 1.05) { size = 0.0; }
 	vec2 to_eye = normalize(CAMERA_POSITION_WORLD.xz - xz + vec2(0.0001));
 	vec3 right = vec3(to_eye.y, 0.0, -to_eye.x);
@@ -52,9 +54,11 @@ void fragment() {
 	// Beads arc out and fall.
 	float beads = 0.0;
 	for (int i = -1; i <= 1; i++) {
-		float reach = float(i) * (0.55 + 0.25 * kind) + (kind - 0.5) * 0.3;
-		vec2 at = vec2(reach * age * 1.5, 0.12 + 2.6 * age * (0.75 - age) * (i == 0 ? 1.15 : 0.85));
-		beads = max(beads, step(length((p - at) * vec2(1.0, 0.8)), 0.065) * step(age, 0.72));
+		// Each at its own pace: three that rise and fall together are three balls in a row.
+		float own = fract(kind * 7.3 + float(i) * 0.37);
+		float reach = float(i) * (0.35 + 0.65 * own) + (kind - 0.5) * 0.5;
+		vec2 at = vec2(reach * age * 1.5, 0.10 + (1.2 + 2.2 * own) * age * (0.40 + 0.42 * own - age));
+		beads = max(beads, step(length((p - at) * vec2(1.0, 0.75)), 0.052 * (1.0 - age)) * step(0.02, at.y));
 	}
 	ALBEDO = sky_low * 1.25 + 0.10;
 	ALPHA = max(bowl * 0.55, beads * 0.75);
