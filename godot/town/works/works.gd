@@ -187,6 +187,7 @@ func _corridor() -> void:
 	_structure.panel(16.49, 1.743, -29.959, 4.746, 0.781, TEAL)
 	_structure.lettering("NORTH HALL", Vector3(16.49, 1.743, -29.946), 3.988, 0.489, IVORY)
 	_vent_wall()
+	_grid_wall()
 
 
 func _vent_wall() -> void:
@@ -194,6 +195,28 @@ func _vent_wall() -> void:
 	for y: float in [2.143, 3.494]:
 		_vent(0, y, 4.562, 1.13)
 	_structure.frame = Transform3D.IDENTITY
+
+
+func _grid_wall() -> void:
+	# A blue service grid behind the 7G bay, with twin intake vents to its
+	# west. The chunky bars part around the hung sector sign, never across it.
+	_structure.frame = Transform3D(Basis.IDENTITY, Vector3(0, 0, -29.99))
+	for y: float in [1.45, 3.15]:
+		_vent(2.0, y, 1.9, 1.0)
+	for i in 7:
+		var x := 3.55 + i * 1.22
+		if x > 6.5 and x < 10.5:
+			_grid_bar(x, 0.25, 2.55)
+			_grid_bar(x, 3.85, 5.3)
+		else:
+			_grid_bar(x, 0.25, 5.3)
+	for y: float in [1.35, 4.0, 4.95]:
+		_structure.box(Vector3(7.21, y, 0.018), Vector3(7.5, 0.07, 0.036), STEEL)
+	_structure.frame = Transform3D.IDENTITY
+
+
+func _grid_bar(x: float, a: float, b: float) -> void:
+	_structure.box(Vector3(x, (a + b) / 2, 0.024), Vector3(0.075, b - a, 0.048), STEEL)
 
 
 func _windows() -> void:

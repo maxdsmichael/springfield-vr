@@ -13,6 +13,7 @@ const CREAM := Color("ffecba")
 const MINT := Color("65ffab")
 const ROSE := Color("ff8099")
 const GOLD := Color("ffe35a")
+const PALE := Color("a9d7d2")
 
 var picks := Vector3i.ZERO
 var round_number := 0
@@ -25,6 +26,8 @@ var _screens: Array[MeshInstance3D] = []
 var _paint := StandardMaterial3D.new()
 var _glow := StandardMaterial3D.new()
 var _case := Batch.new()
+var _night := Batch.new()
+var _overhead: MeshInstance3D = null
 
 
 func setup(app: Node, lot: Dictionary) -> void:
@@ -51,8 +54,13 @@ func setup(app: Node, lot: Dictionary) -> void:
 	_cabinet()
 	_rack(6.04, false)
 	_rack(9.96, true)
+	_bank(-1)
+	_bank(1)
+	_hanging_screen()
 	_case.bake(self, "Panel trim", _paint, 38)
 	_case = null
+	_overhead = _lit(_night, "Console glow")
+	_night = null
 	app.grid.power_changed.connect(_power)
 	_power(_district, app.grid.has_power(app.index.plant))
 
@@ -107,6 +115,8 @@ func _show(mode: int) -> void:
 		_lamps[i].visible = powered
 	for i in _screens.size():
 		_screens[i].visible = powered and (i == mode or i == 4)
+	if _overhead:
+		_overhead.visible = powered
 
 
 func _lit(batch: RefCounted, title: String) -> MeshInstance3D:
@@ -200,3 +210,99 @@ func _ring(center: Vector3, radius: float, width: float, tint: Color) -> void:
 		var b := Vector3.RIGHT.rotated(Vector3.BACK, TAU*(i+1)/40)
 		_case.face(center+a*radius,center+a*(radius+width),center+b*(radius+width),
 				tint,center+b*radius)
+
+
+# The east wing mirrors the west, so mirrored quads flip their winding.
+func _quad(batch: Batch, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		tint: Color, flip: bool) -> void:
+	if flip:
+		batch.face(a, d, c, tint, b)
+	else:
+		batch.face(a, b, c, tint, d)
+
+
+func _on_bank(fx: float, lx: float, t: float, z: float) -> Vector3:
+	return Vector3(lerpf(fx, lx, t), lerpf(1.05, 1.68, t), z)
+
+
+func _bank(s: int) -> void:
+	# A slanted bank leans out of each wing upstand over the counter, facing
+	# the seated operator: cream and pale teal bays ringed in ink, with
+	# clustered indicator lights, closing the horseshoe without blank boxes.
+	var flip := s > 0
+	var fx := 8.0 + s * 3.905
+	var lx := 8.0 + s * 3.66
+	var o := Vector3(-s * 0.932, -0.362, 0.0)
+	var z0 := -23.55
+	var z1 := -26.9
+	_quad(_case, Vector3(fx, 1.05, z0), Vector3(fx, 1.05, z1),
+			Vector3(lx, 1.68, z1), Vector3(lx, 1.68, z0), GRAY, flip)
+	_quad(_case, Vector3(lx, 1.68, z0), Vector3(lx, 1.68, z1),
+			Vector3(fx, 1.68, z1), Vector3(fx, 1.68, z0), INK, flip)
+	if flip:
+		_case.face(Vector3(fx, 1.05, z0), Vector3(fx, 1.68, z0), Vector3(lx, 1.68, z0), GRAY)
+		_case.face(Vector3(fx, 1.05, z1), Vector3(lx, 1.68, z1), Vector3(fx, 1.68, z1), GRAY)
+	else:
+		_case.face(Vector3(fx, 1.05, z0), Vector3(lx, 1.68, z0), Vector3(fx, 1.68, z0), GRAY)
+		_case.face(Vector3(fx, 1.05, z1), Vector3(fx, 1.68, z1), Vector3(lx, 1.68, z1), GRAY)
+	for i in 3:
+		var za := lerpf(z0, z1, i / 3.0) - 0.1
+		var zb := lerpf(z0, z1, (i + 1) / 3.0) + 0.1
+		var zc := (za + zb) / 2.0
+		_quad(_case, _on_bank(fx, lx, 0.1, za) + o * 0.012,
+				_on_bank(fx, lx, 0.1, zb) + o * 0.012,
+				_on_bank(fx, lx, 0.9, zb) + o * 0.012,
+				_on_bank(fx, lx, 0.9, za) + o * 0.012, INK, flip)
+		_quad(_case, _on_bank(fx, lx, 0.16, za - 0.06) + o * 0.02,
+				_on_bank(fx, lx, 0.16, zb + 0.06) + o * 0.02,
+				_on_bank(fx, lx, 0.84, zb + 0.06) + o * 0.02,
+				_on_bank(fx, lx, 0.84, za - 0.06) + o * 0.02,
+				CREAM if i == 1 else PALE, flip)
+		_quad(_night, _on_bank(fx, lx, 0.62, zc + 0.31) + o * 0.028,
+				_on_bank(fx, lx, 0.62, zc - 0.31) + o * 0.028,
+				_on_bank(fx, lx, 0.78, zc - 0.31) + o * 0.028,
+				_on_bank(fx, lx, 0.78, zc + 0.31) + o * 0.028,
+				PALE if i == 1 else CREAM, flip)
+		for row in 2:
+			var t := 0.25 + row * 0.2
+			for k in 3:
+				var zd := zc + (k - 1) * 0.26
+				var tint: Color = [GOLD, MINT, ROSE, MINT, GOLD, ROSE][(i + row * 3 + k) % 6]
+				_quad(_night, _on_bank(fx, lx, t - 0.045, zd + 0.032) + o * 0.028,
+						_on_bank(fx, lx, t - 0.045, zd - 0.032) + o * 0.028,
+						_on_bank(fx, lx, t + 0.045, zd - 0.032) + o * 0.028,
+						_on_bank(fx, lx, t + 0.045, zd + 0.032) + o * 0.028, tint, flip)
+	# A twisted quad carries the bank round the inside corner onto the north
+	# upstand, reading as a curved chamfer, skirted down to the corner cap.
+	var tx := 8.0 + s * 2.7
+	var tz := -27.105
+	_quad(_case, Vector3(fx, 1.05, z1), Vector3(tx, 1.05, tz),
+			Vector3(tx, 1.68, tz), Vector3(lx, 1.68, z1), CREAM, flip)
+	_quad(_case, Vector3(fx, 0.775, z1), Vector3(tx, 0.775, tz),
+			Vector3(tx, 1.05, tz), Vector3(fx, 1.05, z1), RIM, flip)
+	_quad(_case, Vector3(lx, 1.68, z1), Vector3(tx, 1.68, tz),
+			Vector3(fx, 1.68, tz), Vector3(fx, 1.68, z1), INK, flip)
+
+
+func _hanging_screen() -> void:
+	# The big angled duty monitor hangs over the bay on two ceiling straps,
+	# tipped down toward the stool. Its glow sleeps with the district power.
+	var tilt := Transform3D(Basis(Vector3.RIGHT, 0.6), Vector3(8.0, 3.6, -26.3))
+	_case.frame = tilt
+	_case.box(Vector3.ZERO, Vector3(2.14, 1.32, 0.17), INK)
+	_case.box(Vector3(0, 0, 0.05), Vector3(2.02, 1.2, 0.1), RIM)
+	_case.box(Vector3(0, 0, 0.075), Vector3(1.94, 1.12, 0.06), Color("112737"))
+	_night.frame = tilt
+	_night.panel(0, 0.02, 0.108, 1.8, 0.94, Color("163550"))
+	for i in 4:
+		_night.panel(-0.54 + i * 0.36, 0.02, 0.114, 0.016, 0.94, PALE)
+	for i in 3:
+		_night.panel(0, -0.28 + i * 0.3, 0.114, 1.8, 0.016, PALE)
+	for n in 24:
+		_night.panel(-0.69 + n * 0.06, -0.13, 0.12, 0.034,
+				0.05 + 0.17 * pow(maxf(0.0, sin(n * 0.7)), 2.0), GOLD)
+	_case.frame = Transform3D.IDENTITY
+	_night.frame = Transform3D.IDENTITY
+	for x: float in [7.2, 8.8]:
+		_case.box(Vector3(x, 4.93, -25.93), Vector3(0.075, 1.84, 0.075), INK)
+		_case.box(Vector3(x, 5.79, -25.93), Vector3(0.21, 0.08, 0.21), RIM)
