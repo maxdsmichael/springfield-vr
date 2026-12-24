@@ -113,10 +113,16 @@ void vertex() {
 	// Put the whole scene ahead of the glass's baked lines (3 mm) and
 	// behind the steam. This projective map preserves depth order even
 	// across long triangles. Its clip W also keeps textures in perspective.
+	// Counted from the eye, not from the middle of the town: 80 m away the
+	// rounding would be more than the thickness of a door's panel in here.
 	float inv_t = e / (e - ahead.x) + d / (e - ahead.y);
 	inv_t -= is_outline * 0.000014 / (e * e);
-	vec4 mapped = vec4(eye * inv_t + ray, inv_t);
-	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * mapped);
+#ifdef LAMPS
+	if (shines == 1.0 && has_tex > 0.5 && v_facing < 0.0) {   // a lit picture is 1 mm before its board: as if 15 mm, or the board shows through
+		inv_t *= 1.0 + 0.015 * (ahead.x - ahead.y) / ((e + d) * (e + d));
+	}
+#endif
+	POSITION = PROJECTION_MATRIX * vec4(EYE_OFFSET * inv_t + mat3(VIEW_MATRIX) * ray, inv_t);
 }
 
 void fragment() {
