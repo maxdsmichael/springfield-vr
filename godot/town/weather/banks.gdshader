@@ -1,0 +1,60 @@
+// Snow that stands up: ploughed banks (UV2.x = 0) and icicles (UV2.x = 1).
+shader_type spatial;
+render_mode cull_disabled;
+#include "res://shaders/film_clock.gdshaderinc"
+#include "res://town/terrain/ground.gdshaderinc"
+#include "res://town/weather/weathering.gdshaderinc"
+
+varying vec3 world;
+varying float rise;
+varying flat float ice;
+varying vec3 turned;
+
+void vertex() {
+	ice = UV2.x;
+	if (ice > 0.5) {
+		// They grow once a good layer lies on the roof.
+		VERTEX.y *= smoothstep(0.30, 0.78, snow);
+		rise = 1.0 + VERTEX.y;
+		world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	} else {
+		vec3 foot = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, 0.0, 1.0)).xyz;
+		// Lumps come from the street, not from the copy, so neighbours meet without a step.
+		float lump = textureLod(blobs, foot.xz * 0.083, 0.0).r * 0.7 + textureLod(blobs, foot.zx * 0.27, 0.0).r * 0.3;
+		float deep = smoothstep(0.30, 0.95, snow);
+		// A run of bank ends in a rounded nose at a crossing or a drive.
+		float nose = 1.0;
+		if (INSTANCE_CUSTOM.x > 0.5) { nose = min(nose, sqrt(clamp((VERTEX.x + 0.5) * 2.2, 0.0, 1.0))); }
+		if (INSTANCE_CUSTOM.y > 0.5) { nose = min(nose, sqrt(clamp((0.5 - VERTEX.x) * 2.2, 0.0, 1.0))); }
+		rise = VERTEX.y;
+		// Long swells on top of the lumps: here a heap, there almost nothing. An even bank looks like a pipe.
+		float heap = smoothstep(0.36, 0.66, textureLod(blobs, foot.xz * 0.052 + 0.4, 0.0).r);
+		float high = (0.05 + deep * (0.02 + 0.40 * heap + 0.20 * lump)) * nose * smoothstep(0.30, 0.45, snow) * (1.0 - 0.25 * slush);
+		float wide = (0.55 + 0.35 * deep) * (0.60 + 0.55 * heap) * (0.4 + 0.6 * nose);
+		VERTEX.y = VERTEX.y * high - 0.02;
+		VERTEX.z *= wide;
+		// Mirrored copies turn their faces inside out, so the light needs the true outward side.
+		turned = normalize(mat3(MODEL_MATRIX) * vec3(0.0, NORMAL.y / max(high, 0.05), NORMAL.z / wide));
+		world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	}
+}
+
+void fragment() {
+	if (ice > 0.5) {
+		vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
+		float edge = 1.0 - abs(dot(normalize(NORMAL), VIEW));
+		ALBEDO = mix(vec3(0.62, 0.80, 0.93), vec3(0.95, 0.99, 1.0), smoothstep(0.5, 0.62, edge));
+		ROUGHNESS = 0.25;
+		SPECULAR = 0.6;
+	} else {
+		float field = texture(blobs, world.xz * 0.31).r;
+		vec3 powder = mix(vec3(0.66, 0.77, 0.92), vec3(0.96, 0.98, 1.0), smoothstep(0.50, 0.54, normalize(turned).y + (field - 0.5) * 0.4));
+		// Road grit along the foot, more as it thaws.
+		float grit = 1.0 - smoothstep(0.10, 0.16, rise + (field - 0.5) * 0.22 - 0.30 * slush);
+		powder = mix(powder, vec3(0.44, 0.46, 0.56), grit * (0.45 + 0.4 * slush));
+		NORMAL = normalize((VIEW_MATRIX * vec4(turned, 0.0)).xyz);
+		ALBEDO = powder * cloud_light(world.xz);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.2;
+	}
+}

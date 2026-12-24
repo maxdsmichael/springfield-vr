@@ -135,10 +135,13 @@ func _select(key: String, value: String) -> void:
 		settings.chosen[key] = index
 
 
+# A change made by hand takes its time: the streets soak, dry or drift over as you watch.
 func forecast(season: String, weather: String) -> void:
 	_select("season", season)
 	_select("weather", weather)
+	_town.landscape.easing = true
 	_apply()
+	_town.landscape.easing = false
 
 
 func time_of_day(time: String) -> void:
@@ -146,16 +149,23 @@ func time_of_day(time: String) -> void:
 	_apply()
 
 
+# A picked scene arrives finished, with its puddles or its snow already there.
 func choose(id: String) -> void:
 	if id == "clear":
 		_set_event("none")
-		_select("time", "day")
-		forecast("summer", "clear")
+		_scene("day", "summer", "clear")
 	elif PRESETS.has(id):
 		var p: Array = PRESETS[id]
 		_set_event(p[4])
-		_select("time", p[3])
-		forecast(p[1], p[2])
+		_scene(p[3], p[1], p[2])
+
+
+func _scene(time: String, season: String, weather: String) -> void:
+	_select("time", time)
+	_select("season", season)
+	_select("weather", weather)
+	_apply()
+	_town.landscape.finish()
 
 
 func _set_event(id: String) -> void:
@@ -177,7 +187,9 @@ func step(key: String, direction: int) -> void:
 			_look.step(key, direction)
 	else:
 		_town.settings.step(key, direction)
+	_town.landscape.easing = true
 	_apply()
+	_town.landscape.easing = false
 
 
 func _apply() -> void:
@@ -224,14 +236,16 @@ func _decorate(season: String, mode: String, event: String) -> void:
 func dress(season: String, mode: String, event: String) -> void:
 	_decorate(season, mode, event)
 	motoring.set_weather(mode)
-	_town.landscape.set_climate(season, mode)
+	# The sky first: the ground reports to it at once, and it has to know which weather that is.
 	_town.squalls.set_climate(season, mode)
+	_town.landscape.set_climate(season, mode)
 
 
 func begin_film(classic: bool) -> void:
 	_filming = true
 	_look.chosen = _town.settings.chosen.duplicate()
 	_event = holiday
+	_town.landscape.hold(true)
 	if classic:
 		_event = "none"
 		_select("season", "summer")
@@ -270,4 +284,5 @@ func end_film() -> void:
 		dress(_town.weather.season, _town.weather.mode, holiday)
 		_morning.undress()
 	_town.opening._cards.set_sky(13.2, 0.0, "summer", "clear", "none")
+	_town.landscape.hold(false)
 	_refresh()

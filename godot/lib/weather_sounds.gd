@@ -30,6 +30,12 @@ var players := {}
 var levels := {}   # target gains in linear amplitude
 var thunder := AudioStreamPlayer.new()
 var canopy := preload("res://lib/umbrella_rain.gd").new()
+# What the rain strikes over your head out in the town, and how high you stand. squalls.gd looks these
+# up a few times a second. In the house app they stay as they are and change nothing.
+var awning := 0.0      # a shop's cloth awning
+var porch := 0.0       # boards
+var branches := 0.0    # a street tree
+var exposure := 1.0    # the wind is louder on a hill
 var _at_rim := false
 var _walls: SoundWalls
 var _cover: Cover
@@ -48,6 +54,7 @@ var _wind := "wind_leaves"
 
 func setup(house: House, cover: Cover) -> void:
 	_walls = house.walls
+	_walls.open_air = house.layout.has("town_rooms")
 	_cover = cover
 	_windows = house.view.windows
 	for cue: String in BEDS:
@@ -234,9 +241,16 @@ func _song() -> void:
 	if yard in _walls.view.rooms:
 		var b: AABB = _walls.view.rooms[yard]
 		var spread := 1.0 + 0.5 * chorus
-		var branch := b.get_center() + Vector3(randf_range(-5.0, 5.0) * spread, 0.9, randf_range(-2.0, 2.0) * spread)
+		var branch := _branch() if _walls.open_air else b.get_center() + Vector3(randf_range(-5.0, 5.0) * spread, 0.9, randf_range(-2.0, 2.0) * spread)
 		Sounds.play("birds", branch, -6.0 - 7.0 * chorus * randf(), randf_range(0.97, 1.03) + randf_range(-0.03, 0.03) * chorus)
 	_bird.start(60.0 / rate * randf_range(0.45, 1.55))
+
+
+# In the town a bird sings from a roof or a tree near you, wherever you have walked.
+func _branch() -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else Vector3.ZERO
+	return eye + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * randf_range(6.0, 15.0) + Vector3.UP * 3.5
 
 
 func _level(cue: String, gain: float, point := Vector3.INF) -> void:
@@ -316,13 +330,16 @@ func listen(eye: Vector3, right: Vector3, storm: bool, gust: float, dt: float) -
 	if in_tree:
 		open *= 0.40
 	elif roof:
-		if not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0]):
+		if _walls.outside():
 			open *= 0.66
 	_level("rain_storm" if storm else "rain_open", open)
 	# The close microphone picks up the low drum of the fabric. Leave
 	# headroom for its peaks as the ambience falls away.
 	var nylon := (0.088 + 0.26 * sheltered) * (0.79 + 0.27 * gust) * canopy.wet
-	_level("rain_nylon", nylon * level, disk if near else Vector3.INF)
+	if awning > 0.0 and not near:
+		_level("rain_nylon", 0.30 * awning * (0.79 + 0.27 * gust) * level, eye + Vector3.UP * 0.8)
+	else:
+		_level("rain_nylon", nylon * level, disk if near else Vector3.INF)
 
 
 func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Array) -> void:
@@ -333,10 +350,13 @@ func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Arra
 	var to_tree := eye.distance_to(roof) if tree.has_volume() else INF
 	var near_tree := 1.0 - smoothstep(2.4, 5.4, to_tree) if _within("boards", to_tree, BOARDS) else 0.0
 	near_tree *= _rain_level(gust)
-	_level("rain_wood", near_tree * (0.69 + 0.18 * gust), roof)
-	_level("rain_leaves", near_tree * (0.58 + 0.35 * gust), leaves)
-	var outdoors := not _walls._ears.is_empty() and _walls.view._yards.has(_walls._ears[0])
-	var wind_bed := .045 + .34 * gust * gust
+	if porch > 0.0 or branches > 0.0:
+		roof = eye + Vector3.UP * 0.9
+		leaves = eye + Vector3.UP * 1.6
+	_level("rain_wood", maxf(near_tree, 0.8 * porch) * (0.69 + 0.18 * gust), roof)
+	_level("rain_leaves", maxf(near_tree, branches) * (0.58 + 0.35 * gust), leaves)
+	var outdoors := _walls.outside()
+	var wind_bed := (.045 + .34 * gust * gust) * exposure
 	if _mode == "hurricane":
 		wind_bed += .25 * gust
 	_level(_wind, 0.0 if _within("under tree", to_tree, UNDER_TREE) else (1.0 - near_tree) * wind_bed)

@@ -274,7 +274,10 @@ void fragment() {
 		sky = mix(sky, mix(vec3(0.49, 0.26, 0.19), vec3(0.081, 0.047, 0.15), height), sunset);
 	}
 	glass_sheen_col = mix(glass_sheen_col, sky * outdoor.rgb, reflection);
-	float reflective_alpha = street ? 0.115 : 0.82;
+	// A single layer of glass across each face of a bay. Keep a clear
+	// view from the path and let the sky show more from across the road.
+	float shaded = mix(0.115, 0.38, smoothstep(4.5, 11.0, cam_dist));
+	float reflective_alpha = street ? shaded : 0.82;
 	glass_a = mix(glass_a, reflective_alpha, reflection);
 
 	// Layers from the back: the virtual room far off, then the glow or mirror, then the sheen.

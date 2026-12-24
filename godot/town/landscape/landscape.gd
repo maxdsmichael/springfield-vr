@@ -4,6 +4,8 @@ extends Node3D
 const Batch = preload("res://town/exteriors/batch.gd")
 const Seasons := preload("res://town/seasons/landscape.gd")
 const Layers = preload("res://lib/layers.gd")
+const Flora := preload("res://town/flora/flora.gd")
+const Backyards := preload("res://town/flora/backyards.gd")
 
 const BARK := Color("#68402c")
 const PALE_BARK := Color("#b8ac99")
@@ -33,16 +35,6 @@ const OAK_GREENS := [
 	Color("#357a46"), Color("#488236"), Color("#3f924f"),
 	Color("#5d8c38"), Color("#34785e"), Color("#6ca142"),
 ]
-const PINE_GREENS := [
-	Color("#2b6857"), Color("#347551"), Color("#295c4e"), Color("#3d7d63"),
-]
-const ORCHARD_TINTS := [
-	Color("#c65b77"), Color("#d6893c"), Color("#74ad44"), Color("#b8546e"),
-]
-const SHRUB_GREENS := [
-	Color("#347644"), Color("#448036"), Color("#39854d"),
-	Color("#588637"), Color("#32725b"), Color("#4e9140"),
-]
 const PETALS := [
 	Color("#ef688b"), Color("#ffcc53"), Color("#df594e"),
 	Color("#fff0d4"), Color("#ae8be1"), Color("#f48c46"),
@@ -67,7 +59,8 @@ const DRAIN_HALF_CLEAR := 0.76
 const NEIGHBOR_WALL_CLEAR := 1.14
 
 # Planting that belongs to a block and not to one house, in world x and z. _yard plants each house by
-# itself, which left 38 m of bare lawn through the middle of the block behind 742.
+# itself, which left 38 m of bare lawn through the middle of the block behind 742. Blocks that are not
+# listed here get their gardens from town/flora/backyards.gd.
 const BACK_GARDENS := {
 	"D2": {
 		# Both ends, height, wood. The boards face right of the run. A side fence stops 2.5 m short of the
@@ -115,6 +108,14 @@ const BACK_GARDENS := {
 			["_woodpile", 34.0, 2.2, -PI * 0.5],
 		],
 	},
+	"D1": {
+		# The crown of Summit Ridge. One old oak and a bench that looks down over 742 and the town.
+		clearing = Rect2(8.5, -121.0, 23.0, 21.0),
+		trees = [[20.0, -111.0, 4.3, 0]],
+		shrubs = [[17.6, -112.6, 0.55, 0.9], [22.9, -112.4, 0.45, 0.7]],
+		things = [["_courtyard_bench", 20.6, -107.3, 0.0]],
+		wild = [[20.0, -112.0, 74, 1.6]],
+	},
 	"B2": {
 		# These frame the manor gates from the school playground. A 12 m slot stays open in line with the gates.
 		trees = [
@@ -145,7 +146,8 @@ var _body: StaticBody3D
 var _landscape: Seasons
 var _rng := RandomNumberGenerator.new()
 var _accent: Color
-var _leaf: Color
+var green: Flora.Planter    # the street trees join these plants, and streetscape.gd plants them all
+var _land: RefCounted
 
 var _road_xs := PackedFloat64Array()
 var _road_zs := PackedFloat64Array()
@@ -168,19 +170,28 @@ func _init() -> void:
 	set_physics_process(false)
 
 
-func setup(app: Node, roads: Dictionary, lots: Array) -> void:
+func setup(app: Node, roads: Dictionary, plan: Array) -> void:
+	var lots: Array = app.terrain.flat_lots(plan)
 	set_process(false)
 	set_physics_process(false)
 	_prepare_plan(roads, lots)
+	_land = app.terrain
+	green = Flora.Planter.new()
+	var yards := Backyards.new(_land, green)
 
 	_landscape = app.landscape
 	var paint := _landscape.outdoors
 
 	var blocks := {}
+	var everyone := {}    # every building by block. The yards behind the shops need closing too
 	for item in lots:
 		if not (item is Dictionary):
 			continue
 		var lot: Dictionary = item
+		var whole := String(lot.get("block", ""))
+		if not everyone.has(whole):
+			everyone[whole] = []
+		everyone[whole].append(lot)
 		if bool(lot.get("special", false)):
 			continue
 		var kind_s := String(lot.get("kind", ""))
@@ -200,6 +211,8 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		_far = Batch.new()
 		_mid = Batch.new()
 		_near = Batch.new()
+		for batch: Batch in [_far, _mid, _near]:
+			batch.land = app.terrain
 		_body = StaticBody3D.new()
 		# Block walking, vehicle and hand contact without offering low planters as teleport floors.
 		_body.collision_layer = Layers.FURNITURE | Layers.HAND_WORLD
@@ -208,6 +221,7 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		add_child(_body)
 
 		var raw_list: Array = blocks[key]
+		var taken: Array[Rect2] = _exclusions.duplicate()
 		for front_name: String in ["north", "south"]:
 			var row_lots: Array[Dictionary] = []
 			for entry in raw_list:
@@ -226,12 +240,28 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 				last_fence = state.x
 				last_story = state.y
 				last_species = state.z
+				for box: Rect2 in _placed_local:
+					var a := _cur_xf * Vector3(box.position.x, 0.0, box.position.y)
+					var b := _cur_xf * Vector3(box.end.x, 0.0, box.end.y)
+					taken.append(Rect2(a.x, a.z, b.x - a.x, b.z - a.z).abs())
 
 		_back_gardens(key, float(roads.floor))
+		app.terrain.lift_children(_body)
+		if key not in ["B2", "D2"]:    # planned by hand above
+			if BACK_GARDENS.has(key):
+				taken.append(BACK_GARDENS[key].clearing)
+			yards.block(self, key, everyone[key], taken, _far)
 		_far.bake(_body, "Gardens", paint, FAR_RANGE)
 		_mid.bake(_body, "Yard props", paint, MID_RANGE)
 		_near.bake(_body, "Flowers and trim", paint, NEAR_RANGE)
 
+	# Blocks where nobody lives.
+	for key: String in everyone:
+		if not blocks.has(key):
+			var ground := Batch.new()
+			ground.land = app.terrain
+			yards.block(self, key, everyone[key], _exclusions.duplicate(), ground)
+			ground.bake(self, "Meadow " + key, paint, FAR_RANGE)
 	_far = null
 	_mid = null
 	_near = null
@@ -252,8 +282,6 @@ func _back_gardens(key: String, ground: float) -> void:
 		_tree(Vector3(tree[0], 0.0, tree[1]), tree[2], tree[3], _district_of(key))
 	for s: Array in plan.get("shrubs", []):
 		_rng.seed = hash(s)
-		_leaf = SHRUB_GREENS[_rng.randi() % SHRUB_GREENS.size()]
-		_accent = PETALS[_rng.randi() % PETALS.size()]
 		_shrub(Vector3(s[0], 0.0, s[1]), Vector3(s[2], s[3], s[2]), _rng.randf() < 0.4)
 	var path: Array = plan.get("path", [])
 	_rng.seed = hash(path)
@@ -269,6 +297,12 @@ func _back_gardens(key: String, ground: float) -> void:
 	for bed: Array in plan.get("beds", []):
 		_rng.seed = hash(bed)
 		_kitchen_garden(bed[0], bed[1])
+	# Unmown grass in a loose ring, thickest close in, with drifts of one flower at a time.
+	for ring: Array in plan.get("wild", []):
+		for i in int(ring[2]):
+			var at: Vector2 = Vector2.RIGHT.rotated(i * 2.4) * (1.0 + 0.62 * ring[3] * sqrt(i)) + Vector2(ring[0], ring[1])
+			_plant([&"tuft", &"daisy", &"tuft", &"lavender"][(i / 6) % 4] if i % 3 else &"tuft",
+					Vector3(at.x + sin(i * 5.1) * 0.5, 0.0, at.y + cos(i * 3.3) * 0.5), i, 0.85 + 0.35 * absf(sin(i * 1.7)))
 	for thing: Array in plan.get("things", []):
 		_rng.seed = hash(thing)
 		callv(thing[0], [Transform3D(Basis(Vector3.UP, thing[3]), Vector3(thing[1], ground, thing[2]))] + thing.slice(4))
@@ -303,6 +337,7 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 		Rect2(90.5, -10.5, 19.0, 22.5),     # Kwik-E-Mart forecourt and parking
 		Rect2(-15.0, 70.5, 44.0, 20.5),     # Moe's Tavern, King Toot's and shop apron
 		Rect2(-16.0, 20.0, 68.0, 51.2),     # Market Square and greenway paths
+		Rect2(-16.1, 53.3, 72.2, 5.4),      # and its walk out to the pavement on both sides
 		Rect2(143.5, 102.5, 67.0, 64.5),    # Sector 7G plant, towers and utility yard
 		Rect2(-82.0, 100.0, 54.0, 68.0),    # Rose Gardens park
 		Rect2(224.0, 178.0, 74.0, 70.0),    # Foundry Park
@@ -526,8 +561,7 @@ func _yard(lot: Dictionary, lot_order: int, prev_fence: int, prev_story: int, pr
 	_set_frame(_cur_xf)
 
 	_accent = PETALS[_rng.randi() % PETALS.size()]
-	_leaf = SHRUB_GREENS[_rng.randi() % SHRUB_GREENS.size()]
-	_leaf.a = .78
+	_burn(1)
 
 	var front_limit := absf(street_z - entry.z) - ROAD_CLEAR
 	var side_gaps := _measure_side_gaps(rect)
@@ -1067,107 +1101,44 @@ func _curbed_bed(
 
 # --- TREES, SHRUBS, HEDGES & FENCES ---
 
+# Garden planting comes from the town's shared flora. Every yard draws its luck from one sequence, so
+# whatever the old hand-made leaves drew is still drawn here. Otherwise every fence and scooter behind
+# them would have moved.
+func _burn(draws: int) -> void:
+	for i in draws:
+		_rng.randi()
+
+
+# `at` is in the frame of this yard, on the flat. Plants stand on the real hill.
+func _plant(kind: StringName, at: Vector3, yaw: float, size: float, stretch := Vector3.ONE, seed := -1) -> void:
+	var spot := _far.frame * at
+	spot.y += _land.height(spot.x, spot.z)
+	green.add(kind, spot, _far.frame.basis.get_euler().y + yaw, size, absi(hash(spot)) if seed < 0 else seed, stretch)
+
+
+# `r` is the crown the clearances were worked out for.
 func _tree(base: Vector3, r: float, species: int, district: int) -> void:
 	var sp := posmod(species, 4)
-	if sp == 3:
-		_pine_tree(base, r)
-		return
-
-	var base_leaf: Color = OAK_GREENS[_rng.randi() % OAK_GREENS.size()]
-	if sp == 1:
-		base_leaf = ORCHARD_TINTS[_rng.randi() % ORCHARD_TINTS.size()]
-	elif district == 2 and _rng.randf() < 0.22:
-		base_leaf = ORCHARD_TINTS[1]
-	var at := _cur_xf * base
-	base_leaf.a = Seasons.crown(hash(at), false, sp == 1)
-	_landscape.understory.plant(at, 2.9)
-	var top_col := base_leaf.lightened(0.16)
-	var shd_col := base_leaf.darkened(0.24)
-
-	if sp == 2:
-		# Twin-stemmed pale sycamore / birch with grounded root collar and airy crown.
-		var collar := base + Vector3(0.0, 0.44, 0.0)
-		_tube(_far, base - Vector3.UP * 0.03, collar, r * 0.165, r * 0.125, PALE_BARK.darkened(0.18), 7, false, false)
-		_solid(base + Vector3.UP * 1.25, Vector3(0.24 * r, 2.5, 0.24 * r))
-		var yaw_b := _rng.randf_range(0.0, TAU)
-		for stem_i: int in [-1, 1]:
-			var dir_s := Vector3(sin(yaw_b), 0.0, cos(yaw_b)) * float(stem_i)
-			var mid_s := collar + dir_s * (0.20 * r) + Vector3.UP * 1.05
-			var top_s := collar + dir_s * (0.42 * r) + Vector3.UP * 2.15
-			_tube(_far, collar - Vector3.UP * 0.05, mid_s, r * 0.095, r * 0.072, PALE_BARK, 6, false, false)
-			_tube(_far, mid_s, top_s, r * 0.072, r * 0.042, PALE_BARK.lightened(0.06), 6, false, true)
-			_dome_puff(_far, top_s + Vector3.UP * (0.22 * r), Vector3(0.58, 0.50, 0.56) * r,
-					top_col, base_leaf, shd_col, 8)
-			var twig := mid_s + dir_s.rotated(Vector3.UP, 1.15) * (0.36 * r) + Vector3.UP * 0.92
-			_tube(_far, mid_s, twig, r * 0.052, r * 0.028, PALE_BARK, 5, false, true)
-			_dome_puff(_far, twig + Vector3.UP * (0.16 * r), Vector3(0.48, 0.44, 0.48) * r,
-					top_col, base_leaf.lightened(0.04), shd_col, 7)
-		var crown_top := collar + Vector3(0.0, 2.55 + 0.34 * r, 0.0)
-		_dome_puff(_far, crown_top, Vector3(0.66, 0.54, 0.64) * r, top_col, base_leaf, shd_col, 8)
-		return
-
-	# Broad rounded shade oak (sp == 0) or compact ornamental plum/crabapple (sp == 1).
-	var bark_col := BARK.darkened(0.08) if sp == 1 else BARK
-	var trunk_h := _rng.randf_range(1.92, 2.28) if sp == 1 else _rng.randf_range(2.38, 2.86)
-	var ankle := base + Vector3(0.0, 0.36, 0.0)
-	var fork := base + Vector3(_rng.randf_range(-0.10, 0.10), trunk_h, _rng.randf_range(-0.08, 0.08))
-	_tube(_far, base - Vector3.UP * 0.03, ankle, r * 0.185, r * 0.125, bark_col.darkened(0.08), 7, false, false)
-	_tube(_far, ankle, fork, r * 0.125, r * 0.086, bark_col, 7, false, false)
-	# Central leader continues directly into the upper crown so the top puff never floats.
-	var leader_top := fork + Vector3.UP * (0.86 * r)
-	_tube(_far, fork - Vector3.UP * 0.08, leader_top, r * 0.072, r * 0.034, bark_col, 6, false, true)
-	_solid(base + Vector3.UP * (trunk_h * 0.5), Vector3(0.24 * r, trunk_h, 0.24 * r))
-
-	var yaw := _rng.randf_range(0.0, TAU)
-	var limb_count := 4 if sp == 1 else 5
-	for i in limb_count:
-		var ang := yaw + TAU * float(i) / float(limb_count)
-		var dir := Vector3(sin(ang), 0.0, cos(ang))
-		var elbow := fork + (dir * 0.27 + Vector3.UP * 0.24) * r
-		var end_pt := fork + (dir * 0.48 + Vector3.UP * _rng.randf_range(0.46, 0.64)) * r
-		_tube(_far, fork - Vector3.UP * 0.10, elbow, r * 0.068, r * 0.048, bark_col, 6, false, false)
-		_tube(_far, elbow, end_pt, r * 0.048, r * 0.026, bark_col, 5, false, true)
-		var l_col := base_leaf.lightened(0.025 * float(i % 3))
-		_dome_puff(_far, end_pt + Vector3.UP * (0.10 * r), Vector3(0.56, 0.52, 0.55) * r,
-				top_col, l_col, shd_col, 8)
-		if sp == 1:
-			# Crisp 3D blossom clusters anchored right on the outer ornamental crown surface.
-			var b_pos := end_pt + dir * (0.42 * r) + Vector3.UP * (0.20 * r)
-			_near.box(b_pos, Vector3(0.14, 0.11, 0.14), top_col.lightened(0.18))
-
-	_dome_puff(_far, fork + Vector3.UP * (0.82 * r), Vector3(0.74, 0.64, 0.73) * r,
-			top_col, base_leaf, shd_col, 9)
-
-
-func _pine_tree(base: Vector3, r: float) -> void:
-	var green: Color = PINE_GREENS[_rng.randi() % PINE_GREENS.size()]
-	green.a = .78
-	var total_h := clampf(r * 2.25, 4.2, 5.6)
-	var trunk_top := base + Vector3.UP * (total_h * 0.72)
-	_tube(_far, base - Vector3.UP * 0.03, trunk_top, r * 0.14, r * 0.05, REDWOOD.darkened(0.12), 7, false, true)
-	_solid(base + Vector3.UP * 1.35, Vector3(0.24 * r, 2.7, 0.24 * r))
-
-	var tiers := 4
-	var sides := 8
-	for t in tiers:
-		var frac := float(t) / float(tiers)
-		var y_low := 0.72 + frac * (total_h - 1.55)
-		var y_high := y_low + (total_h - 0.72) * (0.44 - frac * 0.06)
-		var rad := r * (0.78 - frac * 0.155)
-		var yaw := float(t) * 0.39
-		var top_pt := base + Vector3.UP * minf(total_h, y_high)
-		var under_pt := base + Vector3.UP * (y_low + 0.12)
-		var tier_col := green.lightened(0.06 * float(t))
-		var under_col := green.darkened(0.28)
-		for i in sides:
-			var a0 := yaw + TAU * float(i) / float(sides)
-			var a1 := yaw + TAU * float(i + 1) / float(sides)
-			var r0 := rad * (0.94 + 0.06 * float(i % 2))
-			var r1 := rad * (0.94 + 0.06 * float((i + 1) % 2))
-			var p0 := base + Vector3(sin(a0) * r0, y_low, cos(a0) * r0)
-			var p1 := base + Vector3(sin(a1) * r1, y_low, cos(a1) * r1)
-			_far.face(p0, p1, top_pt, tier_col)
-			_far.face(under_pt, p1, p0, under_col)
+	var kind: StringName = [&"oak", &"blossom", &"birch", &"pine"][sp]
+	var pick := _rng.randi()
+	match sp:
+		0, 1:
+			if sp == 0 and district == 2:
+				_burn(1)
+			if pick % 3 == 0 and sp == 0 and r < 4.0:    # the one on Summit Ridge is an oak
+				kind = &"maple"
+			_burn(26 if sp == 0 else 24)
+		2:
+			_burn(17 if district == 2 else 16)
+	var at := _far.frame * base
+	var seed := absi(hash(at))
+	var plant := Flora.tree(kind, seed, 1.0)
+	var size: float = r * [1.12, 1.0, 0.88, 0.95][sp] / plant.canopy
+	if sp != 3:
+		_landscape.understory.plant(at, 2.9)
+	at.y += _land.height(at.x, at.z)
+	green.add(kind, at, float(pick % 628) * 0.01, size, seed)
+	_solid(base + Vector3.UP * 1.25, Vector3(plant.trunk * size * 1.6, 2.5, plant.trunk * size * 1.6))
 
 
 func _tree_curb_ring(x: float, z: float, r: float, stone_col: Color) -> void:
@@ -1189,45 +1160,23 @@ func _tree_curb_ring(x: float, z: float, r: float, stone_col: Color) -> void:
 		_mid.face(center_m, m0, m1, MULCH)
 
 
-func _shrub(at: Vector3, size: Vector3, flowering: bool = false, ground_y: float = -0.025) -> void:
-	var top_c := _leaf.lightened(0.15)
-	var shd_c := _leaf.darkened(0.24)
-	var center := at + Vector3(0.0, size.y * 0.48, 0.0)
-	_dome_puff(_far, center, Vector3(size.x, size.y * 0.54, size.z),
-			top_c, _leaf, shd_c, 7, true, ground_y)
-	for side: int in [-1, 1]:
-		var sub := at + Vector3(float(side) * size.x * 0.46, size.y * 0.36,
-				_rng.randf_range(-0.14, 0.14) * size.z)
-		_dome_puff(_far, sub, Vector3(size.x * 0.62, size.y * 0.40, size.z * 0.66),
-				top_c.lightened(0.04), _leaf.lightened(0.05), shd_c, 6, true, ground_y)
-	if flowering:
-		for k in 3:
-			var bx := at.x + float(k - 1) * size.x * 0.42
-			var by := at.y + size.y * (0.76 if k == 1 else 0.62)
-			var bz := at.z + (0.14 if k == 1 else -0.08) * size.z
-			_bloom_head(Vector3(bx, by, bz), 0.075, _accent if k != 1 else IVORY)
+func _shrub(at: Vector3, size: Vector3, flowering: bool = false, _ground_y: float = -0.025) -> void:
+	_burn(11)
+	_plant(&"bloom_shrub" if flowering else &"shrub", at, at.x * 3.1 + at.z, size.y,
+			Vector3(size.x / 0.55, size.y, size.z / 0.55) / size.y)
 
 
 func _hedge(x: float, z: float, width: float, h: float, flowering: bool = false) -> void:
-	var pieces := maxi(2, ceili(width / 0.72))
-	var dx := width / float(pieces)
-	# Recessed woody stem base stays strictly inside the rounded foliage skirt so no box corners poke out.
-	var stem_h := minf(0.18, h * 0.28)
-	_far.box(Vector3(x, (stem_h - 0.025) * 0.5, z),
-			Vector3(maxf(0.24, width - 0.28), stem_h + 0.025, 0.24), BARK.darkened(0.15))
+	_burn(3 * maxi(2, ceili(width / 0.72)))
 	_solid(Vector3(x, h * 0.44, z), Vector3(width - 0.06, h * 0.88, 0.52))
-
-	var top_c := _leaf.lightened(0.15)
-	var shd_c := _leaf.darkened(0.24)
+	var pieces := maxi(2, roundi(width / (0.72 if flowering else 0.95)))
 	for i in pieces:
-		var px := x - width * 0.5 + (float(i) + 0.5) * dx
-		var mh := h * (0.96 + 0.07 * float(i % 2))
-		var pz := z + (0.025 if (i % 2 == 0) else -0.025)
-		_dome_puff(_far, Vector3(px, mh * 0.52, pz),
-				Vector3(dx * 0.66, mh * 0.54, 0.31), top_c, _leaf, shd_c, 7, true, -0.025)
-		if flowering and (i % 2 == 0):
-			_bloom_head(Vector3(px - 0.08, mh * 0.84, pz + 0.14), 0.068, _accent)
-			_bloom_head(Vector3(px + 0.10, mh * 0.78, pz + 0.16), 0.060, IVORY)
+		var at := Vector3(x + width * ((i + 0.5) / pieces - 0.5), 0.0, z)
+		if flowering:
+			_plant(&"bloom_shrub", at, i * 1.9, h * 1.12, Vector3(0.95, 1.0, 0.72))
+		else:
+			# One seed for the run, or every metre is a green of its own.
+			_plant(&"hedge", at, 0.0, 1.0, Vector3(width / pieces, h / 0.86, 1.0), absi(hash(Vector2(x, width))))
 
 
 func _picket_fence(
@@ -1333,33 +1282,14 @@ func _privacy_fence(world_xf: Transform3D, width: float, height: float, wood_col
 
 # --- FLOWERS, PLANTERS, PERENNIAL BEDS & BIRDBATHS ---
 
-func _bloom_head(at: Vector3, r: float, petal_col: Color) -> void:
-	var top := at + Vector3.UP * (r * 0.58)
-	var foot := at - Vector3.UP * (r * 0.52)
-	var sides := 6
-	var prev := Vector3.RIGHT * r
-	for j in sides:
-		var next := Vector3.RIGHT.rotated(Vector3.UP, TAU * float(j + 1) / float(sides)) * r
-		_near.face(at + prev, at + next, top, petal_col.lightened(0.12))
-		_near.face(foot, at + next, at + prev, petal_col.darkened(0.08))
-		prev = next
-
-
 func _flower_row(x: float, z: float, width: float, stem_h: float, soil_y: float) -> void:
 	var count := maxi(3, ceili(width * 2.6))
-	for i in count:
-		var px := x + width * ((float(i) + 0.5) / float(count) - 0.5)
-		var pz := z + 0.065 * sin(float(i) * 3.7)
-		var base := Vector3(px, soil_y - 0.015, pz)
-		var h := stem_h * _rng.randf_range(0.76, 1.15)
-		var tip := Vector3(px + 0.02 * cos(float(i) * 2.3), soil_y + h, pz)
-		# Solid 4-sided 3D stem prism and chunky basal foliage puff (no 2D flat ribbons).
-		_tube(_near, base, tip, 0.016, 0.012, _leaf.darkened(0.06), 4, false, false)
-		if i % 2 == 0:
-			_dome_puff(_mid, Vector3(px, soil_y + 0.055, pz), Vector3(0.11, 0.075, 0.11),
-					_leaf.lightened(0.10), _leaf, _leaf.darkened(0.20), 5, true, soil_y - 0.01)
-		var col := IVORY if (i % 4 == 3) else (_accent.lightened(0.06) if (i % 2 == 1) else _accent)
-		_bloom_head(tip, 0.068, col)
+	_burn(count + 3 * ceili(count / 2.0))
+	var clumps := maxi(2, roundi(width / 0.36))
+	var kind: StringName = [&"tulip", &"daisy", &"tulip", &"lavender"][absi(hash(Vector2(x, z))) % 4]
+	for i in clumps:
+		_plant(kind, Vector3(x + width * ((i + 0.5) / clumps - 0.5), soil_y - 0.01, z + 0.05 * sin(i * 3.7)),
+				i * 2.1, stem_h / 0.30)
 
 
 func _planter(x: float, z: float, width: float, masonry_col: Color) -> void:
@@ -1479,16 +1409,11 @@ func _lattice_trellis(pier_xf: Transform3D, width: float, height: float, bloom_c
 		var ly := 0.40 + (float(j) + 0.5) * (h_span / float(h_count))
 		_near.box(Vector3(0.0, ly, 0.154), Vector3(inner_w, 0.028, 0.016), IVORY)
 
-	var vine_green: Color = SHRUB_GREENS[2]
+	_burn(15)
 	for k in 5:
 		var t := float(k) / 4.0
-		var vx := sin(t * 3.6 - 0.7) * (width * 0.27)
-		var vy := lerpf(soil_y + 0.14, height - 0.22, t)
-		var vr := lerpf(0.20, 0.145, t)
-		_dome_puff(_mid, Vector3(vx, vy, 0.195), Vector3(vr * 1.15, vr, 0.095),
-				vine_green.lightened(0.16), vine_green, vine_green.darkened(0.22), 6)
-		_bloom_head(Vector3(vx + 0.04 * cos(float(k) * 2.1), vy + 0.03, 0.265),
-				0.058, bloom_col if (k % 2 == 0) else IVORY)
+		_plant(&"rose", Vector3(sin(t * 3.6 - 0.7) * (width * 0.27), lerpf(soil_y, height - 0.52, t), 0.185),
+				0.0, lerpf(0.56, 0.42, t), Vector3(0.8, 1.05, 0.34))
 	_solid_xf(pier_xf, Vector3(0.0, height * 0.5, 0.18), Vector3(width + 0.14, height, 0.36))
 
 
@@ -1794,40 +1719,9 @@ func _garbage_setup(pad_xf: Transform3D, screened: bool, _count: int) -> void:
 # Raised cedar timber kitchen garden with cabbages, staked tomato bushes & red fruit, and carrot greens.
 func _kitchen_garden(x: float, z: float) -> void:
 	_jobs.append("vegetables")
-	var w := 2.44
-	var d := 1.52
-	var soil_y := _curbed_bed(x, z, w, d, 0.25, 0.095, CEDAR, SOIL)
-	for sx: int in [-1, 1]:
-		for sz: int in [-1, 1]:
-			_mid.box(Vector3(x + float(sx) * (w * 0.5 - 0.048), 0.14, z + float(sz) * (d * 0.5 - 0.048)),
-					Vector3(0.13, 0.32, 0.13), CEDAR.darkened(0.12))
-
-	var cab_z := z + 0.42
-	for i in 5:
-		var cx := x - 0.84 + float(i) * 0.42
-		_dome_puff(_mid, Vector3(cx, soil_y + 0.09, cab_z), Vector3(0.16, 0.11, 0.16),
-				Color("#95d878"), Color("#6bb856"), Color("#3c7e3a"), 6, true, soil_y - 0.01)
-
-	var tom_z := z
-	var red_tom := Color("#df3c30")
-	var tom_top: Color = OAK_GREENS[2]
-	var tom_mid: Color = OAK_GREENS[1]
-	var tom_shd: Color = OAK_GREENS[0]
-	for i in 4:
-		var tx := x - 0.78 + float(i) * 0.52
-		_tube(_mid, Vector3(tx, soil_y - 0.02, tom_z), Vector3(tx, soil_y + 0.82, tom_z),
-				0.020, 0.016, CREAM.darkened(0.24), 5, false, true)
-		_dome_puff(_mid, Vector3(tx, soil_y + 0.34, tom_z), Vector3(0.21, 0.28, 0.20),
-				tom_top.lightened(0.12), tom_mid, tom_shd.darkened(0.20), 6, true, soil_y - 0.01)
-		_near.box(Vector3(tx + 0.11, soil_y + 0.38, tom_z + 0.12), Vector3(0.072, 0.068, 0.072), red_tom)
-		_near.box(Vector3(tx - 0.10, soil_y + 0.24, tom_z - 0.10), Vector3(0.068, 0.065, 0.068), red_tom.lightened(0.06))
-
-	var car_z := z - 0.42
-	for i in 6:
-		var rx := x - 0.85 + float(i) * 0.34
-		_near.box(Vector3(rx, soil_y + 0.022, car_z), Vector3(0.056, 0.045, 0.056), Color("#ed7a2c"))
-		_dome_puff(_near, Vector3(rx, soil_y + 0.11, car_z), Vector3(0.11, 0.12, 0.10),
-				Color("#78c44c"), Color("#4f9c38"), Color("#346e28"), 5, false)
+	_burn(45)
+	_plant(&"vegetables", Vector3(x, 0.0, z), 0.0, 1.0, Vector3(0.77, 1.0, 0.75))
+	_solid(Vector3(x, 0.12, z), Vector3(2.44, 0.25, 1.52))
 
 
 # Shared apartment courtyard bench on a raised stone paver apron.

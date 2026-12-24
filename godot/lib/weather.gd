@@ -44,6 +44,7 @@ var _dry := PackedVector3Array()
 var _sky_rooms := {}            # room name -> true for the yards and every room with a window: where a flash is seen
 var _lift := 0.0                # what the weather adds to the ambient light's energy now: cloud a little less, a flash more...
 var _cast := Color(0, 0, 0, 0)  # ...and to its colour: cooler under cloud
+var _in_town := false
 var _set_up := false   # stays false in the gym (setup)
 
 
@@ -56,6 +57,7 @@ func setup(app: Node) -> void:
 		set_process(false)
 		return
 	_set_up = true
+	_in_town = _house.layout.has("town_rooms")
 	cover.bake(_house)
 	add_child(fall)
 	fall.setup(_house, cover)
@@ -165,6 +167,13 @@ func _set_light(flash: float) -> void:
 	if cast != _cast:
 		_env.ambient_light_color += cast - _cast
 		_cast = cast
+
+
+# The town has set the ambient light afresh, cloud and all, and any flash with it. Lay the flash again
+# from here, or its end would take away light that is no longer there.
+func relit() -> void:
+	_lift = -0.12 * _house.overcast
+	_cast = (Color(0.83, 0.91, 1.0, 1.0) - Color.WHITE) * _house.overcast
 
 
 func exposed(p: Vector3) -> bool:
@@ -305,7 +314,8 @@ func _storm(dt: float) -> void:
 		# Lift the light only where the eye can see the sky: in a yard or a room with a window. The ambient
 		# light is the whole house's, so a flash seen from a windowless basement, or from the kitchen hallway
 		# looking into a windowed room, would light it too. PC window lights work independently of this lift.
-		var sees_sky := false
+		# Out in the town every place with open sky over it is outdoors, not only 742's own yards.
+		var sees_sky: bool = _in_town and not cover.under_roof(get_viewport().get_camera_3d().global_position)
 		for room: String in _house.view.eye_rooms():
 			if _sky_rooms.has(room):
 				sees_sky = true

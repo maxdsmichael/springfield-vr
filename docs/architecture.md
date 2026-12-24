@@ -204,6 +204,18 @@ Use `WaterDrain.summary(tree)` to read litres. `roof_rain_litres` equals the amo
 
 Run `python tools/test_godot.py --room weather,umbrella,rain-runoff,menu` to check the settings, sounds, shelter and water. The benchmark tour has a weather pass, which runs when the word `weather` is in the `bench` file (or with `-- --bench --bench-weather` on a PC). It compares the same lawn in clear weather, in rain and under a moving umbrella. It also visits the kitchen sink, the rumpus room, the treehouse, a yard storm and a snowy lawn, and compares the front walk clear and with autumn leaves. It runs once, after the tour or after the last detail level, never once per level. The tour and every level start in clear summer weather. For a short desktop comparison, start Godot with `--xr-mode off --path godot -- --bench --weather-only`. Check the full release tour on Quest 3 at 72 Hz before judging the cost.
 
+### The town's hills
+
+`town/terrain/terrain.gd` holds the height of every point in the PC town. It is worked out once, before anything is built. The heights are measured from the street outside 742.
+
+- **Ask it, don't assume a level.** `height(x, z)` is the lawn and the walks. `ground(x, z)` is what you stand on, with the roadway sunk between its kerbs. `gradient` and `normal` give the slope.
+- **Three ways to follow the land.** A building stands on its own level pad, so its parts use `lot.floor`. A single thing, such as a lamp or a bench, is lifted by the height under its foot. A wide flat mesh is laid out flat and passed through `drape`, which lifts its corners and cuts only the triangles that cross a fold in the land.
+- **A new building** gets its pad from its `lots` entry. A place that must stay level goes in `PINNED` (level at the old height) or `LEVEL` (level, but it may be raised).
+- **Shaders** read a small picture of the heights, sent by `publish`. Include `town/terrain/ground.gdshaderinc` to use it.
+- **Collision** is one body made from the same heights. It is a thin skin, so `house.gd` keeps a net far below that lays small fallen things back on the ground.
+
+The car reads the ground under each wheel and leans to match. It feels the hills that way and not by collision. Everything else it bumps into as before.
+
 ### Autumn leaves
 
 Select Autumn under Season. The five trees change colour. Each has a finite supply of leaves. Most start on the ground. The rest tumble down in the wind. A gust lifts a few loose leaves near you. Walking through them kicks some up with a rustle at your feet. Rain makes them darker, quieter and harder to lift.

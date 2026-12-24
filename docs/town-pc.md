@@ -178,6 +178,16 @@ At home, watch the gauge above the laundry sink as a shower ends. The blue needl
 
 Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
+## The hills
+
+The town rises and falls by up to about five metres. No street is steeper than nine in a hundred. Evergreen Terrace, the school, the square, the shops on Walnut Street, the plant and the manor stay level, because the intro is filmed there and because their doors, yards and cars were measured on the flat.
+
+Each building stands on a level pad, a step above its own walk. Between pads the lawn slopes. Where two pads are too close for a lawn you could mow, there is a low stone wall with a pale coping. It turns a corner where two yards meet, ends in a square pier, and never crosses a front walk. Each front walk is one even ramp from the doorstep to the pavement.
+
+Walk, teleport and drive anywhere the ground is not too steep. The sedan leans with the road and bumps gently over a kerb. In the headset your view stays upright while the cabin leans. A drop or a wall stops the car. Something small that slips through the lawn is laid back on top.
+
+The streets carry the rain away. The roadway sinks a little between its kerbs and drops a little more at the edge, and that edge is the gutter. Roof water reaches it at the foot of the building's own plot and never runs uphill to get there. From the gutter it goes down the grate.
+
 ## Local checks
 
 Use the normal validation and unit tests. For a town check run the desktop Godot executable from the repository root with these arguments, replacing the last script and option for each row.
@@ -189,6 +199,9 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | Script under `res://tests/town/` | Option | Check |
 | --- | --- | --- |
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
+| `terrain.gd` | | Steepest street, level places, roof water running downhill, and flat meshes laid over the hills without gaps |
+| `standing.gd` | | Every drawn piece and every solid in town: nothing floats, no step or front walk is too steep, no lawn is a cliff, and no garden wall stops beside a drop. Add `--grades` to skip the slow search for floating pieces |
+| `hills.gd` | | Landing, standing, sitting, driving and dropping things on slopes |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
 | `shelter.gd` | | Walk from 744 to the shelter and back, open the door from each side, sit, try the supplies, lights and TV, and walk on the roof. In a window, add `--views` and an existing private folder for six inspection views. |
