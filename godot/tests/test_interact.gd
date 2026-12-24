@@ -395,6 +395,11 @@ func _landing_checks() -> void:
 	for on: StaticBody3D in [stone, lawn]:
 		heard = _touch(thing, [[on, beside + (Vector3.DOWN * 0.013 if on == lawn else Vector3.ZERO), 1]])
 		check("a foot that the physics leaves out is heard too (heard %s)" % [heard], heard == ["land_sheet_metal"])
+	# A touch is named before it is one: the wheel's while the foot is still well over the patio.
+	grill.global_position = patio + Vector3.UP * 0.027
+	await _frames(2)
+	heard = _touch(thing, [[stone, beside, 1]])
+	check("a foot still 27 mm up is heard with its wheel (heard %s)" % [heard], heard == ["land_sheet_metal"])
 	grill.global_position = patio + Vector3(3, 0, 0)
 	await _frames(2)
 	heard = _touch(thing, [[garden, grill.global_position + Vector3(0.03, 0, 0), 1], [garden, grill.global_position, 0]])

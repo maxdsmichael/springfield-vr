@@ -845,7 +845,7 @@ func _ringing_part(at: Vector3, up: Vector3) -> String:
 	if _spot == null:
 		_spot = CylinderShape3D.new()
 		_spot.radius = SAME_SPOT
-		_spot.height = 0.04   # from 2 cm off, the physics calls it a touch
+		_spot.height = 0.08   # 4 cm up: a touch is named from 2 cm off, and a tipped thing has its next foot higher still
 	_probe.shape = _spot
 	_probe.transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), at)
 	_probe.collision_mask = body.collision_layer
