@@ -292,7 +292,9 @@ func hold(thing: Holdable, hand: Transform3D, real: Transform3D, bends: Dictiona
 	var other := _as_it_is(hand, bends)
 	if bends.is_empty() and real.origin.distance_to(hand.origin) < TOO_FAR:      # it was stopped short of it, by a car's grille under the hood
 		other = _as_it_is(real, bends)
-	if not bends.is_empty() and _sunk(thing, hand, other) <= sunk:
+	# To come out from behind a counter it goes no further than it would have gone: not up a window from the lift on its sash.
+	var near := not good or other.origin.distance_to(hand.origin) <= at.origin.distance_to(hand.origin)
+	if not bends.is_empty() and near and _sunk(thing, hand, other) <= sunk:
 		return other
 	bends.clear()
 	what = ""
