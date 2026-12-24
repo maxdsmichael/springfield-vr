@@ -30,11 +30,10 @@ const STONE := Color("c3cad1")
 const STONE_LIGHT := Color("d8dde3")
 const STONE_DARK := Color("a8b0b9")
 const TABLET := Color("e9ecef")
-const PATINA := Color("6d7f52")
 # The paving stays plain, like every walk in town.
 const MADE := {
 	IRON: "iron", GOLD: "brass", WOOD: "timber",
-	STONE: "stone", STONE_LIGHT: "stone", STONE_DARK: "stone", PATINA: "stone", TABLET: "veined_marble",
+	STONE: "stone", STONE_LIGHT: "stone", STONE_DARK: "stone", TABLET: "veined_marble",
 	Color("6b4636"): "soil"
 }
 const MADE_GRATE := {STONE_DARK: "iron", Color("6b4636"): "soil"}
@@ -168,10 +167,6 @@ func _pedestal() -> void:
 	_mesh.box(Vector3(0, 1.55, 0), Vector3(2.0, 1.5, 2.0), STONE)
 	_mesh.box(Vector3(0, 2.41, 0), Vector3(2.3, 0.26, 2.3), STONE_LIGHT)
 	_mesh.box(Vector3(0, 2.58, 0), Vector3(1.75, 0.14, 1.75), STONE)
-	# Verdigris streaks run down the die's flanks from the bronze above.
-	for sx: int in [-1, 1]:
-		for sz: int in [-1, 1]:
-			_mesh.box(Vector3(sx * 1.006, 2.10, sz * 0.5), Vector3(0.03, 0.34, 0.15), PATINA)
 	_mesh.box(Vector3(0, 1.60, 0.975), Vector3(1.74, 1.14, 0.11), TABLET)
 	_mesh.lettering("JEBEDIAH", Vector3(0, 1.84, 1.036), 1.40, 0.34, IRON)
 	_mesh.lettering("SPRINGFIELD", Vector3(0, 1.44, 1.036), 1.52, 0.30, IRON)
