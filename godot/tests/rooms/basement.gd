@@ -378,9 +378,12 @@ func _drawer(t: Node) -> void:
 
 
 func _pegboard(t: Node) -> void:
-	for label in ["bench wrench", "flat screwdriver", "cross screwdriver", "bench rule", "bench hammer"]:
+	var labels := ["bench wrench", "flat screwdriver", "cross screwdriver", "bench rule", "bench hammer"]
+	for label: String in labels:   # all of them before the first is taken: a tool in the hand may graze its neighbour, which wakes it
 		var tool: Carried = t._holdable("Loose " + label, ROOM)
 		t.check("the %s has a home on the pegboard" % label, tool and tool.has_place and tool.body.freeze)
+	for label: String in labels:
+		var tool: Carried = t._holdable("Loose " + label, ROOM)
 		if not tool:
 			continue
 		var home := tool.body.global_transform
