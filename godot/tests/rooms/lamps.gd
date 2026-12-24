@@ -17,6 +17,7 @@ func run(t: Node) -> void:
 	var screen: Viewport = t.get_viewport()
 	var sizes := range(4).map(screen.get_positional_shadow_atlas_quadrant_subdiv)
 	t.check("a lamp keeps the size of its shadow map when you look away %s" % [sizes], sizes.min() == sizes.max())
+	_maps(t)
 	await _stays_in(t)
 	_steps(t)
 	await _rests(t)
@@ -32,6 +33,26 @@ func _rests(t: Node) -> void:
 	var moved: Array = were.keys().filter(func(part: Variant) -> bool: return is_instance_valid(part) and not part.global_transform.is_equal_approx(were[part]))
 	t.check("nothing that throws a shadow moves all the time %s" % [moved.map(func(part: Node) -> String: return String(t.app.house.get_path_to(part)))],
 			not were.is_empty() and moved.is_empty())
+
+
+# The atlas has 64 maps, and a round lamp takes two. Here all lamps, windows and screens burn at once, as seen from each room.
+func _maps(t: Node) -> void:
+	var lights: Array = t.app.find_children("*", "Light3D", true, false) \
+			.filter(func(light: Light3D) -> bool: return light.shadow_enabled and not light is DirectionalLight3D)
+	var most := 0
+	for room: AABB in t.app.house.view.rooms.values():
+		for turn in 24:
+			var ahead := Vector3.FORWARD.rotated(Vector3.UP, TAU * turn / 24.0)
+			var wanted := 0
+			for light: Light3D in lights:
+				var box: AABB = light.global_transform * light.get_aabb()
+				var way := box.get_center() - room.get_center()
+				var wide := asin(minf(1.0, box.size.length() / 2.0 / maxf(way.length(), 0.01)))
+				var far := light.distance_fade_enabled and light.global_position.distance_to(room.get_center()) > light.distance_fade_shadow + light.distance_fade_length
+				if not far and ahead.angle_to(way) - wide < deg_to_rad(62.0):     # a headset sees a little less to the sides
+					wanted += 2 if light is OmniLight3D else 1
+			most = maxi(most, wanted)
+	t.check("there is a shadow map for each lamp in view (at most %d of 64 wanted)" % most, most > 0 and most <= 64)
 
 
 # A shade, a glass or a candle that hangs lower than the light stands in it, and the table stays dark.

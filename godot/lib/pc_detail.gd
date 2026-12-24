@@ -163,7 +163,8 @@ func _environment(env: Environment) -> void:
 		env.glow_bloom = 0.04
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	# By default the engine gives a lamp a smaller map as you look away from it, and from one frame to the
-	# next the wall shades itself in stripes. Here all maps are alike, 64 of them: enough for the whole house.
+	# next the wall shades itself in stripes. Here all maps are alike, 64 of them. A round lamp takes two, and a
+	# lamp that finds none free shines through the walls. There is little room for more lamps: tests/rooms/lamps.gd counts.
 	var screen := house.get_viewport()
 	var device := RenderingServer.get_rendering_device()
 	if not device or device.limit_get(RenderingDevice.LIMIT_MAX_TEXTURE_SIZE_2D) >= 8192:
