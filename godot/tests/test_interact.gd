@@ -3,6 +3,8 @@
 # A fake hand is a bare controller node that the test moves; `squeezing` says which hands are shut.
 extends Node3D
 
+const Turner := preload("res://lib/interact/turner.gd")
+
 var failed := 0
 var grabber: HandGrabber
 var squeezing := {}
@@ -66,6 +68,9 @@ func _ready() -> void:
 	_grip_checks()
 	await _latch_and_trigger_hold_checks()
 	_knob_checks()
+	await _ride_checks()
+	_turner_checks()
+	await _cargo_checks()
 	await _rumpus_prop_checks()
 	await _pour_checks()
 	await _water_accounting_and_flow_checks()
@@ -1538,6 +1543,21 @@ func _door_checks() -> void:
 	lock.turn_to(lock.high)
 	door.tidy()
 	check("tidying shuts it and unlocks it", absf(door.angle()) < 0.001 and not door.locked())
+
+	# As a car's door has it on the road: shut fast with no lock turned, and with sounds of its own.
+	cues.clear()
+	get_tree().node_added.connect(listen)
+	door.bolted = true
+	door.cues.rattle = "door_latch"   # any other recording of a door, so `listen` hears it
+	await _hold(at, true, 2)
+	for i in 20:
+		await _hold(round_to.call(2.0 * (i + 1)), true, 1)
+	get_tree().node_added.disconnect(listen)
+	check("a bolted door stays shut, and rattles with its own sound %s" % [cues], door.locked() and absf(door.angle()) < 0.001 and cues == ["door_latch"])
+	await _hold(round_to.call(40), false, 2)
+	await _hold(at + Vector3(0, 0, -0.4), false, 2)
+	door.bolted = false
+	check("and is free again", not door.locked())
 	await _drawer_checks(house)
 	await _wheel_checks()
 	house.queue_free()
@@ -1898,6 +1918,558 @@ func _knob_checks() -> void:
 	_squeeze(left_hand, handle.global_position, false)
 	left_hand.global_basis = Basis.IDENTITY
 	handle.queue_free()
+
+
+# What driving asks of the shared parts: a knob in a bend, a thing let go at speed, and what the Grabber has
+# for a steering wheel. Being carried yourself, and a car's doors and lids on a base that moves, are in
+# tests/town/drive/shared.gd. Keep this short: tools/test_godot.py ends the whole test after 20,000 frames.
+func _ride_checks() -> void:
+	_knob_in_a_bend_checks()
+	await _let_go_at_speed_checks()
+	_wheel_grip_checks()
+
+	var file := Settings.file
+	Settings.file = "user://ride-checks.cfg"
+	var settings := Settings.new()
+	check("nobody is driven gently who did not ask", not settings.gentle)
+	settings.gentle = true
+	settings.save()
+	check("gentle survives a restart", Settings.new().gentle)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
+	Settings.file = file
+
+
+# A dashboard and the hand on its knob go round a bend together. Then the hand really turns.
+func _knob_in_a_bend_checks() -> void:
+	for stops: bool in [false, true]:
+		var dash := Node3D.new()
+		add_child(dash)
+		dash.global_transform = Transform3D(Basis(Vector3.UP, 0.3) * Basis(Vector3.RIGHT, -0.35), Vector3(-9, 1, 9))
+		var part := Node3D.new()
+		dash.add_child(part)
+		part.rotation.y = 0.2
+		var rest := part.basis
+		var knob := Knob.new()
+		knob.axis = Vector3.BACK
+		part.add_child(knob)
+		if stops:
+			knob.low = 0.0
+			knob.high = deg_to_rad(270)
+			knob.turn_to(deg_to_rad(90))
+			rest = part.basis
+		var said := []
+		knob.turned.connect(func(way: int): said.append(way))
+		_squeeze(left_hand, part.global_position, true)
+		var hand := dash.global_transform.affine_inverse() * left_hand.global_transform
+		var most := 0.0
+		for i in 45:
+			dash.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(1)) * dash.global_basis, dash.global_position + Vector3(0.1, 0, 0))
+			left_hand.global_transform = dash.global_transform * hand
+			grabber._process(0.0)
+			knob._process(0.0)
+			most = maxf(most, rest.get_rotation_quaternion().angle_to(part.basis.get_rotation_quaternion()))
+		check("a knob %s in a still hand does not turn with a bend of 45 degrees (%.2f)" % ["between stops" if stops else "with clicks", rad_to_deg(most)],
+				knob.holder == left_hand and rad_to_deg(most) < 0.5 and said.is_empty())
+		left_hand.global_basis = Basis(dash.global_basis * rest * Vector3.BACK, deg_to_rad(30)) * left_hand.global_basis
+		grabber._process(0.0)
+		knob._process(0.0)
+		check("and then it still turns with the wrist", said == [1])
+		_squeeze(left_hand, part.global_position, false)
+		left_hand.global_basis = Basis.IDENTITY
+		dash.free()
+
+
+# Where a car keeps what is let go in it: it takes everything offered.
+class Keeper extends Node:
+	var kept := []
+	func keep(thing: Carried) -> bool:
+		kept.append(thing)
+		return true
+
+
+func _let_go_at_speed_checks() -> void:
+	var at := Vector3(-30, 5, -30)
+	var speed := Vector3(8, 0, -4)
+	var cube := _loose_cube(at)
+	var thing: Carried = cube.get_meta("holdable")
+	await _hold(at, true, 3)
+	var gripped := left_hand.global_transform.affine_inverse() * cube.global_transform
+	var off := 0.0
+	for i in 36:   # carried as Player.ride does it
+		var d := Transform3D(Basis.IDENTITY, speed / 72)
+		left_hand.global_position += speed / 72
+		thing.ride(d)
+		Player.rode_at = Engine.get_physics_frames()
+		Player.ride_speed = speed
+		off = maxf(off, cube.global_position.distance_to((left_hand.global_transform * gripped).origin))
+		await _frames(1)
+	check("carried along at 9 m/s, a thing stays in the hand (%.4f m off at most)" % off, off < 0.002 and thing.holder == left_hand)
+	var from := cube.global_position
+	Player.rode_at = Engine.get_physics_frames()
+	await _hold(left_hand.global_position, false, 36)
+	var went := (cube.global_position - from) / 0.5
+	check("let go, it flies on as fast as you went (%.1f, %.1f of 8, -4)" % [went.x, went.z], absf(went.x - 8) < 0.7 and absf(went.z + 4) < 0.7 and cube.global_position.y < from.y - 0.5)
+
+	await _hold(cube.global_position, true, 3)
+	await _hold(at, true, 20)
+	Player.rode_at = Engine.get_physics_frames() - 72   # the ride was a second ago,
+	Player.moved_at = Engine.get_physics_frames()       # and this is what a ladder writes
+	from = cube.global_position
+	await _hold(at, false, 36)
+	check("let go a second after the ride, it falls straight down", Vector2(cube.global_position.x - from.x, cube.global_position.z - from.z).length() < 0.01 and cube.global_position.y < from.y - 0.5)
+
+	await _hold(cube.global_position, true, 3)
+	await _hold(at, true, 15)
+	var keeper := Keeper.new()
+	add_child(keeper)
+	Player.carrier = keeper
+	Player.rode_at = Engine.get_physics_frames()
+	_squeeze(left_hand, at, false)
+	check("what you ride in is offered what you let go, and keeps it as it is", keeper.kept == [thing] and cube.linear_velocity.length() < 1.0)
+	Player.carrier = null
+	Player.rode_at = -10
+	keeper.free()
+	cube.free()
+
+
+# A steering wheel, as far as the Grabber knows it: it rests in the hand after a tap, and hands over to a lever.
+class Rim extends Holdable:
+	var lever: Holdable
+	func keeps_latched(held_for: float) -> bool:
+		return held_for < 0.35
+	func yields_to(_c: XRController3D) -> Holdable:
+		return lever
+
+
+func _wheel_grip_checks() -> void:
+	var saved := [grabber.squeeze, grabber.grip, grabber.trigger_hold, grabber.trigger]
+	var g_val := {}
+	var t_val := {}
+	grabber.squeeze = Hands.squeezing
+	grabber.grip = func(c: XRController3D, th: float) -> bool: return float(g_val.get(c, 0.0)) > th
+	grabber.trigger_hold = func(c: XRController3D, th: float) -> bool: return float(t_val.get(c, 0.0)) > th
+	grabber.trigger = func(c: XRController3D) -> bool: return float(t_val.get(c, 0.0)) > 0.6
+	grabber.set_grip_mode("grip_latch")
+	var at := Vector3(-14, 1.2, 0)
+	var radio := _thing("radio knob", at + Vector3(0, 0, -0.03))   # just behind the rim
+	var lever := _thing("lever", at + Vector3(2, 0, 0))
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.mesh.size = Vector3(0.1, 0.1, 0.02)
+	add_child(mesh)
+	mesh.global_position = at
+	var rim := Rim.new()
+	rim.grip_only = true
+	rim.latchable = true
+	rim.priority = 1
+	mesh.add_child(rim)
+	left_hand.global_position = at
+	var run := func(seconds: float) -> void:
+		for i in roundi(seconds / 0.02):
+			grabber._process(0.02)
+
+	run.call(0.04)
+	t_val[left_hand] = 1.0
+	run.call(0.7)
+	check("the trigger alone takes nothing at the rim, also not the knob behind it", grabber.held(left_hand) == null and radio.holder == null)
+	check("a hand pulling a trigger is no fist", not grabber.closed_on_nothing(left_hand))
+	g_val[left_hand] = 1.0
+	run.call(0.04)
+	check("the trigger first and then the grip: the grip has it, and the trigger is free for a pedal",
+			rim.holder == left_hand and grabber.holding[left_hand].source == "grip" and grabber.trigger_analog(left_hand) > 0.0)
+	t_val[left_hand] = 0.0
+	run.call(0.56)
+	g_val[left_hand] = 0.0
+	run.call(0.04)
+	check("a squeeze of 0.6 s lets go when it opens", rim.holder == null)
+	g_val[left_hand] = 1.0
+	run.call(0.2)
+	g_val[left_hand] = 0.0
+	run.call(1.0)
+	check("a tap of 0.2 s rests on it", rim.holder == left_hand and grabber.is_latched(left_hand))
+	g_val[left_hand] = 1.0
+	run.call(0.7)
+	check("the next click frees the hand, and does not take it again", rim.holder == null)
+	check("shut on nothing, it is a fist", grabber.closed_on_nothing(left_hand))
+	grabber.resting.append(left_hand)
+	check("but not while it points at the menu", not grabber.closed_on_nothing(left_hand))
+	grabber.resting.clear()
+	g_val[left_hand] = 0.0
+	run.call(0.04)
+	check("nor when it is open", not grabber.closed_on_nothing(left_hand))
+	g_val[left_hand] = 1.0
+	run.call(0.2)
+	g_val[left_hand] = 0.0
+	run.call(0.1)
+	rim.lever = lever
+	left_hand.global_position = lever.part.global_position
+	g_val[left_hand] = 1.0
+	run.call(0.04)
+	check("resting on the rim and squeezed at the lever, the hand has the lever with that one squeeze",
+			rim.holder == null and lever.holder == left_hand and grabber.holding[left_hand].source == "grip")
+	g_val[left_hand] = 0.0
+	run.call(0.04)
+	check("and lets it go as it opens", lever.holder == null)
+
+	# A still hand in a car at 12 m/s is no throw.
+	var cart := Node3D.new()
+	add_child(cart)
+	cart.global_position = Vector3(-14, 1.2, 5)
+	var hand := XRController3D.new()
+	cart.add_child(hand)
+	grabber.hands.append(hand)
+	var cube := _loose_cube(cart.global_position)
+	g_val[hand] = 1.0
+	grabber._process(0.02)
+	for i in 20:
+		cart.global_position.x += 12 * 0.02
+		grabber._process(0.02)
+	g_val[hand] = 0.0
+	grabber._process(0.02)
+	var mug: Carried = cube.get_meta("holdable")
+	check("a grip that opens at 12 m/s does not throw what it holds", mug.holder == hand and grabber.is_latched(hand))
+	grabber.release(hand)
+	grabber.hands.erase(hand)
+
+	# The fake squeeze of the other tests knows a fist too.
+	grabber.squeeze = saved[0]
+	_squeeze(left_hand, at + Vector3(0, 5, 0), true)
+	check("a hand that has just shut may still take something", not grabber.closed_on_nothing(left_hand))
+	_squeeze(left_hand, at + Vector3(0, 5, 0), true, 1.0)
+	check("a second later it is a fist", grabber.closed_on_nothing(left_hand))
+	_squeeze(left_hand, at + Vector3(0, 5, 0), false)
+	grabber.grip = saved[1]
+	grabber.trigger_hold = saved[2]
+	grabber.trigger = saved[3]
+	for node: Node in [cart, cube, mesh, radio.part, lever.part]:
+		node.free()
+	left_hand.global_position = Vector3(2, 1, 0)
+
+
+# The steering wheel itself, raked in a cabin that stands askew, with two real grips. No frame passes here.
+func _turner_checks() -> void:
+	var saved := [grabber.squeeze, grabber.grip, grabber.trigger_hold]
+	var shut := {}
+	grabber.squeeze = Hands.squeezing
+	grabber.grip = func(c: XRController3D, _threshold: float) -> bool: return shut.get(c, false)
+	grabber.trigger_hold = func(_c: XRController3D, _threshold: float) -> bool: return false
+	grabber.set_grip_mode("grip_latch")
+	var cabin := Node3D.new()
+	add_child(cabin)
+	cabin.global_transform = Transform3D(Basis(Vector3.UP, 0.4), Vector3(-20, 1, 14))
+	var raked := Transform3D(Basis(Vector3.RIGHT, -0.33), Vector3(-0.4, 0, -0.3))
+	var rim := Node3D.new()
+	rim.transform = raked
+	cabin.add_child(rim)
+	var wheel := Turner.new()
+	rim.add_child(wheel)
+	wheel.make_wheel(0.17, grabber)
+	wheel.low = -2.38
+	wheel.high = 2.38
+	# A place `degrees` round the rim from its right side, `out` metres off it and `near` metres towards the driver.
+	var at := func(degrees: float, out := 0.0, near := 0.0) -> Vector3:
+		return cabin.global_transform * raked * Vector3(cos(deg_to_rad(degrees)) * (0.17 + out), sin(deg_to_rad(degrees)) * (0.17 + out), near)
+	var run := func(steps := 1) -> void:
+		for i in steps:
+			grabber._process(0.02)
+			if wheel.is_physics_processing():
+				wheel._physics_process(0.02)
+	var tap := func(c: XRController3D) -> void:
+		shut[c] = true
+		run.call(4)
+		shut[c] = false
+		run.call(4)
+
+	left_hand.global_position = at.call(180)
+	right_hand.global_position = at.call(0)
+	shut[right_hand] = true
+	run.call(3)
+	check("one hand has the wheel", wheel.held_by(right_hand) and not wheel.held_by(left_hand) and wheel.hands_on() == 1)
+	shut[left_hand] = true
+	run.call(3)
+	check("the second hand has it too, and takes it from nobody", wheel.held_by(right_hand) and wheel.held_by(left_hand) and wheel.hands_on() == 2)
+	for i in 90:
+		cabin.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(0.5)) * cabin.global_basis, cabin.global_position + Vector3(0.1, 0, 0))
+		left_hand.global_position = at.call(181 + i)
+		right_hand.global_position = at.call(1 + i)
+		run.call()
+	check("two hands turn it by 90 degrees in a cabin that turns by 45 (%.2f)" % rad_to_deg(wheel.angle), absf(rad_to_deg(wheel.angle) - 90) < 0.5)
+	check("and that is what you see", rim.basis.is_equal_approx(raked.basis * Basis(Vector3.BACK, wheel.angle)) and rim.position.is_equal_approx(raked.origin))
+	for i in 20:
+		left_hand.global_position = at.call(270 - i)
+		run.call()
+	check("with one of two hands it goes half as far (%.2f)" % rad_to_deg(wheel.angle), absf(rad_to_deg(wheel.angle) - 80) < 0.5)
+	shut[right_hand] = false
+	run.call(3)
+	check("the first lets go: the second keeps it, and nothing jumps (%.2f)" % rad_to_deg(wheel.angle),
+			wheel.held_by(left_hand) and wheel.hands_on() == 1 and absf(rad_to_deg(wheel.angle) - 80) < 0.5)
+	left_hand.global_position = at.call(120)   # 130 degrees away in one step
+	run.call()
+	check("a hand the headset had lost and finds elsewhere is no turn", absf(rad_to_deg(wheel.angle) - 80) < 0.5 and wheel.held_by(left_hand))
+
+	# Hand over hand from the left stop: six strokes of 70 degrees. The other hand takes hold before the first lets go.
+	shut[left_hand] = false
+	run.call(3)
+	check("nobody has it, and it costs nothing", wheel.hands_on() == 0 and not wheel.is_physics_processing())
+	wheel.show_at(-9.0)
+	check("nothing turns it past its stop", is_equal_approx(wheel.angle, wheel.low))
+	var most := 0.0
+	var free := left_hand
+	var busy := right_hand
+	Haptics.recording = true
+	Haptics.clear_recorded()
+	for stroke in 6:
+		busy.global_position = at.call(20)
+		shut[busy] = true
+		run.call(3)
+		shut[free] = false
+		run.call(3)
+		for i in 35:
+			var was: float = wheel.angle
+			busy.global_position = at.call(20 + 2 * (i + 1))
+			run.call()
+			most = maxf(most, absf(wheel.angle - was))
+		var passed := busy
+		busy = free
+		free = passed
+	var thuds := Haptics.recorded.filter(func(pulse: Dictionary) -> bool: return pulse.frequency == 142.0)
+	Haptics.recording = false
+	check("hand over hand, 420 degrees of the arms, it goes %.2f in a step at most" % rad_to_deg(most), rad_to_deg(most) <= 2.01 and rad_to_deg(most) > 1.9)
+	check("it stops at its lock, with one thud (%d)" % thuds.size(), is_equal_approx(wheel.angle, wheel.high) and thuds.size() == 1 and wheel.held_by(free))
+	free.global_position = at.call(85)
+	run.call()
+	check("and the way back answers at once (%.2f)" % rad_to_deg(wheel.high - wheel.angle), absf(rad_to_deg(wheel.high - wheel.angle) - 5) < 0.1)
+
+	free.global_position = at.call(85, 0.29)
+	run.call(3)
+	check("0.29 m off the rim a squeezing hand still has it", wheel.held_by(free))
+	free.global_position = at.call(85, 0.31)
+	run.call(3)
+	check("at 0.31 m it has slipped off", wheel.hands_on() == 0 and grabber.held(free) == null)
+	for c: XRController3D in [left_hand, right_hand]:
+		shut[c] = false
+		c.global_position = Vector3(2, 3, 0)
+	run.call(3)
+
+	# A resting hand goes from the rim to a handle on the dashboard, out and away from the driver.
+	wheel.show_at(0.0)
+	for far: float in [0.05, 0.12, 0.27]:
+		var radio := _thing("radio", at.call(0, far * 0.5, -far * 0.8))
+		wheel.others.assign([radio.part])
+		right_hand.global_position = at.call(0)
+		tap.call(right_hand)
+		check("a tap rests the hand on the wheel", wheel.held_by(right_hand) and grabber.is_latched(right_hand))
+		for i in 20:
+			right_hand.global_position = (at.call(0) as Vector3).lerp(radio.part.global_position, (i + 1) / 20.0)
+			run.call()
+		var gone: bool = wheel.hands_on() == 0
+		shut[right_hand] = true
+		run.call()
+		check("and %.2f m away one squeeze takes the other handle%s. The wheel turned by %.2f degrees" % [far, ", the wheel had let go before" if gone else "", rad_to_deg(wheel.angle)],
+				radio.holder == right_hand and wheel.hands_on() == 0 and absf(rad_to_deg(wheel.angle)) < 3 and gone == (far > 0.1))
+		shut[right_hand] = false
+		run.call(2)
+		wheel.others.clear()
+		radio.part.free()
+	right_hand.global_position = at.call(0)
+	tap.call(right_hand)
+	for i in 30:
+		right_hand.global_position = at.call(i, 0, -0.06)
+		run.call()
+	check("a resting hand that is off the wheel's plane turns nothing (%.2f)" % rad_to_deg(wheel.angle), absf(rad_to_deg(wheel.angle)) < 1.1 and wheel.held_by(right_hand))
+	shut[right_hand] = true
+	run.call()
+	check("and the next click frees it", wheel.hands_on() == 0)
+	shut[right_hand] = false
+	run.call(2)
+	right_hand.global_position = at.call(0)
+	shut[right_hand] = true
+	run.call(4)
+	for i in 15:
+		right_hand.global_position = at.call(i + 1)
+		run.call()
+	shut[right_hand] = false
+	run.call()
+	check("a short squeeze that turned it by 15 degrees is no tap", wheel.hands_on() == 0 and absf(rad_to_deg(wheel.angle) - 15) < 1.2)
+
+	# A car carries you and noses up by 10 degrees. You stay level, and the resting hand still beside you.
+	right_hand.global_position = Vector3(2, 3, 0)
+	wheel.show_at(0.0)
+	Player.carrier = cabin
+	right_hand.global_position = at.call(0)
+	tap.call(right_hand)
+	var eye := cabin.global_transform * Vector3(-0.4, 0.3, 0.05)
+	for i in 50:
+		var tip := Basis(cabin.global_basis.x, deg_to_rad(0.2))
+		cabin.global_transform = Transform3D(tip * cabin.global_basis, eye + tip * (cabin.global_position - eye))
+		run.call()
+	var lies: Vector3 = (cabin.global_transform * raked).affine_inverse() * right_hand.global_position
+	check("a cabin that tips by 10 degrees moves the hand by %.3f m in it, and turns nothing (%.2f)" % [lies.distance_to(Vector3(0.17, 0, 0)), rad_to_deg(wheel.angle)],
+			lies.distance_to(Vector3(0.17, 0, 0)) > 0.07 and absf(rad_to_deg(wheel.angle)) < 0.1 and wheel.held_by(right_hand))
+	for i in 30:
+		right_hand.global_position = cabin.global_transform * raked * (Basis(Vector3.BACK, deg_to_rad(i + 1)) * lies)
+		run.call()
+	check("and there it still turns the wheel as far as it goes (%.2f)" % rad_to_deg(wheel.angle), absf(rad_to_deg(wheel.angle) - 30) < 0.5)
+	shut[right_hand] = true
+	run.call()
+	shut[right_hand] = false
+	run.call(2)
+	Player.carrier = null
+
+	# A lever: another axis, three teeth.
+	var stick := MeshInstance3D.new()
+	stick.mesh = BoxMesh.new()
+	stick.mesh.size = Vector3(0.03, 0.4, 0.03)
+	cabin.add_child(stick)
+	stick.position = Vector3(0.3, 0, 0)
+	var lever := Turner.new()
+	lever.axis = Vector3.RIGHT
+	lever.stops = PackedFloat32Array([0.0, 0.5, 1.0])
+	lever.low = 0.0
+	lever.high = 1.0
+	stick.add_child(lever)
+	var said := []
+	lever.settled.connect(func(tooth: int) -> void: said.append(tooth))
+	var knob := func(angle: float) -> Vector3: return cabin.global_transform * (Vector3(0.3, 0, 0) + Basis(Vector3.RIGHT, angle) * Vector3(0, 0.18, 0))
+	right_hand.global_position = knob.call(0.0)
+	shut[right_hand] = true
+	run.call(2)
+	for i in 30:
+		right_hand.global_position = knob.call(0.02 * (i + 1))
+		grabber._process(0.02)
+		lever._physics_process(0.02)
+	check("a lever goes with the hand (%.2f)" % lever.angle, lever.holder == right_hand and absf(lever.angle - 0.6) < 0.01)
+	shut[right_hand] = false
+	run.call()
+	check("and drops into the nearest tooth when it is let go", said == [1] and is_equal_approx(lever.angle, 0.5) and stick.basis.is_equal_approx(Basis(Vector3.RIGHT, 0.5)))
+
+	grabber.squeeze = saved[0]
+	grabber.grip = saved[1]
+	grabber.trigger_hold = saved[2]
+	cabin.free()
+	left_hand.global_position = Vector3(2, 1, 0)
+	right_hand.global_position = Vector3(2, 1, 0)
+
+
+# As much of a car as its cargo asks for: a floor, and room for things on it.
+class Van extends Node3D:
+	var prop := self
+	var bodies: Array[CollisionObject3D] = []
+	var size := Vector3(2, 2, 2)
+	var center := Vector3(0, 1, 0)
+	var rolling := true
+	var passes := 0
+	var cargo: Node
+
+	func ignore(_rid: RID, on: bool) -> void:
+		passes += 1 if on else -1
+
+	func draw_with(_thing: Carried, _rides := true) -> void:
+		pass
+
+	func keep(thing: Carried) -> bool:
+		return cargo.keep(thing)
+
+
+# What rides in a car, by hand and with few frames. In the real ones it is tried in tests/town/drive/cargo.gd.
+func _cargo_checks() -> void:
+	var at := Vector3(-40, 5, -40)
+	var van := Van.new()
+	add_child(van)
+	van.global_position = at
+	var ground := _fixed_box(at + Vector3.DOWN * 0.05, Vector3(2, 0.1, 2), Layers.WORLD)
+	ground.reparent(van)
+	van.bodies.append(ground)
+	var cargo: Node = preload("res://lib/interact/cargo.gd").new()
+	van.add_child(cargo)
+	van.cargo = cargo
+	cargo.setup(van, [AABB(Vector3(-0.9, 0, -0.9), Vector3(1.8, 1, 1.8))] as Array[AABB])
+
+	# On the floor, on that, slow, falling, put there for good, and on the roof.
+	var things: Array[Carried] = []
+	for spot: Vector3 in [Vector3(0, 0.05, 0), Vector3(0, 0.15, 0), Vector3(0.4, 0.052, 0), Vector3(-0.4, 0.5, 0), Vector3(0, 0.05, 0.4), Vector3(0, 1.5, 0)]:
+		var cube := _loose_cube(at + spot)
+		cube.collision_layer = Layers.ITEMS
+		cube.freeze = true
+		things.append(cube.get_meta("holdable"))
+	for i in 80:   # a bowl is made of many shapes. They must not use up the search
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3.ONE * 0.1
+		things[4].body.add_child(shape)
+	await _frames(2)
+	for i in 4:
+		things[i].body.freeze = false
+		things[i].body.sleeping = i < 2
+	things[2].body.linear_velocity = Vector3.DOWN * 0.03
+	things[3].body.linear_velocity = Vector3.DOWN
+	var lay: Array[Transform3D] = []
+	for thing in things:
+		lay.append(van.global_transform.affine_inverse() * thing.body.global_transform)
+	cargo.gather()
+	check("a car that sets off takes along all that lies in it, things on things too (%d)" % cargo.riders.size(),
+			cargo.riders.size() == 5 and cargo.riders.all(func(t: Carried) -> bool: return t.body.freeze) and van.passes == 6)
+	check("what lies on its roof stays behind", not things[5] in cargo.riders and not things[5].body.freeze)
+	things[5].body.freeze = true
+	var ride := func() -> void:
+		van.global_transform = Transform3D(Basis(Vector3.UP, 0.02) * van.global_basis, van.global_position + Vector3(0.1, 0.01, 0))
+		cargo.go(1.0 / 72)
+	for i in 36:
+		ride.call()
+	var off := 0.0
+	for i: int in [0, 1, 2, 4]:
+		off = maxf(off, (van.global_transform.affine_inverse() * things[i].body.global_transform).origin.distance_to(lay[i].origin))
+	check("and there they stay in a bend (%.5f m off)" % off, off < 0.0001)
+	var sunk: Vector3 = van.global_transform.affine_inverse() * things[3].body.global_position
+	check("what was falling has sunk to the floor, %s" % sunk, absf(sunk.y - 0.05) < 0.003 and absf(sunk.x + 0.4) < 0.001)
+
+	# A hand takes the lower one of two, and lets go.
+	await _frames(1)
+	left_hand.global_position = things[0].body.global_position
+	grabber.take(left_hand, things[0])
+	var on_it := things[0].body.global_transform.affine_inverse() * things[1].body.global_transform
+	ride.call()
+	check("a hand takes a thing on the way, and what lies on it goes with it", things[0].holder == left_hand and things[1].seat == things[0] and cargo.riders.size() == 3)
+	things[0].body.global_position += Vector3.UP * 0.2
+	things[1]._physics_process(1.0 / 72)
+	check("lifted, it is where it was on it", (things[0].body.global_transform.affine_inverse() * things[1].body.global_transform).is_equal_approx(on_it))
+	grabber.release(left_hand)
+	check("let go outside a car it knows, it is not kept", not things[0] in cargo.riders)
+	await _frames(1)                                # the physics hears of a move at the end of a step
+	cargo.keep(things[0])
+	for i in 36:
+		ride.call()
+	things[1]._physics_process(1.0 / 72)
+	sunk = van.global_transform.affine_inverse() * things[1].body.global_position
+	check("let go in it, both sink down again, %s" % sunk, absf(sunk.y - 0.15) < 0.004)
+
+	# Pressed into the floor, a cast would not see it.
+	var place: Transform3D = van.global_transform * Transform3D(Basis(), Vector3(-0.4, 0.047, -0.5))
+	things[5].body.global_transform = place
+	await _frames(2)
+	cargo.keep(things[5])
+	for i in 36:
+		ride.call()
+	sunk = van.global_transform.affine_inverse() * things[5].body.global_position
+	check("let go pressed into the floor, it does not sink through, %s" % sunk, absf(sunk.y - 0.05) < 0.003)
+
+	cargo.let_out()
+	check("the car stands: what was loose is loose again and sleeps, what was put there for good stays so",
+			[0, 1, 2, 3].all(func(i: int) -> bool: return not things[i].body.freeze and things[i].body.sleeping) and things[4].body.freeze and van.passes == 0 and cargo.riders.is_empty())
+	check("and nothing is left of the one on the other", things[1].seat == null and things[1].body.get_collision_exceptions().is_empty())
+
+	# From outside: it touches the car, while that drives and while it stands.
+	things[3].body.sleeping = false
+	van.rolling = false
+	check("a thing that touches a car that stands is just a thing", not things[3]._lie_in(ground))
+	van.rolling = true
+	check("one that lands in a car that drives", things[3]._lie_in(ground) and not things[3].body.freeze)
+	await get_tree().process_frame
+	check("rides along from the end of the step on", things[3] in cargo.riders and things[3].body.freeze)
+	cargo.let_out()
+	for thing in things:
+		thing.body.free()
+	van.free()
 
 
 class HitListener extends Node:

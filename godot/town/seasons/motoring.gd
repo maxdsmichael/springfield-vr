@@ -37,20 +37,12 @@ func _mount(body: Node3D, picture: bool) -> void:
 	body.add_child(glass)
 	_screens.append(glass)
 
-	# A single broad pool of light covers both headlamps. The lit lenses sit just
-	# proud of the glass on each of the two different body shapes.
+	# The lit lenses sit just proud of the glass on each of the two different body shapes.
 	var lights := Node3D.new()
 	lights.name = "Running lights"
 	body.add_child(lights)
 	_beams.append(lights)
-	var pool := SpotLight3D.new()
-	pool.position = Vector3(0, .66, -2.27)
-	pool.rotation.x = -.108
-	pool.light_color = Color("ffedbb")
-	pool.light_energy = 3.5
-	pool.spot_range = 18.
-	pool.spot_angle = 32.
-	lights.add_child(pool)
+	lights.add_child(pool())
 	var lenses := Batch.new()
 	for side in [-1, 1]:
 		if picture:
@@ -61,6 +53,18 @@ func _mount(body: Node3D, picture: bool) -> void:
 				_disc(lenses, Vector3(side*.632+dx,.66,-2.214), .078)
 			lenses.panel(side*.633, .671, 2.206, .36, .094, Color("ff2819"))
 	lenses.bake(lights, "Lenses", _lamps, 95.)
+
+
+# A single broad pool of light covers both headlamps. Those of the family have it from here, too (town/vehicle/family_car.gd).
+static func pool() -> SpotLight3D:
+	var light := SpotLight3D.new()
+	light.position = Vector3(0, .66, -2.27)
+	light.rotation.x = -.108
+	light.light_color = Color("ffedbb")
+	light.light_energy = 3.5
+	light.spot_range = 18.
+	light.spot_angle = 32.
+	return light
 
 
 func _disc(batch: Batch, at: Vector3, radius: float) -> void:

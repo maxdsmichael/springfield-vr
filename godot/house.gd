@@ -50,6 +50,7 @@ var view := RoomView.new()      # draws only the rooms that can be seen, and let
 var walls := SoundWalls.new()   # muffles sounds through walls, doors and floors (lib/sound_walls.gd)
 var wheel_marks := preload("res://lib/wheel_marks.gd").new()   # tracks and spray behind every wheel (main.gd sets it up)
 var _solids: Node3D             # collision, kept apart from what you see
+var _untinted: Array[Node] = []   # what no room's lamps colour (untint)
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 var _lawns: Array[Rect2] = []   # yards a step below the house, with ground of their own
 var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer level
@@ -2499,10 +2500,25 @@ func _paintable(room: Node3D) -> Array:
 	for mi: MeshInstance3D in things:
 		if mi.material_override == ink_material or mi.material_override == line_material:
 			continue
+		if _untinted.any(func(top: Node) -> bool: return top == mi or top.is_ancestor_of(mi)):
+			continue
 		var info := extras(mi)
 		meshes.append(mi)
 		kinds.append((PAINT_SKY if String(info.get("kind", "")) == "sky" else 0) | (PAINT_DOME if bool(info.get("dome", false)) else 0))
 	return [meshes, kinds]
+
+
+# A car that drives out of its garage. From now on the room's lamps do not colour it, or it would wear their colour in
+# the street: it is painted like what stands in a yard of the town (_refresh_room_light), where the real light falls on it.
+func untint(top: Node) -> void:
+	_untinted.append(top)
+	_forget_paint_list(top)
+	var done := {}
+	for mi: MeshInstance3D in [top] + top.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override != ink_material and mi.material_override != line_material:
+			for paint: Material in [mi.material_override] + range(mi.get_surface_override_material_count()).map(mi.get_surface_override_material):
+				if paint:
+					_paint_one(paint, 0, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, done)
 
 
 # A mesh came or went somewhere in the house: the room it is in lists its meshes again at its next paint.

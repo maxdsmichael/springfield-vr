@@ -62,7 +62,7 @@ func _springs(town: Node) -> void:
 	_check(not car._locked, "pulling away slides no tyre")
 	go.call(0.0, -1.0, 4)
 	_check(car._locked, "the pedal to the floor does")
-	go.call(0.0, -1.0, 8)
+	go.call(0.0, -1.0, 18)   # a brake grows for .25 s
 	_check(body.rotation.x < -.005, "it dips as it brakes")
 	car.global_transform = start
 	car.speed = 5.0

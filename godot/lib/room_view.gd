@@ -159,6 +159,7 @@ var _loose_by := {}         # a group's key -> the loose things whose drawing ha
 var _entry_of := {}         # such a thing -> its entry in _loose
 var _flying := []           # the entries of things in a hand or on the move: they wake the rooms they are in
 var _workers := {}          # room name -> its holdables and buttons, which rest with it
+var _looks_of := {}         # a car of the town (own_room) -> what is drawn of it: indices into _nodes
 var _scenes := {}           # room name -> the nodes it draws (its scene, its outlines, its behaviours)
 var _seen := {}             # this frame's look: room -> true
 var _seen_portal := {}      # rooms reached directly or through open portals (not merely glimpsed through a closed exterior window)
@@ -418,6 +419,53 @@ func _join_room(room: String, n: int) -> void:
 		_shown[n] = 0
 
 
+# ---------- the cars of the town ----------
+
+# A car of the town is a small room of its own: what works in it sleeps and wakes by its box, wherever it stands. What
+# is drawn of it stays with the room that `behaviour` belongs to, also what was made since the rooms were listed.
+func own_room(key: String, top: Node, behaviour: Node, box: AABB) -> void:
+	if not on:
+		return
+	var home := String(behaviour.get_meta("room").name)
+	var looks := PackedInt32Array()
+	for vi: VisualInstance3D in _visuals(top) + _visuals(behaviour):
+		looks.append(add_room_effect(home, vi))
+	_looks_of[key] = looks
+	var inside := func(w: Node) -> bool: return top.is_ancestor_of(w) or behaviour.is_ancestor_of(w)
+	_workers[key] = _workers[home].filter(inside)
+	_workers[home] = _workers[home].filter(func(w: Node) -> bool: return not inside.call(w))
+	_number[key] = _names.size()
+	_names.append(key)
+	_woken.append(box)
+	_next_doors.append(PackedInt32Array())
+	_wanted.append(0)
+	_awake.append(1)
+	_unwanted.append(-1)
+	move_room(key, box)
+	_wake(key, true)
+
+
+# It stands here now. Three metres round it are near enough to wake it.
+func move_room(key: String, box: AABB) -> void:
+	if on:
+		_woken[_number[key]] = box.grow(3.0)
+
+
+# Away from the room it is listed in it is always drawn.
+func keep_drawn(key: String, always: bool) -> void:
+	if on:
+		_want(_looks_of[key], 1 if always else -1)
+
+
+# This thing has left its room without a hand: a car takes it along. It is drawn wherever it is, in every room it passes
+# through, until the car lets it out or a hand takes it.
+func adrift(thing: Holdable, rides := true) -> void:
+	if _entry_of.has(thing):
+		_entry_of[thing].adrift = rides
+		if rides:
+			_loose_at(_entry_of[thing], "", true)
+
+
 # A wet pane belongs to the same two views as the glass itself. In
 # particular a yard still needs the rain on an impostor window.
 func add_window_effect(i: int, visual: VisualInstance3D) -> void:
@@ -592,7 +640,7 @@ func _sort_nodes() -> void:
 					break
 			if home != "":
 				break
-		var entry := {"thing": h, "nodes": PackedInt32Array(), "home": home, "at": home, "key": _key_of.get(home, ""), "moved": false, "doors": [], "shown": true, "flying": false, "last": Vector3.ZERO}
+		var entry := {"thing": h, "nodes": PackedInt32Array(), "home": home, "at": home, "key": _key_of.get(home, ""), "moved": false, "doors": [], "shown": true, "flying": false, "adrift": false, "last": Vector3.ZERO}
 		for vi in _visuals(looks):
 			roaming[vi.get_instance_id()] = true
 			if home:   # a behaviour's own things are always drawn, so they need no list
@@ -1381,7 +1429,9 @@ func _file_loose(entry: Dictionary, add: bool) -> void:
 
 
 # Taken, or struck: it is on the move.
-func _carried_off(_hand, entry: Dictionary) -> void:
+func _carried_off(hand, entry: Dictionary) -> void:
+	if hand:
+		entry.adrift = false
 	_loose_at(entry, "", true, true)
 
 
@@ -1394,8 +1444,11 @@ func _carried_rests(entry: Dictionary) -> void:
 	_loose_at(entry, _room_of(body.global_position) if still else "", true, not still)
 
 
-# It lies in `room` now, or in no room (""): in a doorway, or on the move (`flying`).
+# It lies in `room` now, or in no room (""): in a doorway, or on the move (`flying`), or in a car that drives. There it is
+# held still, and its body says that it sleeps, in the garage as in the street.
 func _loose_at(entry: Dictionary, room: String, moved: bool, flying := false) -> void:
+	if entry.adrift:
+		room = ""
 	_lies_in(entry, room, entry.moved or moved)
 	if flying and not entry.flying:
 		entry.last = entry.thing.where()
@@ -1445,6 +1498,7 @@ func tidy() -> void:
 	for entry: Dictionary in _loose:
 		_lies_in(entry, entry.home, false)
 		entry.flying = false
+		entry.adrift = false
 		_show_loose(entry)
 	_flying.clear()
 	_adopt.call_deferred()

@@ -357,6 +357,8 @@ func run(app: Node) -> void:
 	_check(not _mix.motoring._screens[0].visible and not _mix.motoring._beams[0].visible, "clear windshield at noon")
 	_press(KEY_F6)
 	_check(_mix.motoring._beams[0].visible, "headlamps at dusk")
+	for one: Node3D in app.family:
+		_check(not one.lamp.is_visible_in_tree(), "the lamps of a car that nobody drives light no road")
 	_press(KEY_E)
 	await _frames(6)
 	_check(not app.car.driving and not _mix.motoring._beams[0].visible, "parked car lights out")

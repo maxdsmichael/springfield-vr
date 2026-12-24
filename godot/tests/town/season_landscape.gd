@@ -73,6 +73,7 @@ func run(town: Node) -> void:
 		previous = cover
 	if Settings.pc_detail:
 		for thing: String in ["front-porch/roof", "front-porch/porch roof", "back-yard/house back roof", "front-porch/homers car",
+				"garage/marges car", "garage/marges car/moving car hood", "garage/marges car/moving car liftgate",
 				"back-yard/treehouse deck", "garage/garage door opener/moving garage door section 1"]:
 			var film: ShaderMaterial = town.house.get_node(thing).material_overlay
 			_check(film != null and film.get_shader_parameter("snow") == previous, "snow on 742's " + thing)

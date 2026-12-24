@@ -59,7 +59,7 @@ var _trig_was := {}                           # hand -> was trigger hold active 
 var _pending_source := {}                     # hand -> "grip" | "trigger" | "squeeze" for an active grab window
 var _last_source := {}                        # hand -> most recent grab source (preserved across deferred take() handoffs)
 var _until := {}                              # hand -> when its press stops trying to take something (on _clock)
-var _prev_pos := {}                           # hand -> last controller world position, for throw-release speed
+var _prev_pos := {}                           # hand -> where the controller last was beside you, for throw-release speed
 var _speeds := {}                             # hand -> smoothed controller speed in m/s
 var _clock := 0.0
 var resting: Array[XRController3D] = []       # hands busy with the menu's laser pointer: they start no new grabs
@@ -104,7 +104,7 @@ func _input_active_for_source(c: XRController3D, source: String) -> bool:
 
 
 func _update_hand_speed(c: XRController3D, dt: float) -> void:
-	var pos := c.global_position
+	var pos := c.position   # beside you, not in the world: in a moving car a still hand throws nothing
 	if _prev_pos.has(c) and dt > 0.0001:
 		var inst := pos.distance_to(_prev_pos[c]) / dt
 		# Keep recent peak throw speed across ~80 ms of finger-opening travel so wrist deceleration
@@ -188,11 +188,16 @@ func _process(dt: float) -> void:
 						# relaxing at normal speed arms the latch so the item stays held hands-free.
 						if thing is Carried and (_clock - h.taken_at) >= THROW_MIN_HOLD and float(_speeds.get(c, 0.0)) >= THROW_UNLATCH_SPEED:
 							release(c)
+						elif not thing.keeps_latched(_clock - h.taken_at):
+							release(c)
 						else:
 							h.latch_armed = true
 				elif unlatch_clicked:
+					var next := thing.yields_to(c)
 					release(c)
 					_until.erase(c)   # this click unlatched; don't re-grab until released and clicked again
+					if next:
+						_take_with_source(c, next, "grip" if grip_just_pressed else "trigger")
 			else:
 				# Temporary hold (or non-latchable fixture): clicking grip mid-hold on a portable item upgrades to a latch!
 				if src == "trigger" and grip_just_pressed and thing.can_latch() and _source_latches("grip"):
@@ -223,6 +228,9 @@ func _process(dt: float) -> void:
 		var p_active := (p_src == "grip" and grip_now) or (p_src == "trigger" and trig_now)
 		if p_active and _clock < float(_until.get(c, 0.0)):
 			var found := nearest(c, nearby, _clock < float(_until[c]) - WINDOW + SMALL_WINDOW, _points.get(c, []))
+			if found and found.grip_only and p_src == "trigger":   # this pull is spent: it takes nothing behind it either
+				_until.erase(c)
+				found = null
 			if found != null:
 				_take_with_source(c, found, p_src)
 
@@ -275,6 +283,14 @@ func taking(c: XRController3D, thing: Holdable) -> bool:
 		return bool(_was.get(c, false))
 	var p_src: String = String(_pending_source.get(c, ""))
 	return (p_src == "grip" and bool(_grip_was.get(c, false))) or (p_src == "trigger" and bool(_trig_was.get(c, false)))
+
+
+# Whether this hand is shut on nothing: a fist. Its grip is closed, it holds nothing, and its press no
+# longer tries to take something.
+func closed_on_nothing(c: XRController3D) -> bool:
+	if holding.has(c) or c in resting or _clock < float(_until.get(c, 0.0)):
+		return false
+	return bool((_was if squeeze != Hands.squeezing else _grip_was).get(c, false))
 
 
 # What this hand would take: of the things within reach, the highest priority, then the nearest.

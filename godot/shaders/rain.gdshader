@@ -21,7 +21,7 @@ varying float spin;
 bool inside_car(vec3 p, bool wagon) {
 	float rake = clamp(p.y - 0.87, 0.0, 0.58);
 	return abs(p.x) < 0.87 && p.y < 1.53 && p.y > 0.27 &&
-			p.z > -1.09 + rake * 0.80 && p.z < (wagon ? 2.11 - rake * 0.12 : 1.60 - rake * 0.80);
+			p.z > -1.09 + rake * 0.80 && p.z < (wagon ? 2.22 - rake * 0.35 : 1.60 - rake * 0.80);
 }
 
 void vertex() {

@@ -18,6 +18,7 @@ var _cells := {}
 var travel := preload("res://town/travel/travel.gd").new()
 var organ := preload("res://town/organ/organ.gd").new()
 var car := preload("res://town/vehicle/car.gd").new()
+var family: Array[Node3D] = []      # cars: the pink sedan and the wagon (town/vehicle/family_car.gd)
 var console := preload("res://town/console/console.gd").new()
 var opening := preload("res://town/opening/director.gd").new()
 var landscape := preload("res://town/seasons/landscape.gd").new()
@@ -222,6 +223,15 @@ func _build_city() -> void:
 	net.setup(self, destinations)
 	_attach(car, "Family sedan")
 	car.setup(self, Vector3(7,-.34,15))
+	# cars: the two family cars can drive
+	for b: Node in house.behaviours:
+		if "car" in b and b.car:
+			b.car.start(self)
+			family.append(b.car)
+	var driver := preload("res://town/vehicle/driver.gd").new()
+	add_child(driver)
+	driver.setup(self, car, family)
+	# cars end
 	if not get_viewport().use_xr:
 		var meter := preload("res://town/instruments/panel.gd").new()
 		_attach(meter, "Public works")
@@ -262,6 +272,18 @@ func _spawn() -> void:
 		opening.playback.recenter(true)
 	else:
 		super._spawn()
+
+
+# You may sit in the film: there too the screen comes to you, not you to the seat.
+func _recentred() -> void:
+	if opening.playback.running():
+		_spawn()
+	# cars
+	elif car.driving:                    # its seat is its own
+		car.recentre()
+	# cars end
+	else:
+		super._recentred()
 
 
 func _horizon() -> void:

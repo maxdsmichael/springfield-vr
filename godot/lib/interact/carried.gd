@@ -259,8 +259,8 @@ func sit_on(other, home := true) -> void:
 		other.riders.append(self)
 
 
-# Most loose parts must pass through their cradle to go back in. Drawers and open
-# supports are solid again as soon as the rider comes free.
+# Most loose parts must pass through their cradle to go back in. Drawers, open supports and
+# what it only came to lie in (a box in a car) are solid again as soon as the rider comes free.
 func _take_seat(other, where: Transform3D) -> void:
 	seat = other
 	_on_seat = where
@@ -275,7 +275,7 @@ func move_seat(where: Transform3D) -> void:
 
 
 func _leave_seat() -> void:
-	if seat is Slide or (collide_when_lifted and seat != null):
+	if seat != null and (seat is Slide or collide_when_lifted or seat != _seat_home):
 		body.remove_collision_exception_with(seat.body)
 	seat = null
 
@@ -312,10 +312,14 @@ func settle_on(other: Carried, pose: Transform3D, hand: XRController3D) -> void:
 
 
 # Let go into a drawer, or landing in one, it lies there and rides along: frozen, so shutting the
-# drawer can't jam it against the furniture.
+# drawer can't jam it against the furniture. A car that drives has its own places (cargo.gd).
 func _lie_in(other: Node) -> bool:
-	var slide = other.get_meta("holdable") if other and other.has_meta("holdable") else null
-	if not slide is Slide or holder or seat != null or broken or not slide.holds(body.global_transform * box.get_center()):
+	if other == null or holder or seat != null or broken:
+		return false
+	if other.has_meta(&"cargo"):
+		return other.get_meta(&"cargo").catches(self)
+	var slide = other.get_meta("holdable") if other.has_meta("holdable") else null
+	if not slide is Slide or not slide.holds(body.global_transform * box.get_center()):
 		return false
 	sit_on(slide, false)
 	body.set_deferred("freeze", true)   # deferred: this may be inside the physics step
@@ -646,9 +650,21 @@ func _on_released(c: XRController3D) -> void:
 			return
 	if _sit_down():   # or set down on a seat: a pot on a burner
 		return
+	if Player.carrier and Player.carrier.keep(self):   # or let go in the car you ride in: it has its places
+		return
+	body.linear_velocity += Player.carried_speed()   # thrown off a board or out of a window, it goes as fast as you did
 	# Prevent a vertical thin rod (like a screwdriver) dropped with synthetic zero angular velocity from balancing on its point.
 	if box.size.y > maxf(box.size.x, box.size.z) * 3.5 and absf(body.global_basis.y.normalized().y) > 0.92 and body.angular_velocity.length_squared() < 0.04:
 		body.angular_velocity += Vector3(0.35, 0.0, 0.22)
+
+
+# You are carried along (Player.ride), and it comes with you: moved by `d`, not pulled there by the hand.
+# Unless something holds it back, as a hose does at its end. Then your hand lets go, as at a wall.
+func ride(d: Transform3D) -> void:
+	body.global_transform = d * body.global_transform
+	_wanted = d * _wanted
+	if holder and _let_go_if_far():
+		body.linear_velocity = Vector3.ZERO   # it was held back: it does not fly on as you do
 
 
 # Into its place, as if let go there: it lies in it, still, with the sound of it going in, and says
@@ -970,9 +986,10 @@ func _walled_off(want: Transform3D) -> bool:
 	return not body.get_world_3d().direct_space_state.intersect_ray(ask).is_empty()
 
 
-# Walled off from your real hand: once it is LETS_GO from where you hold the thing, the hand lets go,
-# and the thing falls on this side. Measured at your grip, not its middle: a mop caught by its head
-# while your wrist turns is still in your hand. Any hand that holds it lets go. Whether it was let go.
+# Walled off from your real hand, or held back as you ride on: once it is LETS_GO from where you hold the
+# thing, the hand lets go, and the thing falls on this side. Measured at your grip, not its middle: a mop
+# caught by its head while your wrist turns is still in your hand. Any hand that holds it lets go. Whether
+# it was let go.
 func _let_go_if_far() -> bool:
 	var gripped_at := body.global_transform * _grip.affine_inverse().origin
 	# A heavy thing hangs up to SAG below the hand even with no wall in the way (_wanted_pose): that is the

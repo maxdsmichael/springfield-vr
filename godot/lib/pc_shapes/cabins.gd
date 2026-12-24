@@ -27,6 +27,8 @@ const POCKET := Color("#593444")
 const HEM := Color("#BF8179")
 const KNOB := Color("#493F47")
 const HOUSING := Color("#624754")
+const PEDAL_PIN := Vector3(0, .640, -.546)
+const LEVER_FOOT := Vector3(0, .5230, -.2205)
 const RIM := Color("#39283A")
 const MADE := {CARPET: "carpet", PIPING: "vinyl", CHARCOAL: "dull_plastic", RUBBER: "rubber", RIB: "rubber", WEBBING: "denim", INK: "dull_plastic",
 		SLATE: "dull_plastic", STEEL: "chrome", CHROME: "chrome", LEVER: "chrome", RED: "plastic", SILL: "vinyl", VISOR: "vinyl", LAMP: "plastic",
@@ -49,6 +51,17 @@ static func _wear(drawing: ArrayMesh, part: MeshInstance3D) -> void:
 	part.material_override = null
 	part.set_surface_override_material(0, paint)
 	Stuff.show(part, 0)
+
+
+# A piece that a driver moves: beside `part`, in the same paint, with its origin where it turns.
+static func _beside(part: MeshInstance3D, title: String, at: Vector3, d: Drawn) -> void:
+	var piece := MeshInstance3D.new()
+	piece.name = title
+	piece.mesh = d.mesh_with(null)
+	piece.position = at
+	piece.set_surface_override_material(0, part.get_surface_override_material(0))
+	part.get_parent().add_child(piece)
+	Stuff.show(piece, 0)
 
 
 # From now on it is its own mirror image.
@@ -517,11 +530,15 @@ static func _console(d: Drawn, vinyl: Color, sedan: bool) -> void:
 		for i in 9:           # the gears are on the steering column, so here is room for coins
 			_piping(d, PackedVector3Array([Vector3(-.0345, .5255, -.382 + i * .030), Vector3(.0345, .5255, -.382 + i * .030)]), Vector3.UP, .0038, RIB, 3)
 		return
-	var lean := Basis(Vector3.RIGHT, -.18)
 	d.turn(Vector3(0, .5240, -.2215), Vector3.UP, [CHROME, Vector2(.0400, 0), Vector2(.0398, .0044), Vector2(.0372, .0062), Vector2(.0340, .0040)], 28)
-	d.turn(Vector3(0, .5230, -.2205), lean.y, [RUBBER, Vector2(.0345, 0), Vector2(.0336, .0110), Vector2(.0280, .0152), Vector2(.0292, .0215), Vector2(.0232, .0283), Vector2(.0244, .0350),
+
+
+# The gear lever on the wagon's floor, from the foot of its rubber boot. The boot tips with it, inside the bright ring.
+static func _floor_lever(d: Drawn) -> void:
+	var lean := Basis(Vector3.RIGHT, -.18)
+	d.turn(Vector3.ZERO, lean.y, [RUBBER, Vector2(.0345, 0), Vector2(.0336, .0110), Vector2(.0280, .0152), Vector2(.0292, .0215), Vector2(.0232, .0283), Vector2(.0244, .0350),
 			Vector2(.0179, .0418), Vector2(.0192, .0482), Vector2(.0092, .0585)], 18)
-	d.frame = Transform3D(lean, Vector3(0, .58, -.23))
+	d.frame = Transform3D(lean, Vector3(0, .58, -.23) - LEVER_FOOT)
 	d.strut(Vector3(0, -.03, 0), Vector3(0, .09, 0), .0072, LEVER, 12)
 	d.turn(Vector3(0, .066, 0), Vector3.UP, [CHARCOAL, Vector2(.0080, 0), Vector2(.0130, .0050), Vector2(.0165, .0240)], 12)
 	d.turn(Vector3(-.040, .103, 0), Vector3.RIGHT, [CHARCOAL, Vector2(.0115, 0), Vector2(.0205, .0060), Vector2(.0247, .0260), Vector2(.0245, .0540),
@@ -530,8 +547,8 @@ static func _console(d: Drawn, vinyl: Color, sedan: bool) -> void:
 	d.frame = Transform3D.IDENTITY
 
 
-static func _pedals(d: Drawn) -> void:
-	# Where the floor climbs to the firewall, from sill to sill.
+# Where the floor climbs to the firewall, from sill to sill.
+static func _ramp(d: Drawn) -> void:
 	var ramp: Array[PackedVector3Array] = []
 	for x: float in [-.775, .775]:
 		var ring := PackedVector3Array()
@@ -539,22 +556,22 @@ static func _pedals(d: Drawn) -> void:
 			ring.push_back(Vector3(x, p.x, p.y))
 		ramp.push_back(ring)
 	_loft(d, ramp, CARPET, Vector3.RIGHT)
-	# The wide one stops the car, the tall one drives it.
-	for pedal: Array in [[-.49, Vector2(.098, .070)], [-.335, Vector2(.066, .104)]]:
-		var x: float = pedal[0]
-		var size: Vector2 = pedal[1]
-		d.frame = Transform3D(Basis(Vector3.RIGHT, -.28), Vector3(x, .46, -.473))
-		_shell(d, Vector3.ZERO, Vector3.BACK, Vector3.UP, [CHROME, [.0310, size, .014], [.0368, size, .014], RUBBER, [.0372, size - Vector2.ONE * .004, .012],
-				[.0470, size - Vector2.ONE * .006, .012], [.0512, size - Vector2.ONE * .015, .008], [.0482, size - Vector2.ONE * .026, .004]], 4)
-		var tall := size.y > size.x
-		for i in 5:
-			var along := (i - 2) * (.0155 if tall else .0145)
-			var reach := (size.x if tall else size.y) * .5 - .0115
-			_piping(d, PackedVector3Array([Vector3(-reach, along, .0482), Vector3(reach, along, .0482)] if tall else [Vector3(along, -reach, .0482), Vector3(along, reach, .0482)]),
-					Vector3.BACK, .0042, RIB, 3)
-		d.frame = Transform3D.IDENTITY
-		d.sweep(Drawn.flow([Vector3(x, .452, -.447), Vector3(x, .478, -.492), Vector3(x, .545, -.526), Vector3(x, .640, -.546)], 2),
-				[LEVER, Vector2(.0100, 0), Vector2(.0120, .20)], 8, Vector2(.62, 1))
+
+
+# One pedal, from the pin that it hangs on under the dashboard.
+static func _pedal(d: Drawn, size: Vector2) -> void:
+	d.frame = Transform3D(Basis(Vector3.RIGHT, -.28), Vector3(0, .46, -.473) - PEDAL_PIN)
+	_shell(d, Vector3.ZERO, Vector3.BACK, Vector3.UP, [CHROME, [.0310, size, .014], [.0368, size, .014], RUBBER, [.0372, size - Vector2.ONE * .004, .012],
+			[.0470, size - Vector2.ONE * .006, .012], [.0512, size - Vector2.ONE * .015, .008], [.0482, size - Vector2.ONE * .026, .004]], 4)
+	var tall := size.y > size.x
+	for i in 5:
+		var along := (i - 2) * (.0155 if tall else .0145)
+		var reach := (size.x if tall else size.y) * .5 - .0115
+		_piping(d, PackedVector3Array([Vector3(-reach, along, .0482), Vector3(reach, along, .0482)] if tall else [Vector3(along, -reach, .0482), Vector3(along, reach, .0482)]),
+				Vector3.BACK, .0042, RIB, 3)
+	d.frame = Transform3D(Basis(), -PEDAL_PIN)
+	d.sweep(Drawn.flow([Vector3(0, .452, -.447), Vector3(0, .478, -.492), Vector3(0, .545, -.526), PEDAL_PIN], 2),
+			[LEVER, Vector2(.0100, 0), Vector2(.0120, .20)], 8, Vector2(.62, 1))
 
 
 # Behind the back seats the sedan has a shelf with two loudspeakers. This is the left half's speaker.
@@ -592,8 +609,17 @@ static func cabin(part: MeshInstance3D, sedan: bool) -> void:
 	_lamp(d)
 	_view_back(d)
 	_console(d, vinyl, sedan)
-	_pedals(d)
+	_ramp(d)
 	_wear(d.mesh_with(null), part)
+	# The wide one stops the car, the tall one drives it.
+	for pedal: Array in [["brake pedal", -.49, Vector2(.098, .070)], ["gas pedal", -.335, Vector2(.066, .104)]]:
+		d = _drawing(stuffs)
+		_pedal(d, pedal[2])
+		_beside(part, pedal[0], PEDAL_PIN + Vector3.RIGHT * pedal[1], d)
+	if not sedan:
+		d = _drawing(stuffs)
+		_floor_lever(d)
+		_beside(part, "gear lever", LEVER_FOOT, d)
 
 
 # --- doors ------------------------------------------------------------------------------------------------------------
@@ -828,9 +854,9 @@ static func vent(made: Dictionary, pad: Color, trim: Color, at: Vector3, width: 
 	return d
 
 
-# The wheel in its own plane, z to the driver: a rim with bumps for the fingers, leather where the hands lie, punched
-# spokes, and the column with its levers behind.
-static func wheel(made: Dictionary, pad: Color, trim: Color, sedan: bool) -> Drawn:
+# The wheel in its own plane, z to the driver: a rim with bumps for the fingers, leather where the hands lie and punched
+# spokes.
+static func wheel(made: Dictionary, pad: Color, trim: Color) -> Drawn:
 	var d := _dash(made.merged({RIM: "plastic"}))
 	var rings: Array[PackedVector3Array] = []
 	var tints := PackedColorArray()
@@ -865,15 +891,24 @@ static func wheel(made: Dictionary, pad: Color, trim: Color, sedan: bool) -> Dra
 	# The face of the hub lies above the ends of the spokes and just under the horn.
 	d.turn(Vector3.ZERO, Vector3.BACK, [INK, Vector2(39, -38), Vector2(41, -22), SLATE, Vector2(45, -19.5), Vector2(45, -12)], 20)
 	d.turn(Vector3.ZERO, Vector3.BACK, [INK, Vector2(45, -12), Vector2(53.8, 3), trim, Vector2(53.4, 6.4), Vector2(50.8, 10), Vector2(48.2, 8.8), INK, Vector2(47.8, 6.4), Vector2(0, 6.4)], 36)
+	return d
+
+
+# What stands still behind the wheel, drawn in the wheel's own plane.
+static func column(made: Dictionary) -> Drawn:
+	var d := _dash(made)
 	_shell(d, Vector3(0, -7, -172), Vector3.BACK, Vector3.UP, [INK, [.0, Vector2(62, 46), 21], [64, Vector2(66, 50), 23], [118, Vector2(82, 69), 32.5], [134, Vector2(78, 66), 31]], 3)
-	for side: float in [-1.0, 1.0]:
-		if side > 0 and not sedan:
-			continue
-		var way := Vector3(side, 0, 0)
-		d.turn(Vector3(34 * side, 8, -50), way, [SLATE, Vector2(14, 0), Vector2(12.4, 9), Vector2(9.4, 16.4), Vector2(6.6, 19), Vector2(4.2, 19.4)], 14)
-		d.turn(Vector3(44 * side, 8.5, -50), Vector3(114 * side, 3.5, 6), [STEEL, Vector2(4.8, 0), Vector2(4.4, 118)], 12)
-		d.turn(Vector3(158 * side, 12, -44), way, [INK, Vector2(5, 0), Vector2(10.2, 5), Vector2(12, 30), SLATE, Vector2(10.4, 31),
-				Vector2(10.4, 34), INK, Vector2(11.9, 35), Vector2(11, 48), Vector2(6.4, 55.6), Vector2(0, 57.8)], 12)
+	return d
+
+
+# A stalk that comes out of the column at `at`, to the left or to the right.
+static func stalk(made: Dictionary, side: float, at: Vector3) -> Drawn:
+	var d := _dash(made)
+	var way := Vector3(side, 0, 0)
+	d.turn(at, way, [SLATE, Vector2(14, 0), Vector2(12.4, 9), Vector2(9.4, 16.4), Vector2(6.6, 19), Vector2(4.2, 19.4)], 14)
+	d.turn(at + Vector3(10 * side, .5, 0), Vector3(114 * side, 3.5, 6), [STEEL, Vector2(4.8, 0), Vector2(4.4, 118)], 12)
+	d.turn(at + Vector3(124 * side, 4, 6), way, [INK, Vector2(5, 0), Vector2(10.2, 5), Vector2(12, 30), SLATE, Vector2(10.4, 31),
+			Vector2(10.4, 34), INK, Vector2(11.9, 35), Vector2(11, 48), Vector2(6.4, 55.6), Vector2(0, 57.8)], 12)
 	return d
 
 

@@ -1,51 +1,50 @@
-extends Node3D
+# The red car: its seat, its buttons and what you see of it. How it rolls is chassis.gd.
+extends "res://town/vehicle/chassis.gd"
 
 signal driving_changed(active: bool)
 
 const Coachwork := preload("res://town/vehicle/coachwork.gd")
-const EYE := Vector3(-.40, 1.17, 0)
-const SIZE := Vector3(1.89, 1.34, 4.53)
-const CENTER := Vector3(0, .82, 0)
-const SOLID := Layers.WORLD | Layers.FURNITURE | Layers.STEPS | Layers.DOORS
-const MAX_SPEED := 8.0
-const WHEEL := Vector2(.781, 1.39)
-const ROLL := .7          # rounder than the tyre, so a kerb is a gentle bump
-const STEPS := [0.0, -.14, .14, -.28, .28, -.42, .42]
-const DROP := .3          # a wheel does not climb or drop further than this at once: that is a wall
+const Family := preload("res://behaviours/marges_car.gd")
+const Turner := preload("res://lib/interact/turner.gd")
+const Controls := preload("res://town/vehicle/controls.gd")
+const DIAL := 8.0         # m/s at the end of the speedometer
+const WHEEL_LOCK := 2.38  # radians its steering wheel turns each way
+const RUNS_BACK := deg_to_rad(60.0)   # a second for each m/s, up to 4 m/s: the wheel out of your hands
+const STANDS := .3        # m/s: slower than this, A changes between forward and back
+const WAY_OUT := .8       # seconds A is held to get out, when the left hand is full
+const ROLLS := .12        # m/s: faster than this nobody gets out
 
 var driving := false
-var speed := 0.0
-var _steer := 0.0
-var _locked := false          # braking so hard that the tyres slide
+var own_buttons := true    # in the town the Driver has X, B and the keys, and says which car they are for (driver.gd)
+var wheel := Turner.new()
+var ask := Controls.new()
 var _app: Node
 var _player: Player
 var _start: Transform3D
 var _seat: Transform3D
-var _walking_offset: Transform3D
+var _stood := 0.0          # metres from your feet up to your origin, before you got in
 var _look: Basis
 var _side := -1.0
 var _model := Coachwork.new()
 var _marks: Node    # none in the test yard
-var _tilt := Vector3.ZERO     # how the body leans on its springs, and how fast that changes
-var _rocking := Vector3.ZERO
 var _body := StaticBody3D.new()
-var _test := PhysicsShapeQueryParameters3D.new()
-var _clearance := PhysicsShapeQueryParameters3D.new()
-var _floor := PhysicsRayQueryParameters3D.new()
-var _land: RefCounted      # the hills, if there are any
-var _heights := PackedFloat32Array([0, 0, 0, 0])
 var _axle := 0.0
 var _toggle := false
 var _reset := false
 var _neutral := false
+var _leaving := false     # out as soon as it stands
+var _gear := 1            # with a hand on the wheel: 1 forward, -1 back. After the stick it is forward again
+var _thumb := -1.0        # seconds A has been held, or -1
+var _let_go := false      # hands steered last, and no stick since
+var _aboard: Array[PhysicsBody3D] = []   # what you hold in here, and what lies loose in it
 var _walk_enabled: bool
 var _turn_enabled: bool
 
 
 func setup(app: Node, start: Vector3) -> void:
 	_app = app
-	_land = app.get("terrain")
 	_player = app.player
+	process_physics_priority = -101   # before XR Tools moves the body and the hands, or the hands you see trail behind
 	_start = Transform3D(Basis(Vector3.UP, -PI/2), start)
 	global_transform = _start
 	_model.build(self)
@@ -55,45 +54,70 @@ func setup(app: Node, start: Vector3) -> void:
 		for paint in _model.finishes():
 			paint.set_shader_parameter("coated", true)
 			app.landscape.painted.append(paint)
+		_paths = app.landscape
 	_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	_body.collision_mask = 0
 	add_child(_body)
-	var shape := BoxShape3D.new()
-	shape.size = SIZE
-	var solid := CollisionShape3D.new()
-	solid.shape = shape
-	solid.position = CENTER
-	_body.add_child(solid)
-	_test.shape = shape
-	_test.collision_mask = SOLID
+	bodies.append(_body)
 	_axle = _model.wheels[0].position.y
-	_test.exclude = [_body.get_rid()]
+	var cars: Array[RID] = []
+	if "house" in app:
+		for one: Node in app.house.behaviours:
+			if one is Family:
+				for part: CollisionObject3D in one.prop.find_children("*", "CollisionObject3D", true, false):
+					cars.append(part.get_rid())
+	_prepare(app.get("terrain"), cars)
+	whole = AABB(center - size * .5, size)
+	var solid := CollisionShape3D.new()
+	solid.shape = _test.shape
+	solid.position = center
+	_body.add_child(solid)
 	if _land:
-		_test.exclude = [_body.get_rid()] + _land.solid   # the wheels feel the hills themselves
 		_feel(start.x, start.z, _start.basis, _heights)
-	var space := BoxShape3D.new()
-	space.size = Vector3(.54, 1.95, .54)
-	_clearance.shape = space
-	_clearance.collision_mask = SOLID
-	_floor.collision_mask = Layers.WORLD | Layers.STEPS
+	_model.steering.add_child(wheel)
+	wheel.make_wheel(.171, app.grabber)
+	wheel.low = -WHEEL_LOCK
+	wheel.high = WHEEL_LOCK
+	wheel.middle_tick = true
+	# On a screen no hand is tracked: there a click on the rim must not stop the keys.
+	wheel.allowed = func(c: XRController3D) -> bool: return driving and c.get_has_tracking_data()
 	_player.left.button_pressed.connect(_left_button)
 	_player.right.button_pressed.connect(_right_button)
+	_player.right.button_released.connect(_right_released)
+	_player.placed.connect(_placed)
 	_app.set_meta("town_driving", false)
+	_instruments(0)
 	set_physics_process(false)
 
 
+# This hand holds something else than the wheel. Then its thumb button is that thing's: a hose has its tap there.
+func _full(c: XRController3D) -> bool:
+	return _app.grabber.held(c) != null and not wheel.held_by(c)
+
+
 func _left_button(button: String) -> void:
-	if button == "ax_button" and not (_app.get("opening") and _app.opening.active):   # in the film it is a button of the film
+	if own_buttons and button == "ax_button" and not _full(_player.left) and not (_app.get("opening") and _app.opening.active):   # in the film it is a button of the film
 		request_toggle()
 
 
 func _right_button(button: String) -> void:
-	if driving and button == "by_button":
+	if own_buttons and driving and button == "by_button":
 		request_reset()
+	elif driving and button == "ax_button":
+		_thumb = 0.0
+
+
+func _right_released(button: String) -> void:
+	if button != "ax_button" or _thumb < 0:
+		return
+	if _thumb < WAY_OUT and wheel.hands_on() > 0 and not _full(_player.right) and absf(speed) < STANDS:
+		_gear = -_gear
+		Haptics.play(_player.right, [[195., .5, .03]] if _gear > 0 else [[195., .5, .03], [0., 0., .09], [195., .5, .03]])   # twice for back
+	_thumb = -1.0
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if own_buttons and event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_E:
 			request_toggle()
 		elif event.keycode == KEY_R:
@@ -113,19 +137,23 @@ func request_reset() -> void:
 
 func _physics_process(dt: float) -> void:
 	var pace := speed
+	var was := _player.global_transform
+	if _thumb >= 0:
+		_thumb += dt
+		_toggle = _toggle or _thumb > WAY_OUT and _full(_player.left)
+	var halts := _player.pointer.enabled or Controls.headset_off
 	if _player.pointer.enabled:
-		speed = 0
-		_neutral = true
-		_instruments(0)
-	elif _app.grabber.holding.is_empty():
-		if _reset:
-			_reset_pose()
-			pace = speed   # put there at rest, not braked
-		elif _toggle:
-			if driving:
-				_leave()
-			else:
-				_enter()
+		pass   # the menu is open: nobody gets in or out
+	elif _reset:
+		_reset_pose()
+		pace = speed   # put there at rest, not braked
+	elif _toggle and not driving:
+		_enter()
+	elif _toggle and absf(speed) > ROLLS:
+		_leaving = not own_buttons   # in the town it brakes first
+	elif _toggle or _leaving and speed == 0 and not Controls.headset_off:   # a headset that lies somewhere stands nobody up
+		_leaving = false
+		_leave()
 	_toggle = false
 	_reset = false
 	if not driving:
@@ -136,34 +164,97 @@ func _physics_process(dt: float) -> void:
 	_player.body.enabled = false
 	_player.walker.enabled = false
 	_player.turner.enabled = false
-	if _app.grabber.resting.size() != 2:
-		_app.grabber.resting.assign(_player.hands)
-	if not _player.pointer.enabled:
-		var stick := _player.left.get_vector2("primary")
-		stick.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
-		stick.y += float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
-		if _neutral and (not get_viewport().use_xr or stick.length() < .16):
-			_neutral = false
-		if not _neutral:
-			_drive(_axis(stick.x), _axis(stick.y), dt)
+	var flat := not get_viewport().use_xr
+	if halts:
+		ask.halt(_player, _app.grabber, wheel, flat)
+		_neutral = true
+	else:
+		ask.read(_player, _app.grabber, wheel, flat)
+		_neutral = _neutral and not flat and not ask.idle()
+		if _neutral or _leaving:
+			ask.stop()
+	_obey(dt)
 	_rock(pace, dt)
-	_player.global_transform = _level() * _seat
+	_ease_eye(dt)
+	_player.global_transform = view() * _seat
+	_bring(was)
 
 
-func _axis(value: float) -> float:
-	return signf(value) * clampf((absf(value) - .14) / .86, 0, 1)
+# Do what is asked. A hand on the wheel steers at once, a stick or a key turns the wheel before your eyes.
+func _obey(dt: float) -> void:
+	if ask.by_hand:
+		_let_go = true
+		if speed == 0 and _steer != ask.steer:   # the front wheels turn while it stands, too
+			_steer = ask.steer
+			_instruments(0)
+		_steer = ask.steer
+		_drive(_steer, ask.gas * _gear, dt, ask.brake)
+		return
+	if ask.steer != 0:
+		_let_go = false
+	elif _let_go:
+		ask.steer = move_toward(_steer, 0.0, minf(absf(speed), 4.0) * RUNS_BACK / WHEEL_LOCK * dt)
+	if ask.stick.y != 0:   # else the gas would brake a car that goes forward, long after a tap on A
+		_gear = 1
+	_drive(ask.steer, ask.stick.y, dt, ask.brake)   # back brakes, and goes back once it stands
+
+
+# This one is no wall to the car, and the box round the cabin does not push it out.
+func _let_in(thing: Carried) -> void:
+	if thing.body in _aboard:
+		return
+	_aboard.append(thing.body)
+	_body.add_collision_exception_with(thing.body)
+	ignore(thing.body.get_rid(), true)
+	for rider in thing.riders:   # a barbecue has its lid on
+		if is_instance_valid(rider) and rider.seat == thing:
+			_let_in(rider)
+
+
+# And all that is where the car is.
+func _let_in_all() -> void:
+	_test.transform = global_transform.translated_local(center)
+	for found in get_world_3d().direct_space_state.intersect_shape(_test):
+		var thing := Holdable.of(found.collider) as Carried
+		if thing:
+			_let_in(thing)
+
+
+# Player.carrier: it has no floor for what you let go. That falls through onto the road.
+func keep(_thing: Carried) -> bool:
+	return false
+
+
+# What you hold comes along.
+func _bring(was: Transform3D) -> void:
+	for c in _player.hands:
+		var thing := _app.grabber.held(c) as Carried
+		if thing:
+			_let_in(thing)
+	if _player.global_transform != was:
+		if _player.pointer.enabled:
+			carry_panel(_app, was, _player.global_transform)
+		_player.carry_held(_player.global_transform * was.affine_inverse(), -global_basis.z * speed)
 
 
 func _notify_travel() -> void:
 	driving_changed.emit(driving)
 	_app.set_meta("town_driving", driving)
 	if _app.has_meta("town_travel"):
-		_app.get_meta("town_travel").driving_changed(driving)
+		_app.get_meta("town_travel").driving_changed(driving, Controls.KEYS)
+
+
+# Metres from there to its nearer door. INF: too far to get in.
+func door_from(point: Vector3) -> float:
+	var p := to_local(point)
+	if absf(p.x) > 2.3 or absf(p.z) > 1.65 or p.y < .3 or p.y > 2.4:
+		return INF
+	return Vector2(absf(p.x) - size.x * .5, p.z).length()
 
 
 func _enter() -> void:
 	var p := to_local(_player.head.global_position)
-	if absf(p.x) > 2.3 or absf(p.z) > 1.65 or p.y < .3 or p.y > 2.4:
+	if door_from(_player.head.global_position) == INF:
 		return
 	if _player.seated or _player._changing or not _player.body.enabled:
 		return
@@ -171,86 +262,93 @@ func _enter() -> void:
 	_walk_enabled = _player.walker.enabled
 	_turn_enabled = _player.turner.enabled
 	_look = _player.head.basis
-	_walking_offset = _player.body.global_transform.affine_inverse() * _player.global_transform
+	_stood = _player.global_position.y - _player.body.global_position.y
 	_player.climber.stop()
+	for c in _player.hands:
+		var held: Holdable = _app.grabber.held(c)
+		if held and not held.roams():   # a letter box stays where it is
+			_app.grabber.release(c)
+	_let_in_all()   # what you let go in here last time may lie under the car
+
 	if not get_viewport().use_xr:
 		_player.head.basis = Basis.IDENTITY
 	# The parking collider encloses the whole cabin. Leave tracked hands free inside.
 	_body.collision_layer = Layers.WORLD
 	driving = true
+	Player.carrier = self
+	_gear = 1
+	_thumb = -1.0
+	_neutral = true
 	_notify_travel()
 	_place_driver()
-
-
-# The cabin pitches and rolls with the road. Your view stays upright: a tilted horizon makes people ill.
-func _level() -> Transform3D:
-	var turned := Basis(Vector3.UP, global_rotation.y)
-	return Transform3D(turned, to_global(EYE) - turned * EYE)
+	_player.placed.emit()   # whatever carried you before, a board perhaps, has lost you
 
 
 func _place_driver() -> void:
 	# Only sample the tracked offset on entry or reset. Turning and leaning stay head tracked.
 	var forward := -_player.head.basis.z
 	var yaw := Basis(Vector3.UP, -atan2(-forward.x, -forward.z))
-	_seat = Transform3D(yaw, EYE - yaw * _player.head.position)
-	_player.global_transform = _level() * _seat
+	_seat = Transform3D(yaw, eye - yaw * _player.head.position)
+	level_eye(true)
+	_player.global_transform = view() * _seat
 	_player.reset_physics_interpolation()
-	_neutral = true
+
+
+# You recentred the headset: your eyes are at the seat's again, and you look ahead. In a blink, as in any seat.
+func recentre() -> void:
+	await _player._fade_to(1.0, Player.QUICK_FADE)
+	if driving:
+		_place_driver()
+	_player._fade_to(0.0, Player.QUICK_FADE)
 
 
 func _leave() -> void:
-	if absf(speed) > .12:
+	var spot := exit_spot(_side)
+	if not spot.is_finite():
 		return
-	for side: float in [_side, -_side]:
-		for offset: float in [0.0, .65, -.65]:
-			var spot := _exit_point(side, offset)
-			if not spot.is_finite():
-				continue
-			speed = 0
-			driving = false
-			_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
-			_app.grabber.resting.clear()
-			_player.walker.enabled = _walk_enabled
-			_player.turner.enabled = _turn_enabled
-			_player.body.enabled = true
-			if not get_viewport().use_xr:
-				_player.head.basis = _look
-			# XR Tools teleport preserves the body-to-origin offset. The disabled body
-			# stayed behind, so restore the walking offset before it is sampled.
-			_player.global_transform = _player.body.global_transform * _walking_offset
-			_player.spawn(spot, global_rotation.y)
-			_player.reset_physics_interpolation()
-			_notify_travel()
-			_instruments(0)
-			return
+	var ahead := -_player.head.global_basis.z     # out there you go on looking where you look now
+	_let_out()
+	_player.spawn(spot, atan2(-ahead.x, -ahead.z))
+	_player.reset_physics_interpolation()
+	_notify_travel()
+	_instruments(0)
 
 
-func _exit_point(side: float, offset: float) -> Vector3:
-	var spot := to_global(Vector3(1.49 * side, 0, offset))
-	var world := get_world_3d().direct_space_state
-	_floor.from = spot + Vector3.UP * .35
-	_floor.to = spot - Vector3.UP * .30
-	_floor.collision_mask = Layers.WORLD | Layers.STEPS
-	var hit := world.intersect_ray(_floor)
-	if hit.is_empty() or hit.normal.y < .86:
-		return Vector3.INF
-	spot = hit.position
-	# Include the gap to the door so a narrow wall cannot be crossed on dismount.
-	_clearance.transform = Transform3D(Basis(Vector3.UP, global_rotation.y),
-			spot + Vector3.UP * (1.01 + .38 * sqrt(1.0 / (hit.normal.y * hit.normal.y) - 1.0)))
-	if not world.intersect_shape(_clearance, 1).is_empty():
-		return Vector3.INF
-	_floor.from = to_global(Vector3(side * .96, .84, offset))
-	_floor.to = spot + Vector3.UP * .84
-	_floor.collision_mask = SOLID
-	if not world.intersect_ray(_floor).is_empty():
-		return Vector3.INF
-	return spot
+# Somebody else has put you somewhere: left Y held, or the film. The car stands still.
+func _placed() -> void:
+	if driving and _player.global_position.distance_to((view() * _seat).origin) > .1:
+		_let_out()
+		_notify_travel()
+		_instruments(0)
 
 
-func _blocked(pose: Transform3D) -> bool:
-	_test.transform = pose.translated_local(CENTER)
-	return not get_world_3d().direct_space_state.intersect_shape(_test, 1).is_empty()
+func _let_out() -> void:
+	speed = 0
+	_push = 0
+	driving = false
+	_leaving = false
+	level_eye(false)
+	Player.carrier = null
+	ask.by_hand = false
+	_thumb = -1.0
+	_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
+	for c in _player.hands:
+		if wheel.held_by(c):
+			_app.grabber.release(c)
+	for body: Variant in _aboard:   # a glass may have broken in here
+		if is_instance_valid(body):
+			_body.remove_collision_exception_with(body)
+			ignore(body.get_rid(), false)
+	_aboard.clear()
+	_let_in_all()   # but not what still stands in it: the car would push that out, down through the road
+	_player.walker.enabled = _walk_enabled
+	_player.turner.enabled = _turn_enabled
+	_player.body.enabled = true
+	if not get_viewport().use_xr:
+		_player.head.basis = _look
+	# XR Tools teleport preserves the body-to-origin offset. The disabled body stayed behind, and your head may be
+	# somewhere else in your room by now: you sat down for real, or recentred. So your head goes over the body first.
+	_player.global_transform = _player.body.global_transform * _player.under_head(_stood).affine_inverse()
 
 
 func _reset_pose() -> void:
@@ -259,13 +357,17 @@ func _reset_pose() -> void:
 		if absf(p.x) < 1.25 and absf(p.z) < 2.58:
 			return
 	if _blocked(_start):
+		if driving:                      # no, as every other car says it
+			for c in _player.hands:
+				Haptics.play(c, [[195., .5, .03], [0., 0., .09], [195., .5, .03]])
 		return
 	speed = 0
+	_gear = 1
 	_steer = 0
 	_tilt = Vector3.ZERO
 	_rocking = Vector3.ZERO
-	_model.lean(_tilt)
-	global_transform = _start
+	_lean(_tilt)
+	go(_start)
 	if _land:
 		_feel(_start.origin.x, _start.origin.z, _start.basis, _heights)
 	reset_physics_interpolation()
@@ -273,107 +375,36 @@ func _reset_pose() -> void:
 		_model.lift(_marks)
 	_instruments(0)
 	if driving:
+		_neutral = true
 		_place_driver()
 
 
-func _drive(steer: float, pedal: float, dt: float) -> void:
-	if speed == 0 and pedal == 0 and _steer == steer:
-		return
-	_steer = move_toward(_steer, steer, dt * 2.4)
-	var target := pedal * (MAX_SPEED if pedal > 0 else 3.2)
-	var rate := 5.4 if target * speed < 0 else (1.95 if target == 0 else 2.7)
-	_locked = target * speed < 0 and absf(pedal) > .9 and absf(speed) > 2.0   # the pedal to the floor
-	speed = move_toward(speed, target, dt * rate)
-	# Bicycle model. Bound each step even on a long frame, including bumper swing.
-	var steps := maxi(1, ceili(absf(speed * dt) / .075))
-	var distance := speed * dt / steps
-	for i in steps:
-		if distance == 0:
-			break
-		var yaw := clampf(-speed * tan(_steer * .55) / 2.78, -.78, .78) * dt / steps
-		var next := Transform3D(Basis(Vector3.UP, global_rotation.y), global_position).translated_local(Vector3(0, 0, 1.39))
-		next = next.rotated_local(Vector3.UP, yaw).translated_local(Vector3(0, 0, -1.39 - distance))
-		next = _ride(next)
-		if not next.is_finite() or _blocked(next):
-			if absf(speed) > .5:   # felt in both hands, and the nose dips
-				for hand: XRController3D in [_player.left, _player.right]:
-					Haptics.pulse(hand, clampf(absf(speed) / MAX_SPEED, .2, 1.), .12, 90.)
-			speed = 0
-			break
-		global_transform = next
-		_instruments(distance)
-	if speed == 0:
-		_instruments(0)
+func _lean(by: Vector3) -> void:
+	_model.lean(by)
 
 
-# How high each wheel stands: front right, front left, back right, back left.
-func _feel(x: float, z: float, turned: Basis, into: PackedFloat32Array) -> void:
-	var ahead := -turned.z
-	for i in 4:
-		var side := turned.x * (WHEEL.x if i % 2 == 0 else -WHEEL.x) + ahead * (WHEEL.y if i < 2 else -WHEEL.y)
-		var top := -INF
-		for step: float in STEPS:
-			top = maxf(top, _land.ground(x + side.x + ahead.x * step, z + side.z + ahead.z * step)
-					+ sqrt(ROLL * ROLL - step * step) - ROLL)
-		into[i] = top + _land.G
+func _show(distance: float) -> void:
+	_instruments(distance)
 
 
-# Set the car down on its four wheels. No answer means a wheel met a wall or an edge.
-func _ride(flat: Transform3D) -> Transform3D:
-	if not _land:
-		return flat
-	var next := PackedFloat32Array([0, 0, 0, 0])
-	_feel(flat.origin.x, flat.origin.z, flat.basis, next)
-	for i in 4:
-		if absf(next[i] - _heights[i]) > DROP:
-			return Transform3D(Basis(), Vector3.INF)
-	var rise := (next[0] + next[1] - next[2] - next[3]) / (4 * WHEEL.y)
-	var lean := (next[0] + next[2] - next[1] - next[3]) / (4 * WHEEL.x)
-	var ahead := (Vector3.UP * rise - flat.basis.z).normalized()
-	var across := (flat.basis.x + Vector3.UP * lean).normalized()
-	var up := across.cross(ahead).normalized()
-	var pose := Transform3D(Basis(ahead.cross(up), up, -ahead), flat.origin)
-	pose.origin.y = (next[0] + next[1] + next[2] + next[3]) / 4
-	# The bumpers reach well past the wheels, and meet a garden wall first.
-	for corner: Vector3 in [Vector3(-.9, .35, -2.2), Vector3(.9, .35, -2.2), Vector3(-.9, .35, 2.2), Vector3(.9, .35, 2.2)]:
-		var at := pose * corner
-		if _land.ground(at.x, at.z) + _land.G > at.y:
-			return Transform3D(Basis(), Vector3.INF)
-	_heights = next
-	return pose
-
-
-# The body on its springs: it squats as the car pulls away, dips as it brakes and leans out of a bend.
-# Only speed and steering push it. True until it is still again.
-func _rock(before: float, dt: float) -> bool:
-	if speed == before and speed == 0 and _tilt == Vector3.ZERO and _rocking == Vector3.ZERO:
-		return false
-	var pull := clampf((speed - before) / dt, -40., 40.)
-	var bend := -speed * speed * tan(_steer * .55) / 2.78
-	var rest := Vector3(.0042 * pull, 0, -.0042 * clampf(bend, -6.3, 6.3))
-	_rocking += (68. * (rest - _tilt) - 7.4 * _rocking) * dt
-	_tilt = (_tilt + _rocking * dt).clampf(-.04, .04)
-	if speed == 0 and _tilt.length() < .0004 and _rocking.length() < .004:
-		_tilt = Vector3.ZERO
-		_rocking = Vector3.ZERO
-	_model.lean(_tilt)
-	return true
+func _knock(pace: float) -> void:
+	for hand in _player.hands:
+		Haptics.pulse(hand, clampf(pace / top, .2, 1.), .12, 90.)
 
 
 func _instruments(distance: float) -> void:
-	_model.steering.rotation.z = -_steer * 2.38
-	_model.needle.rotation.z = 2.15 - absf(speed) * 4.3 / MAX_SPEED
+	if not ask.by_hand:
+		wheel.show_at(-_steer * WHEEL_LOCK)
+	_model.needle.rotation.z = 2.15 - absf(speed) * 4.3 / DIAL
 	if _land:
-		# One wheel on a kerb rises by itself.
 		for i in 4:
-			var wheel := _model.wheels[i]
-			var k := (0 if wheel.position.x > 0 else 1) + (0 if wheel.position.z < 0 else 2)
-			var plane := to_global(Vector3(wheel.position.x, 0, wheel.position.z)).y
-			wheel.position.y = _axle + clampf(_heights[k] - plane, -.1, .1)
-	for wheel in _model.wheels:
-		if wheel.position.z < 0:
-			wheel.rotation.y = -_steer * .55
+			var tyre := _model.wheels[i]
+			var k := (0 if tyre.position.x > 0 else 1) + (0 if tyre.position.z < 0 else 2)
+			tyre.position.y = _axle + _rise(k, tyre.position)
+	for tyre in _model.wheels:
+		if tyre.position.z < 0:
+			tyre.rotation.y = -_share(_steer) * LOCK
 		if distance != 0:
-			wheel.get_child(0).rotate_x(-distance / .322)
+			tyre.get_child(0).rotate_x(-distance / .322)
 	if _marks:
 		_model.mark(global_transform, _marks, speed, .55 if _locked else 0.0)

@@ -89,6 +89,7 @@ class PivotPartHoldable extends Holdable:
 	var _vel := 0.0
 	var _grab_offset := 0.0
 	var _pivot_in_parent := Vector3.ZERO
+	var _falls: Tween
 
 	func _init() -> void:
 		locks_hand = true
@@ -211,11 +212,33 @@ class PivotPartHoldable extends Holdable:
 			set_process(false)
 
 	func tidy() -> void:
+		if _falls:
+			_falls.kill()
 		_angle = _rest_rad
 		_vel = 0.0
 		if part != null:
 			part.rotation.x = _angle * _dir_sign
 		set_process(false)
+
+	# Something has knocked against its post: the latch jumps, the door falls open by its own weight and
+	# bounces once on its stop. A hand may catch it on the way.
+	func clap() -> void:
+		if holder or _angle > _max_rad * 0.5:
+			return
+		set_process(false)
+		Sounds.play("door_unlatch", part.global_position, -5.0)
+		if _falls:
+			_falls.kill()
+		_falls = create_tween().set_trans(Tween.TRANS_QUAD)
+		var swing := func(to: float) -> void:
+			if holder:
+				_falls.kill()
+				return
+			_angle = to
+			part.rotation.x = _angle * _dir_sign
+		_falls.tween_method(swing, _angle, _max_rad, 0.34).set_ease(Tween.EASE_IN)
+		_falls.tween_method(swing, _max_rad, _max_rad - 0.16, 0.08).set_ease(Tween.EASE_OUT)
+		_falls.tween_method(swing, _max_rad - 0.16, _max_rad, 0.08).set_ease(Tween.EASE_IN)
 
 
 # Free-spinning 3-sided Transit Route Map Prism Holdable inside every bus shelter.

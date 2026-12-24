@@ -109,7 +109,7 @@ func _input(event: InputEvent) -> void:
 # What stands in the way of the film, in words for the player. Empty when nothing does.
 func refusal() -> String:
 	if _app.get_meta("town_driving", false):
-		return "Park the car and get out first."
+		return "Get out or step off first."
 	if _app.player._changing:
 		return "Finish sitting down or standing up first."
 	if not _app.player.grabber.holding.is_empty():
@@ -140,6 +140,8 @@ func open() -> void:
 		_app.travel._hud.hide()
 	_car_visible = _app.car.visible
 	_app.car.hide()
+	for one: Node3D in _app.family:
+		one.film(true)
 	_app.house.wheel_marks.hide()
 	_previous = -1
 	active = true
@@ -162,6 +164,8 @@ func close() -> void:
 	_cards._fade.hide()
 	_return_camera.make_current()
 	_app.car.visible = _car_visible
+	for one: Node3D in _app.family:
+		one.film(false)
 	_app.house.wheel_marks.show()
 	_marks.clear()
 	_laid_on = []

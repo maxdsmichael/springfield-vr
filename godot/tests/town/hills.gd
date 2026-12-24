@@ -44,6 +44,9 @@ func run(app: Node) -> void:
 	await _stand(hill)
 	await _sit(hill)
 	await _drive(hill)
+	await _set_down(hill)
+	await _corner()
+	await _still_hand(hill)
 	await _drop(hill)
 	print("HILLS ", "PASSED" if _bad == 0 else "FAILED %d" % _bad)
 	get_tree().quit(1 if _bad else 0)
@@ -100,14 +103,18 @@ func _drive(hill: Vector3) -> void:
 	# Set it on the street, and let it drive along, then turn off over the kerb.
 	car.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), hill + Vector3(-18, 0, 1.7))
 	car._feel(car.position.x, car.position.z, car.basis, car._heights)
+	var fake = load("res://tests/town/drive/hands.gd").new()
+	add_child(fake)
+	await fake._begin(_app)
+	await fake._trackers()
+	await fake._control(player.left, "primary", Vector2(0, .61))     # a good half of the way, past the dead zone
 	var spread := 0.0
 	var steepest := 0.0
 	var level := 1.0
 	var jolt := 0.0
 	var before := 0.0
 	var was := 0.0
-	for i in 400:
-		car._drive(0, 0.55, 1.0 / 72)
+	for i in 440:   # it sets off softly
 		await _frames(1)
 		for wheel: Node3D in car._model.wheels:
 			var foot := wheel.global_position - wheel.global_basis.y.normalized() * 0.322
@@ -119,6 +126,10 @@ func _drive(hill: Vector3) -> void:
 			jolt = maxf(jolt, absf(speed - before))
 		before = speed
 		was = car.global_position.y
+	await fake._control(player.left, "primary", Vector2.ZERO)
+	for c: XRController3D in fake.trackers:
+		XRServer.remove_tracker(fake.trackers[c])
+	fake.queue_free()
 	_check(car.speed > 4.0 and car.position.x > hill.x + 3, "it climbs", car.position - hill)
 	_check(spread < 0.03, "the wheels stay on the road", spread)
 	_check(steepest > 0.05, "the car leans with the hill", rad_to_deg(steepest))
@@ -147,6 +158,83 @@ func _drive(hill: Vector3) -> void:
 	car.request_reset()
 	await _frames(3)
 	_check(car.global_transform.is_equal_approx(parked), "it goes back to where it was parked")
+
+
+# The red car on its wheels at (x, z), its nose turned by `yaw` from north. False if it cannot stand there.
+func _put(x: float, z: float, yaw: float) -> bool:
+	var car = _app.car
+	var flat := Transform3D(Basis(Vector3.UP, yaw), Vector3(x, 0, z))
+	car._feel(x, z, flat.basis, car._heights)
+	var pose: Transform3D = car._ride(flat)
+	if not pose.is_finite():
+		return false
+	car.speed = 0.0
+	car._steer = 0.0
+	car.go(pose)
+	car._instruments(0)
+	return true
+
+
+# At home the wheels stand on the drive and on the garage floor, not on the lawn that the land has there. They stand on
+# them as they are drawn, a little over what is solid. drive/town.gd holds that against the drawing itself.
+func _set_down(hill: Vector3) -> void:
+	var car = _app.car
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = Layers.WORLD | Layers.STEPS
+	ray.exclude = car._beam.exclude   # cars are no ground
+	var spots := {
+		"the drive": [13.4, 7.5, 0.0, -.15], "the garage": [13.4, 1.0, 0.0, 0.0], "the foot of the drive": [13.0, 10.5, 0.0, -.28],
+		"our street": [30.0, _land.zs[2] - 1.76, PI / 2, INF], "a side street": [_land.xs[3] - 1.76, 45.0, PI, INF],
+		"the steepest street": [hill.x, hill.z + 1.76, -PI / 2, INF],
+	}
+	for title: String in spots:
+		var spot: Array = spots[title]
+		_check(_put(spot[0], spot[1], spot[2]), "the car can stand on " + title)
+		var worst := 0.0
+		var middle := 0.0
+		for wheel: Node3D in car._model.wheels:
+			var foot := wheel.global_position - wheel.global_basis.y.normalized() * 0.322
+			ray.from = foot + Vector3.UP
+			ray.to = foot + Vector3.DOWN
+			var hit: Dictionary = _app.get_world_3d().direct_space_state.intersect_ray(ray)
+			worst = maxf(worst, absf(foot.y - hit.position.y - car._drawn_over(foot.x, foot.z)) if hit else INF)
+			middle += foot.y / 4
+		_check(worst < 0.01, "its wheels stand on " + title, worst)
+		if is_finite(spot[3]):
+			_check(absf(middle - spot[3]) < 0.02, "at the height of " + title, middle)
+	car.request_reset()
+	await _frames(3)
+
+
+# The first corner of the way to the tavern: left out of our street. The gas is held and the wheel asked for
+# at once, as a beginner does. Each row of FEEL gets round.
+func _corner() -> void:
+	var car = _app.car
+	var street: float = _land.zs[2]
+	var into: float = _land.xs[3]
+	for row: String in car.FEEL:
+		car.use(car.FEEL[row])
+		_put(-1.39, street - 1.76, PI / 2)
+		var off := 0.0
+		var turned := 0.0
+		var met := false
+		var fast := 0.0
+		var slowest := INF
+		for i in 72 * 20:
+			var bend: bool = car.position.x - 1.39 < into + 3.0
+			car._drive(-1.0 if bend else 0.0, 1.0, 1.0 / 72)
+			met = met or car.speed == 0.0
+			fast = maxf(fast, car.speed)
+			if bend:
+				slowest = minf(slowest, car.speed)
+			off = maxf(off, minf(absf(car.position.z - street), absf(car.position.x - into)) - 3.5)
+			turned = rad_to_deg(angle_difference(PI / 2, car.global_rotation.y))
+			if met or turned > 85.0:
+				break
+		_check(turned > 85.0 and off < 1.0 and not met, "round the first corner, " + row,
+				"%.0f degrees, %.2f m off the road, from %.1f to %.1f m/s, at %s" % [turned, maxf(off, 0.0), fast, slowest, car.position])
+	car.request_reset()
+	await _frames(3)
 
 
 func _nearest(z: float) -> int:
@@ -179,3 +267,65 @@ func _drop(hill: Vector3) -> void:
 		if absf(end.y - _at(end.x, end.z).y) > 0.3 or item.body.linear_velocity.length() > 0.1 or end.distance_to(let_go[item]) > 3.0:
 			lost.append([item.body.name, let_go[item], end])
 	_check(lost.is_empty(), "%d dropped things lie on the ground" % let_go.size(), lost)
+
+
+# The car tips with the road and you do not. So a hand that is still beside you moves in the cabin, and must not
+# turn the wheel by it. Only the springs may do that a little, as the car pulls away.
+func _still_hand(hill: Vector3) -> void:
+	var car = _app.car
+	var player: Player = _app.player
+	var fake = load("res://tests/town/drive/hands.gd").new()
+	add_child(fake)
+	await fake._begin(_app)
+	await fake._trackers()
+	player.head.rotation = Vector3.ZERO
+	player.spawn(car.to_global(Vector3(-1.57, 0, 0)), PI)
+	await _frames(12)
+	car.request_toggle()
+	await _frames(6)
+	car.use(car.FEEL.red)
+	for c: XRController3D in player.hands:
+		var who := "the right hand" if c == player.right else "the left hand"
+		var side := 0.0 if c == player.right else 180.0
+		_check(_put(hill.x - 42, hill.z + 1.7, -PI / 2), "the car stands before the hill")
+		await _frames(4)
+		await _on_rim(c, side)
+		await fake._control(c, "grip", 1.0)
+		var lane: float = car.position.z
+		var turned := 0.0
+		var aside := 0.0
+		var steepest := 0.0
+		await fake._control(c, "primary", Vector2(0, 0.75))
+		for i in 72 * 14:
+			await _frames(1)
+			turned = maxf(turned, rad_to_deg(absf(car.wheel.angle)))
+			aside = maxf(aside, absf(car.position.z - lane))
+			steepest = maxf(steepest, rad_to_deg(absf(car.global_rotation.x)))
+			if car.position.x > hill.x + 10:
+				break
+		_check(car.position.x > hill.x + 10 and steepest > 3 and turned < 1.5 and aside < 0.3, who + " alone and quite still, over the hill",
+				"tipped %.1f degrees, wheel %.2f degrees, %.2f m aside, at %s" % [steepest, turned, aside, car.position])
+		await fake._control(c, "primary", Vector2.ZERO)
+		await fake._control(c, "grip", 0.0)
+		# And on the slope it turns the wheel as far as it goes round it.
+		_put(hill.x, hill.z + 1.7, -PI / 2)
+		await _frames(30)
+		await _on_rim(c, side)
+		await fake._control(c, "grip", 1.0)
+		for i in 45:
+			await _on_rim(c, side + i + 1)
+		_check(car.wheel.held_by(c) and absf(rad_to_deg(car.wheel.angle) - 45) < 0.5, who + " goes round by 45 degrees on the slope", rad_to_deg(car.wheel.angle))
+		await fake._control(c, "grip", 0.0)
+	car.request_reset()
+	await _frames(3)
+	car.request_toggle()
+	await _frames(12)
+	for c: XRController3D in fake.trackers:
+		XRServer.remove_tracker(fake.trackers[c])
+	fake.queue_free()
+
+
+func _on_rim(c: XRController3D, degrees: float) -> void:
+	var way := deg_to_rad(degrees)
+	c.global_position = _app.car._model.sprung.global_transform * _app.car.wheel._rest * (Vector3(cos(way), sin(way), 0) * 0.171)
+	await _frames(1)

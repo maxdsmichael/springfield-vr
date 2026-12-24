@@ -34,6 +34,8 @@ var entrance := false       # the way into the house (the front door, "entrance"
 var knobs: Array[Node3D] = []   # the round knobs on its faces, which ride on the leaf
 var lock: Knob              # the thumb-turn on this room's side, or null
 var knocker: DoorKnocker    # the swinging brass eagle knocker ring on the front door, or null
+var bolted := false         # shut fast, lock or none: a car's door on the road
+var cues := {"unlatch": "door_unlatch", "latch": "door_latch", "slam": "door_slam", "rattle": "door_rattle"}   # what it sounds like. A car's door is no wooden one
 var _edge := AABB()         # the free edge, in the leaf's own frame
 var _last_hand: XRController3D
 var _you: XRToolsPlayerBody # the walking body of the person holding it, once found (Player.body)
@@ -138,7 +140,7 @@ func _knock(at: Vector3, speed: float, hand: XRController3D, striker := "", gain
 
 # Turned more than halfway, the lock holds a shut door shut.
 func locked() -> bool:
-	return lock != null and lock.angle > (lock.low + lock.high) * 0.5
+	return bolted or lock != null and lock.angle > (lock.low + lock.high) * 0.5
 
 
 # A hand takes it by a knob, or by its free edge while it is unlatched.
@@ -165,7 +167,8 @@ func grip_at(hand: Transform3D) -> Transform3D:
 # Held, it stops at the body of whoever holds it rather than shoving them: XR Tools would move the
 # body out of the door's way, and your view with it. You are treated as a post as wide as your body,
 # standing where you stand, at the height of the door's middle. A body on another floor (a door held
-# from up or down the stairs, or a test's fake hand far from the body) is not in the way.
+# from up or down the stairs, or a test's fake hand far from the body) is not in the way. Nor is it while
+# you sit: the body is off then, and stayed where you sat down.
 func _held_limit(want: float, a: float) -> float:
 	if _you == null and holder.get_parent() is Player:
 		_you = (holder.get_parent() as Player).body
@@ -173,7 +176,7 @@ func _held_limit(want: float, a: float) -> float:
 		return want
 	var leaf := body.global_transform * _box
 	var feet := _you.global_position.y
-	if leaf.position.y > feet + TALL or leaf.end.y < feet:
+	if not _you.enabled or leaf.position.y > feet + TALL or leaf.end.y < feet:
 		_you_side = 0.0
 		return want
 	var mid := body.global_transform * _box.get_center()
@@ -210,7 +213,7 @@ func _on_taken(c: XRController3D) -> void:
 		let_pass(c, body)
 		set_physics_process(true)
 		Haptics.thud(c, 0.65)
-		Sounds.play("door_rattle", _knob_at(c.global_position), -3.0)
+		Sounds.play(cues.rattle, _knob_at(c.global_position), -3.0)
 		return
 	var was_latched := body.freeze
 	super(c)
@@ -230,7 +233,7 @@ func _knob_at(point: Vector3) -> Vector3:
 
 func _unlatch(hand: XRController3D) -> void:
 	Haptics.clack(hand, 0.38)
-	Sounds.play("door_unlatch", _knob_at(hand.global_position), -3.0, randf_range(0.98, 1.02))
+	Sounds.play(cues.unlatch, _knob_at(hand.global_position), -3.0, randf_range(0.98, 1.02))
 
 
 func _on_door_shut() -> void:
@@ -242,13 +245,13 @@ func _on_door_shut() -> void:
 	closing_speed = 0.0
 	if v >= SLAM_SPEED:
 		var loud := lerpf(-1.5, 0.0, clampf((v - SLAM_SPEED) / 4.0, 0.0, 1.0))
-		Sounds.play("door_slam", at, loud, randf_range(0.95, 1.04))
+		Sounds.play(cues.slam, at, loud, randf_range(0.95, 1.04))
 		if _last_hand and is_instance_valid(_last_hand) and _last_hand.global_position.distance_to(_middle()) < 0.8:
 			Haptics.thud(_last_hand, 0.9)
 	else:
 		# Eased gently shut, the latch clicks softly; swung firmly, the wood meets the stop with full weight.
 		var share := inverse_lerp(CLOSING, SLAM_SPEED, clampf(v, CLOSING, SLAM_SPEED))
-		Sounds.play("door_latch", at, lerpf(-7.0, 0.0, share), lerpf(1.02, 0.96, share))
+		Sounds.play(cues.latch, at, lerpf(-7.0, 0.0, share), lerpf(1.02, 0.96, share))
 
 
 func _physics_process(dt: float) -> void:

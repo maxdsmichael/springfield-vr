@@ -126,11 +126,13 @@ func setup(town: Node) -> void:
 		var size := (thing.global_transform * thing.get_aabb()).size
 		_coated[thing] = little if size.y < 1.2 and maxf(size.x, size.z) < 3.0 else coat
 	# The two family cars carry their weather with them. A door has nothing on it for snow to lie on.
-	var parked: Node = town.house.get_node_or_null("front-porch/homers car")
-	if parked:
-		_coated[parked] = _film(.70, Vector4(.80, -.95, 1.05, 1.30))
-		var lid := _film(-10.0)
-		for part: String in ["moving car hood", "moving car trunk"]:
+	var lid := _film(-10.0)
+	for look: Array in [["front-porch/homers car", 1.05], ["garage/marges car", 2.05]]:      # and how far back its cabin goes
+		var parked: Node = town.house.get_node_or_null(look[0])
+		if parked == null:
+			continue
+		_coated[parked] = _film(.70, Vector4(.80, -.95, look[1], 1.30))
+		for part: String in ["moving car hood", "moving car trunk", "moving car liftgate"]:
 			if parked.has_node(part):
 				_coated[parked.get_node(part)] = lid
 	_coated[town.get_node("Family sedan").find_child("Coachwork", true, false)] = _film(.80, Vector4(.95, -1.05, 1.05, 1.43))
@@ -325,19 +327,28 @@ func puddle_at(p: Vector3) -> float:
 	return clampf(depth / PUDDLE, 0.0, 1.0)
 
 
+## Whether the ground beside the streets is paved, from 0 on turf to 1. It changes over the width of a tyre at the edge of
+## a slab. The map of the slabs leaves out the walks round a corner.
+func paved(x: float, z: float) -> float:
+	var land: RefCounted = _town.terrain
+	var off := maxf(absf(x - land.xs[land._nearest(land.xs, x)]), absf(z - land.zs[land._nearest(land.zs, z)]))
+	return maxf(1.0 - smoothstep(BEND - .4, BEND - .2, off),
+			smoothstep(.4, .6, _look_up(_slabs, Vector2(x, z) - land.LIMITS.position + Vector2.ONE, false)))
+
+
 # What texture() answers, from the picture itself. `at` is in pixels.
 static func _look_up(picture: Image, at: Vector2, tiled: bool) -> float:
 	at -= Vector2(.5, .5)
 	var from := Vector2i(at.floor())
 	var part := at - at.floor()
-	var rows: Array[float] = []
-	for y in 2:
-		for x in 2:
-			var c := from + Vector2i(x, y)
-			c = Vector2i(posmod(c.x, picture.get_width()), posmod(c.y, picture.get_height())) if tiled \
-					else c.clamp(Vector2i.ZERO, picture.get_size() - Vector2i.ONE)
-			rows.append(picture.get_pixelv(c).r)
-	return lerpf(lerpf(rows[0], rows[1], part.x), lerpf(rows[2], rows[3], part.x), part.y)
+	return lerpf(lerpf(_texel(picture, from, tiled), _texel(picture, from + Vector2i(1, 0), tiled), part.x),
+			lerpf(_texel(picture, from + Vector2i(0, 1), tiled), _texel(picture, from + Vector2i(1, 1), tiled), part.x), part.y)
+
+
+static func _texel(picture: Image, c: Vector2i, tiled: bool) -> float:
+	c = Vector2i(posmod(c.x, picture.get_width()), posmod(c.y, picture.get_height())) if tiled \
+			else c.clamp(Vector2i.ZERO, picture.get_size() - Vector2i.ONE)
+	return picture.get_pixelv(c).r
 
 
 # Once, at the end of the build: a plain vertex-coloured paint becomes one that gets wet and

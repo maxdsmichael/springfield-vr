@@ -60,7 +60,7 @@ static func warm() -> void:
 	for file: String in _files.values():
 		# The PC church unpacks these banks itself. Keep them in the index
 		# for direct requests without reading 40 MB into the standalone house.
-		if file.begins_with("res://sounds/organ_"):
+		if file.begins_with("res://sounds/organ_") or file.begins_with("res://sounds/drive_"):   # and only the town drives
 			continue
 		if ResourceLoader.load_threaded_request(file) == OK:
 			_asked.append(file)

@@ -3,6 +3,7 @@
 extends Node
 
 const Game := preload("res://lib/pool/game.gd")
+const Hose := preload("res://behaviours/garden_hose.gd")
 # Use mesh names so each inspection reaches beyond the front door.
 const TARGETS := {
 	"flanders": ["morning mail", "cocoa mug south", "kitchen counter mug"],
@@ -436,3 +437,242 @@ func _vehicle() -> void:
 	_key(KEY_R,false)
 	await _frames(5)
 	_check(car.global_transform.is_equal_approx(start) and not car.driving, "car reset")
+	await _full_hands(car)
+
+
+# What is in a hand when you get into the red car, and what an open hand at its wheel costs.
+func _full_hands(car: Node3D) -> void:
+	var fake = load("res://tests/town/drive/hands.gd").new()
+	add_child(fake)
+	await fake._begin(_app)
+	await fake._trackers()
+	var left := _rig.left
+	var hose: Node
+	for one: Node in _app.house.behaviours:
+		if one is Hose:
+			hose = one
+	await _hose_beside(car, fake, hose)
+	await _tall_things(car, fake)
+	await _hose_far(car, fake, hose)
+
+	# A box in the left hand: it comes along, X is its own, and A held for .8 s is the way out.
+	var box := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3.ONE * .1
+	box.add_child(shape)
+	_app.add_child(box)
+	box.freeze = true
+	box.global_position = left.global_position + Vector3(0, .4, 0)
+	var thing := Carried.new()
+	thing.box = AABB(Vector3.ONE * -.05, Vector3.ONE * .1)
+	box.add_child(thing)
+	await fake._go(left, box.global_position)
+	await fake._grip(left, true)
+	await fake._grip(left, false)
+	_check(thing.holder == left, "a box in the left hand")
+	_key(KEY_E,true)
+	_key(KEY_E,false)
+	await _frames(12)
+	_check(car.driving and thing.holder == left and box.global_position.distance_to(left.global_position) < .05, "you get in with it")
+	_key(KEY_W,true)
+	var worst := 0.0
+	for i in Engine.physics_ticks_per_second:
+		await _frames(1)
+		worst = maxf(worst, box.global_position.distance_to(left.global_position))
+	_key(KEY_W,false)
+	_check(thing.holder == left and worst < .05 and car.speed > 1, "it rides along at %.2f m/s, %.3f m from the hand at most" % [car.speed, worst])
+	_key(KEY_SPACE,true)
+	await _frames(Engine.physics_ticks_per_second)
+	_key(KEY_SPACE,false)
+	_check(car.speed == 0, "space brakes, and does not go back")
+	await _press(fake, left)
+	await _frames(4)
+	_check(car.driving, "X with a thing in the left hand is not the way out")
+	await fake._control(_rig.right, "ax_button", true)
+	await _frames(int(.6 * Engine.physics_ticks_per_second))
+	_check(car.driving, "nor is A at once")
+	await _frames(int(.4 * Engine.physics_ticks_per_second))
+	await fake._control(_rig.right, "ax_button", false)
+	await _frames(12)
+	_check(not car.driving and thing.holder == left and box.global_position.distance_to(left.global_position) < .1, "A held for .8 s is, and the box comes too")
+	_app.grabber.release(left)
+	box.queue_free()
+
+	# An open hand at the rim, as a headset at 90 Hz has it: two steps in a frame.
+	_key(KEY_E,true)
+	_key(KEY_E,false)
+	await _frames(12)
+	_check(car.driving, "in again")
+	var ticks := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 180
+	var lap := await _cost()
+	for c: XRController3D in _rig.hands:
+		c.global_position = car.wheel.part.global_transform * Vector3(.171 if c == _rig.right else -.171, 0, .01)
+	var open := await _cost()
+	_check(open < 2.5 and car.wheel.hands_on() == 0, "open hands at the wheel cost %.2f ms a frame, in the lap %.2f" % [open, lap])
+	for c: XRController3D in _rig.hands:
+		await fake._control(c, "grip", 1.0)
+	var held := await _cost()
+	_check(held < 2.5 and car.wheel.hands_on() == 2, "two hands that hold it cost %.2f ms" % held)
+	Engine.physics_ticks_per_second = ticks
+	_app.grabber.release_all()
+	for c: XRController3D in fake.trackers:
+		XRServer.remove_tracker(fake.trackers[c])
+	fake.queue_free()
+
+
+func _press(fake: Node, c: XRController3D) -> void:
+	await fake._control(c, "ax_button", true)
+	await _frames(3)
+	await fake._control(c, "ax_button", false)
+
+
+# X beside the car with the hose in the left hand turns its nozzle. With the hand empty it gets you in.
+func _hose_beside(car: Node3D, fake: Node, hose: Node) -> void:
+	var left := _rig.left
+	_rig.spawn(car.to_global(Vector3(-1.57,0,0)), PI)
+	await _frames(12)
+	left.position = _rig.head.position + Vector3(-.2, -.4, -.3)
+	await _frames(6)
+	var nozzle: Carried = hose.nozzle
+	nozzle.body.freeze = false
+	nozzle.body.global_position = left.global_position
+	_app.grabber.take(left, nozzle)
+	await _frames(12)
+	_check(nozzle.holder == left, "the hose is in the left hand beside the car")
+	var open: bool = hose.nozzle_valve_open
+	await _press(fake, left)
+	await _frames(6)
+	_check(hose.nozzle_valve_open != open and not car.driving, "X turns its nozzle, and nobody gets in")
+	hose.tidy()
+	await _frames(6)
+	await _press(fake, left)
+	await _frames(6)
+	_check(nozzle.holder == null and car.driving, "X with an empty hand gets you in")
+	await _press(fake, left)
+	await _frames(6)
+	_check(not car.driving, "and out")
+	_rig.spawn(car.to_global(Vector3(-1.57,0,0)), PI)
+	await _frames(12)
+
+
+# Beside the red car, the right hand in front of you.
+func _beside(car: Node3D) -> void:
+	_rig.spawn(car.to_global(Vector3(-1.57,0,0)), PI)
+	await _frames(12)
+	_rig.right.position = _rig.head.position + Vector3(.2, -.25, -.35)
+	await _frames(6)
+
+
+# Into the right hand, latched by a click of the grip.
+func _give(fake: Node, thing: Carried, pose: Transform3D) -> void:
+	await fake._grip(_rig.right, true)
+	thing.body.freeze = false
+	thing.body.global_transform = pose
+	_app.grabber.take(_rig.right, thing)
+	await fake._grip(_rig.right, false)
+	await _frames(6)
+
+
+# Metres it goes in 2 s with W held.
+func _ahead(car: Node3D) -> float:
+	var from := car.global_position
+	_key(KEY_W,true)
+	await _frames(2 * Engine.physics_ticks_per_second)
+	_key(KEY_W,false)
+	return car.global_position.distance_to(from)
+
+
+# Home and out of it, from wherever it is.
+func _car_home(car: Node3D) -> void:
+	car.request_reset()
+	await _frames(4)
+	car.request_toggle()
+	await _frames(6)
+
+
+# What is taller than .4 m is solid like furniture. In your hand, or let go in the seat, it is no wall to the car.
+func _tall_things(car: Node3D, fake: Node) -> void:
+	await _beside(car)
+	await _press(fake, _rig.left)
+	await _frames(6)
+	var free := await _ahead(car)      # with nothing in it
+	await _car_home(car)
+	_check(free > 4.5, "with nothing in your hand it drives %.2f m in 2 s" % free)
+	for title: String in ["poker", "broom", "saxophone"]:
+		var body: RigidBody3D = _app.house.find_children("Loose " + title, "RigidBody3D", true, false)[0]
+		var thing: Carried = body.get_meta("holdable")
+		await _beside(car)
+		await _give(fake, thing, Transform3D(thing._home.basis, _rig.right.global_position - thing._home.basis * thing.box.get_center()))
+		await _press(fake, _rig.left)
+		await _frames(6)
+		_check(car.driving and thing.holder == _rig.right and body.collision_layer & Layers.FURNITURE, "you get in with the " + title)
+		var went := await _ahead(car)
+		_check(went > free - .1 and thing.holder == _rig.right, "with the %s in your hand it drives %.2f m in 2 s" % [title, went])
+		# Back home it falls through the seat. Out and in again, it lies under the car.
+		car.request_reset()
+		await _frames(4)
+		_app.grabber.release(_rig.right)
+		await _frames(int(1.5 * Engine.physics_ticks_per_second))
+		await _press(fake, _rig.left)
+		await _frames(6)
+		_check(not car.driving, "out again without the " + title)
+		await _press(fake, _rig.left)
+		await _frames(6)
+		went = await _ahead(car)
+		_check(car.driving and went > free - .1, "with the %s let go in the seat, and you out and in again, %.2f m" % [title, went])
+		await _car_home(car)
+		thing.tidy()
+
+
+# The hose ends at 28 m. The nozzle stays there, and the hand you see comes with you.
+func _hose_far(car: Node3D, fake: Node, hose: Node) -> void:
+	var right := _rig.right
+	var nozzle: Carried = hose.nozzle
+	await _beside(car)
+	await _give(fake, nozzle, Transform3D(nozzle.body.global_basis, right.global_position))
+	await _press(fake, _rig.left)
+	await _frames(6)
+	_check(car.driving and nozzle.holder == right, "in the car with the hose in the right hand")
+	car.go(Transform3D(Basis(Vector3.UP, PI/2), Vector3(car.position.x, car.position.y, _app.terrain.zs[2] - 1.76)))
+	car._feel(car.position.x, car.position.z, car.basis, car._heights)
+	var seen := Hands.collision_hand(right)
+	var off := 0.0
+	var far := 0.0
+	var held := 0.0
+	_key(KEY_W,true)
+	for i in 9 * Engine.physics_ticks_per_second:
+		await _frames(1)
+		off = maxf(off, seen.global_position.distance_to(right.global_position))
+		far = hose.prop.global_position.distance_to(car.global_position)
+		if far > 38:
+			break
+		if nozzle.holder == right:
+			held = far
+	_key(KEY_W,false)
+	var now := seen.global_position.distance_to(right.global_position)
+	_check(far > 38 and held > 25 and held < 31, "the hose comes along to %.1f m from its tap, and is let go there" % held)
+	_check(off < 1.0 and now < .05, "the hand you see was %.2f m off yours at most, and is %.3f m off %.0f m away" % [off, now, far])
+	await _frames(Engine.physics_ticks_per_second)
+	var end := nozzle.body.global_position
+	var ground: float = _app.terrain.G + _app.terrain.ground(end.x, end.z)
+	_check(absf(end.y - ground) < .1 and nozzle.body.linear_velocity.length() < .1, "and lies in the street, %.3f m above it" % (end.y - ground))
+	hose.tidy()
+	await _car_home(car)
+
+
+# Milliseconds a frame, script and physics: the middle one of 60, the best of three times.
+func _cost() -> float:
+	var best := INF
+	for round in 4:
+		var times := PackedFloat64Array()
+		var was := Time.get_ticks_usec()
+		for i in 60:
+			await get_tree().process_frame
+			times.append((Time.get_ticks_usec() - was) / 1000.0)
+			was = Time.get_ticks_usec()
+		times.sort()
+		if round > 0:   # the first is for settling
+			best = minf(best, times[30])
+	return best
