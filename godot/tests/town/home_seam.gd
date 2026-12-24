@@ -48,6 +48,7 @@ func run(app: Node) -> void:
 		var glass: Vector3 = bay.center.global_position
 		_tell(app.weather.cover.under_roof(glass) and not app.weather.cover.under_roof(glass + Vector3(0, 0, .29)), "the hood of the %s bay keeps the rain off, and only there" % bay.room)
 	_garden(app)
+	_barbecue(app)
 	await _snow(app)
 	if DisplayServer.get_name() != "headless":
 		await _pictures(app)
@@ -88,6 +89,26 @@ func _garden(app: Node) -> void:
 		var bush := app.house.find_child(label, true, false) as MeshInstance3D
 		_tell(bush != null and bush.is_visible_in_tree() and bush.get_active_material(0) == garden.paint, "%s: in the town's paint" % label)
 		_tell(not app.landscape._coated.has(bush), "%s: no second film of rain on it" % label)
+
+
+# The map of the roofs knows nothing as small as a barbecue. No snow falls on the pan under its bowl, and some on its coals.
+func _barbecue(app: Node) -> void:
+	var grill: MeshInstance3D = app.house.get_node("back-yard/barbecue")
+	var dry: Vector2 = app.landscape._coated[grill].get_shader_parameter("bowl")
+	var pan := 0
+	for s in grill.mesh.get_surface_count():
+		var arrays := grill.mesh.surface_get_arrays(s)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for i in points.size():
+			var p := grill.global_transform * points[i]
+			p -= Vector3(grill.global_position.x, -.34, grill.global_position.z)
+			if (grill.global_basis * normals[i]).normalized().y > .6 and p.y > .42 and p.y < dry.y and Vector2(p.x, p.z).length() < dry.x:
+				pan += 1
+	var coals: Node3D = grill.get_node("CharcoalBed/AshBed")
+	_tell(pan > 200 and coals.global_position.y + .34 > dry.y, "the bowl of the barbecue keeps the snow off its pan (%d points)" % pan)
+	for thing: String in ["front-porch/mailbox/mailbox floor", "back-yard/cellar bulkhead/cellar dark well"]:
+		_tell(not app.landscape._coated.has(app.house.get_node(thing)), "no weather in there: " + thing)
 
 
 # The blanket of snow at 742 leaves untouched ground alone and knows a shovel's cut.

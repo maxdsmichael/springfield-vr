@@ -138,6 +138,9 @@ static func walls(house: Node3D, paint: Material) -> void:
 					batch.set_surface_override_material(i, paint)
 
 
+# In the letter box and under the cellar doors. The map of the roofs knows nothing as small as those.
+const SHELTERED := ["mailbox floor", "morning newspaper", "cellar dark well"]
+
 # What is drawn on its own, with a paint of its own: roofs, doors, the letter box flag, the treehouse. They get
 # the same wet and snow as a film on top (coat.gdshader). Not what you can pick up, nor what glows, nor
 # anything smaller than a hand: each is one more draw. The bushes get wet in their own paint, which sways,
@@ -150,7 +153,7 @@ static func coated(house: Node3D) -> Array[GeometryInstance3D]:
 			continue
 		for mesh: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			if mesh.visible and mesh.mesh and mesh.get_aabb().get_longest_axis_size() > .2 and not mesh.get_meta(&"batched", false) and not mesh.has_meta(&"no_ink") \
-					and not String(mesh.name) in Garden.BUSHES \
+					and not String(mesh.name) in Garden.BUSHES + SHELTERED \
 					and not String(root.get_path_to(mesh)).begins_with("homers car") and _solid(mesh, root):
 				out.append(mesh)
 	for door: String in ["garage/garage door opener", "tv-room/patio door"]:

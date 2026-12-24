@@ -126,6 +126,12 @@ func setup(town: Node) -> void:
 	for thing in Home.coated(town.house):
 		var size := (thing.global_transform * thing.get_aabb()).size
 		_coated[thing] = little if size.y < 1.2 and maxf(size.x, size.z) < 3.0 else coat
+	# The map of the roofs knows nothing as small as a barbecue, whose pan hangs under its bowl.
+	var grill := town.house.get_node_or_null("back-yard/barbecue") as MeshInstance3D
+	if grill in _coated:
+		_coated[grill] = _film()
+		_coated[grill].set_shader_parameter("heaped", .2)
+		_coated[grill].set_shader_parameter("bowl", Vector2(.42, .50))
 	# The two family cars carry their weather with them. A door has nothing on it for snow to lie on.
 	var lid := _film(-10.0)
 	for look: Array in [["front-porch/homers car", 1.05], ["garage/marges car", 2.05]]:      # and how far back its cabin goes

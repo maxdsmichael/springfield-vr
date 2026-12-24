@@ -14,6 +14,7 @@ uniform bool snow_only = false;   // the paint under it shows its own rain: a ca
 uniform float belt = -10.0;   // nothing on a car lies open below this: wheel arches, sills, bumpers
 uniform float heaped = 1.0;   // how high snow blows up against it. A wall stops a drift, a barbecue's leg does not
 uniform vec4 cabin = vec4(0.0);    // and nothing in here: half its width, its front, its back, the roof lining
+uniform vec2 bowl = vec2(0.0);     // nor under the bowl of a barbecue: how wide that is, and how high over the ground
 
 varying vec3 world;
 varying vec3 facing;
@@ -41,6 +42,9 @@ void fragment() {
 	float slope = length(up.xz) / max(up.y, 0.1);
 	float open = open_sky(world + up * mix(0.75, 0.14, step(0.45, abs(up.y))) + vec3(0.0, 0.05, 0.0), up.y > 0.2);
 	if (car && (marks.y < belt || abs(marks.x) < cabin.x && marks.z > cabin.y && marks.z < cabin.z && marks.y < cabin.w)) {
+		open = 0.0;
+	}
+	if (tall < bowl.y && distance(world.xz, MODEL_MATRIX[3].xz) < bowl.x) {
 		open = 0.0;
 	}
 	float exposed = smoothstep(0.1, 0.63, up.y);
