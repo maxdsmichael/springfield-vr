@@ -30,6 +30,7 @@ const HOLDS := .15           # and sideways it stands from this on: soft wheels 
 const STEEP := .42           # if that is less steep than this (the sine of 25 degrees). Grass holds it on any
 const RUMBLE := 0.15         # metres a second: rolling faster than this, its wheels rumble
 const LOUD := 4.5            # and at this speed they are as loud as they get
+const ON_TAIL := .6          # with only one axle on the ground, in a tail stop or a hop, they are so much softer
 const LANDS := 0.3           # metres a second: its wheels meet the ground more slowly than this without a sound
 const LANDED := 0.4          # seconds: the other axle and a small bounce are the same landing
 
@@ -57,6 +58,9 @@ const SHORT := .65           # seconds: for so long the first recording of the g
 const LONGER := .95          # and the second
 const BY_HAND := .5          # pushed to and fro by a hand it rolls so much softer than with your weight on it
 const TILE := .04            # metres: the blades round a wheel are the same again after so much
+const TUFT := .088           # and so far from the middle of them the lawn must go on: two squares, and a blade that leans out
+const CORNERS: Array[Vector2] = [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]
+const GROWS := .09           # seconds until they are up
 
 # The PC's deck, as its drawing has it (tools/blender/pc_props/toys.py), metres from its middle:
 const UNDERSIDE := -.0082    # all of the deck is over this, and the trucks are under it
@@ -84,6 +88,7 @@ var _grass: AudioStreamPlayer3D   # there this is heard, once
 var _hushing: Tween
 var ridden := false
 var pace := 0.0              # metres a second, from the ride
+var lifted := 0.0            # and how many of its axles are in the air, 0 to 2: in a tail stop, or in a hop over a kerb
 var _fall := 0.0             # how fast it went down onto its wheels one step ago, metres a second,
 var _fell := 0.0             # and two steps ago
 var _landed := INF           # seconds since a landing was heard
@@ -106,7 +111,10 @@ var _settled := true                      # all of that as it should be: no whee
 var _hubs := []                           # the wheels as lib/interact/wheels.gd has them, in the same order,
 var _hub_high := 0.0                      # and how high their hubs are on the board
 var _in_grass: Array[bool] = [false, false, false, false]
-var _tufts: Array[MeshInstance3D] = []    # a few blades for each of them
+var _tufts: Array[MeshInstance3D] = []    # a few blades for each of them,
+var _squares: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]   # the square each wheel is in,
+var _stand: Array[Vector2] = [Vector2.INF, Vector2.INF, Vector2.INF, Vector2.INF]     # the one its blades stand round: INF, there is no room for them,
+var _grown: Array[float] = [0.0, 0.0, 0.0, 0.0]   # and how far they are up, 0 to 1
 var _lay := 0.0                           # on its back or its side: so much higher you see it than the body is
 var _axles: Array[float] = [0.0, 0.0]     # how soft it is under the front one and the back one
 var _aloft := 0.0                         # seconds since it was on its wheels
@@ -116,6 +124,7 @@ var _before := Transform3D.IDENTITY   # and two
 var _past: Array[Transform3D] = [_was, _was, _was]   # and those two, and three
 var _went := Vector3.INF              # how it rolled on from there. INF: it did not roll,
 var _spun := Vector3.ZERO             # and turned
+var _trips := 0            # so many steps running it was thrown up: _tripped()
 var _free: Array[float] = [INF, INF]   # seconds since it last touched something flat, and something upright
 var _hard := 0.0             # how hard the last slap was, metres a second
 var _row := 0                # and from which of the two rows of recordings
@@ -431,20 +440,70 @@ func _sow(paint: Material) -> void:
 		_tufts.append(tuft)
 
 
-# The blades come to each wheel that stands in grass, in whole squares: none of them moves. Under snow there are none.
+# The blades come to each wheel that stands in grass, in whole squares: none of them moves. They grow up in a moment, and
+# only where all of them stand in the lawn. Under snow there are none.
 func _part_grass() -> void:
 	var bare := _in_grass.has(true) and snow_drag(body.global_position) < SNOW_DRAG * .2
 	for i in _tufts.size():
 		var tuft := _tufts[i]
 		tuft.visible = _in_grass[i] and bare
 		if not tuft.visible:
+			_squares[i] = Vector2.INF
+			_grown[i] = 0.0
 			continue
 		var at: Vector3 = body.global_transform * _seen.transform * (_rims[i] + Vector3.UP * (_hubs[i].rest.origin.y - _hub_high + SINK))
 		var up := (body.global_basis * _seen.transform.basis.y).normalized()
-		var x := roundf(at.x / TILE) * TILE
-		var z := roundf(at.z / TILE) * TILE
-		var high := at.y - ((x - at.x) * up.x + (z - at.z) * up.z) / up.y
-		tuft.global_transform = Transform3D(Basis(Vector3(1, -up.x / up.y, 0), Vector3.UP, Vector3(0, -up.z / up.y, 1)), Vector3(x, high, z))
+		var square := Vector2(roundf(at.x / TILE), roundf(at.z / TILE))
+		if square != _squares[i]:
+			_squares[i] = square
+			_stand[i] = _in_lawn(square, at, up)
+		tuft.visible = _stand[i].is_finite()
+		if not tuft.visible:
+			_grown[i] = 0.0
+			continue
+		var x := _stand[i].x * TILE
+		var z := _stand[i].y * TILE
+		var high := _plane(x, z, at, up)
+		_grown[i] = minf(_grown[i] + get_physics_process_delta_time() / GROWS, 1.0)
+		tuft.global_transform = Transform3D(Basis(Vector3(1, -up.x / up.y, 0), Vector3.UP * _grown[i], Vector3(0, -up.z / up.y, 1)), Vector3(x, high, z))
+
+
+# The square nearest to this one round which it is lawn at all four corners. INF: there is none near.
+func _in_lawn(square: Vector2, at: Vector3, up: Vector3) -> Vector2:
+	for k in 4:
+		var out := Vector2.ZERO
+		var lawns := 0
+		for corner: Vector2 in CORNERS:
+			var x := square.x * TILE + corner.x * TUFT
+			var z := square.y * TILE + corner.y * TUFT
+			if _is_lawn(Vector3(x, _plane(x, z, at, up), z)):
+				lawns += 1
+			else:
+				out += corner
+		if lawns == 4:
+			return square
+		if out == Vector2.ZERO:   # none of them, or two across
+			break
+		square -= out.sign()
+	return Vector2.INF
+
+
+# How high the ground is at x, z, if it goes on from `at` as steeply as it is under the board.
+func _plane(x: float, z: float, at: Vector3, up: Vector3) -> float:
+	return at.y - ((x - at.x) * up.x + (z - at.z) * up.z) / up.y
+
+
+func _is_lawn(at: Vector3) -> bool:
+	var was := soft   # tread() is asked for a wheel, and here it is none
+	var were := _blades
+	soft = 0.0
+	var met := _below(at)
+	if met:
+		tread(met)
+	var lawns := soft > 0.0 and _blades
+	soft = was
+	_blades = were
+	return lawns
 
 
 # On: the body is where you see it, and the paving holds it up. Off: it rolls, _wade().
@@ -481,12 +540,14 @@ func tread(met: Dictionary) -> float:
 		_blades = true
 		return high - SINK
 	if met.rid == lawn:
-		soft = 1.0
-		_blades = true
-		_ray.from = met.position + Vector3.UP * .001   # a garden's patch may lie a little under the land
+		_ray.from = met.position + Vector3.UP * .001   # a storm drain or a garden's patch may lie a little under the land
 		_ray.to = met.position + Vector3.DOWN * UNDER * .9
 		_ray.collision_mask = PAVED
 		var patch := body.get_world_3d().direct_space_state.intersect_ray(_ray)
+		if patch and (patch.collider == paving or patch.collider == lids):
+			return patch.position.y
+		soft = 1.0
+		_blades = true
 		return (patch.position.y if patch and patch.collider == turf else high - UNDER) - SINK
 	_ray.from = met.position + Vector3.UP * RUG
 	_ray.to = met.position + Vector3.DOWN * .02
@@ -614,7 +675,7 @@ func _wade(speed: float, dt: float) -> float:
 # is taken back, and it rolls on as if there were none.
 func _tripped(dt: float) -> bool:
 	var now := body.linear_velocity
-	if not _went.is_finite() or now.y - _went.y < TRIPS or now.dot(_went) < _went.length_squared() * .5:
+	if not _went.is_finite() or now.y - _went.y < TRIPS or now.dot(_went) < _went.length_squared() * .2:
 		return false
 	var there := _before.translated(_went * dt)
 	_ray.collision_mask = Layers.WORLD
@@ -924,7 +985,7 @@ func _physics_process(dt: float) -> void:
 	_landed += dt
 	if ridden:
 		rolled += pace * dt
-		_rumbling(pace, dt)
+		_rumbling(pace, dt, lerpf(1.0, ON_TAIL, lifted))
 		_part_grass()
 		return
 	_meet_ground(dt)
@@ -966,7 +1027,8 @@ func _physics_process(dt: float) -> void:
 	if held < 1.0 and absf(along) > .3:   # one side of it is in the grass, and the other rolls on
 		spin.y += signf(along) * aside * GRASS_DRAG * .25 / DIGS * dt
 	body.angular_velocity = spin
-	_went = Vector3.INF if tripped else body.linear_velocity   # but never two steps running: it might be a wall after all
+	_trips = _trips + 1 if tripped else 0
+	_went = Vector3.INF if _trips > 2 else body.linear_velocity   # but never four steps running: it might be a wall after all
 	_spun = spin
 	rolled += absf(along) * dt
 	_rumbling(absf(along), dt)
@@ -998,10 +1060,15 @@ func _rumbling(speed: float, dt: float, part := 1.0) -> void:
 		return
 	var land: RefCounted = app.get("terrain")
 	var at := body.global_position
-	_on_tar = move_toward(_on_tar, float(land != null and land.on_road(at.x, at.z)), dt / .2)
-	var loud := sqrt(minf(speed / LOUD, 1.0)) * smoothstep(RUMBLE, .6, speed) * _on_hard * part
+	var tar := float(land != null and land.on_road(at.x, at.z))
+	_on_tar = move_toward(_on_tar, tar, dt / .2) if _rumble.playing or _tar.playing else tar   # from silence it begins with the right one
+	var loud := loud_at(speed) * _on_hard * part
 	_roll_on(_rumble, loud * sqrt(1.0 - _on_tar), .7 + minf(speed, LOUD) * .155)
 	_roll_on(_tar, loud * sqrt(_on_tar), .7 + minf(speed, LOUD) * .1)
+
+
+static func loud_at(speed: float) -> float:
+	return sqrt(minf(speed / LOUD, 1.0)) * smoothstep(RUMBLE, .6, speed)
 
 
 func _roll_on(rolling: AudioStreamPlayer3D, loud: float, pitch: float) -> void:

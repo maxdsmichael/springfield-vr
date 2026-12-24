@@ -40,7 +40,7 @@ func run(the_app: Node) -> void:
 			_begun.append([n.stream, Engine.get_physics_frames(), n.pitch_scale, n.volume_db]))
 	var args := OS.get_cmdline_user_args()
 	var only := args[args.find("--only") + 1] if "--only" in args else ""
-	for part: String in ["waits", "label", "film", "key", "town", "still", "pushes", "arms", "steer", "stance", "balance", "looks", "ground", "clicks", "tail", "put_down", "contact", "grass", "stays", "lies", "holds", "slap", "claps", "by_hand", "doors", "stops", "ways_off", "things", "gentle", "steps", "cost"]:
+	for part: String in ["waits", "label", "film", "key", "town", "still", "pushes", "arms", "steer", "stance", "balance", "looks", "ground", "kerb", "by_kerb", "clicks", "tail", "put_down", "contact", "grass", "stays", "lies", "holds", "slap", "claps", "by_hand", "doors", "stops", "ways_off", "things", "gentle", "steps", "cost"]:
 		if only.is_empty() or part in only.split(","):
 			print("-- ", part)
 			await call("_" + part)
@@ -522,9 +522,10 @@ func _town() -> void:
 	_off = 0.0
 	await _tick(40)
 	_check(ride._tip.visible and ride._tip_ahead and ride._tip.text == Ride.TIP and _ahead(ride._tip.global_position) > 1.0, "now the label stands before the nose")
-	# x, z and how fast you like to go there: slowly round the car.
-	var way := [Vector3(5.3, 11.0, 1.2), Vector3(3.2, 13.6, 1.4), Vector3(3.6, 17.0, 1.4), Vector3(6.0, 18.6, 1.4), Vector3(9.6, 18.4, 1.4), Vector3(12.0, 16.0, 1.4), Vector3(11.4, 13.4, 1.4),
-			Vector3(8.6, 12.2, 1.4), Vector3(4, 12.2, 1.6), Vector3(-14, 12.2, 2.8), Vector3(-60, 12.2, 2.8), Vector3(-68, 15.0, 2.8), Vector3(-74, 16.0, 2.8), Vector3(-116, 16.0, 2.8),
+	# x, z and how fast you like to go there: slowly round the car, and over the kerb where no grass lies before it. In that
+	# he stood now and then for good: 3 of 5 rides that began a few centimetres beside each other did.
+	var way := [Vector3(5.3, 11.0, 1.2), Vector3(2.0, 12.4, 1.4), Vector3(-3.5, 12.6, 1.4), Vector3(-5.5, 15.0, 1.4), Vector3(-3.5, 17.6, 1.4), Vector3(2.0, 18.6, 2.0), Vector3(14.0, 18.6, 2.0),
+			Vector3(18.5, 17.4, 1.4), Vector3(20.0, 14.8, 1.4), Vector3(17.5, 12.4, 1.4), Vector3(8.6, 12.2, 1.6), Vector3(4, 12.2, 1.6), Vector3(-14, 12.2, 2.8), Vector3(-60, 12.2, 2.8), Vector3(-68, 15.0, 2.8), Vector3(-74, 16.0, 2.8), Vector3(-116, 16.0, 2.8),
 			Vector3(-123, 13.6, 1.4), Vector3(-129, 12.6, 1.4)]
 	var stood := _under()
 	meter_start()
@@ -538,7 +539,8 @@ func _town() -> void:
 	await _control(left, "primary", Vector2(0, -1))
 	await _stopped()
 	await _control(left, "primary", Vector2.ZERO)
-	_check(_under().distance_to(stood) < .03, "and you stand where you stood on it (%.3f m off)" % _under().distance_to(stood))
+	# The ride goes on learning where he stands easy (SETTLE): that is worth 3 cm over so many bends.
+	_check(_under().distance_to(stood) < .04, "and you stand where you stood on it (%.3f m off)" % _under().distance_to(stood))
 	var at := _deck()
 	for i in 24:   # a real step off it
 		player.head.position += player.global_basis.inverse() * ride._way().cross(Vector3.UP) * .02
@@ -1215,57 +1217,502 @@ func _ground() -> void:
 	ride.step_off(false)
 
 
-# How far along from `from` the ground bends up the most: the foot of a kerb.
-func _foot_of_kerb(from: Vector3, to: Vector3) -> float:
+const IN_IT := .005   # metres: what lies deeper in a stone or in the street than this is seen to
+
+# The underside of the board as it is drawn, in the frame of its drawing: the lowest point of the deck and the trucks in each
+# little square. The wheels are not in it: they turn.
+func _outline() -> PackedVector3Array:
+	var looks: MeshInstance3D = board.carried.looks
+	var low := {}
+	for i in looks.mesh.get_surface_count():
+		for at: Vector3 in looks.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			var square := Vector2i(roundi(at.x * 100.0), roundi(at.z * 60.0))
+			if not low.has(square) or at.y < low[square].y:
+				low[square] = at
+	return PackedVector3Array(low.values())
+
+
+# The deepest that the board is in a kerbstone or in the street now, in metres, as both are drawn: [how deep, which part]. The stone's face is
+# at z `stone`, and north of it is the street.
+func _depth(outline: PackedVector3Array, stone: float) -> Array:
+	var deepest := 0.0
+	var part := "nothing"
+	var looks: MeshInstance3D = board.carried.looks
+	var middle: float = board.carried.box.get_center().x
+	for at in outline:
+		var deep := _in_stone(looks.global_transform * at, stone)
+		if deep > deepest:
+			deepest = deep
+			var along: float = (at.x - middle) * ride._fore
+			part = "the nose" if along > .27 else "the tail" if along < -.27 else "the belly" if absf(along) < .16 else "a truck"
+	for wheel in body.get_node("Wheels").wheels:
+		var low := _low_of(wheel)
+		var hub: Vector3 = wheel.part.global_position
+		var ahead := (low - hub).normalized()
+		ahead = Vector3(ride._way().x, 0, ride._way().z)
+		for k in range(-5, 6):
+			var deep := _in_stone(hub + (low - hub).rotated(ahead.cross(Vector3.UP), k * .25), stone, .07)
+			if deep > deepest:
+				deepest = deep
+				part = "a wheel"
+	return [deepest, part]
+
+
+# Of one point: the shortest way out of it, up or to the side. A wheel that rolls down from the stone onto the pavement behind it, 6 mm lower, is no matter of the stone: `within`.
+func _in_stone(at: Vector3, stone: float, within := 9.0) -> float:
+	var past := at.z - stone
+	if past > 0.0 and past < within:
+		var top := _on_land(at.x, stone + .3).y + .02
+		if at.y > top:
+			return 0.0
+		return clampf(_drawn(Vector3(at.x, top, at.z)) - at.y, 0.0, past)
+	if past < 0.0 and at.y < _on_land(at.x, stone - .5).y + .015:
+		return maxf(_drawn(at) - at.y, 0.0)
+	return 0.0
+
+
+# How high each axle is over the ground: the front one, the back one. Of its two wheels the lower one counts. The kerbstone
+# stands 6 mm over the pavement, and a wheel leans on its edge until its middle is 2 cm past it: that is still on the ground.
+func _axles_over() -> Vector2:
+	var over := Vector2.INF
+	var side := ride._way().cross(Vector3.UP)
+	for i in 4:
+		var axle := i / 2
+		var at := ride._at + ride._way() * (Ride.TRUCK if axle == 0 else -Ride.TRUCK) + side * (.0825 if i % 2 else -.0825)
+		var ground := ride._floor(Vector3(at.x, ride._truck[axle], at.z), .3, true, ride._stone)
+		at -= ride._way() * .02
+		var behind := ride._floor(Vector3(at.x, ride._truck[axle], at.z), .3, true, ride._stone)
+		over[axle] = minf(over[axle], ride._truck[axle] - (behind if behind > ground and behind < ground + .007 else ground))
+	return over
+
+
+# Over a kerb as a skater goes: each axle is lifted just before the stone and lands on it, or falls behind it no faster than the deck
+# clears it. Nothing of the board is ever in what is drawn, no wheel is in the air for long, and it is heard as it lands.
+func _kerb() -> void:
+	var stone: float = land.zs[3] + land.KERB
+	var outline := _outline()
+	for up: bool in [true, false]:
+		for ask: Array in [[0.0, 1.0, false], [0.0, 2.0, false], [0.0, 3.0, true], [0.0, 4.5, false], [40.0, 1.0, false], [-40.0, 2.0, true], [20.0, 3.0, false], [40.0, 4.5, false]]:
+			var yaw := (PI if up else 0.0) + deg_to_rad(ask[0])
+			var way := _way(yaw)
+			if not await _mount(_on_land(30, stone + (-2.0 if up else 1.9)), yaw + (PI if ask[2] else 0.0)):
+				return
+			if ask[2]:   # the other end of the board first
+				player.head.rotation.y = PI
+				await _tick(4)
+			await _over_kerb(outline, stone, way, ask[1], "%s a kerb at %.1f m/s, %.0f degrees aslant%s" % ["up" if up else "down", ask[1], ask[0], ", its nose behind" if ask[2] else ""])
+			player.head.rotation = Vector3.ZERO
+	await _kerb_halts(outline, stone)
+	await _along_kerb(outline, stone)
+
+
+func _over_kerb(outline: PackedVector3Array, stone: float, way: Vector3, speed: float, says: String) -> void:
+	var hz := float(Engine.physics_ticks_per_second)
+	_begun.clear()
+	ride.speed = speed
+	await _tick(8)
+	meter_start()
+	var worst := [0.0, "nothing"]
+	var where := 0.0
+	var steps := 0
+	var jerk := 0.0
+	var aloft := Vector2.ZERO    # steps that each axle is in the air
+	var was := Vector2.ZERO
+	var peak := Vector2.ZERO
+	var line := []               # how high the axles are, step by step
+	var landed := []
+	var softest := 1.0
+	var leap := 0.0
+	var part := 1.0
+	for i in 400:
+		if not ride.riding or (ride._at.z - stone) * signf(way.z) > .75:
+			break
+		ride.speed = speed
+		await _tick()
+		var over := _axles_over()
+		for k in 2:
+			aloft[k] += float(over[k] > .002)
+			peak[k] = maxf(peak[k], over[k])
+			if was[k] > .002 and over[k] <= .002 and peak[k] > .02:   # the pavement lies 6 mm under the stone: that is no landing
+				peak[k] = 0.0
+				landed.append((Engine.get_physics_frames() - 2.0 + (was[k] - .002) / (was[k] - over[k])) / hz)
+		was = over
+		line.append(Vector2(ride._truck[0], ride._truck[1]))
+		if line.size() > 2:
+			var bent: Vector2 = line[-1] - line[-2] * 2.0 + line[-3]
+			jerk = maxf(jerk, maxf(absf(bent.x), absf(bent.y)))
+		var rolls: float = lerpf(1.0, board.ON_TAIL, board.lifted)
+		leap = maxf(leap, absf(linear_to_db(rolls) - linear_to_db(part)))
+		part = rolls
+		softest = minf(softest, rolls)
+		await get_tree().process_frame   # as it is drawn
+		var now := _depth(outline, stone)
+		steps += int(now[0] > IN_IT)
+		if now[0] > worst[0]:
+			worst = now
+			where = (ride._at.z - stone) * signf(way.z)
+	var over_eyes := meter_stop(EASY)
+	await _tick(8)
+	part = lerpf(1.0, board.ON_TAIL, board.lifted - ride._raised)   # it may brake for a hedge by now
+	var late := []
+	var knocks: Array = _begun_of("skateboard_land").map(_heard_at)
+	for i in mini(landed.size(), knocks.size()):
+		late.append(roundi((knocks[i] - landed[i]) * 1000.0))
+	_check(worst[0] <= IN_IT, says + ": nothing of it is in the stone or the street (%.0f mm of %s, its middle %.2f m past the stone, %d steps)" % [worst[0] * 1000.0, worst[1], where, steps])
+	var most := maxf(.38, .14 * speed) + speed / hz
+	_check(aloft.x > 0 and aloft.y > 0 and maxf(aloft.x, aloft.y) * speed / hz <= most, says + ": its front wheels are off the ground for %.0f cm and %.0f ms, the back ones for %.0f and %.0f" % [aloft.x * speed / hz * 100.0, aloft.x / hz * 1000.0, aloft.y * speed / hz * 100.0, aloft.y / hz * 1000.0])
+	_check(jerk < .016, says + ": no jerk from one step to the next (%.0f mm)" % (jerk * 1000.0))
+	_check(landed.size() == 2 and knocks.size() == 2 and late.all(func(ms: int) -> bool: return absi(ms) <= 16), says + ": %d knocks, %s ms after its wheels land" % [knocks.size(), late])
+	_check(softest < .75 and leap < 1.5 and part > .99, says + ": in the air it rolls softer (%.1f dB), never by a leap (%.1f dB in a step), and then as before (%.1f dB)" % [linear_to_db(softest), leap, linear_to_db(part)])
+	_check(over_eyes.is_empty() and _held(), says + ": your eyes rise and sink softly, by %.2f m/s2 at most, %s %s" % [_worst.up, _fine(), over_eyes])
+	ride.step_off(false)
+
+
+# Whoever stops at a kerb or turns away from it stands on all four wheels.
+func _kerb_halts(outline: PackedVector3Array, stone: float) -> void:
+	# The brake is pressed at so many metres before the stone, and let go as the board stands.
+	for up: bool in [true, false]:
+		for far: float in [1.2, .9, .7, .5, .3, .1, -.1]:
+			if not await _mount(_on_land(30, stone + (-2.0 if up else 1.9)), PI if up else 0.0):
+				return
+			var toward := 1.0 if up else -1.0
+			var worst := [0.0, "nothing"]
+			while (stone - ride._at.z) * toward > far:
+				ride.speed = 1.6
+				await _tick()
+			await _control(left, "primary", Vector2(0, -1))
+			var i := 0
+			while i < 400 and ride.speed > .01:
+				i += 1
+				await _tick()
+				await get_tree().process_frame
+				var now := _depth(outline, stone)
+				worst = now if now[0] > worst[0] else worst
+			await _control(left, "primary", Vector2.ZERO)
+			await _tick(40)
+			await get_tree().process_frame
+			var now := _depth(outline, stone)
+			worst = now if now[0] > worst[0] else worst
+			var over := _axles_over()
+			_check(ride.speed < .01 and maxf(over.x, over.y) < .002 and worst[0] <= IN_IT, "%s a kerb, the brake pressed %.1f m before it: it stands on its wheels (%.0f and %.0f mm over the ground), its middle %.2f m before the stone, %.0f mm of %s in it" % ["up" if up else "down", far, over.x * 1000.0, over.y * 1000.0, (stone - ride._at.z) * toward, worst[0] * 1000.0, worst[1]])
+			# And from there one push takes it over.
+			for k in 3:
+				ride.stroke()
+				await _tick(40)
+			_check((ride._at.z - stone) * toward > .3 and ride.riding, "and from there you push on over it (%.2f m past it)" % ((ride._at.z - stone) * toward))
+			ride.step_off(false)
+	# So slow that it could not climb: it stands before the stone.
+	if await _mount(_on_land(30, stone - 1.0), PI):
+		ride.speed = .45
+		var over := Vector2.ZERO
+		for i in 900:
+			await _tick()
+			over = over.max(_axles_over())
+			if ride.speed < .01:
+				break
+		await _tick(30)
+		_check(ride.speed < .02 and maxf(_axles_over().x, _axles_over().y) < .002, "rolling out before a kerb it stands on its wheels, %.2f m before the stone (lifted by %.0f mm at most)" % [stone - ride._at.z, maxf(over.x, over.y) * 1000.0])
+		# Looked round, and pushed back the way it came.
+		player.head.rotation.y = PI
+		await _tick(4)
+		ride.stroke()
+		over = Vector2.ZERO
+		for i in 72:
+			await _tick()
+			over = over.max(_axles_over())
+		_check(ride._at.z < stone - .8 and maxf(over.x, over.y) < .002, "rolled back from there, to %.2f m before the stone, no wheel leaves the ground (%.1f mm)" % [stone - ride._at.z, maxf(over.x, over.y) * 1000.0])
+		player.head.rotation = Vector3.ZERO
+		ride.step_off(false)
+	# Nearly along the kerb, and away from it at the last moment.
+	for off: float in [.6, .5, .4, .3]:
+		var yaw := PI + deg_to_rad(65.0)
+		var way := _way(yaw)
+		if not await _mount(_on_land(24, stone - off) - way * 1.2, yaw):
+			return
+		var worst := [0.0, "nothing"]
+		var lifted := 0.0
+		var turned := false
+		for i in 200:
+			ride.speed = 1.5
+			if not turned and stone - ride._at.z < off:
+				turned = true
+				(trackers[left] as XRControllerTracker).set_input("primary", Vector2(-1.0 if way.x > 0.0 else 1.0, 0))
+			await _tick()
+			await get_tree().process_frame
+			lifted = maxf(lifted, maxf(_axles_over().x, _axles_over().y))
+			var now := _depth(outline, stone)
+			worst = now if now[0] > worst[0] else worst
+			if ride._way().z < -.3:
+				break
+		await _control(left, "primary", Vector2.ZERO)
+		await _tick(20)
+		var over := _axles_over()
+		_check(worst[0] <= IN_IT and maxf(over.x, over.y) < .002, "turned away %.2f m before a kerb: %.0f mm of %s in it, its wheels were %.0f mm up and are %.0f and %.0f now" % [off, worst[0] * 1000.0, worst[1], lifted * 1000.0, over.x * 1000.0, over.y * 1000.0])
+		ride.step_off(false)
+
+
+# Along a kerb in long bends, on the street and on the pavement: it looks over the stone again and again, and never hops. And
+# nearly along it over it: the stone is where the board believes it to be, or it would be in it.
+# (6 mm: with one axle in the gutter and the other on the stone no wheel can lie quite flat.)
+func _along_kerb(outline: PackedVector3Array, stone: float) -> void:
+	for up: bool in [true, false]:
+		var yaw := PI / 2 + deg_to_rad(12.0 if up else -12.0)
+		if not await _mount(_on_land(40, stone + (-.5 if up else .6)), yaw):
+			return
+		var worst := [0.0, "nothing"]
+		var askew := 0.0
+		for i in 230:
+			ride.speed = 1.5
+			await _tick()
+			await get_tree().process_frame
+			var now := _depth(outline, stone)
+			worst = now if now[0] > worst[0] else worst
+			for edge in ride._edges:
+				if edge.on and edge.tries == 0:
+					askew = maxf(askew, absf(edge.along.z))
+		_check((ride._at.z - stone) * (1.0 if up else -1.0) > .3 and worst[0] <= .006 and askew < .03, "nearly along a kerb %s it: %.0f mm of %s in it, and the board knows how the stone lies to %.1f degrees" % ["up" if up else "down", worst[0] * 1000.0, worst[1], rad_to_deg(asin(askew))])
+		ride.step_off(false)
+	for off: float in [-.7, .7]:
+		if not await _mount(_on_land(40, stone + off), PI / 2):
+			return
+		var most := 0.0
+		var nearest := INF
+		var saw := 0
+		for i in 660:
+			ride.speed = 1.0
+			(trackers[left] as XRControllerTracker).set_input("primary", Vector2(signf(off) * (-1.0 if ((i + 55) / 110) % 2 else 1.0), 0))
+			await _tick()
+			most = maxf(most, maxf(_axles_over().x, _axles_over().y))
+			nearest = minf(nearest, absf(ride._at.z - stone))
+			saw += int(ride._edges.any(func(edge: Object) -> bool: return edge.on))
+		await _control(left, "primary", Vector2.ZERO)
+		_check(saw > 40 and most < .002 and ride.riding, "in bends along a kerb, %s, %.2f m from the stone at least: it sees it in %d steps and no wheel leaves the ground (%.1f mm)" % ["on the street" if off < 0.0 else "on the pavement", nearest, saw, most * 1000.0])
+		ride.step_off(false)
+
+
+# A board that you stand on stays where it is, the wheels run along a kerbstone and not into it, a low narrow thing is hopped over
+# like a kerb, and a storm drain is iron and no lawn.
+func _by_kerb() -> void:
+	var stone: float = land.zs[3] + land.KERB
+	var outline := _outline()
+	await _at_rest(outline, stone)
+	await _nearly_along(outline, stone)
+	await _over_blocks(outline)
+	await _over_drains()
+
+
+# It lies with its nose or its tail at the stone, as after it rolled there alone. You stand on it, and do nothing.
+func _at_rest(outline: PackedVector3Array, stone: float) -> void:
+	for ask: Array in [[0.0, false], [10.0, false], [20.0, false], [35.0, false], [20.0, true], [30.0, true]]:
+		var way := _way(PI + deg_to_rad(ask[0]))
+		var far := Ride.HALF * cos(deg_to_rad(ask[0])) + .05 * sin(deg_to_rad(ask[0]))
+		var at := _on_land(30, stone - far)
+		if not await _mount(at, PI + deg_to_rad(ask[0]) + (PI if ask[1] else 0.0)):
+			return
+		var from := ride._at
+		var fast := 0.0
+		var over := Vector2.ZERO
+		for i in 180:
+			await _tick()
+			fast = maxf(fast, ride.speed)
+			over = over.max(_axles_over())
+		var says := "%s at the stone, %.0f degrees aslant" % ["your back to it, its tail" if ask[1] else "its nose", ask[0]]
+		from.y = ride._at.y   # the gutter has tipped it
+		_check(ride._at.distance_to(from) < .002 and fast < .005 and maxf(over.x, over.y) < .002, says + ": you only stand on it, and it stands (%.2f m in %.1f s, %.2f m/s at most, its wheels %.0f mm up)" % [ride._at.distance_to(from), 2.5, fast, maxf(over.x, over.y) * 1000.0])
+		# Then one push. Alone the board has rolled down the gutter with its nose some way into the stone, for its own shape is rounder
+		# there: from that it comes out, and gets no deeper.
+		var worst := _depth(outline, stone)
+		var may := maxf(worst[0], IN_IT)
+		ride.stroke()
+		over = Vector2.ZERO
+		for i in 200:
+			await _tick()
+			await get_tree().process_frame
+			over = over.max(_axles_over())
+			var now := _depth(outline, stone)
+			worst = now if now[0] > worst[0] else worst
+			if absf(ride._at.z - stone) > .9:
+				break
+		if ask[1]:
+			_check(ride._at.z < stone - .7 and worst[0] <= may and maxf(over.x, over.y) < .002, says + ": pushed off, it rolls away on its wheels (%.0f mm up), %.0f mm of %s in the stone" % [maxf(over.x, over.y) * 1000.0, worst[0] * 1000.0, worst[1]])
+		else:
+			_check(ride._at.z > stone + .4 and worst[0] <= may, says + ": one push takes it over the kerb, %.0f mm of %s in the stone, and %.0f as it lay (%.2f m past it)" % [worst[0] * 1000.0, worst[1], may * 1000.0, ride._at.z - stone])
+		ride.step_off(false)
+
+
+# From the street and from the pavement, with the kerb nearly along the way.
+func _nearly_along(outline: PackedVector3Array, stone: float) -> void:
+	var hz := float(Engine.physics_ticks_per_second)
+	for up: bool in [true, false]:
+		var toward := 1.0 if up else -1.0
+		for ask: Array in [[15.0, 3.0], [11.0, 1.5], [8.0, 1.0], [8.0, 3.0], [6.0, 1.5], [6.0, 4.5], [3.0, 2.0]]:   # degrees between the way and the stone, metres a second
+			var aside := deg_to_rad(ask[0])
+			var off := .16 + .3 * sin(aside) + minf(ask[1] * .45, 1.3) * sin(aside)
+			if not await _mount(_on_land(30, stone - toward * off), PI / 2 + aside * toward):
+				return
+			ride.speed = ask[1]
+			await _tick(8)
+			meter_start()
+			var most := .0
+			var worst := [0.0, "nothing"]
+			var turned := 0.0
+			var line := []
+			var rate := 0.0
+			for i in int(8.0 * hz):
+				ride.speed = ask[1]
+				await _tick()
+				await get_tree().process_frame
+				line.append(_tilt_now())
+				if line.size() > 2:
+					rate = maxf(rate, absf(line[-1] - 2.0 * line[-2] + line[-3]))
+				var now := _depth(outline, stone)
+				worst = now if now[0] > worst[0] else worst
+				most = maxf(most, maxf(_axles_over().x, _axles_over().y))
+				if (ride._at.z - stone) * toward > .55 or ride._at.x < 15.0:
+					break
+			var over_eyes := meter_stop(EASY)
+			turned = rad_to_deg(asin(absf(ride._way().z)))
+			var says := "%s, %.0f degrees off the kerb's line at %.1f m/s" % ["on the street" if up else "on the pavement", ask[0], ask[1]]
+			_check(worst[0] <= .006 and rate < 6.0, says + ": %.1f mm of %s in the stone, its tilt changes by %.1f degrees from step to step at most" % [worst[0] * 1000.0, worst[1], rate])
+			_check(over_eyes.is_empty() and _held(), says + ": your eyes go to the side by %.1f m/s2 at most, %s %s" % [_worst.side, _fine(), over_eyes])
+			if up and ask[0] < 9.0:
+				_check(most < .002 and turned < 1.0 and stone - ride._at.z < .16, says + ": the stone turns it, and it runs along it on its wheels (%.1f mm up, %.1f degrees off it, its middle %.3f m from the stone)" % [most * 1000.0, turned, stone - ride._at.z])
+			else:
+				_check((ride._at.z - stone) * toward > .3, says + ": it goes over (%.2f m past the stone)" % ((ride._at.z - stone) * toward))
+			ride.step_off(false)
+	# Beside the stone, swaying a little, and then away from it. The kerbstones stand 6 mm over the walk, and a wheel may be on both.
+	for off: float in [.15, .17, .20, -.12, -.17]:
+		if not await _mount(_on_land(24, stone - off), -PI / 2 if off < 0.0 else PI / 2):
+			return
+		var most := 0.0
+		var worst := [0.0, "nothing"]
+		var right := ride._way().cross(Vector3.UP).z * signf(off)   # 1: to its right is the stone
+		for i in 260:
+			ride.speed = 2.0
+			var lean: float = .3 * sin(i * TAU / 72.0) if i < 170 else -right
+			(trackers[left] as XRControllerTracker).set_input("primary", Vector2(lean, 0))
+			await _tick()
+			await get_tree().process_frame
+			most = maxf(most, maxf(_axles_over().x, _axles_over().y))
+			var now := _depth(outline, stone)
+			worst = now if now[0] > worst[0] else worst
+			if absf(ride._at.z - stone) > .8:
+				break
+		await _control(left, "primary", Vector2.ZERO)
+		_check(worst[0] <= IN_IT and most < .007 and absf(ride._at.z - stone) > .5, "along the stone, %.2f m beside it %s, to and fro, and then away: %.1f mm of %s in it, its wheels %.1f mm up, %.2f m away" % [absf(off), "on the street" if off > 0.0 else "on the pavement", worst[0] * 1000.0, worst[1], most * 1000.0, absf(ride._at.z - stone)])
+		ride.step_off(false)
+
+
+func _tilt_now() -> float:   # of the drawn deck, in degrees
+	return rad_to_deg(asin(clampf(body.global_basis.x.y, -1.0, 1.0)))
+
+
+# A concrete stop of a parking space is 15 cm high and 22 long. And wider ones.
+func _over_blocks(outline: PackedVector3Array) -> void:
+	var x := 22.0
+	for long: float in [.22, .32, .5]:
+		_slab(x, .15, long)
+		for ask: Array in [[1.0, 0.0], [2.0, 0.0], [3.0, 0.0], [4.5, 0.0], [2.0, 25.0]]:
+			var way := Vector3.LEFT.rotated(Vector3.UP, deg_to_rad(ask[1]))
+			var from := _on_land(x - long * .5, 17.6) - way * 1.9
+			if not await _mount(_on_land(from.x, from.z), atan2(-way.x, -way.z)):
+				return
+			var worst := 0.0
+			var rate := 0.0
+			var line := []
+			while ride.riding and (ride._at - from).dot(way) < 2.9 and line.size() < 400:
+				ride.speed = ask[0]
+				await _tick()
+				await get_tree().process_frame
+				worst = maxf(worst, _depth_in_block(outline, x, long, .15))
+				line.append(_tilt_now())
+				if line.size() > 2:
+					rate = maxf(rate, absf(line[-1] - 2.0 * line[-2] + line[-3]))
+			_check(ride.riding and (ride._at - from).dot(way) > 2.8 and worst <= IN_IT and rate < 9.0, "over a block 15 cm high and %.0f long at %.1f m/s, %.0f degrees aslant: %.0f mm in it, its tilt changes by %.1f degrees from step to step at most" % [long * 100.0, ask[0], ask[1], worst * 1000.0, rate])
+			ride.step_off(false)
+		get_tree().call_group("slabs", "free")
+		await _frames(3)
+
+
+# The deepest that the board is in a block that _slab() laid there.
+func _depth_in_block(outline: PackedVector3Array, x: float, long: float, high: float) -> float:
+	var top := _on_land(x, 17.6).y + high
 	var most := 0.0
-	var found := 0.0
-	var long := from.distance_to(to)
-	var h := PackedFloat32Array()
-	for i in int(long / .005):
-		var at := from.lerp(to, (i * .005 + .0021) / long)
-		h.append(ride._floor(Vector3(at.x, at.y + .3, at.z), .5))
-	for i in range(6, h.size() - 6):
-		if h[i + 6] + h[i - 6] - 2.0 * h[i] > most:
-			most = h[i + 6] + h[i - 6] - 2.0 * h[i]
-			found = i * .005 + .0021
-	return found
+	var looks: Transform3D = board.carried.looks.global_transform
+	for at in outline:
+		most = maxf(most, _in_box(looks * at, x, long, top))
+	for wheel in body.get_node("Wheels").wheels:
+		var low := _low_of(wheel)
+		var hub: Vector3 = wheel.part.global_position
+		for k in range(-5, 6):
+			most = maxf(most, _in_box(hub + (low - hub).rotated(ride._way().cross(Vector3.UP), k * .25), x, long, top))
+	return most
 
 
-# A block that lies on the street, from x westward for 2.4 metres, so high.
-func _slab(x: float, high: float) -> void:
+func _in_box(at: Vector3, x: float, long: float, top: float) -> float:
+	return maxf(minf(top - at.y, minf(x - at.x, at.x - x + long)), 0.0)
+
+
+# The grate in the gutter and the iron hood over the mouth in the kerb. An axle feels the ground in its middle only, and the ribs of
+# the hood and the rim of the round lid behind it are 6 mm high: so far a wheel may be in them.
+func _over_drains() -> void:
+	var done := 0
+	for inlet: Object in land.get_meta(&"drains").get_ref().inlets:
+		if absf(inlet.out.y) < .9 or done == 3 or absf(inlet.at.x) > 100.0:
+			continue
+		var way := Vector3(-inlet.out.x, 0, -inlet.out.y)
+		var stone := Vector3(inlet.at.x, 0, inlet.at.y)
+		if not ride._fits(_on_land(stone.x + way.x * 1.2, stone.z + way.z * 1.2), way):
+			continue
+		done += 1
+		for up: bool in [true, false]:
+			var from := stone - way * (1.6 if up else -1.2)
+			if not await _mount(_on_land(from.x, from.z), atan2(-way.x, -way.z) + (0.0 if up else PI)):
+				return
+			var swishes := _swishes.size()
+			_begun.clear()
+			var soft := 0
+			var blades := 0
+			var deep := 0.0
+			var where := ""
+			for i in 300:
+				ride.speed = 1.5
+				await _tick()
+				await get_tree().process_frame
+				var past := (ride._at - stone).dot(way)
+				if (past > .7 if up else past < -1.0) or not ride.riding:
+					break
+				soft += int(board.held > 0.0)
+				blades += int(board._tufts.any(func(tuft: Node3D) -> bool: return tuft.visible))
+				for wheel in body.get_node("Wheels").wheels:
+					var low := _low_of(wheel)
+					var sunk := _drawn(low) - low.y
+					if sunk > deep:
+						deep = sunk
+						where = "%.2f m past the stone" % (low - stone).dot(way)
+			_check(soft == 0 and blades == 0 and _swishes.size() == swishes and _begun_of("land_soft").is_empty(), "%s a kerb over a storm drain at x %.0f: it is no lawn (%d steps on grass, %d with blades round a wheel, %d sounds of grass)" % ["up" if up else "down", stone.x, soft, blades, _swishes.size() - swishes + _begun_of("land_soft").size()])
+			_check(deep <= .007, "and no wheel sinks into its iron (%.1f mm, %s)" % [deep * 1000.0, where])
+			ride.step_off(false)
+	_check(done > 0, "%d storm drains were ridden over" % done)
+
+
+# A block that lies on the street, from x westward for so many metres, so high.
+func _slab(x: float, high: float, long := 2.4) -> void:
 	var slab := StaticBody3D.new()
 	var block := CollisionShape3D.new()
 	block.shape = BoxShape3D.new()
-	block.shape.size = Vector3(2.4, 1.0, 2.0)
+	block.shape.size = Vector3(long, 1.0, 2.0)
 	slab.add_child(block)
 	slab.collision_layer = Layers.WORLD
 	slab.add_to_group("slabs")
 	add_child(slab)
-	slab.global_position = _on_land(x, 17.6) + Vector3(-1.2, high - .5, 0)
-
-
-# Where along the way an upright edge goes up, or -1.
-func _ledge_up(from: Vector3, to: Vector3) -> float:
-	var long := from.distance_to(to)
-	var last := NAN
-	for i in int(long / .005):
-		var at := from.lerp(to, i * .005 / long)
-		var h: float = ride._floor(Vector3(at.x, maxf(from.y, to.y) + .3, at.z), .5)
-		if h - last > .03:
-			return i * .005
-		last = h
-	return -1.0
+	slab.global_position = _on_land(x, 17.6) + Vector3(-long * .5, high - .5, 0)
 
 
 # Rolls at one speed. Gives back how long after its moment each click or knock was heard, in seconds, and how many moments there were.
-# `ledge`: the way goes over an upright edge, up or down.
-func _late(sound: String, from: Vector3, to: Vector3, speed: float, ledge := false) -> Array:
+# A landing is for an upright edge on the way, up or down: the moment when an axle's wheels are on the ground again.
+func _late(sound: String, from: Vector3, to: Vector3, speed: float) -> Array:
 	var way := (Vector3(to.x, 0, to.z) - Vector3(from.x, 0, from.z)).normalized()
-	var foot := 0.0
-	if ledge:
-		foot = _ledge_up(from, to)
-	elif sound == "skateboard_land":
-		foot = _foot_of_kerb(from, to)
 	if not await _mount(from, atan2(-way.x, -way.z)):
 		return [[], 0]
 	var hz := float(Engine.physics_ticks_per_second)
@@ -1273,28 +1720,23 @@ func _late(sound: String, from: Vector3, to: Vector3, speed: float, ledge := fal
 	_begun.clear()
 	ride.speed = speed
 	var last := ride._at
-	var high: Array = ride._truck.duplicate()
-	var fell := [0.0, 0.0]
+	var high := Vector2.ZERO
+	var peak := Vector2.ZERO
 	while (ride._at - from).dot(way) < Vector2(to.x - from.x, to.z - from.z).length() and ride.riding:
 		ride.speed = speed
 		await _tick()
 		var step := Engine.get_physics_frames() - 1
+		var over := _axles_over()
 		for k in 2:
 			var axle: float = Ride.TRUCK if k == 0 else -Ride.TRUCK
 			var was := last + way * axle
 			var now := ride._at + way * axle
 			var part := -1.0
-			if foot < 0.0:   # down a ledge: it lands in the step in which it comes down less than it may
-				var down: float = (high[k] - ride._truck[k]) / (Ride.LANDING / hz)
-				if fell[k] > .99 and down < .99:
-					part = maxf(down, 0.0)
-				fell[k] = down
-				high[k] = ride._truck[k]
-			elif foot:
-				var a := (was - from).dot(way)
-				var b := (now - from).dot(way)
-				if a < foot and b >= foot:
-					part = (foot - a) / (b - a)
+			if sound == "skateboard_land":
+				peak[k] = maxf(peak[k], over[k])
+				if high[k] > .002 and over[k] <= .002 and peak[k] > .02:
+					part = (high[k] - .002) / (high[k] - over[k])
+					peak[k] = 0.0
 			elif ride._square_at(was) != ride._square_at(now) and ride._square_at(was) >= 0 and ride._square_at(now) >= 0:
 				part = 1.0
 				for i in 12:   # where in this step it was on the line
@@ -1302,6 +1744,7 @@ func _late(sound: String, from: Vector3, to: Vector3, speed: float, ledge := fal
 			if part >= 0.0:
 				moments.append((step - 1.0 + part) / hz)
 		last = ride._at
+		high = over
 	await _tick(4)
 	var late := []
 	for one: Array in _begun_of(sound):
@@ -1331,19 +1774,18 @@ func _clicks() -> void:
 				_slab(x, high)
 				var on := _on_land(x, 17.6) + Vector3(-1.4, high, 0)
 				var under := _on_land(x + 2.0, 17.6)
-				ways.append(["down a step of %.2f m" % high, "skateboard_land", on, under, 2.4 if high > .1 else 4.0, 2, true])
+				ways.append(["down a step of %.2f m" % high, "skateboard_land", on, under, 2.4 if high > .1 else 4.0, 2])
 				if high < .2:
-					ways.append(["up it", "skateboard_land", under, on, 2.0, 2, true])
+					ways.append(["up it", "skateboard_land", under, on, 2.0, 2])
 		if hz == 72:   # a kerb crossed at a slant
 			for turn: Array in [[35, 2.2], [45, 2.2], [45, 4.4], [55, 3.0]]:
 				var aside := tan(deg_to_rad(turn[0])) * 3.5
 				ways.append(["up a kerb at %d degrees" % turn[0], "skateboard_land", _on_land(30, z + 1.5), _on_land(30 + aside, z + 5.0), turn[1], 2])
 				ways.append(["down a kerb at %d degrees" % turn[0], "skateboard_land", _on_land(30, z - 5.0), _on_land(30 + aside, z - 1.5), turn[1], 2])
 		for ask: Array in ways:
-			var found: Array = await _late(ask[1], ask[2], ask[3], ask[4], ask.size() > 6)
+			var found: Array = await _late(ask[1], ask[2], ask[3], ask[4])
 			var ms: Array = found[0].map(func(s: float) -> int: return roundi(s * 1000.0))
-			var most := 15 + (500 / hz if "down a step" in ask[0] else 0)   # it falls in whole steps
-			_check(found[1] >= ask[5] and ms.size() == found[1] and ms.all(func(m: int) -> bool: return absi(m) <= most),
+			_check(found[1] >= ask[5] and ms.size() == found[1] and ms.all(func(m: int) -> bool: return absi(m) <= 16),
 					"%d steps a second, %s: %d wheels, heard %s ms late" % [hz, ask[0], found[1], ms])
 		get_tree().call_group("slabs", "free")
 	Engine.physics_ticks_per_second = 72
@@ -1365,12 +1807,63 @@ func _tail_points() -> PackedVector3Array:
 	return found
 
 
+# How loud a sound is at your ears just now, in decibels: as its recording is on average, and as the game plays it.
+func _at_ears(one: AudioStreamPlayer3D, within: float) -> float:
+	if not is_instance_valid(one) or not one.playing:
+		return -80.0
+	if not _means.has(one.stream):
+		var playback := one.stream.instantiate_playback()
+		playback.start(0.0)
+		var samples := playback.mix_audio(1.0, int(within * AudioServer.get_mix_rate()))
+		var sum := 0.0
+		for sample in samples:
+			sum += sample.x * sample.x
+		_means[one.stream] = 10.0 * log(sum / samples.size()) / log(10.0)
+	return _means[one.stream] + minf(one.volume_db + linear_to_db(one.unit_size / one.global_position.distance_to(player.head.global_position)), one.max_db)
+
+var _means := {}
+
+
+# The tail scrapes over the wheels all the way, and neither of them comes or goes with a leap.
+func _scrape_over_wheels() -> void:
+	ride.speed = 4.2
+	await _tick(20)
+	var rolled := _at_ears(board._tar, 1.0)
+	await _control(left, "primary", Vector2(0, -1))
+	var least := INF
+	var most := -INF
+	var leap := 0.0
+	var steps := 0
+	var softer := 0.0
+	var was := rolled
+	for i in 400:
+		await _tick()
+		var wheels := _at_ears(board._tar, 1.0)
+		if absf(wheels - was) < 40.0:
+			leap = maxf(leap, absf(wheels - was) if ride.speed > .5 else 0.0)
+		was = wheels
+		if i == 8:
+			softer = rolled - wheels
+		if ride._raised == 1.0 and ride.speed > .4 and is_instance_valid(ride._scrape) and ride._scrape.get_playback_position() > .06:
+			var over := _at_ears(ride._scrape, .5) - wheels
+			least = minf(least, over)
+			most = maxf(most, over)
+			steps += 1
+		if ride.speed < .01:
+			break
+	await _control(left, "primary", Vector2.ZERO)
+	_check(steps > 60 and least > 1.5 and most < 6.5, "the tail scrapes %.1f to %.1f dB over the wheels all the way (%d steps)" % [least, most, steps])
+	_check(softer > 3.5 and softer < 5.5 and leap < 1.5, "on two wheels they roll %.1f dB softer, and change by %.1f dB at most in a step" % [softer, leap])
+	await _tick(30)
+	ride.step_off(false)
+
+
 # How high its lowest point is over the ground there.
 func _tail_over(points: PackedVector3Array) -> float:
 	var least := INF
 	for q in points:
 		var at := body.global_transform * (ride._foot() + q)
-		least = minf(least, at.y - ride._floor(at, .3))
+		least = minf(least, at.y - ride._floor(at, .3, false, ride._stone))
 	return least
 
 
@@ -1379,7 +1872,7 @@ func _wheels_over() -> Vector2:
 	var over := Vector2.ZERO
 	for wheel in body.get_node("Wheels").wheels:
 		var hub: Vector3 = wheel.part.global_position
-		var high: float = hub.y - wheel.radius - ride._floor(hub, .3)
+		var high: float = hub.y - wheel.radius - ride._floor(hub, .3, false, ride._stone)
 		if (hub - ride._at).dot(ride._way()) > 0.0:
 			over.x = high
 		else:
@@ -1413,6 +1906,9 @@ func _hill() -> Array:
 
 func _tail() -> void:
 	# On the street, the brake held until it stands, and then let go.
+	if not await _mount(_on_land(26, 17.6), -PI / 2):
+		return
+	await _scrape_over_wheels()
 	if not await _mount(_on_land(26, 17.6), -PI / 2):
 		return
 	var points := _tail_points()
@@ -1478,7 +1974,7 @@ func _tail() -> void:
 		await _tick(30)
 		_check(tipped > .15 and _wheels_over().x < .001 and _begun_of("skateboard_tail").size() == 1, "before the red car it does so by itself, and stands flat again (%.2f m up)" % tipped)
 	ride.step_off(false)
-	# On a hill, at both ends of a kerb's slope, and with the other end of the board first.
+	# On a hill, over a kerb, and with the other end of the board first.
 	var hill := _hill()
 	var z: float = land.zs[3]
 	for ask: Array in [["up a hill", hill[0], hill[1], 3.5, 2.0], ["down a hill", hill[1], hill[0], 3.5, 2.0],
@@ -1498,7 +1994,9 @@ func _tail() -> void:
 		var back := 0.0
 		for i in 200:
 			await _tick()
-			if i > 8:
+			# In the hop of its back wheels the tail goes along, and for .42 m the stone is between both.
+			var past: float = ride._at.z - Ride.TRUCK - (z + land.KERB * (1.0 if ask[0] == "up a kerb" else -1.0))
+			if i > 8 and not ("kerb" in ask[0] and past > (-.36 if ask[0] == "up a kerb" else -.01) and past < .42):
 				var tail := _tail_over(points)
 				least = minf(least, tail)
 				most = maxf(most, tail)
@@ -1860,7 +2358,7 @@ func _ways_off() -> void:
 		await _tick(10)
 		player.global_position.y += 2.0
 		ride._height += 2.0
-		ride._truck.fill(ride._at.y + 2.0)
+		ride._eased.fill(ride._at.y + 2.0)
 		await _tick(2)
 		_check(not ride.riding, "no ground under it: the ride ends")
 		await _off_by("fallen", false, 0.0)
@@ -2062,14 +2560,17 @@ func _drawn(at: Vector3) -> float:
 	return high
 
 
+# The lowest point of a wheel.
+func _low_of(wheel) -> Vector3:
+	var axle: Vector3 = (body.global_basis * body.get_node("Wheels").level.basis * wheel.axle).normalized()
+	return wheel.part.global_position + (Vector3.DOWN - axle * Vector3.DOWN.dot(axle)).normalized() * wheel.radius
+
+
 # How far the lowest point of each wheel you see is over the ground you see, in millimetres: the least and the most of the four.
 func _gaps() -> Vector2:
 	var found := Vector2(INF, -INF)
 	for wheel in body.get_node("Wheels").wheels:
-		var hub: Transform3D = wheel.part.global_transform
-		var axle: Vector3 = (body.global_basis * body.get_node("Wheels").level.basis * wheel.axle).normalized()
-		var down := (Vector3.DOWN - axle * Vector3.DOWN.dot(axle)).normalized()
-		var low: Vector3 = hub.origin + down * wheel.radius
+		var low := _low_of(wheel)
 		var gap := (low.y - _drawn(low)) * 1000.0
 		found = Vector2(minf(found.x, gap), maxf(found.y, gap))
 		if absf(gap) > absf(_worst_gap) or _worst_at.is_empty():
@@ -2192,7 +2693,7 @@ func _by_lawn() -> Array:
 			var edge := 0.0
 			for i in 60:
 				var p := _on_land(x, z - i * .1)
-				var lawn: bool = _under_wheel(p).get("rid", RID()) == land.solid[0] and not land.on_road(p.x, p.z) and _green(p)
+				var lawn := _in_the_lawn(p)
 				if lawn and edge == 0.0:
 					edge = z - i * .1
 				if (edge != 0.0 and not lawn) or not ride._fits(p, Vector3.FORWARD):
@@ -2201,6 +2702,10 @@ func _by_lawn() -> Array:
 			if firm and edge != 0.0 and edge < z - .3 and edge > z - 2.0:
 				return [at, edge]
 	return []
+
+
+func _in_the_lawn(at: Vector3) -> bool:
+	return _under_wheel(at).get("rid", RID()) == land.solid[0] and not land.on_road(at.x, at.z) and _green(at)
 
 
 # What is drawn there is a lawn: no path, no bed, no worn earth.
@@ -2227,11 +2732,12 @@ func _send(at: Vector3, yaw: float, fast: float) -> Dictionary:
 	body.sleeping = false
 	body.linear_velocity = body.global_basis.x * fast
 	var from := _deck()
-	var out := {"steps": 0, "tips": 0.0, "turns": 0.0, "loud": 0.0, "quiet": 0.0}
+	var out := {"steps": 0, "tips": 0.0, "nose": 0.0, "turns": 0.0, "loud": 0.0, "quiet": 0.0}
 	for i in 5 * 72:
 		await _tick()
 		var pitch := rad_to_deg(asin(clampf(body.global_basis.x.y, -1.0, 1.0)))
 		out.tips = minf(out.tips, pitch)
+		out.nose = maxf(out.nose, pitch)
 		out.turns = maxf(out.turns, rad_to_deg(absf(angle_difference(atan2(-body.global_basis.x.x, -body.global_basis.x.z), yaw))))
 		var sounds := false
 		for rolling: AudioStreamPlayer3D in [board._rumble, board._tar]:
@@ -2286,6 +2792,16 @@ func _grass() -> void:
 		_check(_swished(one[2], went.stood) and _begun.is_empty(), "then the grass, and it ends with the board (%s%s)" % [_swish_says(went.stood), _all_begun()])
 		loud.append(_swishes[0][4] if _swishes else NAN)
 	_check(loud[0] < loud[1] and loud[1] < loud[3], "the faster, the louder: %s dB" % [loud])
+	# At every speed it dips, or runs on level. Now and then the physics threw its nose up where the lawn begins.
+	for hz: int in [72, 144]:
+		Engine.physics_ticks_per_second = hz
+		var thrown := []
+		for i in 28:
+			var went := await _send(Vector3(walk.x, walk.y, walk.z + .1), 0.0, 1.8 + i * .1)
+			if went.nose > 9.0:
+				thrown.append("%.0f degrees at %.1f m/s" % [went.nose, 1.8 + i * .1])
+		_check(thrown.is_empty(), "%d steps a second: in 28 rolls from the pavement into it nothing throws its nose up %s" % [hz, thrown])
+	Engine.physics_ticks_per_second = 72
 	# Taken off it in full swing.
 	await _send(Vector3(walk.x, walk.y, minf(edge + .55, walk.z + .4)), 0.0, 0.0)
 	board.carried.hit.emit(null, body.global_position, 1.0)
@@ -2300,6 +2816,41 @@ func _grass() -> void:
 	var up := Engine.get_physics_frames()
 	await _tick(30)
 	_check(_swishes.size() == 1 and _swishes[0][2] > up and _swishes[0][2] <= up + 21, "lifted out of it, it is silent %.2f s later" % [(_swishes[0][2] - up) / 72.0 if _swishes else NAN])
+	# The blades round its wheels, alone and with you on it.
+	var ends := edge   # exactly here
+	for i in range(1, 8):
+		ends += .1 * pow(.5, i) * (1.0 if _in_the_lawn(_on_land(walk.x, ends)) else -1.0)
+	for one: Array in [[false, 2.0], [false, 4.5], [true, 2.5]]:
+		if one[0]:
+			if not await _mount(Vector3(walk.x, walk.y, edge + .45), 0.0):
+				continue
+			ride.speed = one[1]
+		else:
+			await _send(Vector3(walk.x, walk.y, edge + .45), 0.0, 0.0)
+			board.carried.hit.emit(null, body.global_position, 1.0)
+			body.sleeping = false
+			body.linear_velocity = body.global_basis.x * one[1]
+		var out := 0.0       # so many metres outside the lawn a blade stood at most,
+		var leap := 0.0      # the most by which one grew in a step,
+		var ups := [0, 0, 0, 0]   # and in how many steps each tuft grew
+		var was := [0.0, 0.0, 0.0, 0.0]
+		var points: PackedVector3Array = board._tufts[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if board._tufts else PackedVector3Array()
+		for i in 60:
+			await _tick()
+			await get_tree().process_frame   # as it is drawn
+			for k in board._tufts.size():
+				var tuft: MeshInstance3D = board._tufts[k]
+				var high := tuft.global_basis.y.length() if tuft.visible else 0.0
+				leap = maxf(leap, high - was[k])
+				ups[k] += int(high > was[k] + .001)
+				was[k] = high
+				if tuft.visible:
+					for j in range(0, points.size(), 3):
+						out = maxf(out, (tuft.global_transform * ((points[j] + points[j + 1]) * .5)).z - ends)
+		var says: String = "%s at %.1f m/s: " % ["you roll into the lawn" if one[0] else "alone into the lawn", one[1]]
+		_check(out < .003, says + "no blade stands on the pavement (%.0f mm)" % (out * 1000.0))
+		_check(was == [1.0, 1.0, 1.0, 1.0] and leap < .25 and ups.all(func(steps: int) -> bool: return steps >= 5 and steps <= 8), says + "they grow up in %s steps, by %.2f at most in one" % [ups, leap])
+		ride.step_off(false)
 	# With you.
 	for one: Array in [[3.0, false, "skateboard_grass_2"], [4.5, false, "skateboard_grass_3"], [2.5, true, "skateboard_grass_3"]]:
 		app.settings.gentle = one[1]
@@ -2793,9 +3344,12 @@ func _by_hand() -> void:
 		Haptics.clear_recorded()
 		var heard := 0
 		var most := -INF
+		var wrong := 0   # steps in which the street sounds like a pavement
+		board._on_tar = 0.0   # as it comes from a pavement, or has not rolled yet
 		for i in 216:
 			right.global_position = from + Vector3.RIGHT * .2 * sin(TAU * i / 72.0)
 			await _tick()
+			wrong += int(board._rumble.playing)
 			if board._tar.playing or board._rumble.playing:
 				var now := maxf(board._tar.volume_db if board._tar.playing else -INF, board._rumble.volume_db if board._rumble.playing else -INF)
 				heard += int(now > -40.0)
@@ -2803,6 +3357,7 @@ func _by_hand() -> void:
 		loud[one[0]] = most
 		var rolls: bool = one[0] == "on the street"
 		_check((heard > 150 if rolls else heard == 0) and _begun_of("skateboard").is_empty(), "to and fro in a hand %s it is %s (%d of 216 steps, %.1f dB; %s)" % [one[0], "heard rolling" if rolls else "silent", heard, most, _all_begun()])
+		_check(wrong == 0, "and from its first push it sounds like %s (%d steps like a pavement)" % ["the street" if rolls else "nothing", wrong])
 		_check(Haptics.recorded.is_empty() != rolls, "and %s in the hand (%d)" % ["felt" if rolls else "nothing is felt", Haptics.recorded.size()])
 		await _control(right, "grip", 0.0)
 		await _tick(30)
@@ -2847,6 +3402,30 @@ func _cost() -> void:
 			"a step costs %.1f us standing beside it. Riding at 4.5 m/s %.0f, and %.0f in the %d of 144 that look ahead (%.0f at most): %.0f on average"
 			% [none, others[others.size() / 2], looks[looks.size() / 2], looks.size(), looks[-1], sum / 144.0])
 	ride.step_off(false)
+	# Up a kerb, from where it sees it until it is over.
+	var stone: float = land.zs[3] + land.KERB
+	if not await _mount(_on_land(30, stone - 2.0), PI):
+		return
+	var most := 0.0
+	var flat := 0.0
+	var flats := 0
+	sum = 0.0
+	var steps := 0
+	while ride._at.z < stone + .5 and steps < 400:
+		ride.speed = 2.0
+		var from := Time.get_ticks_usec()
+		ride.physics_movement(1.0 / 72.0, player.body, false)
+		var took := float(Time.get_ticks_usec() - from)
+		await _tick()
+		if ride._at.z < stone - 1.2:
+			flat += took
+			flats += 1
+			continue
+		steps += 1
+		sum += took
+		most = maxf(most, took)
+	_check(sum / steps < 400.0, "over a kerb at 2 m/s a step costs %.0f us on average (%d of them), %.0f at most, on the street before it %.0f" % [sum / steps, steps, most, flat / flats])
+	ride.step_off(false)
 	player.spawn(_on_land(26, 20.0), 0)
 	_lay(_on_land(26, 17.6), -PI / 2)
 	await _tick(20)
@@ -2869,8 +3448,8 @@ func _cost() -> void:
 func _lists_in_a_step() -> PackedStringArray:
 	var found := PackedStringArray()
 	var made := RegEx.create_from_string("(?<![\\w\\])])\\[|\\{|\\bfunc\\(")
-	var step := ["physics_movement", "_settle", "_forget", "_pushed", "_keys", "_keyed", "_face", "_swing", "_roll", "_steer", "_ground", "_floor", "_fits", "_box_at",
-			"_room_ahead", "_look_past", "_mind", "_indoors", "_square_at", "_turn_tip", "_pose", "_sound", "_way", "_come_to", "_in_air", "_knock", "_lead", "_raise_front", "_tail_down", "_tail_angle", "_turn_to", "_foot", "_neck", "_worn", "_tracked"]
+	var step := ["physics_movement", "_settle", "_forget", "_pushed", "_keys", "_keyed", "_face", "_swing", "_roll", "_steer", "_ground", "_come_down", "_floor", "_fits", "_box_at",
+			"_room_ahead", "_look_past", "_mind", "_indoors", "_square_at", "_turn_tip", "_pose", "_sound", "_way", "_come_to", "_over_edges", "_look_out", "_look_beside", "_lies", "_run_along", "_turn", "_beside_edge", "_held_off", "_height_at", "_upright", "_step_near", "_note_edge", "_measure", "_edge_behind", "_most", "_free_way", "_in_air", "_knock", "_lead", "_raise_front", "_tail_down", "_tail_angle", "_turn_to", "_foot", "_neck", "_worn", "_tracked"]
 	var seen := 0
 	for part in (Ride as GDScript).source_code.split("\nfunc "):
 		if part.get_slice("(", 0) in step:

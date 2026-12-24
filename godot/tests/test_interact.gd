@@ -1149,6 +1149,7 @@ func _wrap_checks() -> void:
 	grabber.release(c)
 	glass.free()
 	await _wrap_sweep(wrap, solid, skeleton, origin)
+	await _let_go_checks(c, wrap, solid, skeleton, stabbing)
 	c.free()
 
 
@@ -1235,6 +1236,102 @@ func _wrap_sweep(wrap: FingerWrap, solid: Node3D, skeleton: Skeleton3D, origin: 
 		check("nor does the thumb (%d)" % in_thumb, in_thumb == 0)
 		check("and no finger is bent back past open (%d)" % bent_back, bent_back == 0)
 		body.free()
+
+
+# What you see of a hand as it lets go and takes hold: its fingers open as softly as they close, and it slides into its
+# hold. The hold itself is there at once, and always the same. Of a thing that locks the hand, and of one that does not.
+func _let_go_checks(c: XRController3D, wrap: FingerWrap, solid: Node3D, skeleton: Skeleton3D, reach: Transform3D) -> void:
+	var skin: MeshInstance3D = skeleton.find_children("*", "MeshInstance3D", false)[0]
+	var bones := []
+	for finger: String in wrap._poses:
+		bones.append_array(wrap._poses[finger].map(func(pose: Array) -> int: return pose[0]))
+	var pose := {}       # as it is drawn: bone -> how it is turned,
+	var pictures := []   # and in each picture: [how far shut the fingers are, how far the hand is from its hold]
+	var now := {"open": {}, "shut": {}, "hold": Transform3D()}
+	var off := func(a: Dictionary, b: Dictionary) -> float:
+		return bones.reduce(func(sum: float, bone: int) -> float: return sum + a[bone].angle_to(b[bone]), 0.0) if a and b else 0.0
+	var same := func(a: Dictionary, b: Dictionary) -> bool:
+		return bones.all(func(bone: int) -> bool: return a[bone].is_equal_approx(b[bone]))
+	var draw := func() -> void:
+		for bone: int in bones:
+			pose[bone] = skeleton.get_bone_pose_rotation(bone)
+		var seen: Transform3D = skin.global_transform * skeleton.global_transform.affine_inverse() * solid.global_transform
+		pictures.append([off.call(pose, now.open), seen.origin.distance_to(now.hold.origin)])
+	skeleton.skeleton_updated.connect(draw)
+	Engine.max_fps = 60
+	var wait := func(seconds: float) -> void:
+		await get_tree().create_timer(seconds).timeout
+	# How far that is still to go in each picture, 1 to 0.
+	var left := func(which: int, whole: float) -> Array:
+		return pictures.map(func(one: Array) -> float: return one[which] / whole).filter(func(part: float) -> bool: return part > .003 and part < .999)
+	# So many pictures on the way, and in none of them a leap.
+	var soft := func(line: Array, least: int, most: int, leap: float) -> bool:
+		var all := [1.0] + line + [0.0]
+		return line.size() >= least and line.size() <= most and range(1, all.size()).all(func(i: int) -> bool: return all[i - 1] - all[i] < leap and all[i] <= all[i - 1])
+	for locks: bool in [true, false]:
+		var body := RigidBody3D.new()
+		body.gravity_scale = 0.0
+		var shape := CollisionShape3D.new()
+		shape.shape = CylinderShape3D.new()
+		shape.shape.radius = .035
+		shape.shape.height = .12
+		body.add_child(shape)
+		add_child(body)
+		var thing := Carried.new()
+		thing.box = AABB(Vector3(-.035, -.06, -.035), Vector3(.07, .12, .07))
+		thing.locks_hand = locks
+		body.add_child(thing)
+		var at := reach * Hands.GRIP - Vector3(.035, 0, 0)
+		var take := func() -> void:
+			c.global_transform = reach
+			solid.global_transform = reach
+			body.global_transform = Transform3D(Basis.IDENTITY, at)
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			thing.holder = null
+			grabber.take(c, thing)
+		var what := "a glass" if locks else "a thing that does not lock the hand"
+		await wait.call(.3)
+		now.open = pose.duplicate()
+		take.call()
+		var curl: Dictionary = wrap.curl.duplicate()
+		var anchor: Node3D = grabber.anchor_of(c)
+		now.hold = anchor.global_transform if anchor else solid.global_transform
+		pictures.clear()
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		check("the hand itself is in its hold of %s at once" % what, solid.global_transform.is_equal_approx(now.hold if anchor else reach))
+		await wait.call(.3)
+		now.shut = pose.duplicate()
+		if locks:
+			var way := reach.origin.distance_to(now.hold.origin)
+			var slides: Array = left.call(1, way)
+			check("premise: its hold is %.3f m from where the hand was, and its fingers are shut on it" % way, way > .01 and curl.size() == 4)
+			check("and what you see of it slides there in 3 or 4 pictures (%s)" % [slides], soft.call(slides, 2, 4, .65))
+		check("then it is drawn just where the hand is", skin.transform.is_equal_approx(Transform3D.IDENTITY))
+		pictures.clear()
+		grabber.release(c)
+		await wait.call(.3)
+		var whole: float = off.call(now.shut, now.open)
+		var opens: Array = left.call(0, whole)
+		check("it lets go of %s: the fingers open in 5 or 6 pictures (%s)" % [what, opens], whole > .5 and soft.call(opens, 4, 6, .4))
+		check("and hold nothing", wrap.curl.is_empty() and same.call(pose, now.open))
+		take.call()
+		await wait.call(.3)
+		check("the next hold is the same", same.call(pose, now.shut) and wrap.curl == curl)
+		grabber.release(c)
+		await wait.call(.04)
+		var half: float = off.call(pose, now.open) / off.call(now.shut, now.open)
+		take.call()
+		check("a hand that is still opening takes hold at once", grabber.holding.has(c) and wrap.curl == curl and (not locks or grabber.anchor_of(c).global_transform.is_equal_approx(now.hold)))
+		await wait.call(.3)
+		check("with its fingers %.2f shut, and shuts them on it as ever" % half, half > .2 and half < .95 and same.call(pose, now.shut))
+		grabber.release(c)
+		await wait.call(.3)
+		check("and nothing is left to move", wrap.get("_opens") == 0.0 and wrap.get("_slides") == 0.0)
+		body.free()
+	Engine.max_fps = 0
+	skeleton.skeleton_updated.disconnect(draw)
 
 
 # What a lamp's behaviour reads from the app: the house, for House.light.

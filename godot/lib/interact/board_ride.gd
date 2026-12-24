@@ -53,20 +53,44 @@ const SWING_WAY := .25       # for so many metres, is a push
 const FISTS_LOW := .55       # both fists this far under your eyes and still brake
 const SLOW := .3             # metres a second: slower than this you are as good as standing
 const KEY_STROKE := .9       # seconds from push to push while W is held
-const LANDING := 2.0         # metres a second: a truck drops off a kerb this fast at most, so it never jumps
+const LANDING := 2.0         # metres a second: a truck drops down a low edge no faster than this
 const CANTS := 3.0           # and so much steeper, each second, the deck comes to lie across a slope
 const TILT := .09            # radians the deck gives to a full lean
 const RUN_OUT := 5.0         # stepping off a rolling board you run on, slowing by this much each second
 const KNOCK := .066          # so many seconds into its recording the tail hits the ground: the deck is down then, and your hands feel it,
 const KNOCKS := .125         # and for so long nothing else, or the scrape would cut the knock short
+const SCRAPES := Vector2(.15, .57)   # from here to there each recording of it scrapes evenly, in seconds. Then the next one takes over
+const SCRAPE := -1.0         # decibels over the rule of the rolling wheels. Recorded at your ears the scrape is 4 dB louder than they are
 const FALL := .14            # seconds until the front is down on its wheels again
 const RAISED_MOST := .7      # radians: with no ground under its tail the deck tips no further than this
 const MIX := .006            # seconds until the mixer takes up a sound that has started, on average,
 const ATTACK := .008         # and so far into its recording a click or a knock of the wheels is loudest
-const BEND := .17            # the ground at the foot of a kerb bends by this much at least, whichever way you cross it: a hill does not.
+const BEND := .17            # the ground at the foot of a ramp bends by this much at least, whichever way you cross it: a hill does not.
 const BUMP := .25            # A wheel knocks there if it is pushed up by so many metres a second more than just before
-const LEDGE := .035          # metres: an upright edge as high as this knocks too, going up as the wheel meets it, going down as it lands
+const LEDGE := .04           # metres: over an upright edge as high as this the board hops (_over_edges), and knocks as its wheels land
+const OFF_GROUND := .002     # metres: a wheel so high over the ground is in the air,
+const HUSHES := .08          # and in so many seconds it is no longer heard rolling
 const FALLS := 19.6          # what falls so far has the root of this many times its height, metres a second
+const HOPS := .35            # metres of the way that an axle is off the ground for a kerb of KERB (longer for a higher one),
+const KERB := .155           # metres,
+const HOPS_TIME := .12       # or so many seconds, if that is more
+const SETS_DOWN := .15       # this part of it is the landing on the stone, from
+const CLEARS := .008         # so many metres over it
+const LATE := 1.2            # over 1 the wheels leave the ground later and are up sooner. The drawn deck clears the edge by 9 mm with this
+const WIDE := .11            # half the width of the deck and its axles: aslant its nearer side is so much earlier at the edge
+const CAP := .10             # metres: a kerbstone is so wide, and stands 6 mm over the pavement.
+const LEANS := .02           # A wheel still leans on its edge so far behind it
+const SEES := 1.1            # metres before its middle the board looks for edges,
+const BESIDE := Vector2(.35, .27)   # and so far before it and to a side: a kerb nearly along the way is never before it
+const EDGES := 4             # and it knows so many at a time
+const FINDS := [.1, .2, .4]  # metres to both sides of where an edge should be. The near ones first: a parking stop is only 22 cm long
+const READY := .1            # seconds until the board has set to a hop,
+const SETTLES := .15         # or given one up
+const ALONG := .17           # a stone at a smaller angle to the way than this (the sine of 10 degrees) is not hopped: the wheels run along it,
+const RUBS := .026           # so many metres beside it: the rain pipes stand 24 mm out of the kerb.
+const PRESSES := 2.0         # It turns you with so many metres a second squared,
+const SPINS := 2.0           # and the board by so many radians a second at most
+const KEEPS := .5            # metres a second: rolling with an edge under it and a wheel in the air it does not come to stand
 const PRESSED := .3          # so much of the brake puts the tail down,
 const LET_GO := .2           # and only less than this lets it up again: a thumb trembles
 
@@ -84,12 +108,15 @@ const SOLID := Layers.WORLD | Layers.FURNITURE | Layers.DOORS
 const Board := preload("res://behaviours/skateboard.gd")
 
 const KERBS := 1 << 25       # a layer for the ride alone: the slope over each kerb, up to the kerbstone as it is drawn,
-const KERB_LIFT := .012      # so many metres over the land's own: else the wheels would leap up 2 cm at its top
+const KERB_LIFT := .012      # so many metres over the land's own. Your feet and eyes go up it, for a soft ride. The wheels do not
 const GROUND := Layers.WORLD | Layers.STEPS | Board.PAVED | KERBS
 
 # What draws paving in the town: these nodes, and in them the meshes of these names.
 const PAVERS := ["Roads", "Parks", "Town square", "Grounds", "Gardens", "Parking", "Storefronts"]
 const PAVES := ["Street surface", "Walking paths", "Street corners", "Walk corners", "Gardens", "Grounds", "Pads", "Entrance", "Square gardens"]
+const DRAINS := "Street drains"   # the storm drains (ironwork.gd). The edges of their hood are steeper than any paving
+const BARS := -.012          # the top of their bars, in the frame of the drain
+const Ironwork := preload("res://town/runoff/ironwork.gd")
 const LIDS := [0xdca43d, 0xffca59, 0x49637a]   # brass and paint on the covers in the street. Their iron has an alpha of its own
 const BED := 0x6b4636        # earth to plant in,
 const LOOSE := [0xa89868, 0xc9b19c, 0xa7937f, 0xefd09f]   # worn grass, cinder and gravel, by their paint
@@ -110,6 +137,17 @@ const HOP_UP := .45          # the board may lie this much higher or lower than 
 const TIP := "Step on and stand still.\nSwing a fist back: push.\nBoth fists down: brake."
 const TIP_KEY := "E   Step on"
 const HINT := "W  Push      A D  Lean      S  Brake      E  Step off"
+
+# An upright edge of the ground: a kerb, a step, the rim of a slab.
+class Edge:
+	var on := false            # there is one. They are made once, and filled again
+	var at := Vector3.ZERO     # a place on it, as high as the ground above it,
+	var along := Vector3.RIGHT # the level way it runs from there,
+	var rise := 0.0            # how much higher it gets with each metre of that,
+	var up := Vector3.RIGHT    # and square to it the level way to its higher side
+	var tries := 0             # so many more times it may be measured. 0: it is known how it lies
+	var hops := 0.0            # 0 to 1: how ready the board is to hop it. Standing before it, or running along it, it is not
+	var guides := false        # the board runs along it
 
 # One arm that may push.
 class Arm:
@@ -169,11 +207,26 @@ var _height := 0.0       # of your feet
 var _sunk := 0.0         # they stand on the land, so far under the wheels as you see them: under a paving, or over them in grass (_step_even)
 var _sink := 0.0         # how far that would be right here
 var _rise := 0.0
-var _truck: Array[float] = [0.0, 0.0]    # the ground under the front and the back axle
+var _truck: Array[float] = [0.0, 0.0]    # how high the front and the back axle stand: on the ground as you see it, or over it at a kerb,
+var _lift: Array[float] = [0.0, 0.0]     # by so many metres,
+var _air: Array[float] = [0.0, 0.0]      # and how much of that is heard, 0 to 1: a wheel in the air does not roll
+var _pitch := 0.0                        # how steeply the deck goes up on them toward the front, radians
+var _eased: Array[float] = [0.0, 0.0]    # The ground under both with a slope over each kerb,
+var _level := 0.0                        # and the mean of that: your height follows it
+var _edges: Array[Edge] = []             # the upright edges near the board,
+var _seen := Vector3.INF                 # the ground up to here has been looked at for them,
+var _to_side := 1.0                      # and to this side last: 1 is right
+var _top_at := Vector3.ZERO              # the last one that _upright found,
+var _goes_up := false                    # and whether it goes up there
+var _astride := false                    # one lies under the board
+var _foothold := 0.0                     # the ground that _over_edges reckoned with last: the kerbstone, if one wheel is on it,
+var _along_edge := Vector2.ZERO          # how steeply that edge goes up to the east and to the south,
+var _rising := false                     # and whether the way goes up there
+var _wish := 0.0                         # how the speed is to change, before that sets in softly
 # And a moment ahead of each axle (_lead):
 var _tilt: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]   # how steeply the ground goes up to the east and to the south,
-var _ahead: Array[float] = [NAN, NAN]    # how high the axle will be, for it comes down a ledge no faster than LANDING,
-var _ledge: Array[float] = [0.0, 0.0]    # the ledge it is on its way down from, in metres, or less than 0: up onto,
+var _ledge: Array[float] = [0.0, 0.0]    # how high over the ground it was in this hop,
+var _climbs: Array[bool] = [false, false]   # and whether that hop goes up,
 var _square: Array[int] = [-1, -1]       # and the concrete square
 var _felt: Array[float] = [0.0, 0.0]     # seconds until your hands feel the kerb you hear
 var _normal := Vector3.UP                # of the ground that _floor found
@@ -198,6 +251,9 @@ var _scrape: AudioStreamPlayer3D
 var _voices := []        # sounds that still play and come along
 
 var _ray := PhysicsRayQueryParameters3D.new()
+var _stone := PhysicsRayQueryParameters3D.new()   # the same without the slopes over the kerbs
+var _slopes: StaticBody3D                # those slopes,
+var _on_slope := false                   # and whether _floor found one of them
 var _nose := PhysicsShapeQueryParameters3D.new()
 var _you := PhysicsShapeQueryParameters3D.new()
 var _sign := PhysicsShapeQueryParameters3D.new()
@@ -217,6 +273,8 @@ func setup(the_app: Node, the_player: Player, the_board: Node) -> void:
 	if _land:
 		_pave()
 	_ray.collision_mask = GROUND
+	_stone.collision_mask = GROUND & ~KERBS
+	_stone.exclude = _ray.exclude + [_land.solid[1]] if _land else _ray.exclude
 	_nose.shape = BoxShape3D.new()
 	_nose.shape.size = NOSE
 	_you.shape = BoxShape3D.new()
@@ -228,6 +286,8 @@ func setup(the_app: Node, the_player: Player, the_board: Node) -> void:
 		query.exclude = _own
 	for c in player.hands:
 		_arms[c] = Arm.new()
+	for i in EDGES:
+		_edges.append(Edge.new())
 	# Between the turner and the walker. The list is not sorted again: one of its members has no order.
 	var all: Array = player.body._movement_providers
 	all.insert(all.find(player.turner) + 1, self)
@@ -324,7 +384,7 @@ func _pave() -> void:
 			continue
 		for mesh: MeshInstance3D in under.find_children("*", "MeshInstance3D", true, false):
 			var called := String(mesh.name)
-			if not mesh.mesh is ArrayMesh or not (called in PAVES or called.begins_with("Meadow ") or called.ends_with(" ground")):
+			if not mesh.mesh is ArrayMesh or not (called in PAVES or called.begins_with("Meadow ") or called.begins_with(DRAINS) or called.ends_with(" ground")):
 				continue
 			for i in mesh.mesh.get_surface_count():
 				var arrays := mesh.mesh.surface_get_arrays(i)
@@ -332,20 +392,21 @@ func _pave() -> void:
 					continue
 				var all: int = arrays[Mesh.ARRAY_INDEX].size() if arrays[Mesh.ARRAY_INDEX] else arrays[Mesh.ARRAY_VERTEX].size()
 				for from in range(0, all, PIECE):
-					work.append([arrays, from, mini(from + PIECE, all), mesh.global_transform, label == "Roads"])
+					work.append([arrays, from, mini(from + PIECE, all), mesh.global_transform, label == "Roads", .7 if called.begins_with(DRAINS) else .9])
 	if work.is_empty():
 		return
 	var found := []
 	found.resize(work.size())
 	var one := func(n: int) -> void: found[n] = _sift(work[n])
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, work.size(), WORKERS, true))
+	found.append([PackedVector3Array(), PackedVector3Array(), _grates(), PackedVector3Array()])
 	board.on_ground(_paved(found, 0, "Paving", "concrete"), _paved(found, 1, "Gravel and worn earth", "grass"), _paved(found, 2, "Lids", "metal"), _paved(found, 3, "Lawns", "grass"), _land.solid[0])
-	var kerbs := StaticBody3D.new()
-	kerbs.name = "Kerbs"
-	kerbs.collision_layer = KERBS
-	kerbs.collision_mask = 0
-	add_child(kerbs)
-	PhysicsServer3D.body_add_shape(kerbs.get_rid(), PhysicsServer3D.body_get_shape(_land.solid[1], 0), Transform3D(Basis.IDENTITY, Vector3.UP * KERB_LIFT))
+	_slopes = StaticBody3D.new()
+	_slopes.name = "Kerbs"
+	_slopes.collision_layer = KERBS
+	_slopes.collision_mask = 0
+	add_child(_slopes)
+	PhysicsServer3D.body_add_shape(_slopes.get_rid(), PhysicsServer3D.body_get_shape(_land.solid[1], 0), Transform3D(Basis.IDENTITY, Vector3.UP * KERB_LIFT))
 	# Our own drive is drawn anew in the town, and at its foot lower than the slope of the house app.
 	for solid: Node in app.house._solids.get_children():
 		if solid is StaticBody3D and solid.has_meta("prop") and solid.get_meta("prop").name == "driveway slope":
@@ -375,8 +436,10 @@ func _sift(piece: Array) -> Array:
 		var b := frame * points[order[i + 1] if listed else i + 1]
 		var c := frame * points[order[i + 2] if listed else i + 2]
 		var out := (c - a).cross(b - a)
-		if out.y < .9 * out.length() or out.y < 1e-7:
+		if out.y < piece[5] * out.length() or out.y < 1e-7:
 			continue
+		if piece[5] < .9 and maxf(a.distance_squared_to(b), maxf(b.distance_squared_to(c), c.distance_squared_to(a))) < .0025:
+			continue   # the end of a rain pipe in the kerb. No wheel stands on that
 		if lawn:
 			var middle := (a + b + c) / 3.0
 			var over: float = middle.y - _land.G - land.rise(middle.x, middle.z)
@@ -398,6 +461,22 @@ func _sift(piece: Array) -> Array:
 		else:
 			firm.append_array([a, b, c])
 	return [firm, loose, lids, turf]
+
+
+# A wheel is too big to fall between the bars of a storm drain: for the board each grate is one plate, as high as its bars.
+func _grates() -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var plan: RefCounted = _land.get_meta(&"drains").get_ref() if _land.has_meta(&"drains") else null
+	if plan == null:
+		return faces
+	for inlet: RefCounted in plan.inlets:
+		var frame := Ironwork.frame(plan, inlet.at, inlet.out, true)
+		var a := frame * Vector3(-plan.GRATE, BARS, Ironwork.NEAR)
+		var b := frame * Vector3(plan.GRATE, BARS, Ironwork.NEAR)
+		var c := frame * Vector3(plan.GRATE, BARS, Ironwork.FAR)
+		var d := frame * Vector3(-plan.GRATE, BARS, Ironwork.FAR)
+		faces.append_array([a, b, c, a, c, d])
+	return faces
 
 
 func _paved(found: Array, which: int, label: String, surface: String) -> StaticBody3D:
@@ -586,13 +665,19 @@ func step_on() -> void:
 	_sink = _sunk
 	_mire = board.held
 	_slope = Vector2.ZERO
+	_level = _at.y
+	var slopes := deck.basis.x.y * _fore   # it lies on a hill, or across the gutter, and does not come up level for a moment
 	for i in 2:
-		_truck[i] = _at.y
+		_truck[i] = _at.y + slopes * (TRUCK if i == 0 else -TRUCK)
+		_eased[i] = _at.y
+		_lift[i] = 0.0
+		_air[i] = 0.0
 		_tilt[i] = Vector2.ZERO
-		_ahead[i] = NAN
 		_ledge[i] = 0.0
 		_felt[i] = 0.0
 		_square[i] = -1
+	_pitch = asin(slopes)
+	_seen = Vector3.INF
 	_woken = 0.0
 	if _wheels:
 		_wheels.ride(true)
@@ -717,6 +802,7 @@ func physics_movement(dt: float, body: XRToolsPlayerBody, disabled: bool) -> boo
 	_keyed(dt, menu)
 	_roll(dt, stick.y, brake)
 	_steer(dt, off.dot(side), stick.x)
+	_run_along(dt)
 	_look -= dt
 	if _look <= 0.0:
 		_look = LOOK_EVERY
@@ -730,16 +816,19 @@ func physics_movement(dt: float, body: XRToolsPlayerBody, disabled: bool) -> boo
 	var step := minf(speed * dt, _gap)
 	_gap -= step
 	_ridden += step
-	_at += _way() * step
+	var go := _way() * step
+	if step > 0.0:
+		go += _held_off(go, dt)
+	_at += go
 	if not _ground(dt):
 		_jump_off()
 		return false
 	_sunk = move_toward(_sunk, _sink, EVEN * dt)
 	var before := body.global_position
-	_rise += ((_at.y - _sunk - _height) * SPRING * SPRING - _rise * 2.0 * SPRING) * dt
+	_rise += ((_level - _sunk - _height) * SPRING * SPRING - _rise * 2.0 * SPRING) * dt
 	_height += _rise * dt
 	body.velocity = Vector3.ZERO
-	body.global_position = Vector3(before.x, _height, before.z) + _way() * step
+	body.global_position = Vector3(before.x, _height, before.z) + go
 	var gone := body.global_position - before
 	player.carry_held(Transform3D(Basis.IDENTITY, gone), gone / dt)
 	_pose(step / dt)
@@ -807,8 +896,12 @@ func _face() -> void:
 		_look = 0.0
 		_turning = 0.0
 		_truck.reverse()
+		_eased.reverse()
 		_tilt.reverse()
-		_ahead.reverse()
+		_lift.reverse()
+		_air.reverse()
+		_pitch = -_pitch
+		_climbs.reverse()
 		_ledge.reverse()
 		_square.reverse()
 
@@ -866,6 +959,9 @@ func _roll(dt: float, forward: float, brake: float) -> void:
 	if brake > 0.0:
 		want = -maxf(BRAKE * brake * ends, slows)
 		_stroke = 1.0
+	_wish = want
+	if speed > .0 and _astride and maxf(_lift[0], _lift[1]) > .002:   # half over a kerb nobody comes to stand: on, until its wheels are down
+		want = maxf(want, minf((KEEPS - speed) * 8.0, BRAKE))
 	_pull += (want - _pull) * minf(dt / .12, 1.0)
 	speed += _pull * dt
 	if speed <= 0.0:
@@ -888,9 +984,12 @@ func _steer(dt: float, off: float, stick: float) -> void:
 	_turning = -_lean * most
 	if absf(_turning) < .001:
 		return
-	# It turns about the spot where you stand. About its middle it would leave you beside it after a corner,
-	# if you stand near an end.
-	var by := _turning * dt
+	_turn(_turning * dt)
+
+
+# It turns about the spot where you stand. About its middle it would leave you beside it after a corner,
+# if you stand near an end.
+func _turn(by: float) -> void:
 	var pin := _even + (_pin - _even).rotated(Vector3.UP, by)
 	var at := player.global_transform * pin
 	at.y = _at.y
@@ -902,31 +1001,345 @@ func _steer(dt: float, off: float, stick: float) -> void:
 	_pin = pin
 
 
+# A kerbstone met nearly along the way is no thing to hop over: it turns small wheels, and they run along it. So the board comes
+# softly to lie along it, and however you lean it does not turn into it. Steer away and come back less flat, and it hops.
+func _run_along(dt: float) -> void:
+	for edge in _edges:
+		if not edge.on or edge.tries:
+			continue
+		var climbs := _way().dot(edge.up)
+		var gap := _beside_edge(edge)
+		var reach := maxf(HOPS * ALONG, pow(speed * ALONG, 2.0) / (2.0 * PRESSES)) + RUBS
+		edge.guides = gap > -.01 and gap < (reach + .04 if edge.guides else reach) and (edge.guides or absf(climbs) < ALONG)
+		if not edge.guides or climbs <= 0.0:
+			continue
+		var room := maxf(gap - RUBS, 0.0)
+		var most := minf(ALONG, minf(room / .12, sqrt(2.0 * PRESSES * room) / maxf(speed, .1)))
+		if climbs > most:
+			var to := edge.along * signf(_way().dot(edge.along)) * sqrt(1.0 - most * most) + edge.up * most
+			var spin := SPINS * minf(speed, 1.0) * dt
+			_turning = 0.0
+			_turn(clampf(wrapf(atan2(-to.x, -to.z) - heading, -PI, PI), -spin, spin))
+
+
+# How many metres are between the nearer wheels and an edge that the board runs along on its lower side.
+func _beside_edge(edge: Edge) -> float:
+	var climbs := _way().dot(edge.up)
+	return (edge.at - _at).dot(edge.up) - (TRUCK + .08) * absf(climbs) - WIDE * sqrt(1.0 - minf(climbs * climbs, 1.0))
+
+
+# As it turns away from a stone its other end comes nearer to it. The wheels stand against it there, so the whole board gives way.
+# `go`: its way in this step.
+func _held_off(go: Vector3, dt: float) -> Vector3:
+	for edge in _edges:
+		if edge.on and edge.guides:
+			var into := go.dot(edge.up) - _beside_edge(edge)
+			if into > 0.0:
+				return -edge.up * into * minf(dt * 30.0, 1.0)
+	return Vector3.ZERO
+
+
 # ---------- the ground, and what is in the way ----------
 
 # Reads the ground under both axles. False when there is none.
 func _ground(dt: float) -> bool:
+	_look_out(dt)
 	var found := false
 	var slope := Vector2.ZERO
+	var firm := 0.0
 	for i in 2:
 		var end := _at + _way() * (TRUCK if i == 0 else -TRUCK)
-		var level := _floor(Vector3(end.x, _truck[i], end.z), REACH_UP, true)
+		var level := _floor(Vector3(end.x, _eased[i], end.z), REACH_UP, true)
+		if not is_nan(level):
+			_eased[i] = move_toward(_eased[i], level, LANDING * dt)
+			if _on_slope:
+				level = _floor(Vector3(end.x, _eased[i], end.z), REACH_UP, true, _stone)
 		if is_nan(level):
 			level = _truck[i]
+			_lift[i] = 0.0
 		else:
 			found = true
-			slope += Vector2(-_normal.x, -_normal.z) / maxf(_normal.y, .1) * .5
-			if not _in_air(i):
-				board.step_onto(i if _fore > 0.0 else 1 - i, board.soft, speed, speed / (GRASS_GENTLE if _gentle else GRASS) + GRASS_IN)
-		_truck[i] = move_toward(_truck[i], level, LANDING * dt)
+			var tilt := Vector2(-_normal.x, -_normal.z) / maxf(_normal.y, .1)
+			var high := _over_edges(end, level, _truck[i])
+			_lift[i] = high - _foothold
+			# On the stone it lies as the stone does, not as the gutter beside it. And the axle on the ground says how, not the one in the air.
+			var counts := 1.0 if _lift[i] < OFF_GROUND else .01
+			slope += (tilt if high - level < OFF_GROUND else _along_edge) * counts
+			firm += counts
+			if not (i == 0 and _raised > 0.0):
+				board.step_onto(i if _fore > 0.0 else 1 - i, 0.0 if _in_air(i) else board.soft, speed, speed / (GRASS_GENTLE if _gentle else GRASS) + GRASS_IN)
+			level = high
+		_air[i] = move_toward(_air[i], float(_in_air(i)), dt / HUSHES)
+		_truck[i] = _come_down(_truck[i], level, dt)
 		_come_to(i, end + _way() * speed * _lead(dt), dt)
-	_at.y = (_truck[0] + _truck[1]) * .5
-	_slope = _slope.move_toward(slope, CANTS * dt)
+	_level = (_eased[0] + _eased[1]) * .5
+	if firm > 0.0:
+		_slope = _slope.move_toward(slope / firm, CANTS * dt)
+	# The deck is as long however steep it lies, and each wheel stands on its lowest point: on a slope that is so by itself, at a step
+	# the deck lies a little steeper and higher than the line from wheel to wheel.
+	var grade := _slope.dot(Vector2(_way().x, _way().z))
+	var steep := atan(grade)
+	_pitch = steep + asin(clampf(((_truck[0] - _truck[1]) / (TRUCK * 2.0) - grade) * cos(steep), -1.0, 1.0))
+	_at.y = (_truck[0] + _truck[1]) * .5 + _radius * (1.0 - cos(_pitch - steep)) / cos(steep)
 	if _raised > 0.0:
-		var under := _floor(_at - _way() * HALF, REACH_UP, true)
+		var under := _floor(_at - _way() * (HALF + .01), REACH_UP, true, _stone)
 		if not is_nan(under):
-			_heel = under if is_nan(_heel) else move_toward(_heel, under, LANDING * dt)
+			under = maxf(under, _edge_behind())
+			if _lift[1] > 0.0:   # it hops with the back wheels
+				under = maxf(under, _truck[1])
+			_heel = under if is_nan(_heel) else _come_down(_heel, under, dt)
 	return found
+
+
+# Up it goes at once. Down it falls.
+func _come_down(from: float, to: float, dt: float) -> float:
+	return maxf(to, from - LANDING * dt)
+
+
+# The one rule for kerbs: near an upright edge, on its lower side, an axle is between the ground and the edge, the higher the
+# nearer it is. So before a kerb it is lifted and comes down on the stone, and behind one it falls no faster than the deck clears the
+# edge. Nose, belly and tail then clear it too, whichever way and with whichever end the board goes. It hangs on nothing but the
+# place: turned away or rolled back the wheels come down by themselves. And nothing lifts a wheel on the way down: whoever sets
+# off from a stone behind him rolls away.
+# `at`: where the axle is, or will be. `level`: the ground there. `now`: how high it is now. Gives back how high its wheels are.
+func _over_edges(at: Vector3, level: float, now: float) -> float:
+	var high := level
+	var way := _way()
+	_foothold = level
+	for edge in _edges:
+		if not edge.on:
+			continue
+		var off := (edge.at - at).dot(edge.up)   # square to it. Less than 0: the axle is above it
+		if absf(off) > 1.0:
+			continue
+		var climbs := way.dot(edge.up)
+		var slant := maxf(absf(climbs), .05)
+		var aside := (WIDE if climbs > 0.0 else WIDE + .0015) * sqrt(1.0 - minf(climbs * climbs, 1.0))   # down it falls clear of the stone, not along it
+		var far := (off - aside) / slant   # along the way, from the wheel that is nearer to it
+		var there := at + way * (off / slant if climbs > 0.0 else -off / slant)   # where the axle crosses it
+		var top := edge.at.y + edge.rise * clampf((there - edge.at).dot(edge.along), -.5, .5)
+		var long := maxf(HOPS * maxf((top - level) / KERB, 1.0), HOPS_TIME * speed)
+		var lands := long * SETS_DOWN if climbs > 0.0 else 0.0
+		long *= 1.0 - SETS_DOWN
+		if far >= long or off <= -CAP - LEANS * slant - aside * .9:
+			continue
+		if edge.guides and off > 0.0:   # it runs beside it, and stays down there
+			lands = INF
+		_along_edge = Vector2(edge.along.x, edge.along.z) * edge.rise
+		var foot := level
+		if off <= 0.0 or far <= -lands:   # at least one of its wheels stands on the edge
+			foot = maxf(level, top)
+			_foothold = maxf(_foothold, foot)
+		if far <= -lands:
+			continue
+		var over := CLEARS * minf(speed, 1.0) if climbs > 0.0 else 0.0
+		var lifted := 0.0
+		if far >= 0.0:
+			lifted = lerpf(top + over, level, smoothstep(0.0, 1.0, pow(far / long, LATE)))
+		else:
+			lifted = top + over * (1.0 - far * far / (lands * lands))
+		if climbs <= 0.0:
+			lifted = minf(lifted, maxf(now, foot))
+		high = maxf(high, lerpf(foot, lifted, smoothstep(0.0, 1.0, edge.hops)))
+		_rising = climbs > 0.0
+	return maxf(high, _foothold)
+
+
+# Keeps _edges: looks at the ground SEES before the board, one place in a step, and measures what it finds there.
+func _look_out(dt: float) -> void:
+	var way := _way()
+	var to := _at + way * SEES
+	var gone := Vector2(to.x - _seen.x, to.z - _seen.z).length() if _seen.is_finite() else INF
+	var looks := gone > .05
+	var fresh := gone > .5
+	if fresh:   # you have just got on, or go the other way: all of it, from behind the board
+		for edge in _edges:
+			edge.on = false
+		_seen = _at - way * SEES
+		_seen.y = _height_at(_seen, _at.y)
+		gone = SEES * 2.0
+	while gone > .05:
+		var next := Vector3(to.x, _seen.y, to.z)
+		if gone > .1:
+			next = _seen.move_toward(next, .08)
+		next.y = _height_at(next, _seen.y)
+		if absf(next.y - _seen.y) > LEDGE * .75 and absf(next.y - _seen.y) < REACH_UP + .02 and _upright(_seen, next):
+			_note_edge(next - _seen)
+		_seen = next
+		gone = Vector2(to.x - _seen.x, to.z - _seen.z).length()
+	if looks:
+		_look_beside(way)
+	if fresh:
+		_look_beside(way)
+	_astride = false
+	var sets_off := speed > SLOW or _stroke < 1.0 or _wish > 0.0
+	for edge in _edges:
+		if not edge.on:
+			continue
+		var off := (edge.at - _at).dot(edge.up)
+		var climbs := way.dot(edge.up)
+		if edge.at.distance_squared_to(_at) > (SEES + .5) * (SEES + .5):
+			edge.on = false
+			continue
+		if fresh and absf(off) < TRUCK * absf(climbs):   # you got onto a board that lies on it
+			edge.hops = 1.0
+		var under := absf(off) < HALF * absf(climbs) + WIDE * .45 * sqrt(1.0 - minf(climbs * climbs, 1.0))   # its ends are round
+		_astride = _astride or under
+		var hops := not edge.guides and ((sets_off and (not edge.tries or absf(climbs) > ALONG)) or (under and edge.hops > 0.0))
+		edge.hops = move_toward(edge.hops, float(hops), dt / (READY if hops else SETTLES))
+		if edge.tries:
+			_measure(edge)
+		elif not edge.guides and absf(off) > TRUCK * absf(climbs) and off * climbs > 0.0 and absf(off) < SEES * absf(climbs):
+			# In a bend you come to another place of it. There a kerb may turn, or go down to a crossing.
+			var there := _at + way * off / climbs
+			if absf((there - edge.at).dot(edge.along)) > WIDE * 1.5:
+				if _step_near(there, way, .15, edge.at.y):
+					edge.at = _top_at
+					edge.tries = 4
+				else:
+					edge.on = false
+
+
+# The same beside its front wheels, to the left and to the right by turns.
+func _look_beside(way: Vector3) -> void:
+	_to_side = -_to_side
+	var out := way.cross(Vector3.UP) * _to_side
+	var at := _at + way * BESIDE.x
+	var guide: Edge = null
+	for edge in _edges:   # one that is known is there, or it has come to an end
+		var across := out.dot(edge.up)
+		if not edge.on or edge.tries or absf(across) < .1:
+			continue
+		var far := (edge.at - at).dot(edge.up) / across
+		if far < .01 or far > BESIDE.y:
+			continue
+		var there := at + out * far
+		var low := there - edge.up * .006
+		var high := there + edge.up * .006
+		low.y = _height_at(low, edge.at.y)
+		high.y = _height_at(high, edge.at.y)
+		if high.y - low.y > LEDGE:
+			if there.distance_squared_to(edge.at) > .1 and _upright(low, high):
+				_lies(edge)
+			return
+		guide = edge if edge.guides else guide
+	at.y = _height_at(at, _at.y)
+	var to := at + out * BESIDE.y
+	to.y = _height_at(to, at.y)
+	if absf(to.y - at.y) > LEDGE * .75 and absf(to.y - at.y) < REACH_UP + .02 and _upright(at, to):
+		if guide == null:
+			_note_edge(to - at)
+			return
+		if absf((_top_at - guide.at).dot(guide.up)) < .06:   # the kerb turns, and the board with it
+			_lies(guide)
+			return
+	if guide:
+		guide.on = false
+
+
+func _height_at(at: Vector3, near: float) -> float:
+	var high := _floor(Vector3(at.x, near, at.z), .5, false, _stone)
+	return near if is_nan(high) else high
+
+
+# Whether the ground between two places goes up or down by an upright edge, not by a slope: _top_at, to a millimetre.
+func _upright(a: Vector3, b: Vector3) -> bool:
+	for i in 9:
+		if Vector2(b.x - a.x, b.z - a.z).length_squared() < .000002:
+			break
+		var middle := a.lerp(b, .5)
+		middle.y = _height_at(middle, maxf(a.y, b.y))
+		if absf(middle.y - a.y) > absf(middle.y - b.y):
+			b = middle
+		else:
+			a = middle
+	_goes_up = b.y > a.y
+	_top_at = b if _goes_up else a
+	return absf(b.y - a.y) > LEDGE
+
+
+# The same for so many metres before and behind a place.
+func _step_near(at: Vector3, way: Vector3, far: float, near: float) -> bool:
+	var a := at - way * far
+	var b := at + way * far
+	a.y = _height_at(a, near)
+	b.y = _height_at(b, near)
+	return absf(a.y - b.y) > LEDGE * .5 and _upright(a, b)
+
+
+# A new one, unless it is known. `by`: the way from the one place to the other that it was found between. It is taken to lie square to
+# that until it is measured.
+func _note_edge(by: Vector3) -> void:
+	var free: Edge = null
+	for edge in _edges:
+		var along := (_top_at - edge.at).dot(edge.along)
+		if edge.on and absf((_top_at - edge.at).dot(edge.up)) < .04 and absf(edge.at.y + edge.rise * along - _top_at.y) < .03:
+			return
+		if not edge.on:
+			free = edge
+	if free == null:
+		return
+	free.on = true
+	free.at = _top_at
+	free.up = Vector3(by.x, 0, by.z).normalized() * (1.0 if _goes_up else -1.0)
+	free.along = free.up.cross(Vector3.UP)
+	free.rise = 0.0
+	free.tries = 4
+	free.hops = 0.0
+	free.guides = false
+
+
+# Finds where it is a little to one side, or in the next step to the other, and so how it lies. If it is on neither side, it
+# was met nearly along it: then a little before and behind. Is it nowhere, it is too small a thing to hop over.
+func _measure(edge: Edge) -> void:
+	var by := edge.up if edge.tries > 2 else edge.along
+	var side := by.cross(Vector3.UP) * (WIDE if edge.tries % 2 else -WIDE)
+	var square := edge.tries > 2
+	edge.tries -= 1
+	edge.on = edge.tries > 0
+	var there := false
+	for far: float in FINDS:
+		there = _step_near(edge.at + side, by, far, edge.at.y) and (_goes_up or not square)   # the other side of a stop goes down
+		if there:
+			break
+	if not there:
+		return
+	var to := _top_at - edge.at
+	var long := Vector2(to.x, to.z).length()
+	if long < .05 or absf(to.y) > LEDGE:
+		return
+	edge.on = true
+	edge.tries = 0
+	var at := edge.at
+	edge.up = by if _goes_up else -by
+	_lies(edge)
+	edge.at = at
+
+
+# It has been found at _top_at too: so it lies like this, and is known from there on.
+func _lies(edge: Edge) -> void:
+	var to := _top_at - edge.at
+	var long := Vector2(to.x, to.z).length()
+	if long > .05:
+		edge.along = Vector3(to.x, 0, to.z) / long
+		edge.rise = to.y / long
+		var up := edge.along.cross(Vector3.UP)
+		edge.up = up if up.dot(edge.up) > 0.0 else -up
+	edge.at = _top_at
+
+
+# How high an edge is that lies between the back wheels and the end of the tail: the tail goes over it, not through it.
+func _edge_behind() -> float:
+	var high := -INF
+	var way := _way()
+	for edge in _edges:
+		if not edge.on:
+			continue
+		var climbs := way.dot(edge.up)
+		var off := (_at - edge.at).dot(edge.up) * signf(climbs)   # square to it, from the edge on to the middle of the board
+		if off > TRUCK * absf(climbs) and off < (HALF + .03) * absf(climbs) + WIDE * sqrt(1.0 - minf(climbs * climbs, 1.0)):
+			high = maxf(high, edge.at.y)
+	return high
 
 
 # The wheels stand on what you see, up to 16 mm over the solid land on a paving and 9 mm under it in a lawn. You do not go up and
@@ -936,12 +1349,12 @@ func _step_even() -> void:
 	for i in 2:
 		var at := _at + _way() * (TRUCK if i == 0 else -TRUCK)
 		_ray.collision_mask = GROUND & ~(Board.PAVED | KERBS)
-		var level := _floor(Vector3(at.x, _at.y, at.z), REACH_UP)
+		var level := _floor(Vector3(at.x, _level, at.z), REACH_UP)
 		_ray.collision_mask = GROUND
 		if is_nan(level):
 			return
-		under += (_at.y - level) * .5
-	if absf(under) < .03:   # more is an edge or a kerb between the axles
+		under += (_level - level) * .5
+	if absf(under) < .03:   # more is an edge between the axles
 		_sink = under
 
 
@@ -951,35 +1364,29 @@ func _lead(dt: float) -> float:
 	return dt * 1.5 + MIX + ATTACK
 
 
-# What an axle comes to in a moment, at `at`: the next square of concrete, a kerb, or an upright edge. A kerb is a ramp,
-# and knocks at its foot, where the ground bends up under the wheel: going up it is met there, and coming down it lands there.
+# What an axle comes to in a moment, at `at`: the next square of concrete, the foot of a ramp, or the ground after a hop. Up a kerb
+# or down one, its wheels knock as they land.
 func _come_to(axle: int, at: Vector3, dt: float) -> void:
+	var level := _floor(Vector3(at.x, _truck[axle], at.z), REACH_UP, false, _stone)
+	var tilt := Vector2(-_normal.x, -_normal.z) / maxf(_normal.y, .1)
+	var lift := 0.0 if is_nan(level) else _over_edges(at, level, _truck[axle]) - _foothold
 	var square := _square_at(at)
-	if square != _square[axle] and square >= 0 and _square[axle] >= 0 and speed > .4 and not _in_air(axle):
+	if square != _square[axle] and square >= 0 and _square[axle] >= 0 and speed > .4 and lift < OFF_GROUND and not (axle == 0 and _raised > 0.0):
 		_say("skateboard_joint", linear_to_db(clampf(speed / TOP, .15, 1.0)) - 2.0, 2.0)
 	_square[axle] = square
-	var level := _floor(Vector3(at.x, _truck[axle], at.z), REACH_UP)
 	if not is_nan(level):
-		var tilt := Vector2(-_normal.x, -_normal.z) / maxf(_normal.y, .1)
 		var bend := tilt - _tilt[axle]
 		_tilt[axle] = tilt
-		if is_nan(_ahead[axle]):
-			_ahead[axle] = level
-		var down := _ahead[axle] - level
-		if down > LEDGE:
-			_ledge[axle] = maxf(_ledge[axle], down)
-		elif _ledge[axle] == 0.0:
-			var way := _way()
-			if down < -LEDGE:
-				_ledge[axle] = down
-				_knock(axle, speed, dt)
-			elif bend.length() > BEND and bend.dot(Vector2(way.x, way.z)) * speed > BUMP:
-				_knock(axle, speed, dt)
-		_ahead[axle] = move_toward(_ahead[axle], level, LANDING * dt)
-		if _ahead[axle] == level:
-			if _ledge[axle] > 0.0:
-				_knock(axle, maxf(speed, sqrt(FALLS * _ledge[axle])), dt)
+		var way := _way()
+		if lift >= OFF_GROUND:
+			_ledge[axle] = maxf(_ledge[axle], lift)
+			_climbs[axle] = _rising
+		elif _ledge[axle] > 0.0:
+			if _ledge[axle] > CLEARS:
+				_knock(axle, speed if _climbs[axle] else maxf(speed, sqrt(FALLS * _ledge[axle])), dt)
 			_ledge[axle] = 0.0
+		elif bend.length() > BEND and bend.dot(Vector2(way.x, way.z)) * speed > BUMP:
+			_knock(axle, speed, dt)
 	if _felt[axle] > 0.0:
 		_felt[axle] -= dt
 		if _felt[axle] <= 0.0:
@@ -987,14 +1394,14 @@ func _come_to(axle: int, at: Vector3, dt: float) -> void:
 				Haptics.thud(c, clampf(speed / TOP, .2, .7) * (1.0 if axle == 0 else .7))
 
 
-# On its tail the board has its front wheels off the ground.
+# On its tail the board has its front wheels off the ground, and in a hop each axle for a moment.
 func _in_air(axle: int) -> bool:
-	return axle == 0 and _raised > 0.0
+	return _lift[axle] >= OFF_GROUND or (axle == 0 and _raised > 0.0)
 
 
 # A wheel is about to meet something, `hard` metres a second: heard now, and felt when it is there. Once for one thing.
 func _knock(axle: int, hard: float, dt: float) -> void:
-	if speed < SLOW and _ledge[axle] <= 0.0 or _in_air(axle) or _felt[axle] > 0.0:
+	if speed < SLOW and _ledge[axle] <= 0.0 or (axle == 0 and _raised > 0.0) or _felt[axle] > 0.0:
 		return
 	_landing(int(hard / 1.5), linear_to_db(clampf(hard / TOP, .1, 1.0)) - 4.0)
 	_felt[axle] = _lead(dt)
@@ -1008,18 +1415,19 @@ func _landing(hard: int, loud: float) -> void:
 
 
 # How high the ground is there. `to_the_mm`: as a wheel finds it, with a rug on it, or sunk into grass (board.tread).
-func _floor(at: Vector3, over: float, to_the_mm := false) -> float:
-	_ray.from = at + Vector3.UP * over
-	_ray.to = at + Vector3.DOWN * REACH_DOWN
+func _floor(at: Vector3, over: float, to_the_mm := false, ray := _ray) -> float:
+	ray.from = at + Vector3.UP * over
+	ray.to = at + Vector3.DOWN * REACH_DOWN
 	var space := player.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(_ray)
+	var hit := space.intersect_ray(ray)
 	if hit.is_empty():   # it may have gone just between two pieces of street: once more beside it
-		_ray.from += Vector3(.013, 0, .017)
-		_ray.to += Vector3(.013, 0, .017)
-		hit = space.intersect_ray(_ray)
+		ray.from += Vector3(.013, 0, .017)
+		ray.to += Vector3(.013, 0, .017)
+		hit = space.intersect_ray(ray)
 	if hit.is_empty():
 		return NAN
 	_normal = hit.normal
+	_on_slope = _slopes != null and hit.collider == _slopes
 	return board.tread(hit) if to_the_mm else hit.position.y
 
 
@@ -1061,7 +1469,7 @@ func _room_ahead(far: float) -> float:
 	var tall := maxf(player.head.global_position.y - _height + .05, LOW + NOSE.y + .2) - LOW - NOSE.y
 	_you.shape.size = Vector3(.24, tall, .24)
 	you.y = LOW + NOSE.y + tall * .5
-	var at := _at
+	var at := Vector3(_at.x, _level, _at.z)
 	var way := _way()
 	var bend := _turning / maxf(speed, .5) * LOOK
 	var gone := 0.0
@@ -1107,7 +1515,7 @@ func _room_ahead(far: float) -> float:
 
 # Brakes in time for what is ahead, 3 metres a second squared and soft at the end.
 func _mind(dt: float) -> void:
-	var most := sqrt(.5625 + 6.0 * _gap) - .75 if _gap < 100.0 else INF
+	var most := _most(_free_way())
 	if speed <= most:
 		if speed < .05 or most - speed > .5:
 			_halted = false
@@ -1117,6 +1525,35 @@ func _mind(dt: float) -> void:
 	speed = maxf(most, speed - HARD * dt)
 	_stroke = 1.0
 	_pull = 0.0
+
+
+# As fast as it may be to stand after `way` metres.
+func _most(way: float) -> float:
+	return sqrt(.5625 + 6.0 * way) - .75 if way < 100.0 else INF
+
+
+# A kerb is taken whole or not at all. If you brake, or roll out, and would come to stand in the middle of the hop, the board
+# stands before it. So it does if there is no room behind the kerb. Is it too late for that, it goes over.
+func _free_way() -> float:
+	var free := _gap
+	if _stroke < 1.0 or _wish > 0.0:
+		return free
+	var way := _way()
+	for edge in _edges:
+		if not edge.on or edge.guides:
+			continue
+		var climbs := way.dot(edge.up)
+		var slant := maxf(absf(climbs), .05)
+		var aside := WIDE * sqrt(1.0 - minf(climbs * climbs, 1.0)) / slant
+		for i in 2:
+			var off := (edge.at - _at).dot(edge.up) - climbs * (TRUCK if i == 0 else -TRUCK)
+			if off * climbs <= 0.0:   # behind this axle
+				continue
+			var to := absf(off) / slant - aside - (HOPS * (1.0 - SETS_DOWN) + .01 if climbs > 0.0 else .03)
+			var over := to + HOPS + .1 + aside * 2.0 + (TRUCK * 2.0 if i == 0 else 0.0)
+			if to > -.03 and to < free and (speed * speed < -2.0 * _wish * over or _gap < over) and speed < _most(maxf(to, 0.0)) + .1:
+				free = maxf(to, 0.0)
+	return free
 
 
 # In a room of the house, not in its yard.
@@ -1189,7 +1626,7 @@ func _fade_tip(to: float, time: float) -> void:
 # It stands upright and faces you. As you ride it comes nearer when a post or a wall would hide it.
 func _turn_tip(dt: float) -> void:
 	# Before the nose it keeps to the board's place on the ground, not to the deck: a tail stop would toss it up.
-	var at: Vector3 = _at + _way() * 1.4 + Vector3.UP * 1.17 if _tip_ahead else board.body.global_position + Vector3.UP * .8
+	var at: Vector3 = Vector3(_at.x, _level + 1.17, _at.z) + _way() * 1.4 if _tip_ahead else board.body.global_position + Vector3.UP * .8
 	var eye := player.head.global_position
 	var from := Vector3(at.x - eye.x, 0, at.z - eye.z)
 	if from.length_squared() < .01:
@@ -1211,7 +1648,7 @@ func _in_view(at: Vector3) -> bool:
 # The deck on both axles' ground, level or across a slope, tipped a little to the side you lean to, and in a tail stop up
 # about its back axle. Your lean does not tip the wheels.
 func _pose(pace: float) -> void:
-	var along := (_way() * (TRUCK * 2.0) + Vector3.UP * (_truck[0] - _truck[1])).normalized() * _fore
+	var along := (_way() * cos(_pitch) + Vector3.UP * sin(_pitch)) * _fore
 	var side := along.cross(Vector3.UP).normalized()
 	var up := (side + Vector3.UP * _slope.dot(Vector2(side.x, side.z))).cross(along).normalized()
 	var foot := Transform3D(Basis.IDENTITY, _foot())
@@ -1223,6 +1660,7 @@ func _pose(pace: float) -> void:
 		_bent = Transform3D(Basis(Vector3.BACK, _raised * _tail_angle() * _fore), hub) * Transform3D(Basis.IDENTITY, -hub) * tilt
 	board.body.global_transform = deck * _bent * foot.affine_inverse()
 	board.pace = pace
+	board.lifted = maxf(_raised, _air[0]) + _air[1]
 	if _wheels:
 		_wheels.level = foot * tilt.affine_inverse() * foot.affine_inverse()
 
@@ -1230,7 +1668,7 @@ func _pose(pace: float) -> void:
 # From lying on both axles until the tail is on the ground behind it, be that a slope or the street below a kerb.
 func _tail_angle() -> float:
 	var under := _radius + (0.0 if is_nan(_heel) else _truck[1] - _heel)
-	return clampf(_turn_to(_corner, under) - atan2(_truck[0] - _truck[1], TRUCK * 2.0), 0.0, RAISED_MOST)
+	return maxf(minf(_turn_to(_corner, under), RAISED_MOST) - _pitch, 0.0)
 
 
 func _say(sound: String, loud: float, reach: float, pitch := randf_range(.96, 1.04)) -> AudioStreamPlayer3D:
@@ -1277,18 +1715,23 @@ func _raise_front(dt: float, brake: float) -> void:
 		_raised = maxf(1.0 - pow(_up / FALL, 2.0), 0.0)
 
 
-# While it brakes the tail scrapes over the ground: one recording after another, gone as the brake lets go.
+# While it brakes the tail scrapes over the ground: one recording after another, gone as the brake lets go. It follows the
+# rule of the rolling wheels, so it stands as far over them at the end of a stop as at its start.
 func _sound() -> void:
 	for i in range(_voices.size() - 1, -1, -1):
 		if is_instance_valid(_voices[i]):
 			_voices[i].global_position = _at
 		else:
 			_voices.remove_at(i)
-	if _tail and _raised == 1.0 and board.held < .5:   # over grass it does not scrape
-		if not is_instance_valid(_scrape) or _scrape.get_playback_position() > _scrape.stream.get_length() - .1:
-			_scrape = _say("skateboard_scrape", -60.0, 2.0)
+	if _tail and _raised == 1.0 and board.held < .5 and _lift[1] < OFF_GROUND:   # over grass or in a hop it does not scrape
+		if not is_instance_valid(_scrape) or _scrape.get_playback_position() > SCRAPES.y:
+			_hush()
+			_scrape = _say("skateboard_scrape", -60.0, Sounds.REACH)
+			if _scrape:
+				_scrape.stop()   # a seek() in the step of the start is lost
+				_scrape.play(SCRAPES.x)
 		if _scrape:
-			_scrape.volume_db = linear_to_db(clampf(speed / TOP, .05, 1.0)) - 3.0
+			_scrape.volume_db = linear_to_db(maxf(Board.loud_at(speed), .001)) + SCRAPE
 		if _down > KNOCK + KNOCKS:
 			for c in player.hands:
 				Haptics.rub(c, speed, TOP, .22)
