@@ -69,6 +69,20 @@ static func porch_posts(kind: String) -> Array:
 	return [-1.8, 0.89] if kind == "milhouse" else [-POST_X, POST_X]
 
 
+# How high a porch roof may rise before it meets a sill or the main gutter.
+static func porch_room(h: float) -> float:
+	var floors := maxi(1, roundi(h / 3.15))
+	return h / floors + (.68 if floors > 1 else -.01) - PORCH_UNDER - FASCIA
+
+
+# Which roof a house has on its porch: 0 a gable, 1 one plain slope, 2 a hip. It is drawn from the name.
+# The holiday badges hang on the front of it (town/seasons/festivals/mounts.gd).
+static func porch_style(id: String, h: float) -> int:
+	var style := hash("porch/" + id) % 3
+	# One floor leaves no room for a plain slope under the gutter.
+	return 0 if style == 1 and h < 4.725 and porch_room(h) < .6 else style
+
+
 # The porch and garage of a house in the world, as the rain map wants them: dry underneath.
 static func shelters(lot: Dictionary) -> Array:
 	var xs := porch_posts(lot.kind)
@@ -113,6 +127,8 @@ static func gable(shell: Batch, detail: Batch, walls: Rect2, reach: Vector4, slo
 	# eave boards just inside the wall.
 	var west := walls.position.x + (0.02 if reach.x > 0.0 else 0.0)
 	var east := walls.end.x - (0.02 if reach.y > 0.0 else 0.0)
+	var wall_stuff := shell.of(&"wood")
+	var was := detail.of(&"shingle")
 	plate(shell, Vector3.DOWN, under, Vector3(west, 0, walls.position.y), Vector3(east, 0, walls.position.y),
 			Vector3(east, 0, walls.end.y), Vector3(west, 0, walls.end.y))
 	for side: float in [-1.0, 1.0]:
@@ -122,7 +138,9 @@ static func gable(shell: Batch, detail: Batch, walls: Rect2, reach: Vector4, slo
 		var b := Vector3(a.x, a.y, front)
 		var c := Vector3(mid, peak, front)
 		var d := Vector3(mid, peak, back)
+		shell.of(&"shingle")
 		plate(shell, Vector3(side * slope, 1, 0), tiles, a, b, c, d)
+		shell.of(&"wood")
 		plate(shell, Vector3(-side * slope, -1, 0), under, a + drop, b + drop, c + drop, d + drop)
 		courses(detail, a, b, c, d, tiles)
 		# The eave is boxed in: a fascia in front and a flat board back to the wall.
@@ -146,6 +164,7 @@ static func gable(shell: Batch, detail: Batch, walls: Rect2, reach: Vector4, slo
 			var into := Vector3(0, 0, -end * out)
 			plate(shell, Vector3(0, 0, end), dark, low + drop, foot, head)
 			plate(shell, Vector3(-side, 0, 0), dark, foot, head, head + into, foot + into)
+	shell.of(wall_stuff)
 	for end: float in [-1.0, 1.0]:
 		if (reach.z if end < 0.0 else reach.w) <= 0.0:
 			continue
@@ -157,8 +176,15 @@ static func gable(shell: Batch, detail: Batch, walls: Rect2, reach: Vector4, slo
 				right, left)
 		plate(shell, Vector3(0, 0, end), wall, left, right, Vector3(mid, top, z))
 	var cap := clampf(half * 0.07, 0.1, 0.22)
-	shell.box(Vector3(mid, peak + 0.036 - cap * 0.25, (back + front) * 0.5),
-			Vector3(cap, 0.08, front - back + 0.02), tiles.darkened(0.1))
+	shell.of(&"shingle")
+	# Folded over the ridge. The upright sides of a box would stay bare when it snows.
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector3(mid + side * cap, peak + 0.035 - cap * slope, back - 0.01)
+		var fold := Vector3(mid, peak + 0.035, back - 0.01)
+		var run := Vector3.BACK * (front - back + 0.02)
+		plate(shell, Vector3(side * slope, 1, 0), tiles.darkened(0.1), foot, foot + run, fold + run, fold)
+	shell.of(wall_stuff)
+	detail.of(was)
 	return peak
 
 
@@ -171,8 +197,11 @@ static func lean(shell: Batch, detail: Batch, left: float, right: float, front: 
 	var b := Vector3(right, FASCIA, front)
 	var rise := Vector3(0, front * slope, -front)
 	var drop := Vector3.DOWN * FASCIA
+	var wall_stuff := shell.of(&"shingle")
+	var was := detail.of(&"shingle")
 	plate(shell, Vector3(0, 1, slope), tiles, a, b, b + rise, a + rise)
 	courses(detail, a, b, b + rise, a + rise, tiles)
+	shell.of(&"wood")
 	plate(shell, Vector3.BACK, dark, a, b, b + drop, a + drop)
 	plate(shell, Vector3.DOWN, tiles.darkened(UNDER_DARK), a + drop, b + drop, Vector3(right, 0, 0),
 			Vector3(left, 0, 0))
@@ -184,6 +213,8 @@ static func lean(shell: Batch, detail: Batch, left: float, right: float, front: 
 		plate(shell, Vector3(side, 0, 0), wall, low, foot, low + rise)
 		plate(shell, Vector3(side, 0, 0), dark, low + proud, low + rise + proud, low + rise + proud + drop,
 				low + proud + drop)
+	shell.of(wall_stuff)
+	detail.of(was)
 
 
 # The slope of a hipped porch on a one-storey house: its peak stops at the main gutter. Any higher and
@@ -204,8 +235,11 @@ static func hip(shell: Batch, detail: Batch, left: float, right: float, front: f
 	var a := Vector3(left, FASCIA, front)
 	var b := Vector3(right, FASCIA, front)
 	var drop := Vector3.DOWN * FASCIA
+	var wall_stuff := shell.of(&"shingle")
+	var was := detail.of(&"shingle")
 	plate(shell, Vector3(0, 1, slope), tiles, a, b, top)
 	courses(detail, a, b, top, top, tiles)
+	shell.of(&"wood")
 	plate(shell, Vector3.BACK, dark, a, b, b + drop, a + drop)
 	plate(shell, Vector3.DOWN, tiles.darkened(UNDER_DARK), a + drop, b + drop, Vector3(right, 0, 0),
 			Vector3(left, 0, 0))
@@ -213,9 +247,13 @@ static func hip(shell: Batch, detail: Batch, left: float, right: float, front: f
 		var low := a if side < 0.0 else b
 		var foot := Vector3(low.x, FASCIA, 0)
 		var out := Vector3(side * slope, 1, 0)
+		shell.of(&"shingle")
 		plate(shell, out, tiles.darkened(0.07), low, foot, head, top)
 		courses(detail, low, foot, head, top, tiles)
+		shell.of(&"wood")
 		plate(shell, Vector3(side, 0, 0), dark, low, foot, foot + drop, low + drop)
+	shell.of(wall_stuff)
+	detail.of(was)
 
 
 # Shadow lines where one row of shingles laps the next. The slope runs from a-b up to d-c.
@@ -237,16 +275,21 @@ static func courses(detail: Batch, a: Vector3, b: Vector3, c: Vector3, d: Vector
 # Square posts and the beam they carry. The top of the beam meets the porch ceiling at `under`.
 static func posts(shell: Batch, xs: Array, z: float, under: float, tint: Color) -> void:
 	var tall := under - BEAM
+	var was := shell.of(&"wood")
 	for x: float in xs:
 		shell.box(Vector3(x, 0.05, z), Vector3(POST + 0.06, 0.1, POST + 0.06), tint)
 		shell.box(Vector3(x, (tall + 0.1) * 0.5, z), Vector3(POST, tall - 0.1, POST), tint)
 	shell.box(Vector3((xs[0] + xs[-1]) * 0.5, under - BEAM * 0.5, z),
 			Vector3(xs[-1] - xs[0] + 2 * PORCH_END, BEAM, POST), tint)
+	shell.of(was)
 
 
 # A louvred vent, high in a gable.
 static func vent(shell: Batch, detail: Batch, at: Vector3, tiles: Color) -> void:
+	var was := [shell.of(&"wood"), detail.of(&"wood")]
 	shell.box(at + Vector3.BACK * 0.02, Vector3(0.52, 0.46, 0.06), trim(tiles))
 	shell.panel(at.x, at.y, at.z + 0.053, 0.42, 0.36, tiles.darkened(0.2))
 	for i in 3:
 		detail.panel(at.x, at.y + (i - 1) * 0.11, at.z + 0.058, 0.42, 0.04, trim(tiles))
+	shell.of(was[0])
+	detail.of(was[1])

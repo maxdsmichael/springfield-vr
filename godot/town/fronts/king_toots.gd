@@ -9,6 +9,7 @@ const BORDER := Color("703136")
 const INK := Color("281939")
 const GOLD := Color("ffcb4f")
 const BLUE := Color("208695")
+const MADE := {"COPPER": "", "BORDER": "wood"}   # copper is only its colour
 
 
 func build(wall: Batch, trim: Batch, lights: Node, w: float, h: float,

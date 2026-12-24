@@ -16,6 +16,8 @@ const PURPLE := Color("784f79")
 const PLUM := Color("523355")
 const INK := Color("271d30")
 const IVORY := Color("ffefd3")
+const MADE := {"CHESTNUT": "wood", "SHADOW": "wood", "PURPLE": "wood", "PLUM": "wood", "RUBY": "upholstery", "SCARLET": "upholstery", "WINE": "upholstery",
+		"DENIM": "paper", "TEAL": "paper", "JADE": "paper", "NAVY": "paper", "MAUVE": "cloth"}   # and in the homes built on this
 
 var _b := Batch.new()
 

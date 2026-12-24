@@ -13,15 +13,19 @@ const Layers := preload("res://lib/layers.gd")
 const EDGE := 8.7            # from a street's centre line to the garden fence beside it
 const LANE := 1.5            # half the gap between the two rows of back fences
 const GATE := 1.3
+const RIM := 64             # corners round a patch of lawn. With half as many you can count them
 const WORN := Color("#a89868")
 const LUSH := Color("#5c9d50d9")      # the lawn tag, so patches turn with the grass round them
 const SUNNY := Color("#7bb962d9")
 const PAVED := Color("#acadc1")
 const FENCES: Array[StringName] = [&"board", &"picket", &"rail", &"hedge", &"board", &"hedge"]
 
+var parks: Array[Rect2] = []      # no pad lies on their lawns
+var pads: Array[Rect2] = []       # those that were laid, for the puddle map (seasons/landscape.gd)
 var _land: RefCounted
 var _green: Flora.Planter
 var _shut: Array[Rect2] = []      # houses, parks, forecourts and whatever the gardens already hold
+var _walls: Array[Rect2] = []     # the block's stone garden walls. A fence may cross one, a trunk may not stand in it
 var _body: StaticBody3D
 var _dirt: Batch
 var _patches := 0
@@ -42,6 +46,10 @@ func block(parent: Node, key: String, lots: Array, taken: Array[Rect2], dirt: Ba
 	_dirt = dirt
 	_dirt.frame = Transform3D.IDENTITY
 	_shut = taken.duplicate()
+	_walls.clear()
+	for wall: Dictionary in _land.patch_at(where.x, where.y).walls:
+		var size := Vector2(wall.to - wall.from, 0.0) if wall.along_x else Vector2(0.0, wall.to - wall.from)
+		_walls.append(Rect2(Vector2(wall.from, wall.at) if wall.along_x else Vector2(wall.at, wall.from), size).grow(0.9))
 	for lot: Dictionary in lots:
 		_shut.append(lot.rect.grow(0.5))
 	var rows := {}
@@ -212,10 +220,14 @@ func _meadow(plot: Rect2) -> void:
 	for copse in 2:
 		var heart := Vector2(lerpf(plot.position.x, plot.end.x, 0.22 + 0.5 * copse + _rng.randf_range(-0.06, 0.1)), plot.get_center().y)
 		for k in 6:
-			var at := heart + Vector2.RIGHT.rotated(k * 2.4) * (1.1 + 1.55 * sqrt(k)) * Vector2(1.5, 1.0)
-			_tree(kinds[k % 3], at, _rng.randf_range(0.8, 1.15))
+			var size := _rng.randf_range(0.8, 1.15)
+			for go in 6:      # the path or another tree may be in the way
+				# Any way round the heart. With one turn from tree to tree every copse in town was the same one.
+				var at := heart + Vector2.RIGHT.rotated(_rng.randf() * TAU) * (1.1 + 1.55 * sqrt(k)) * Vector2(1.5, 0.72)
+				if _tree(kinds[k % 3], at, size):
+					break
 		for k in 5:
-			_bush(&"shrub", heart + Vector2.RIGHT.rotated(k * 2.4 + 1.0) * _rng.randf_range(2.5, 6.0), _rng.randf_range(0.9, 1.5))
+			_bush(&"shrub", heart + Vector2.RIGHT.rotated(_rng.randf() * TAU) * _rng.randf_range(2.5, 6.0), _rng.randf_range(0.9, 1.5))
 	_wild(plot, int(plot.get_area() * 0.30))
 
 
@@ -275,17 +287,21 @@ func _bush(kind: StringName, at: Vector2, size: float) -> void:
 		_green.add(kind, _stand(at), seed % 6, size, seed)
 
 
-func _tree(kind: StringName, at: Vector2, size: float) -> void:
+# True when there was room for it.
+func _tree(kind: StringName, at: Vector2, size: float) -> bool:
 	var seed := _rng.randi()
 	var plant := Flora.tree(kind, seed, size)
 	# The crown may lean over a fence but never into a wall, and the trunk needs its own ground.
 	for zone in _shut:
 		if zone.grow(minf(plant.canopy - 0.9, 2.2) if zone.size.x > 5.0 and zone.size.y > 5.0 else 0.4).has_point(at):
-			return
+			return false
+	if _walls.any(func(wall: Rect2) -> bool: return wall.has_point(at)):
+		return false
 	_shut.append(Rect2(at, Vector2.ZERO).grow(plant.canopy * 0.8 if kind == &"pine" else 0.8))
 	var foot := _stand(at)
 	_green.add(kind, foot, seed % 6, size, seed)
 	_box(Transform3D(Basis.IDENTITY, foot + Vector3.UP * 1.25), Vector3(plant.trunk * 1.7, 2.6, plant.trunk * 1.7))
+	return true
 
 
 # Two metres at a time. Each piece leans along the slope while its posts stay upright.
@@ -364,17 +380,20 @@ func _patch(at: Vector2, reach: float, tint: Color) -> void:
 	_patches += 1
 	var y: float = _land.G + 0.0005 * (_patches % 10)     # neighbours overlap, so each lies on its own level
 	var rim := []
-	for k in 30:
-		var turn := TAU * k / 30.0
+	for k in RIM:
+		var turn := TAU * k / RIM
 		var r := reach * (1.0 + 0.16 * sin(turn * 3.0 + phase) + 0.10 * sin(turn * 5.0 - phase))
 		rim.append(Vector3(at.x + cos(turn) * r * 1.35, y, at.y + sin(turn) * r * 0.85))
-	for k in 30:
-		_up(Vector3(at.x, y, at.y), rim[k], rim[(k + 1) % 30], tint)
+	for k in RIM:
+		_up(Vector3(at.x, y, at.y), rim[k], rim[(k + 1) % RIM], tint)
 
 
 # Cut into short bays, so it can follow the hill and shows its joints.
 func _slab(area: Rect2) -> void:
 	_shut.append(area)
+	if parks.any(func(park: Rect2) -> bool: return park.grow(1.0).intersects(area)):
+		return      # the park's own beds and trees grow up to this wall
+	pads.append(area)
 	var bays := maxi(1, roundi(area.size.x / 2.4))
 	var wide := area.size.x / bays
 	var y: float = _land.G + 0.012

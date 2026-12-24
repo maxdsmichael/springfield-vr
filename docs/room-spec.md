@@ -37,7 +37,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 
 Colours come from [style.md](style.md). Don't invent new ones for a single room.
 
-Use `surface` on a prop, part, fitted box or flight of stairs to set its impact sound. It takes a material name such as `wood`, `metal`, `glass` or `cloth`, or one of `concrete`, `carpet` and `grass`. Tiles use `ceramic`. A part inherits the prop's surface unless it has its own. Use `material` to set the weight and bounce of a loose object as well.
+Use `surface` on a prop, part, fitted box or flight of stairs to set its impact sound. It takes a material name such as `wood`, `metal`, `glass` or `cloth`, or one of `concrete`, `carpet` and `grass`. Tiles use `ceramic`. A part inherits the prop's surface unless it has its own. Use `material` to set the weight and bounce of a loose object as well. A fire goes by the same names: wood chars, cloth and paper burn away, metal and stone do not burn. Use `burns` when a part burns like something else than it sounds, such as `"burns": "foliage"` on the leaves of a plant. The names are in `godot/lib/fuel.gd`.
 
 ## Openings
 

@@ -65,6 +65,7 @@ func _state() -> Dictionary:
 			"fog light": env.fog_light_energy, "night": _app._night, "film": _app.house.view.film,
 			"rooms": _app.house.view.process_mode, "active": _pilot.active, "stage": _pilot.visible,
 			"stage camera": _pilot.camera.get_parent(), "film mask": _pilot.camera.cull_mask,
+			"porch": [_app.house._room_levels.get(_app.house.get_node("front-porch"), 1.0), _app._porch],
 			"solo": AudioServer.is_bus_solo(_play._mix), "black": _pilot._cards._fade.is_visible_in_tree(),
 			"shade": _play._matte.color, "bar": _play._bar.visible, "music": _play._music.playing}
 
@@ -197,6 +198,9 @@ func _weather() -> void:
 	_app.player.spawn(Vector3(-128, -.34, 26), 0.)
 	_app.house.set_time_of_day("night")
 	_app.weather.configure("storm", "summer")
+	# Somebody has switched the porch lamp off. The film's morning must not switch it on again.
+	var porch: Node3D = _app.house.get_node("front-porch")
+	_app.house.light(porch, false)
 	await _frames(40)
 	await _shot("storm-before")
 	_app.weather.strike(1500.0)
@@ -233,6 +237,7 @@ func _weather() -> void:
 	_play.skip()
 	await _wait(_resting)
 	_same(was, "sunset")
+	_app.house.light(porch, true)
 	_app.house.set_time_of_day("day")
 	await _frames(5)
 

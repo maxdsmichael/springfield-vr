@@ -18,6 +18,7 @@ const LILAC := Color("cf93d3")
 const RUG := Color("aa3455")
 const LEAD := Color("54243e")
 const JEWELS := [Color("f24674ce"),Color("ffab53ce"),Color("ac58bada"),Color("ee4250ce"),Color("f385b6ce")]
+const MADE := {"DARK": "wood"}   # stained like the trusses
 
 var _b: RefCounted
 var _d: RefCounted

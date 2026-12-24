@@ -18,6 +18,7 @@ const DARK := Color("#3b3648")
 const CONCRETE := Color("#c3bdb8")
 const STEEL := Color("#8d93a6")
 const GLOW := Color("#ffd58a")
+const MADE := {"BARN": "wood"}
 
 # Lanes: half the width, whether it is made up, and the points it goes through.
 const LANES := [

@@ -12,6 +12,7 @@ const LOT := Rect2(-2.5, -18.0, 20.1, 29.08)    # up to the public walk at z 11.
 const LAWN := 17.0         # the yards' own ground stops here
 const WALK_END := 13.38    # the far edge of the public walk
 const DRIVE := preload("res://town/exteriors/grammar.gd").HOME_DRIVE
+const GABLE := Color("#4d6b86")
 const SQUARE := 1.68       # as long as the squares of a front walk next door
 
 # The house app's own street. The town has one.
@@ -54,6 +55,9 @@ static func concrete(yard: Node3D, tint: Color) -> void:
 			var paint := mesh.get_surface_override_material(i) as BaseMaterial3D
 			if paint and "concrete" in paint.resource_name or paint and paint.resource_name == "shell threshold":
 				paint.albedo_color = tint
+			elif paint and paint.resource_name == "shell attic":
+				# The pane in the garage gable is painted, not glass. Bright blue, it shone at night and in a storm.
+				paint.albedo_color = GABLE
 
 
 # The outlines of what tuck() hid or moved.
@@ -63,13 +67,18 @@ static func ink(yard: Node3D, outline: Node3D) -> void:
 		var mesh := yard.get_node_or_null(label) as MeshInstance3D
 		if mesh and label != "ground":
 			gone.append((mesh.transform * mesh.get_aabb()).grow(.04))
-	# ponytail: what was moved or planted again goes without an outline. The town draws none unless you
+	for label: String in Garden.FENCES.slice(0, 4):     # their rails lie within a hand of them
+		var slab := yard.get_node_or_null(label) as MeshInstance3D
+		if slab:
+			gone.append((slab.transform * slab.get_aabb()).grow(.1))
+	# What was moved or planted again goes without an outline. The town draws none unless you
 	# ask for them.
-	var box := yard.get_node_or_null("mailbox") as MeshInstance3D
-	if box:
-		var was := box.transform * box.get_aabb()
-		was.position.z += PULLED_BACK.mailbox
-		gone.append(was.grow(.04))
+	for thing: String in ["mailbox", "mailbox post"]:
+		var part := yard.get_node_or_null(thing) as MeshInstance3D
+		if part:
+			var was := part.transform * part.get_aabb()
+			was.position.z += PULLED_BACK[thing]
+			gone.append(was.grow(.04))
 	# A tree wraps round its treehouse, so go by the corners of its mesh and not by its box.
 	var stood := {}
 	for mesh in Garden.hidden(yard):
@@ -141,6 +150,43 @@ static func coated(house: Node3D) -> Array[GeometryInstance3D]:
 	return out
 
 
+# A door belongs to the room behind it, and goes as dark as that when its lamps are off. The side towards the
+# street is out of doors. It gets a paint on the mesh itself, which the house app never dims (house.gd, _paint).
+static func fronts(house: Node3D) -> void:
+	var doors: Array[Node] = house.get_node("garage/garage door opener").find_children("moving garage door section *", "MeshInstance3D", true, false)
+	doors.append(house.get_node("front-hall/front door"))
+	for door: MeshInstance3D in doors:
+		if String(door.name).begins_with("Ink"):
+			continue
+		var split := ArrayMesh.new()
+		var paints: Array[Material] = []
+		for i in door.mesh.get_surface_count():
+			var arrays := door.mesh.surface_get_arrays(i)
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var inner := PackedInt32Array()
+			var outer := PackedInt32Array()
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for k in range(0, index.size(), 3):
+				var side := outer if (door.global_basis * normals[index[k]]).normalized().z > .7 else inner
+				side.append_array([index[k], index[k + 1], index[k + 2]])
+			for out: bool in [false, true]:
+				var side := outer if out else inner
+				if side.is_empty():
+					continue
+				arrays[Mesh.ARRAY_INDEX] = side
+				split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				var paint := door.get_active_material(i)
+				if out:
+					paint = paint.duplicate()
+					if paint is BaseMaterial3D:
+						paint.albedo_color = paint.get_meta("lit", paint.albedo_color)
+					split.surface_set_material(split.get_surface_count() - 1, paint)
+				paints.append(null if out else paint)
+		door.mesh = split
+		for i in paints.size():
+			door.set_surface_override_material(i, paints[i])
+
+
 static func _solid(mesh: MeshInstance3D, root: Node) -> bool:
 	for i in mesh.mesh.get_surface_count():
 		var paint := mesh.get_active_material(i)
@@ -185,6 +231,50 @@ static func grounds(roads: Node3D, house: Node3D, marks: Batch) -> void:
 			if mesh and label != "ground" and label != "driveway slope":
 				_path(roads, marks, mesh.global_transform * mesh.get_aabb())
 	_drive(roads, marks)
+	_trim(marks)
+
+
+# The house app only shows the front of the house up close. From the gardens round it you see what the other
+# houses have and this one left out: a plinth, boards along the gables and a frame in the garage window.
+const WALL := Color("#e89d93")
+const TRIM := Color("#704025")
+# Corners of the outer walls as x and z, with the outside on the right of the run. They stop at the steps
+# and at the drive.
+const WALLS := [
+	[Vector2(8.84, -7.08), Vector2(8.84, -4.84), Vector2(4.25, -4.84)],
+	[Vector2(2.65, -4.84), Vector2(-.24, -4.84), Vector2(-.24, 5.48), Vector2(4.44, 5.48)],
+	[Vector2(6.84, 5.48), Vector2(10.52, 5.48), Vector2(10.52, 3.88), Vector2(11.4, 3.88)],
+	[Vector2(16.44, 3.88), Vector2(16.96, 3.88), Vector2(16.96, -2.44), Vector2(15.76, -2.44), Vector2(15.76, -7.08), Vector2(8.84, -7.08)],
+]
+# The upper edges of the gables: x, then z and height of both ends, north end first. The one round the
+# chimney comes in two pieces. Where two roofs meet, the boards run on into each other.
+const GABLES := [
+	[12.15, -2.93, 5.30, 1.47, 8.48], [12.15, 1.47, 8.48, 5.87, 5.30],
+	[10.71, -5.24, 5.30, -.64, 8.48], [10.71, -.64, 8.48, .54, 7.63],
+	[-.67, -5.24, 5.30, -.64, 8.48], [-.67, -.64, 8.48, .54, 7.63], [-.67, .29, 7.63, 1.47, 8.48],
+	[-.67, 1.47, 8.48, 2.38, 7.82], [-.67, 3.48, 7.03, 5.87, 5.30],
+	[15.99, -7.36, 2.64, -4.8, 3.34], [15.99, -4.8, 3.34, -2.24, 2.64], [8.81, -7.36, 2.64, -4.87, 3.32],
+]
+
+static func _trim(marks: Batch) -> void:
+	for wall: Array in WALLS:
+		for i in wall.size() - 1:
+			var a := Vector3(wall[i].x, G, wall[i].y)
+			var run := Vector3(wall[i + 1].x, G, wall[i + 1].y) - a
+			var along := run.normalized()
+			marks.frame = Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP)), a)
+			marks.panel(run.length() * .5, .17, .012, run.length() + .024, .34, WALL.darkened(.32))
+			marks.panel(run.length() * .5, .35, .012, run.length() + .024, .03, TRIM)
+	for g: Array in GABLES:
+		var run := Vector3(0, g[4] - g[2], g[3] - g[1])
+		var along := run.normalized()
+		marks.frame = Transform3D(Basis(Vector3.RIGHT, along.cross(Vector3.RIGHT), along), Vector3(g[0], g[2], g[1]))
+		marks.box(Vector3(0, -.075, run.length() * .5), Vector3(.06, .17, run.length()), TRIM)
+	marks.frame = Transform3D.IDENTITY
+	for z: float in [-5.48, -3.8]:
+		marks.box(Vector3(15.775, 1.5, z), Vector3(.03, 1.2, .08), TRIM)
+	marks.box(Vector3(15.775, 2.14, -4.64), Vector3(.03, .08, 1.76), TRIM)
+	marks.box(Vector3(15.785, .87, -4.64), Vector3(.05, .06, 1.84), TRIM)
 
 
 # Lawns lie 6 mm lower next door. Only the edge of the lot comes down to them: the walls stand on the rest.

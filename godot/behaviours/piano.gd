@@ -121,9 +121,10 @@ func _folio_setup() -> void:
 	_leaf_grip.priority = 2
 	_leaf_grip.measure = func(point: Vector3) -> float: return point.distance_to(_leaf.to_global(_leaf_edge))
 	_leaf_grip.allowed = func(hand: XRController3D) -> bool:
-		return carried.holder != hand and (carried.holder != null or carried.body.freeze)
+		return not carried.broken and carried.holder != hand and (carried.holder != null or carried.body.freeze)
 	_leaf_grip.taken.connect(func(hand: XRController3D): _leaf_offset = _folio_hand(hand) - _leaf_angle)
 	_leaf.add_child(_leaf_grip)
+	carried.broke.connect(func() -> void: _leaf_grip.enabled = false)   # burnt away: a hand on it lets go
 
 
 func _folio_hand(hand: XRController3D) -> float:
@@ -420,6 +421,8 @@ func tidy() -> void:
 	_falling = false
 	if _leaf:
 		_fold_folio(0.0)
+	if _leaf_grip:
+		_leaf_grip.enabled = true
 	for who in _held.keys():
 		_let_go(_held[who])
 	_held.clear()

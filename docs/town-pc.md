@@ -18,6 +18,7 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 6 | Moe’s Tavern and King Toot’s | Play pool on the left or walk along the storefront to the right and try the alto sax inside King Toot’s. |
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
+| 9 | Town Square | Choose **New Year** in Seasons, press **START** on the stand and look up. |
 | 0 | First Church | Read the sign to the right of the front walk. Press O to play the organ. |
 
 ## Behind number 744
@@ -99,8 +100,9 @@ Try these trips.
 - Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
 - Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
 - Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Festive** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
+- See in the **New Year** on a winter night with a few flakes in the air. The streets glow gold and mint, and a ball of bulbs waits on a mast at Town Hall. Press **START** on the stand in the square, or choose **Count down** in Seasons. Count down closes the panel, leaves you where you are and gives you time to look up. If the numbers get stuck, pull the red handle or wait. The fireworks also show from outside number 742. Midnight comes when you ask for it, whatever the real date and time.
 - Look for signs of life. In spring and summer butterflies and bees visit the flowers, and on summer nights fireflies light up over the lawns. Sparrows sit on the wires, dark flocks wheel over the roofs and pigeons peck on the square. Walk up to a squirrel and it winds its way up the nearest oak. Chimneys smoke on cold mornings, leaves gather at the kerbs in autumn and the washing comes in before it gets wet. In the evening the porch lamps and the windows light up one by one.
-- Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. The holiday selection lasts for the session.
+- Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. New Year under **Decor** brings the ball and the stand to any season. The holiday selection lasts for the session.
 
 ## Play Intro
 
@@ -120,7 +122,7 @@ Put down anything you’re holding and get out of the car. On desktop, press **F
 
 The controls hide after a few seconds. Move the mouse or point at the screen to see them again.
 
-Choose **Seasons** during the opening to change the season, weather, time or decorations while the music continues. The changes last for this showing, including replays. The first song keeps playing. **Done** closes the picker. The desktop weather shortcuts F1 through F7 also work.
+Choose **Seasons** during the opening to change the season, weather, time or decorations while the music continues. The changes last for this showing, including replays. The town's own streets keep their water and snow. The first song keeps playing. **Done** closes the picker. The desktop weather shortcuts F1 through F7 also work.
 
 **Explore** pauses on the current shot. The props, weather and music wait while you fly the camera. Press **H** for a clear view on desktop and again to bring back the controls. **Resume** returns to the shot and carries on from the same moment. In a headset only the picture on the cinema screen moves. Esc or B closes the picker first, then returns a moved camera to the shot, then leaves the film.
 
@@ -140,7 +142,7 @@ The clouds are our own drawings. The town's sky, the opening and the cinema use 
 
 ### Music for a remix
 
-For a different recording on a particular preset, put a file such as `halloween.ogg` beside the regular one. The names are `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `hanukkah`, `holidays`, `july4`, `night`, `blizzard` and `hurricane`. All three file types work. Custom combinations and presets without a recording use `intro`, then `soundtrack` if needed. Only one recording plays.
+For a different recording on a particular preset, put a file such as `halloween.ogg` beside the regular one. The names are `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `hanukkah`, `holidays`, `newyear`, `july4`, `night`, `blizzard` and `hurricane`. All three file types work. Custom combinations and presets without a recording use `intro`, then `soundtrack` if needed. Only one recording plays.
 
 ## Desktop
 
@@ -167,17 +169,35 @@ Build the town first. From the project folder run the following command with the
 godot --path godot --xr-mode off --disable-vsync --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy res://town/main.tscn -- --pc-detail --run-shot-script res://tests/town/views.gd --frame-check
 ```
 
-The check takes 160 samples after 36 warmup frames at each of 21 fixed views. It writes timing lines to the console and saves no pictures. The camera uses one 4,032 Ã— 2,112 image, 2Ã— MSAA, high sun shadow filtering and 180 physics ticks per second. Compare runs on the same PC with other builds and tests closed.
+The check takes 160 samples after 36 warmup frames at each of 21 fixed views. It writes timing lines to the console and saves no pictures. The camera uses one 4,032 × 2,112 image, 2× MSAA, high sun shadow filtering and 180 physics ticks per second. Compare runs on the same PC with other builds and tests closed.
 
 Read `BENCH` for frame intervals in milliseconds. At 90 Hz the budget is 11.11 ms. `over90` counts intervals over that budget. Read `SAMPLE` for median draw and primitive counts. `gpu95` is the 95th percentile of viewport GPU time in milliseconds. A zero may mean the counter is unavailable. Confirm performance separately in both eyes on the headset.
 
 ## What the town simulates
 
-Every site has a supply meter, a sanitary connection, power and a route from roof to street drain. The original home uses its own gutters. Other roofs use their footprints and a delayed flow calculation. Nearby channels show the computed flow. The water balance continues at a distance. Supply, sewage and stormwater have separate ledgers.
+Every site has a supply meter, a sanitary connection, power and a route from roof to street drain. The original home uses its own gutters. Other roofs use their footprints and a delayed flow calculation. Nearby gutters show the computed flow. The water balance continues at a distance. Supply, sewage and stormwater have separate ledgers.
 
-At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
+At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. Melting snow moves only the red needle. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
 
 Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
+
+## The fire hydrant
+
+A red hydrant stands on the lawn in front of Town Hall, all year round. Its nozzle hangs on the post beside it, where you can reach it standing or sitting. Take it with either hand and pull the trigger. The further you pull, the harder it sprays, and at full trigger the water reaches the roof. On the desktop, hold the left mouse button on the nozzle and press F. It sprays where you look. The hose is nine metres long. Walk past its end and the nozzle slips out of your hand. A few seconds after you let go, it is back on its post.
+
+The hydrant has a pipe of its own on the water main and uses three litres a second. Nobody's house meter counts them. A roof sheds the water at once. On the ground it lies in a pool that runs off in about ten seconds. All of it comes out at the kerb of the nearest building and goes down the grate. In snow it does the same. The hose is `godot/town/streetscape/fire_hose.gd`. Its stream is the garden hose's, thrown harder.
+
+## Fire in the town
+
+The town burns by the same rules as the house ([fire.md](fire.md)): what a thing is made of decides. A wall of planks, a picket fence, an oak in leaf, a hedge, an awning, a park bench and a packet on a shop shelf all catch where a flame touches them. Brick, stone, slate, bronze and glass only blacken. Two houses built from one drawing burn separately. A fire you walk away from goes on.
+
+Nobody lists what can burn. The builders say it with the names of their paints: `OAK` is wood, `ROOF` is shingle, `BRICK` is brick. Where a name says nothing, the script has a table, `const MADE := {"RED": "shingle"}`, or `{"#ba6d36": "wood"}` for a paint without a name. The words are in `godot/town/exteriors/paints.gd`. A wall whose paint says nothing takes what the building is made of.
+
+A street is drawn as a few large meshes, so a fire cannot take hold of it as it stands. `godot/town/kindling.gd` cuts what is near a fire into pieces of about six metres, on a worker thread, one piece a step. Until a fire comes near, nothing is cut and nothing runs. Bushes and tree crowns get plain round bodies on the fire's own layer, so nobody bumps into them.
+
+Not yet: ornaments of a season, and small things drawn by the hundred (signs, bulbs, flowers), do not burn.
+
+At **New Year** the ball breaks on the point of Town Hall's roof. That blow is the only heat of the show. The wreck sparks for a third of a second and hot splinters fall along the boards. What follows is a wooden roof on fire. Hose the boards first, and the ball still breaks but the roof does not burn. Tip the blue bucket to keep the banner. START puts up new boards and a new banner. It does not put out anything else that burns.
 
 ## Number 742 in the town
 
@@ -185,19 +205,21 @@ The trees and hedges at 742 are the same plants as next door. The treehouse oak 
 
 Rain and snow lie on the roofs, the doors, the letter box, the treehouse and the car in the drive as they do all over the town. When you are snowed in, the walk and the drive look like the ones next door until you shovel them.
 
-The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders.
+Walls get wet from the rain that hits them. The wind drives it at one side of a house, and the far side stays dry until the wind turns. The water runs down from the eaves in drips. The longer it rains, the more drips there are and the longer they get. Every shower draws its own. A light rain never soaks a wall through.
+
+The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders. The crown of a road, the middle of a crossing and iron lids stay clear of them.
 
 ## The hills
 
 The town rises and falls by up to about five metres. No street is steeper than nine in a hundred. Evergreen Terrace, the school, the square, the shops on Walnut Street, the plant and the manor stay level, because the intro is filmed there and because their doors, yards and cars were measured on the flat.
 
-Each park has a script of its own in `godot/town/parks/`: `village.gd` for Market Square, `roses.gd` for the Rose Gardens and `foundry.gd` for Foundry Park. They are laid out with the walks, borders, seats and lamps in `garden.gd`. Fountains, ponds, swings, butterflies and lamp glass are one mesh for each park and move in `lively.gdshader`, so they cost no script time. The rain garden in Foundry Park fills in a long storm. Ponds and fountains freeze in snow. Park lamps come on at dusk and go out with their district’s power.
+Each park has a script of its own in `godot/town/parks/`: `village.gd` for Market Square, `roses.gd` for the Rose Gardens, `foundry.gd` for Foundry Park and `hall.gd` for the lawns beside the Town Square. They are laid out with the walks, borders, seats and lamps in `garden.gd`. Fountains, ponds, swings and lamp glass are one mesh for each park and move in `lively.gdshader`, so they cost no script time. The rain garden in Foundry Park fills in a long storm. Ponds and fountains freeze in snow. Park lamps come on at dusk and go out with their district’s power.
 
 Each building stands on a level pad, a step above its own walk. Between pads the lawn slopes. Where two pads are too close for a lawn you could mow, there is a low stone wall with a pale coping. It turns a corner where two yards meet, ends in a square pier, and never crosses a front walk. Each front walk is one even ramp from the doorstep to the pavement.
 
 Walk, teleport and drive anywhere the ground is not too steep. The sedan leans with the road and bumps gently over a kerb. In the headset your view stays upright while the cabin leans. A drop or a wall stops the car. Something small that slips through the lawn is laid back on top.
 
-The streets carry the rain away. The roadway sinks a little between its kerbs and drops a little more at the edge, and that edge is the gutter. Roof water reaches it at the foot of the building's own plot and never runs uphill to get there. From the gutter it goes down the grate.
+The streets carry the rain away. The roadway sinks a little between its kerbs and drops a little more at the edge, and that edge is the gutter. Roof water reaches it at the foot of the building's own plot and never runs uphill to get there. From the gutter it goes down the grate. Melting snow takes the same way, so the gutters and the river pipes also run in a thaw.
 
 Kerbs turn every corner on a curve. Each corner has two ramps with a dimpled panel, one for each crossing, and the kerb stands between them. The water, the snow banks and the tyre tracks follow the same curve. What you drop in the street rolls down into the gutter and stays there. Your feet and the car's wheels ride a short slope over the kerb instead.
 
@@ -217,7 +239,7 @@ The light follows the hour. Dawn is pink and hazy, noon is clear, the late sun i
 
 Rooms do not take this light. A flat box of room light stands in each one, so an hour can change outdoors without changing the kitchen. A new building you can walk into needs a box too. Rooms in the house plan get one by themselves. Others are listed in `daylight.gd`.
 
-After dark every lamp post, park lantern, front door and shop window throws a pool of light. It goes out with its district. At 742 the pools follow the porch, living room and dining room switches.
+After dark every lamp post, park lantern, front door and shop window throws a pool of light. The pools grow slowly at dusk and fade at dawn. The shops switch on one after another. All of these lights go out with their district. When lightning trips the power at 742, the whole town goes dark with it. A breaker you turn on with F8 meanwhile only counts once the supply is back. At 742 the pools follow the porch, living room and dining room switches.
 
 Under rain cloud and at night there is no shadow map at all. That saves about a millisecond a frame. The moon brightens its own side of the sky instead.
 
@@ -234,20 +256,30 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `terrain.gd` | | Steepest street, level places, roof water running downhill, and flat meshes laid over the hills without gaps |
 | `standing.gd` | | Every drawn piece and every solid in town: nothing floats, the far bank and its farms included, no step or front walk is too steep, no lawn is a cliff, and no garden wall stops beside a drop. Add `--grades` to skip the slow search for floating pieces |
-| `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps follow night and power, and the water freezes |
-| `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night, and nothing running every frame |
+| `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps and their reflections follow night and power, the picnic waits for dry grass, and the water freezes |
+| `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night and the power, and nothing running every frame |
+| `ground_under.gd` | | Solid ground everywhere outdoors round 742 and its neighbours, and every join between the lot, the street and next door can be walked over |
+| `home_seam.gd` | | The ground, paint, snow and garden of 742 match next door at every join. In a window it also compares pictures of them. Add `--pictures "<folder>"` to keep those |
+| `drains.gd` | | Every gutter runs downhill to an inlet, inlets keep clear of crossings, drives and walks, crossings meet a dropped kerb, and no rain goes missing |
+| `wetness.gd` | | Streets get wet and dry in their own time, a thaw runs off through the gutters, puddles keep off crowns, crossings and gutters, the wind picks the walls that get wet, the clock stops, and rain is heard all over town |
 | `hills.gd` | | Landing, standing, sitting, driving and dropping things on slopes |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `fire_hose.gd` | | The hydrant in front of Town Hall: taking the nozzle, reaching the roof, where every litre goes, the end of the hose, and the nozzle back on its post |
+| `fire.gd` | | With no festival: a house, trees, a hedge, a fence, a pile of leaves, an awning, a bench, a shop shelf and a neighbour's room catch and burn at the same time in different streets. Brick does not, a wetted wall waits until it is dry, and the house built just like it has no mark |
+| `newyear.gd` | | The countdown to the tick, the lamp that says 7, both ways to let the ball go, the blow on the real roof, power cuts, films, travel and replay |
+| `newyear_fire.gd` | | What the crash sets alight, dry, soaked, half put out, with a wet banner and with none. Add `--part` with `dry`, `again`, `half`, `soaked`, `bucket`, `short` or `bare` to run one part |
 | `shelter.gd` | | Walk from 744 to the shelter and back, open the door from each side, sit, try the supplies, lights and TV, and walk on the roof. In a window, add `--views` and an existing private folder for six inspection views. |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
 | `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
 | `recital.gd` | | MIDI timing, damaged files and a quiet startup. Add `--organ-play --media "<private folder>"` with a score in `organ/recital.mid` to test both pages, playing along, the pews and the final release. |
-| `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
+| `seasons.gd` | | All thirteen presets, the desktop and laser menus, Count down, decorations on film that leave the street's own alone, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |
-| `life.gd` | | Which creatures are out in each season, hour and weather, how many, none inside a building, and nothing running when they have gone |
-| `festivals.gd` | | Decorations, mounting points, lights and power |
-| `daylight.gd` | | The sun and moon never jump while they shine, no hour or weather is black, every room keeps its own light, and lightning gives the light back |
+| `flora.gd` | | Plants stand on the ground, clear of walls and front walks, and follow the season. Where they stand needs a window, so leave out `--headless` |
+| `life.gd` | | Which creatures are out in each season, hour and weather, how many, none inside a building, ducks on the water, and nothing running when they have gone |
+| `civic.gd` | | Nothing stands in front of the doors of Town Hall and the court house, one can walk up to them and down again, and every holiday display and badge in town stands on or hangs against something |
+| `festivals.gd` | | Decorations, mounting points, lights and power, the ripple of light that runs out from Town Hall, and a midnight sky that ends by itself |
+| `daylight.gd` | | The sun and moon never jump while they shine, no hour or weather is black, every room keeps its own light, lamps go dark with their district, and clouds and lightning give the light back |
 | `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |

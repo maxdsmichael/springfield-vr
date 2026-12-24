@@ -20,6 +20,7 @@ const BACK := Color("ce944c")
 const WOOD := Color("be7742")
 const DARK := Color("963f37")
 const CARPET := Color("9a4773")
+const MADE := {"SEAT": "wood", "BACK": "wood", "DARK": "wood", "CARPET": "carpet"}
 # Each side as the conductor sees it, front row first, from the aisle outwards.
 const WEST := [["flute", "clarinet", "sax"], ["trumpet", "violin", "trumpet"], ["tuba", "snare", "bass"]]
 const EAST := [["clarinet", "flute", "recorder"], ["trumpet", "case", "triangle"], ["tuba", "cymbals", "drum"]]

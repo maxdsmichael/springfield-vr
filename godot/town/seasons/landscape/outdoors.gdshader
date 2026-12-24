@@ -13,6 +13,7 @@ uniform vec2 wind = vec2(0.0);
 // For props that brought a plain material of their own (landscape.gd).
 uniform bool linear_paint = false;
 uniform float finish = 1.0;
+uniform sampler2D slabs : filter_linear, repeat_disable;     // where the ground is paved
 uniform vec2 streets[16];
 uniform int street_count = 0;
 
@@ -92,6 +93,12 @@ float open_sky(vec3 p, bool ledge) {
 			&& under_roof(p + vec3(0., 0., .17)) && under_roof(p - vec3(0., 0., .17)) ? 0.0 : 1.0;
 }
 
+// Does this wall go down into an open stairwell? The map of roofs holds the floor of one (rain_cover.gd).
+bool in_pit(vec3 p, vec3 up) {
+	float bottom = textureLod(heights, (p.xz + up.xz * .1 - field.xy) * field.z, 0.).r;
+	return bottom > -50. && bottom < p.y;
+}
+
 void fragment() {
 	vec3 paint = COLOR.rgb;
 	vec3 light = vec3(0.);
@@ -112,10 +119,19 @@ void fragment() {
 		float dist = distance(CAMERA_POSITION_WORLD, world);
 		float px = max(length(fwidth(world)) * .7, .0005);
 		bool ground = up.y > .9 && over < .09;
-		// A wall under the eaves gets wet all the same. Under a porch it stays dry.
+		// A wall under the eaves or the hood of a bay gets wet all the same. Under a porch it stays dry.
+		// A deck with a roof of its own (.92) is dry to its very edge, where the squares of the roof map would show.
 		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
-				: open_sky(world + up * mix(.60, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
-		float drift = texture(drifts, world.xz * vec2(.057, .081)).r;
+				: !roof_only && tag > .9 && tag < .93 ? 0.
+				: open_sky(world + up * mix(.75, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
+		bool sheltered = open == 0.;
+		if (sheltered && ground && !roof_only && tag > .97) {
+			// Wind blows some of it in over the paving under a roof. Without that the dry patch is a ruled box.
+			// Never on the floor of a shop, which has walls round it, and it never brings in a puddle.
+			vec2 gust = vec2(texture(blobs, world.xz * .61).r, texture(blobs, world.zx * .67 + .3).r) - .5;
+			open = open_sky(world + vec3(gust.x, .05, gust.y) * 2.6, false);
+		}
+		float drift = two_ways(drifts, world.xz * vec2(.057, .081));
 		float detail = texture(drifts, world.xz * vec2(.25, .48)).r;
 		// Far hills get patches the size of a field. Small ones would only shimmer there.
 		float grain = mix(drift * .78 + detail * .22, texture(blobs, world.xz * .0045).r, smoothstep(90., 170., dist));
@@ -129,28 +145,41 @@ void fragment() {
 		// 6.2 m from both centre lines (terrain.gd), and so do the puddles and the trodden path.
 		vec2 offset = abs(world.xz - crossing);
 		float across = 6.2 - length(max(6.2 - offset, 0.));
+		bool pit = wall > 0. && over < 0. && in_pit(world, up);     // the lawn above is not the foot of such a wall
 		if (wet > 0. && open > 0.) {
 			if (ground) {
 				float damp = lawn ? wet : damp_at(world.xz, slope);
 				vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
-				// Turf drinks the rain. Only the hollows of a lawn stay under water.
-				float hollow = smoothstep(.02, .10, hollow_at(world.xz));
-				float depth = puddle_at(world.xz, slope, lawn ? .30 - .24 * hollow : .06);
+				// Turf drinks the rain. Only the hollows of a lawn stay under water, and what runs over from a
+				// walk. At the edge both are equally wet, so a puddle never stops along a ruled line.
+				float thirst = .06;
+				if (lawn && pool > 0.) {
+					float hollow = smoothstep(.02, .10, hollow_at(world.xz));
+					float paved = finely(slabs, world.xz).r;
+					thirst = mix(.30 - .24 * hollow, .06, smoothstep(0., .45, paved));
+				}
+				// The slope is the land's. Turf and walks are cut into triangles that lean a little, and by their
+				// slope a puddle would end along the side of a triangle. A real ramp of paving still counts.
+				float lean = slope_at(world.xz);
+				lean += lawn ? 0. : max(slope - lean - .03, 0.);
+				float depth = puddle_at(world.xz, lean, thirst);
 				// The kerb is a step. Water on the walk stops short of it and never bridges to the road.
 				// A corner drains down its two ramps, so nothing stands there at all.
 				float corner = 1. - smoothstep(6.2, 8.2, max(offset.x, offset.y));
 				depth -= max(.60 * corner, .30 - .30 * smoothstep(3.55, 4.15, across));
+				depth -= step(tag, .97) * float(!lawn);      // iron lids and flower beds stand a little proud
 				vec4 pond = water_on(world, to_eye, depth, px, dist);
-				water = pond.a * step(.02, damp);
+				water = sheltered ? 0. : pond.a * step(.02, damp);
 				float shore = smoothstep(-.034, -.028, depth);
 				paint *= 1. - damp * (lawn ? .13 : .30) - .20 * damp * shore * (1. - water);
 				float graze = pow(1. - clamp(to_eye.y, 0., 1.), 6.);
 				if (!lawn) {
 					light += sky_low * graze * damp * .22;
-					light += lamps_in(world, to_eye, water, 1.) * damp * .8;
+					// Bare earth (.96) drinks the shine as well.
+					light += tag > .95 && tag < .97 ? vec3(0.) : lamps_in(world, to_eye, water, 1.) * damp * .8;
 				}
 				light = mix(light, pond.rgb, water);
-				paint *= 1. - water;
+				paint *= 1. - water * murk();
 				sheen = lawn ? 0. : damp * .4;
 			} else {
 				// Roofs, car bonnets and benches: darker, with bright runs down the slope.
@@ -160,28 +189,28 @@ void fragment() {
 				if (roof_only && slope > .15 && slope < 6. && dist < 90.) {
 					vec2 down = normalize(up.xz);
 					float across = dot(world.xz, vec2(-down.y, down.x));
-					float run = texture(blobs, vec2(across * .47, dot(world.xz, down) * .043 - film_seconds() * 72. / 3600.)).r;
-					light += sky_low * .13 * rain * smoothstep(.60, .60 + .02 + px * .4, run) * (1. - smoothstep(40., 90., dist));
+					// Read at two widths that never keep step, or the same few runs come back every two metres.
+					vec2 at = vec2(across * .57, dot(world.xz, down) * .043 - film_seconds() * 72. / 3600.);
+					float run = .5 + .69 * (texture(blobs, at).r + texture(blobs, at * vec2(.70, 1.) + vec2(.31, .57)).r - 1.);
+					light += sky_low * .13 * rain * smoothstep(.585, .585 + .02 + px * .4, run) * (1. - smoothstep(40., 90., dist));
 				}
 			}
 			if (wall > 0.) {
-				// Splashes soak the foot of a wall. Tongues of wet hang from the top of it, each its own
-				// length, and the weather side takes most of them. The roof map says where the top is.
-				float edge = texture(blobs, vec2(along * .13, .31)).r;
-				float foot = 1. - smoothstep(0., .02 + px, over - (.10 + .46 * edge) * wet);
+				// Splashes soak the foot of a wall. What the wind drives at it runs down from the top.
+				// The roof map says where the top is.
+				float edge = texture(blobs, along * vec2(.13, .0497) + vec2(0., .31)).r;
+				float foot = pit ? wet : 1. - smoothstep(0., .02 + px, over - (.10 + .46 * edge) * wet);
 				float below = textureLod(heights, (world.xz - up.xz * .25 - field.xy) * field.z, 0.).r - world.y;
-				float run = texture(blobs, vec2(along * .17, .11)).r * .65 + texture(blobs, vec2(along * .71, .43)).r * .35;
-				float reach = (run - .46 + .08 * windward) * (7. + 6. * windward) * wet;
-				float stain = smoothstep(0., .03 + px * 2., reach - below) * step(-.15, below);
-				float soaked = max(foot, stain) * wall;
-				paint *= 1. - .21 * soaked - .06 * wet * wall;
+				float soaked = max(foot, runs_down(up, along, world.y, below, px)) * wall;
+				paint *= 1. - .21 * soaked;      // only where water is: an even shade would end in a line beside a porch
 				sheen = max(sheen, soaked * .35);
 			}
 		}
 		if (snow > 0. && open > 0.) {
 			float cover = smoothstep(0., .045 + px * .05, snow * 1.32 - .10 - grain * .84);
 			// Caps end in one drawn edge, lower down as the snow gets deeper.
-			float brim = up.y + (texture(blobs, world.xz * .43 + world.y * .19).r - .5) * .45 - mix(.62, .22, snow);
+			float brim = up.y + (texture(blobs, world.xz * .43 + world.y * .19).r - .5) * (roof_only && tag > .9 && tag < .97 ? .1 : .45)
+					- mix(.62, .22, snow);      // a steep roof keeps its snow in one sheet
 			cover *= ground || slope < .05 ? exposed : smoothstep(0., .03 + px * .2, brim);
 			float trodden = 0.;
 			if (ground && !lawn && tag > .97) {
@@ -195,15 +224,16 @@ void fragment() {
 				float lane = walk ? 1. - smoothstep(.30, .36 + px, abs(across - centre) + .16 * (grain - .5)) : 0.;
 				// Two rows of prints, left and right in turn, at a walking pace.
 				vec2 step_at = walk ? vec2(across - centre, way) : world.xz;
-				float n = floor(step_at.y / .36);
-				float side = mod(n, 2.) * 2. - 1.;
 				float busy = step(.01, straight);
 				if (!walk) {
-					// A few wandering trails, not a carpet of them.
-					step_at.x += .7 * sin(way * .23) + .3 * sin(way * .61 + 1.7);
-					busy = step(hash_cell(vec2(floor(step_at.x / 1.4), 7.)), .22);
-					step_at.x = mod(step_at.x, 1.4) - .7;
+					// A few wandering trails, not a carpet of them. Each winds in its own way and sets out on its own foot.
+					vec3 own = dice(vec2(floor(world.x / 2.8), 7.));
+					busy = step(own.x, .44);
+					step_at.x = mod(world.x, 2.8) - 1.4 + .7 * sin(world.z * .23 + TAU * own.y) + .3 * sin(world.z * .61 + 40. * own.y);
+					step_at.y += 3. * own.z;
 				}
+				float n = floor(step_at.y / .36);
+				float side = mod(n, 2.) * 2. - 1.;
 				vec2 print = vec2(step_at.x - side * .12, mod(step_at.y, .36) - .18);
 				float boot = 1. - smoothstep(.9, 1.05, length(print / vec2(.055, .13)));
 				boot *= busy * (1. - smoothstep(.02, .06, px));
@@ -215,11 +245,14 @@ void fragment() {
 			cover *= 1. - .5 * trodden;
 			if (wall > 0.) {
 				// Snow banks up against the foot of a wall, deepest on the weather side.
-				float edge = texture(blobs, vec2(along * .061, .57)).r;
+				float edge = texture(blobs, along * vec2(.061, .0233) + vec2(0., .57)).r;
 				float bank = snow * (.05 + (.16 + .24 * windward) * edge) * smoothstep(.2, .5, snow);
-				float banked = 1. - smoothstep(0., .015 + px, over - bank);
+				float banked = (1. - smoothstep(0., .015 + px, over - bank)) * step(-.6, over) * float(!pit);      // not down in the river or a pipe
 				cover = max(cover, banked * wall);
-				powder = mix(powder, vec3(.80, .87, .97), banked);
+				// A kerb or a stepping stone lies under it altogether. There it is lit like the snow on either side.
+				float buried = banked * wall * (1. - smoothstep(.04, .07, over));
+				powder = mix(powder, vec3(.80, .87, .97), banked * (1. - buried));
+				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz, buried));
 			}
 			cover *= 1. - water * .9;
 			paint = mix(paint, powder, cover);
@@ -230,7 +263,7 @@ void fragment() {
 	ALBEDO = paint * cloud_light(world.xz);
 	EMISSION = light;
 	ROUGHNESS = finish - .62 * sheen;
-	if (lamps_on && !roof_only && tall < -0.12 && exposed > 0.0) {
+	if (lamplight > 0.0 && !roof_only && tall < -0.12 && exposed > 0.0) {
 		EMISSION += exposed * street_light(world, CAMERA_POSITION_WORLD, ALBEDO);
 	}
 	SPECULAR = .32 + .3 * sheen;

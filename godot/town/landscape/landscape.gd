@@ -14,12 +14,18 @@ const REDWOOD := Color("#824432")
 const HONEY := Color("#c28750")
 const WEATHERED := Color("#b7977d")
 const IVORY := Color("#f9efd6")
+const NEWSPRINT := Color("#f6efda")   # to the eye the same, but it burns as paper (MADE)
 const CREAM := Color("#ffedbe")
 const STONE := Color("#b49a8c")
 const LIMESTONE := Color("#dfd5c5")
 const CLAY := Color("#bc5d3e")
 const BRICK := Color("#a85240")
 const SOIL := Color("#4c3228")
+const PARKS: Array[Rect2] = [
+	Rect2(-16.0, 20.0, 68.0, 51.2),     # Market Square and greenway paths
+	Rect2(-82.0, 100.0, 54.0, 68.0),    # Rose Gardens
+	Rect2(224.0, 178.0, 74.0, 70.0),    # Foundry Park
+]
 const MULCH := Color("#634332")
 const CONCRETE := Color("#a9abb8")
 const IRON := Color("#3b384a")
@@ -30,6 +36,8 @@ const RUBBER := Color("#252433")
 const RECYCLE_BLUE := Color("#2d639b")
 const HOSE_GREEN := Color("#338b4c")
 const WATER_BLUE := Color("#74bad6")
+const RAKED := [Color("#eb9b38"), Color("#c8642d"), Color("#8e4324")]   # a heap of leaves
+const MADE := {"IVORY": "wood", "NEWSPRINT": "paper", "RAKED": "leaves", "CREAM": "wood", "HONEY": "wood", "REDWOOD": "wood", "WEATHERED": "wood", "RECYCLE_BLUE": "plastic", "HOSE_GREEN": "rubber"}
 
 const OAK_GREENS := [
 	Color("#357a46"), Color("#488236"), Color("#3f924f"),
@@ -51,7 +59,7 @@ const MOWER_TINTS := [
 const JOBS := ["mowing", "raking", "firewood", "watering"]
 
 # Keep private yard geometry clear of the 6.0..7.5 m municipal streetscape strip,
-# entry walks, west roof-drain channels, neighbouring walls and special compounds.
+# entry walks, west downspouts, neighbouring walls and special compounds.
 const ROAD_CLEAR := 7.72
 const TREE_ROAD_CLEAR := 8.85
 const WALK_HALF_CLEAR := 1.3    # misses the porch posts, 1.08 m from the middle of the door
@@ -156,6 +164,7 @@ var _road_zs := PackedFloat64Array()
 var _lot_rects: Array[Rect2] = []
 var _lot_ids := PackedStringArray()
 var _exclusions: Array[Rect2] = []
+var pads: Array[Rect2] = []      # the concrete behind the shops (flora/backyards.gd)
 var _placed_local: Array[Rect2] = []
 
 var _cur_xf := Transform3D.IDENTITY
@@ -180,6 +189,8 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 	_land = app.terrain
 	green = app.green    # the parks have planted in it already
 	var yards := Backyards.new(_land, green)
+	yards.parks = PARKS
+	pads = yards.pads
 
 	_landscape = app.landscape
 	var paint := _landscape.outdoors
@@ -301,10 +312,11 @@ func _back_gardens(key: String, ground: float) -> void:
 		_kitchen_garden(bed[0], bed[1])
 	# Unmown grass in a loose ring, thickest close in, with drifts of one flower at a time.
 	for ring: Array in plan.get("wild", []):
+		_rng.seed = hash(ring)
 		for i in int(ring[2]):
-			var at: Vector2 = Vector2.RIGHT.rotated(i * 2.4) * (1.0 + 0.62 * ring[3] * sqrt(i)) + Vector2(ring[0], ring[1])
+			var at: Vector2 = Vector2.RIGHT.rotated(_rng.randf() * TAU) * (1.0 + 0.62 * ring[3] * sqrt(ring[2] * _rng.randf())) + Vector2(ring[0], ring[1])
 			_plant([&"tuft", &"daisy", &"tuft", &"lavender"][(i / 6) % 4] if i % 3 else &"tuft",
-					Vector3(at.x + sin(i * 5.1) * 0.5, 0.0, at.y + cos(i * 3.3) * 0.5), i, 0.85 + 0.35 * absf(sin(i * 1.7)))
+					Vector3(at.x, 0.0, at.y), i, _rng.randf_range(0.85, 1.2))
 	for thing: Array in plan.get("things", []):
 		_rng.seed = hash(thing)
 		callv(thing[0], [Transform3D(Basis(Vector3.UP, thing[3]), Vector3(thing[1], ground, thing[2]))] + thing.slice(4))
@@ -337,16 +349,15 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 		Rect2(-130.0, -23.0, 4.5, 14.0),    # School playground connector path
 		Rect2(-154.5, -122.0, 56.0, 46.5),  # Burns Manor walled grounds
 		Rect2(90.5, -10.5, 19.0, 22.5),     # Kwik-E-Mart forecourt and parking
+		Rect2(87.2, -36.0, 25.6, 26.0),     # the drive-in cinema behind it, fences and screen included
 		Rect2(-15.0, 70.5, 44.0, 20.5),     # Moe's Tavern, King Toot's and shop apron
-		Rect2(-16.0, 20.0, 68.0, 51.2),     # Market Square and greenway paths
 		Rect2(-16.1, 53.3, 72.2, 5.4),      # and its walk out to the pavement on both sides
 		Rect2(143.5, 102.5, 67.0, 64.5),    # Sector 7G plant, towers and utility yard
-		Rect2(-82.0, 100.0, 54.0, 68.0),    # Rose Gardens park
-		Rect2(224.0, 178.0, 74.0, 70.0),    # Foundry Park
 		Rect2(79.5, 4.5, 6.5, 4.0),         # Shop parallel parking bay (row-10)
 		Rect2(74.8, -42.5, 11.2, 8.2),      # Apartment rear parking court (row-12)
 	]:
 		_exclusions.append(zone)
+	_exclusions.append_array(PARKS)
 
 
 static func _sorted_coords(raw: Variant, fallback: Array[float]) -> PackedFloat64Array:
@@ -402,7 +413,7 @@ func _set_frame(xf: Transform3D) -> void:
 
 
 # Tests a local-frame horizontal footprint against already placed items in this yard,
-# the building shell, front walk, west drain channel, streetscape strips and neighbour lots.
+# the building shell, front walk, west downspout, streetscape strips and neighbour lots.
 func _spot_ok(
 	lx: float, lz: float, hw: float, hd: float,
 	pad_local: float = 0.14, road_extra: float = 0.0,
@@ -419,7 +430,7 @@ func _spot_ok(
 	if absf(lx) - hw < WALK_HALF_CLEAR and lz + hd > -0.08:
 		return false
 
-	# Keep the west downspout shoe and open concrete storm channel clear to the street grate.
+	# Keep the west downspout and the line of its buried pipe clear to the street.
 	var drain_x := _cur_west_dir * (_cur_half - 0.45)
 	if absf(lx - drain_x) - hw < DRAIN_HALF_CLEAR and lz + hd > -0.32:
 		return false
@@ -1608,7 +1619,7 @@ func _yard_work(work_xf: Transform3D, variant: int) -> void:
 
 		var pile := Vector3(-0.62, 0.13, 0.08)
 		_dome_puff(_mid, pile, Vector3(0.42, 0.22, 0.38),
-				Color("#eb9b38"), Color("#c8642d"), Color("#8e4324"), 7, true, -0.025)
+				RAKED[0], RAKED[1], RAKED[2], 7, true, -0.025)
 
 		var rake_head := Vector3(-0.56, 0.07, -0.18)
 		var rake_top := Vector3(-0.18, 0.70, 0.16)
@@ -1779,8 +1790,8 @@ func _boot(xf: Transform3D, size: float, tint: Color) -> void:
 # The morning paper, folded once and dropped. The printing is only bars and a grey picture.
 func _newspaper(xf: Transform3D) -> void:
 	_set_frame(xf)
-	var paper := IVORY
-	var edge := IVORY.darkened(0.22)
+	var paper := NEWSPRINT
+	var edge := NEWSPRINT.darkened(0.22)
 	# From the fold to the open edge: how far along and how high the upper half lies.
 	var page: Array[Vector2] = [Vector2(-0.140, 0.020), Vector2(-0.098, 0.056), Vector2(0.066, 0.044), Vector2(0.136, 0.022)]
 	_near.box(Vector3(0.0, 0.006, 0.0), Vector3(0.284, 0.026, 0.340), edge)

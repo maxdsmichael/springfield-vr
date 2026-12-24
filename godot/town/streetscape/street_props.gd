@@ -13,6 +13,8 @@
 # Trees, hedges and shrubs are in town/flora/flora.gd.
 extends RefCounted
 
+const MADE := {"#ba6d36": "wood", "#9c5229": "wood", "#a25e30": "wood", "#8d4f26": "wood", "#5d4129": "wood", "#745337": "wood",
+		"#4a301d": "wood", "#4e331f": "wood"}   # slats, posts and poles
 const MeshBuilder := preload("res://town/streetscape/mesh_builder.gd")
 
 const MAILBOX_COLORS := [

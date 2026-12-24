@@ -4,7 +4,7 @@ extends RefCounted
 
 const Solids := preload("res://town/exteriors/solids.gd")
 const Stock := preload("res://town/flora/stock.gd")
-enum {WATER, HOLLOW, JET, VEIL, KOI, DUCK, SWING, LAMP, WINGS, STILL}
+enum {WATER, HOLLOW, JET, VEIL, KOI, SWING, LAMP}
 
 static var paint: ShaderMaterial
 
@@ -161,37 +161,8 @@ func koi(at: Vector3, rounds: float, long: float, tint: Color, patch: Color) -> 
 			_index.append_array([a - 2, a - 1, a + 1, a - 2, a + 1, a])
 
 
-func duck(at: Vector3, rounds: float, body: Color, head: Color) -> void:
-	var shape := Solids.new()
-	shape.ball(Vector3(0, 0.055, 0), Vector3(0.19, 0.095, 0.115), body, 12, 7)
-	shape.ball(Vector3(-0.17, 0.115, 0), Vector3(0.075, 0.035, 0.05), body.lightened(0.15), 8, 5)
-	for way: float in [-1.0, 1.0]:
-		shape.ball(Vector3(-0.03, 0.085, way * 0.085), Vector3(0.13, 0.06, 0.04), body.darkened(0.12), 8, 5)
-		shape.ball(Vector3(0.185, 0.262, way * 0.040), Vector3.ONE * 0.010, Color("#1a1010"), 5, 4)
-	shape.pipe(PackedVector3Array([Vector3(0.11, 0.08, 0), Vector3(0.145, 0.17, 0), Vector3(0.15, 0.24, 0)]), 0.055, 0.042, head, 8)
-	shape.turn(Vector3(0.137, 0.135, 0), Vector3(0.25, 1, 0), [Color("#fff4dc"), Vector2(0.052, 0), Vector2(0.050, 0.022)], 8)
-	shape.ball(Vector3(0.155, 0.255, 0), Vector3(0.064, 0.056, 0.052), head, 10, 6)
-	shape.ball(Vector3(0.232, 0.240, 0), Vector3(0.048, 0.014, 0.030), Color("#f0a03c"), 8, 4)
-	# Two lines of light trail behind on the water.
-	for way: float in [-1.0, 1.0]:
-		var a := Vector3(-0.10, 0.008, way * 0.10)
-		var b := Vector3(-0.75, 0.008, way * 0.34)
-		shape.face(a, a + Vector3(0.03, 0, way * 0.03), b, Color("#cfeaf2"))
-	solid(shape, Transform3D(Basis.IDENTITY, at), DUCK, Vector2.ZERO, rounds)
-
-
 # A lamp's glass, or one bulb on a string.
 func lamp(at: Vector3, size: Vector3, tint := Color("#fff1c9"), sides := 10) -> void:
 	var shape := Solids.new()
 	shape.ball(Vector3.ZERO, size, tint, sides, maxi(4, sides / 2))
 	solid(shape, Transform3D(Basis.IDENTITY, at), LAMP, Vector2.ZERO, park)
-
-
-func butterfly(at: Vector3, tint: Color) -> void:
-	_count += 1.0
-	for way: float in [-1.0, 1.0]:
-		var first := _points.size()
-		for p: Array in [[0.0, 0.03, 0.4], [0.055, 0.055, 1.0], [0.07, 0.015, 1.0], [0.03, -0.005, 0.8], [0.048, -0.045, 0.85], [0.0, -0.035, 0.4]]:
-			_corner(at + Vector3(p[0] * way, 0, p[1]), Vector3.UP, tint.darkened(1.0 - p[2]), Vector2(p[0], 0), Vector2(0, WINGS), at)
-		for f: Array in [[0, 1, 2], [0, 2, 3], [0, 3, 5], [3, 4, 5]]:
-			_index.append_array([first + f[0], first + f[1], first + f[2]])

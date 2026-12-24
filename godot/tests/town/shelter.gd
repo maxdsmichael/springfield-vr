@@ -374,6 +374,10 @@ func run(app: Node) -> void:
 	_check(room.get_node("east bench").get_meta("behaviour").seats.size() == 4, "four east seats")
 	_check(not app.weather.cover.under_roof(Vector3(-6.6, -1.5, -10.7)), "steps open to sky")
 	_check(app.weather.cover.under_roof(Vector3(-6.6, -1.5, -13.8)), "sheltered behind door")
+	for cord: PowerCord in app.find_children("*", "PowerCord", true, false):
+		var floor_y: float = app.house.layout.rooms[String(cord.device.get_parent().name)][0][1]
+		var hangs := cord._cord_mi.get_aabb()
+		_check(hangs.position.y > floor_y and hangs.end.y < floor_y + 2.0, "the cord of %s stays in its room" % cord.device.name)
 	rig.spawn(app.destinations.flanders, 0.)
 	await _frames(20)
 	# Follow the sidewalk beyond the mailbox and pickets.

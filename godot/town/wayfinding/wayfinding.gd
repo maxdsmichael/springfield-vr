@@ -17,6 +17,7 @@ const RIVER := Color("4fa6dc")
 # the bays from its west end, as in the school's spec.
 const CHILDREN: Array[String] = ["ADA", "BEA", "CORA", "DEV", "ELSIE", "FINN", "GUS", "HANA", "IVO", "KIT", "LUZ", "PIA"]
 const BAYS: Array[Color] = [Color("e06754"), Color("f2d45c"), Color("4fa35a"), Color("4fa6dc"), Color("8e63b8"), Color("94cab7")]
+const MADE := {"CORK": "wood"}
 
 var _paint := StandardMaterial3D.new()
 var _b: Batch

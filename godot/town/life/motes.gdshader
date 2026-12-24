@@ -5,6 +5,7 @@ render_mode unshaded, skip_vertex_transform, cull_disabled, depth_draw_never, sh
 #include "res://town/life/life.gdshaderinc"
 #include "res://shaders/rain_cover.gdshaderinc"
 #include "res://town/terrain/ground.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform bool fireflies = false;
 uniform vec3 sunlit = vec3(1.0, .97, .88);
@@ -18,9 +19,14 @@ void vertex() {
 	float t = film_seconds();
 	float span = fireflies ? 34.0 : 20.0;
 	vec3 eye = CAMERA_POSITION_WORLD;
-	vec2 push = breeze(t * .3, 0.0) * (fireflies ? .0 : .32 + .3 * seed.z);
-	vec2 xz = seed.xy * span + push * t;
-	xz += vec2(sin(t * (.31 + .3 * seed.z) + seed.x * 40.0), cos(t * (.27 + .3 * seed.w) + seed.y * 40.0)) * (fireflies ? 1.5 : .5);
+	// Out on the breeze at a steady pace, swinging to either side of it. When the breeze itself was turned, all of the
+	// way behind them turned with it, and the longer you played the faster they raced about, all as one sheet.
+	vec2 way = breeze(0.0, 0.0);
+	vec2 push = way * t - vec2(-way.y, way.x) * (3.4 * cos(t * .111) + .2 * cos(t * .57));
+	vec2 xz = seed.xy * span + push * (fireflies ? .0 : .32 + .3 * seed.z);
+	// When it sways and when it lights are throws of their own. Taken from the place, whole stripes did it together.
+	vec3 own = dice(floor(seed.xy * 2000.0));
+	xz += vec2(sin(t * (.31 + .3 * seed.z) + own.x * TAU), cos(t * (.27 + .3 * seed.w) + own.y * TAU)) * (fireflies ? 1.5 : .5);
 	xz = mod(xz - eye.xz, span) - span * .5 + eye.xz;
 	float floor_y = -.34 + ground_under(xz);
 	float tall = fireflies ? .35 + 1.9 * seed.z * seed.z + .3 * sin(t * .8 + seed.w * 50.0) : .3 + 3.2 * seed.z + .35 * sin(t * .43 + seed.w * 50.0);
@@ -35,16 +41,16 @@ void vertex() {
 			grown *= smoothstep(5.6, 7.4, min(d.x, d.y));
 		}
 		// On for a breath, off for a few, and each lamp swells and dies slower than it lights.
-		float beat = fract(t / (3.1 + 2.6 * seed.x) + seed.y);
+		float beat = fract(t / (3.1 + 2.6 * roll(seed.z, seed.w)) + own.z);
 		shine = smoothstep(0.0, .07, beat) * (1.0 - smoothstep(.22, .55, beat));
 		grown *= step(.002, shine);
 	}
 	bool fluff = !fireflies && seed.w * 7.0 - floor(seed.w * 7.0) < .30;
-	float size = fireflies ? .20 : fluff ? .055 : .011 + .012 * seed.x;
+	float size = fireflies ? .20 : fluff ? .055 : .011 + .012 * own.z;
 	seed.w = fluff ? 1.0 : 0.0;
 	vec3 view = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	// The seeds hang from their tuft and swing. The rest are only dots.
-	float lean = .35 * sin(t * 1.3 + seed.x * 30.0);
+	float lean = .35 * sin(t * 1.3 + own.z * TAU);
 	vec2 p = mat2(vec2(cos(lean), sin(lean)), vec2(-sin(lean), cos(lean))) * VERTEX.xy;
 	VERTEX = view + vec3(p * size * grown, 0.0);
 }

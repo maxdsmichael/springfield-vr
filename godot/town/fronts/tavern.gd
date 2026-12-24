@@ -7,6 +7,7 @@ const EDGE := Color("361e40")
 const STONE := Color("e2ae99")
 const MORTAR := Color("b17a68")
 const LETTER := Color("231728")
+const MADE := {"EDGE": "wood"}
 
 var wall: Batch
 var trim: Batch

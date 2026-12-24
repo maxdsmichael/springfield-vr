@@ -13,8 +13,6 @@ var _vertex_count := 0
 
 func build() -> void:
 	name = "Fourth of July fireworks"
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	set_meta("no_ink", true)
 	var sparks := SurfaceTool.new()
 	sparks.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -45,6 +43,12 @@ func build() -> void:
 						speed *= .55
 						colour = COLOURS[3]
 				_spark(sparks, at, delay, dir, speed, colour)
+	_finish(sparks)
+
+
+func _finish(sparks: SurfaceTool) -> void:
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	set_meta("no_ink", true)
 	mesh = sparks.commit()
 	custom_aabb = mesh.get_aabb().grow(31.0).expand(Vector3.ZERO)
 	var material := ShaderMaterial.new()
@@ -52,18 +56,19 @@ func build() -> void:
 	material_override = material
 
 
-func _spark(sparks: SurfaceTool, at: Vector3, delay: float, dir: Vector3, speed: float, colour: Color) -> void:
+func _spark(sparks: SurfaceTool, at: Vector3, delay: float, dir: Vector3, speed: float, colour: Color,
+		steps := [0, .090, .38, 1]) -> void:
 	sparks.set_normal(dir)
 	sparks.set_color(colour.srgb_to_linear())
 	sparks.set_uv2(Vector2(delay, speed))
 	# Extra vertices near the head keep the tip sharp as it arcs down.
 	var first := _vertex_count
-	for t: float in [0, .090, .38, 1]:
+	for t: float in steps:
 		for edge: float in [-1, 1]:
 			sparks.set_uv(Vector2(edge, t))
 			sparks.add_vertex(at)
 			_vertex_count += 1
-	for segment in 3:
+	for segment in steps.size() - 1:
 		var offset := first + segment * 2
 		for index: int in [0, 2, 1, 1, 2, 3]:
 			sparks.add_index(offset + index)

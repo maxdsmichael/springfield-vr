@@ -76,14 +76,12 @@ func _drop(t: Node, coals: Vector3, litres: float) -> void:
 	t.app.grabber.release(t.left)
 
 
-# Count the pale puffs that are actually on screen, ignoring the fire's own orange ones.
-func _puff_sizes(t: Node, coals: Vector3) -> Array[float]:
+# Count the pale puffs that are actually in the air, ignoring the fire's own smoke.
+func _puff_sizes(coals: Vector3) -> Array[float]:
 	var sizes: Array[float] = []
-	var pool: Node = t.get_tree().root.get_node_or_null("Fire puffs")
-	if pool != null:
-		for puff in pool.get_children():
-			if puff.visible and puff.global_position.distance_to(coals) < 0.7 and puff.material_override.albedo_color.is_equal_approx(Color(0.92, 0.95, 0.98)):
-				sizes.append(puff.max_radius)
+	for puff in Fire.blaze.view.puffs_near(coals, 0.7):
+		if puff.colour.is_equal_approx(Color(0.92, 0.95, 0.98)):
+			sizes.append(puff.radius)
 	return sizes
 
 
@@ -95,27 +93,27 @@ func _loose_bottle(t: Node) -> void:
 	_drop(t, c, lf.CAPACITY)
 	await t._frames(20)
 	t.check("a cold hearth leaves the loose bottle alone",
-			lf.fluid_left == lf.CAPACITY and lf.popped_litres == 0.0 and not fp.lit and _puff_sizes(t, c).is_empty())
+			lf.fluid_left == lf.CAPACITY and lf.popped_litres == 0.0 and not fp.lit and _puff_sizes(c).is_empty())
 	fp.add_lighter_fluid(0.004)
 	fp.ignite()
 	_drop(t, c, 0.0)
 	await t._frames(20)
 	t.check("an empty bottle is quiet at the lit hearth",
-			lf.popped_litres == 0.0 and not lf.is_physics_processing() and _puff_sizes(t, c).is_empty())
+			lf.popped_litres == 0.0 and not lf.is_physics_processing() and _puff_sizes(c).is_empty())
 	_drop(t, c, lf.CAPACITY)
 	t.app.grabber.take(t.left, lf.carried)
 	t.check("catching the bottle cancels the toss", lf._flight_left == 0.0 and lf.carried.holder == t.left)
 	_drop(t, c, lf.CAPACITY)
 	await t._frames(20)
 	var spent: float = lf.CAPACITY if Settings.pc_detail else 0.0
-	var full := _puff_sizes(t, c)
+	var full := _puff_sizes(c)
 	t.check("only PC uses the full bottle for one cartoon puff at the hearth (%.3f L, %s)" % [lf.popped_litres, full],
 			full.size() == int(Settings.pc_detail) and lf.popped_litres == spent
 			and lf.fluid_left == lf.CAPACITY - spent and lf._gauge_mi.visible != Settings.pc_detail)
 	t.check("the puff leaves the hearth and floor alone", fp.lit and fp.fluid_litres == 0.0 and trail.nodes.is_empty())
 	await t._frames(Engine.physics_ticks_per_second)
 	t.check("the puff fades and the bottle sleeps without a repeat",
-			lf.popped_litres == spent and not lf.is_physics_processing() and _puff_sizes(t, c).is_empty())
+			lf.popped_litres == spent and not lf.is_physics_processing() and _puff_sizes(c).is_empty())
 	lf.tidy()
 	t.check("Tidy restores the gauge and clears the toss",
 			lf.fluid_left == lf.CAPACITY and lf._gauge_mi.visible and lf.popped_litres == 0.0 and not lf.is_physics_processing())
@@ -123,7 +121,7 @@ func _loose_bottle(t: Node) -> void:
 	var count: int = grill.fireball_count
 	_drop(t, grill.coals_world(), lf.CAPACITY * 0.5)
 	await t._frames(20)
-	var half := _puff_sizes(t, grill.coals_world())
+	var half := _puff_sizes(grill.coals_world())
 	t.check("a half bottle at the grill gives a smaller puff on PC (%.3f L, %s)" % [lf.popped_litres, half],
 			half.size() == int(Settings.pc_detail) and (half.is_empty() or (not full.is_empty() and half[0] < full[0]))
 			and lf.popped_litres == spent * 0.5 and lf.fluid_left == (lf.CAPACITY - spent) * 0.5)

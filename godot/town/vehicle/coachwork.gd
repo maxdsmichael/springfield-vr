@@ -117,6 +117,8 @@ func _shell() -> void:
 		_box(s*.633,.664,2.17,.41,.16,.033,EDGE)
 		_box(s*.633,.671,2.191,.361,.095,.024,"ff5344")
 		_box(s*.778,.511,-2.176,.148,.047,.03,"ffb745")
+		for z: float in [-1.39,1.39]:
+			_arch(s*.886,z)
 		_box(s*.32,.168,0,.097,.071,3.45,INK)
 		_disc(Vector3(s*.56,.23,2.03),.039,.39,STEEL)
 		_disc(Vector3(s*.56,.23,2.228),.03,.01,INK)
@@ -124,6 +126,20 @@ func _shell() -> void:
 	for i in 4:
 		_box(0,.62+.04*i,-2.194,.752,.012,.012,STEEL)
 	_disc(Vector3(0,.683,-2.21),.041,.024,EDGE)
+
+
+# Rounds the two upper corners of a wheel opening. The panels leave it square.
+func _arch(x: float, z: float) -> void:
+	_batch.set_color(Color(PAINT).srgb_to_linear())
+	_batch.set_normal(Vector3(signf(x),0,0))
+	for end: int in [-1,1]:
+		var arc := [Vector3(x,.665,z+end*.385)]     # the corner first, then the curve
+		for i in 7:
+			var a := i*PI/12
+			arc.append(Vector3(x,minf(.322+.385*sin(a),.665),z+end*.385*cos(a)))
+		for i in range(1,7):
+			for k: int in [0,i+1,i] if (end > 0) == (x > 0) else [0,i,i+1]:
+				_batch.add_vertex(arc[k])
 
 
 func _cabin() -> void:

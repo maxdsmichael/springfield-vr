@@ -17,6 +17,7 @@ uniform float gleam = 0.0;
 varying vec3 car_point;
 varying vec3 car_normal;
 #include "res://shaders/car_finish.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 uniform float spritz = 0.0;
 uniform float swept = 0.0;
 // Seconds since WASH, actual blade angle, wet sweep and how much dirt it lifted.
@@ -58,9 +59,9 @@ vec2 washer_hit(vec2 arm, float age, float grain_value) {
 	float splash = smoothstep(0.03, 0.08, age) * (1.0 - smoothstep(0.24, 0.67, age));
 	// Uneven downward trails extend from the lower edge of the splash.
 	float lane = offset.x * 39.0 + step(0.0, car_point.x) * 7.4;
-	float seed = fract(sin(floor(lane) * 31.7) * 148.31);
-	float length_down = min(0.26, max(age - 0.07, 0.0) * (0.12 + seed * 0.69));
-	float trail = 1.0 - smoothstep(0.025, 0.12, abs(fract(lane) - 0.5));
+	vec3 own = dice(vec2(floor(lane), 8.0));
+	float length_down = min(0.26, max(age - 0.07, 0.0) * (0.12 + own.x * 0.69));
+	float trail = 1.0 - smoothstep(0.025, 0.12, abs(fract(lane) - 0.14 - 0.72 * own.y));
 	trail *= smoothstep(0.0, 0.06, -offset.y) * (1.0 - smoothstep(length_down, length_down + 0.012, -offset.y));
 	trail *= 1.0 - smoothstep(0.06 * spread, 0.17 * spread + 0.003, abs(offset.x));
 	return force * vec2(bloom + trail * 0.45, splash * (rim * 0.78 + bloom * 0.33) + trail * 0.72);
@@ -80,8 +81,9 @@ void fragment() {
 
 	vec3 n = abs(normalize(car_normal));
 	vec2 panel = (n.z > n.x) ? car_point.xy : car_point.zy;
-	vec3 marks = texture(grain, panel * vec2(0.9, -0.9)).rgb;
-	vec3 fine = texture(grain, panel * vec2(2.4, 2.2) + vec2(0.21, 0.43)).rgb;
+	vec2 askew = mat2(vec2(0.934, 0.357), vec2(-0.357, 0.934)) * panel;      // as on the paint (car_dirt.gdshader)
+	vec3 marks = texture(grain, askew * vec2(0.9, -0.9)).rgb;
+	vec3 fine = texture(grain, askew * vec2(2.4, 2.2) + vec2(0.21, 0.43)).rgb;
 
 	vec2 sky = weather * exposure(car_point);
 	float clear = 0.0;
@@ -135,10 +137,13 @@ void fragment() {
 	float drops = 0.0;
 	if (water > 0.01) {
 		vec2 cell = panel * vec2(35.0, 9.0);
-		float phase = fract(sin(floor(cell.x) * 17.31) * 4375.1);
-		cell.y += phase * 7.0 + TIME * (phase * phase + 0.13);
-		vec2 bead = (fract(cell) - 0.5) * vec2(1.0, 2.4);
-		drops = water * (1.0 - smoothstep(0.09, 0.2, length(bead))) * step(0.25, phase);
+		vec3 column = dice(vec2(floor(cell.x), 3.0));
+		float pace = mix(0.25, 1.0, column.y);
+		cell.y += column.x * 7.0 + TIME * (pace * pace + 0.13);
+		// Each bead lies anywhere in its cell, and some are missing. In the middle they would make a net.
+		vec3 own = dice(floor(cell));
+		vec2 bead = (fract(cell) - mix(vec2(0.2, 0.09), vec2(0.8, 0.91), own.xy)) * vec2(1.0, 2.4);
+		drops = water * (1.0 - smoothstep(0.09, 0.2, length(bead))) * step(0.25, own.z);
 	}
 	float frost = sky.y * (1.0 - clear) * residual * smoothstep(.22,.63, marks.r + (1.0-car_point.y));
 	float stripe = 1.0 - smoothstep(.014, .019, abs(fract(panel.x - panel.y * .63) - .53));

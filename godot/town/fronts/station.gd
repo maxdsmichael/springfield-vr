@@ -33,6 +33,7 @@ const C_HEDGE_D: Color = Color(0.251, 0.451, 0.200)
 const C_HEDGE: Color = Color(0.369, 0.600, 0.259)
 const C_HEDGE_L: Color = Color(0.471, 0.702, 0.341)
 const C_LAMP: Color = Color(0.969, 0.898, 0.631)
+const MADE := {"C_ROOF": "asphalt", "C_PORT": "metal", "C_PORT2": "metal", "C_PORT_D": "metal"}
 
 
 # Outer entrance, centred over the 7.28 m opening between the existing posts.

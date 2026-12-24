@@ -18,6 +18,7 @@ const PACKS := [SUN, ORANGE, BLUE, PLUM, LEAF, RED, RED, LEAF, SUN, BLUE, ORANGE
 const STEEL := Color("858699")
 const EGG := Color("f9d995")
 const VIOLET := Color("605ca3")
+const MADE := {"SUN": "paper", "RED": "paper", "BLUE": "paper", "ORANGE": "paper", "PLUM": "paper", "LEAF": "paper", "TEAL": "paper", "PINK": "paper", "EGG": "wood"}
 
 var _b: Batch
 var _origin: Vector3

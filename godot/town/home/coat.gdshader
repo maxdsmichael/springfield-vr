@@ -38,7 +38,7 @@ void fragment() {
 	float dist = distance(CAMERA_POSITION_WORLD, world);
 	float px = max(length(fwidth(world)) * 0.7, 0.0005);
 	float slope = length(up.xz) / max(up.y, 0.1);
-	float open = open_sky(world + up * mix(0.60, 0.14, step(0.45, abs(up.y))) + vec3(0.0, 0.05, 0.0), up.y > 0.2);
+	float open = open_sky(world + up * mix(0.75, 0.14, step(0.45, abs(up.y))) + vec3(0.0, 0.05, 0.0), up.y > 0.2);
 	if (car && (marks.y < belt || abs(marks.x) < cabin.x && marks.z > cabin.y && marks.z < cabin.z && marks.y < cabin.w)) {
 		open = 0.0;
 	}
@@ -53,24 +53,24 @@ void fragment() {
 		if (slope > 0.15 && slope < 6.0 && dist < 90.0) {
 			vec2 down = normalize(up.xz);
 			float across = dot(marks.xz, vec2(-down.y, down.x));
-			float run = texture(blobs, vec2(across * 0.47, dot(marks.xz, down) * 0.043 - film_seconds() * 72.0 / 3600.0)).r;
-			light = sky_low * 0.13 * rain * smoothstep(0.60, 0.62 + px * 0.4, run) * (1.0 - smoothstep(40.0, 90.0, dist));
+			// Two widths that never keep step, as on the roofs next door (outdoors.gdshader).
+			vec2 at = vec2(across * 0.57, dot(marks.xz, down) * 0.043 - film_seconds() * 72.0 / 3600.0);
+			float run = 0.5 + 0.69 * (texture(blobs, at).r + texture(blobs, at * vec2(0.70, 1.0) + vec2(0.31, 0.57)).r - 1.0);
+			light = sky_low * 0.13 * rain * smoothstep(0.585, 0.605 + px * 0.4, run) * (1.0 - smoothstep(40.0, 90.0, dist));
 		}
 		if (wall > 0.0) {
-			float edge = texture(blobs, vec2(along * 0.13, 0.31)).r;
+			// A little askew through the noise. Straight along it, the same tongue would hang there every few steps.
+			float edge = texture(blobs, along * vec2(0.13, 0.0497) + vec2(0.0, 0.31)).r;
 			float foot = 1.0 - smoothstep(0.0, 0.02 + px, tall - (0.10 + 0.46 * edge) * wet);
 			float below = textureLod(heights, (world.xz - up.xz * 0.25 - field.xy) * field.z, 0.0).r - world.y;
-			float run = texture(blobs, vec2(along * 0.17, 0.11)).r * 0.65 + texture(blobs, vec2(along * 0.71, 0.43)).r * 0.35;
-			float reach = (run - 0.46 + 0.08 * windward) * (7.0 + 6.0 * windward) * wet;
-			float stain = smoothstep(0.0, 0.03 + px * 2.0, reach - below) * step(-0.15, below);
-			float soaked = max(foot, stain) * wall;
-			dark += 0.21 * soaked + 0.06 * wet * wall;
+			float soaked = max(foot, runs_down(up, along, world.y, below, px)) * wall;
+			dark += 0.21 * soaked;      // only where water is: an even shade would end in a line beside a porch
 		}
 	}
 	float cover = 0.0;
 	vec3 powder = vec3(1.0);
 	if (snow > 0.0 && open > 0.0) {
-		float drift = texture(drifts, marks.xz * vec2(0.057, 0.081)).r;
+		float drift = two_ways(drifts, marks.xz * vec2(0.057, 0.081));
 		float detail = texture(drifts, marks.xz * vec2(0.25, 0.48)).r;
 		float grain = drift * 0.78 + detail * 0.22;
 		cover = smoothstep(0.0, 0.045 + px * 0.05, snow * 1.32 - 0.10 - grain * 0.84);
@@ -79,7 +79,7 @@ void fragment() {
 		powder = mix(vec3(0.62, 0.74, 0.90), vec3(0.96, 0.98, 1.0), smoothstep(0.40, 0.43 + px * 0.1, grain));
 		powder = mix(powder, vec3(0.45, 0.47, 0.55), slush * 0.12);
 		if (wall > 0.0) {
-			float edge = texture(blobs, vec2(along * 0.061, 0.57)).r;
+			float edge = texture(blobs, along * vec2(0.061, 0.0233) + vec2(0.0, 0.57)).r;
 			float bank = heaped * snow * (0.05 + (0.16 + 0.24 * windward) * edge) * smoothstep(0.2, 0.5, snow);
 			float banked = 1.0 - smoothstep(0.0, 0.015 + px, tall - bank);
 			cover = max(cover, banked * wall);

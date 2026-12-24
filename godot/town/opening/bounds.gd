@@ -1,6 +1,8 @@
 extends RefCounted
 ## Town furniture shares the same placement frames as its visible meshes.
 
+const Civic := preload("res://town/opening/civic.gd")
+
 var _street: Node
 var _origin: Vector3
 
@@ -19,6 +21,9 @@ func install(street: Node, lot: Dictionary) -> void:
 	var r: Rect2 = lot.rect
 	if lot.id == "row-03":
 		_church()
+		return
+	if Civic.BAYS.has(lot.id):
+		_civic(r.size.x, r.size.y, lot.height, Civic.BAYS[lot.id])
 		return
 	var t := .14
 	var w := r.size.x
@@ -54,6 +59,38 @@ func _market() -> void:
 		_box(x,.86,-4.5,.94,1.72,4.22)
 	_box(7.29,.625,-4.5,.98,1.25,4.22)
 	_box(0,1.18,-8.415,14.4,2.36,.89)
+
+
+# Town Hall and the court house. One can climb the steps, stand between the columns and knock at the doors.
+func _civic(w: float, d: float, h: float, bay: float) -> void:
+	var back: float = Civic.SETBACK
+	var ceiling: float = h - Civic.PORTICO
+	var landing: float = Civic.FOOT - Civic.TREAD * (Civic.STEPS - 1)
+	_box(0, h/2, -(d+back)/2, w, h, d-back)
+	for side: int in [-1, 1]:
+		_box(side*(w+bay)/4, h/2, -back/2, (w-bay)/2, h, back)
+	_box(0, (h+ceiling)/2, -back/2, bay, h-ceiling, back)
+	_box(0, Civic.PORCH/2, (landing-back)/2, bay, Civic.PORCH, back+landing)
+	_box(0, 3.0, -2.55, 3.62, 3.9, .36)
+	for x: float in Civic.columns(bay):
+		_box(x, 1.24, Civic.COLUMN_Z, 1.08, .35, 1.08)
+		_box(x, (ceiling+1.4)/2, Civic.COLUMN_Z, .76, ceiling-1.4, .76)
+	# The body has no step-up, so the treads carry it on a slope along their edges.
+	var slope := ConvexPolygonShape3D.new()
+	var corners := PackedVector3Array()
+	for side: int in [-1, 1]:
+		for p: Vector2 in [Vector2(Civic.FOOT + Civic.TREAD, 0), Vector2(landing, Civic.PORCH), Vector2(landing, 0)]:
+			corners.append(Vector3(side*bay/2, p.y, p.x))
+	slope.points = corners
+	_street._shape(slope, _origin)
+	for side: int in [-1, 1]:
+		var rail := ConvexPolygonShape3D.new()
+		var line := PackedVector3Array()
+		for p: Vector2 in [Vector2(.66, 0), Vector2(.66, .9), Vector2(-.86, Civic.PORCH), Vector2(-.86, 1.98)]:
+			for x: float in [-.03, .03]:
+				line.append(Vector3(side*Civic.RAIL + x, p.y, p.x))
+		rail.points = line
+		_street._shape(rail, _origin)
 
 
 func _church() -> void:

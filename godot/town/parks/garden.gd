@@ -5,6 +5,7 @@ extends RefCounted
 
 const Solids := preload("res://town/exteriors/solids.gd")
 const Flora := preload("res://town/flora/flora.gd")
+const Strew := preload("res://town/flora/strew.gd")
 const Lively := preload("res://town/parks/lively.gd")
 const TactileProps := preload("res://town/streetscape/tactile_props.gd")
 const Layers := preload("res://lib/layers.gd")
@@ -19,7 +20,7 @@ const OAK := Color("#8a4f33")
 const PATH := Color("#deb693")
 const EDGING := Color("#b98f78")
 const STONE := Color("#c9c3cf")
-const SOIL := Color("#6b4636")
+const SOIL := Color("#6b4636f5")    # alpha .96 is bare earth in outdoors.gdshader: it mirrors no lamp
 # The alpha marks turf in outdoors.gdshader, so stripes and worn patches turn with the lawn round them.
 const STRIPE := Color("#77b965d9")
 const LUSH := Color("#5c9d50d9")
@@ -363,11 +364,12 @@ func _lawn(at: Vector2) -> bool:
 	return true
 
 
-# Fill a patch with one kind, evenly but not in rows. Nothing is sown on a path.
+# Fill a patch with one kind, evenly but not in rows or rings. Nothing is sown on a path.
 func sow(kind: StringName, x: float, z: float, r: float, count: int, size := 1.0, squash := 1.0) -> void:
+	var taken: Array[Vector3] = []
 	for i in count:
-		var at := Vector2.from_angle(i * 2.4 + x) * r * sqrt((i + 0.5) / count) * Vector2(1.0, squash)
-		at += Vector2(x + _rng.randf_range(-0.2, 0.2), z + _rng.randf_range(-0.2, 0.2))
+		var fell := Strew.place(_rng, r, count, taken)
+		var at := Vector2(x + fell.x, z + fell.z * squash)
 		var grown := size * _rng.randf_range(0.85, 1.2)
 		if _lawn(at):
 			plant(kind, at.x, at.y, grown)
@@ -444,9 +446,12 @@ func lantern(x: float, z: float) -> void:
 				IRON, Vector2(0.13, 3.04), Vector2(0.15, 3.09), Vector2(0.0, 3.10)], 10)
 		_post.turn(Vector3(0, 3.44, 0), Vector3.UP, [IRON, Vector2(0.0, 0.0), Vector2(0.17, 0.0), Vector2(0.16, 0.035), Vector2(0.06, 0.11), GOLD, Vector2(0.035, 0.13), Vector2(0.045, 0.17), Vector2(0.0, 0.21)], 10)
 	_post.stamp(mesh, _pose(x, z))
-	live.lamp(spot(x, z, 3.27), Vector3(0.185, 0.21, 0.185))
+	var glass := spot(x, z, 3.27)
+	live.lamp(glass, Vector3(0.185, 0.21, 0.185))
 	_solid_round(x, z, 0.14, 3.0)
-	_parent.lanterns.append(spot(x, z, 3.27))
+	_parent.lanterns.append(glass)
+	# Wet paths mirror it, for as long as the park itself has power (parks.gd, _blocks).
+	app.landscape.lamp(glass, app.nearest_site(_origin))
 	glow(x, z, 3.27, 8.5, 1.9)
 
 
@@ -454,7 +459,7 @@ func glow(x: float, z: float, y: float, reach: float, energy: float) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = spot(x, z, y)
 	lamp.light_color = Color("#ffd08a")
-	lamp.light_energy = energy
+	lamp.set_meta("full", energy)
 	lamp.omni_range = reach
 	lamp.omni_attenuation = 1.2
 	lamp.light_specular = 0.05
@@ -589,12 +594,16 @@ func _block(at: Vector3, size: Vector3, color: Color) -> void:
 	_solid(Transform3D(Basis.IDENTITY, at), size)
 
 
-func wheel(p: Vector3) -> void:
+func plinth(p: Vector3, words: String) -> void:
 	_block(p + Vector3.UP * 0.25, Vector3(3.2, 0.5, 2.25), IRON)
 	_block(p + Vector3.UP * 1.03, Vector3(2.5, 1.1, 1.75), Color("#a67b6d"))
 	mesh.box(p + Vector3.UP * 1.6, Vector3(2.7, 0.18, 1.86), IVORY)
 	mesh.panel(p.x, 1.04, p.z + 0.9, 1.94, 0.65, IRON)
-	mesh.lettering("THE FIRST WHEEL", p + Vector3(0, 1.04, 0.912), 1.78, 0.33, GOLD)
+	mesh.lettering(words, p + Vector3(0, 1.04, 0.912), 1.78, 0.33, GOLD)
+
+
+func wheel(p: Vector3) -> void:
+	plinth(p, "THE FIRST WHEEL")
 	var saved := mesh.frame
 	var hub := p + Vector3.UP * 3.37
 	for i in 16:

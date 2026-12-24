@@ -5,7 +5,7 @@ extends Node
 const Picker := preload("res://town/seasons/picker.gd")
 const HOLIDAYS := {
 	"none": "None", "halloween": "Halloween", "christmas": "Christmas",
-	"hanukkah": "Hanukkah", "holidays": "Holidays", "july4": "July 4th"
+	"hanukkah": "Hanukkah", "holidays": "Holidays", "newyear": "New Year", "july4": "July 4th"
 }
 # A starting point for the four dials. Decorations can stay up in any weather.
 const PRESETS := {
@@ -17,6 +17,7 @@ const PRESETS := {
 	"christmas": ["Christmas", "winter", "snow", "night", "christmas"],
 	"hanukkah": ["Hanukkah", "winter", "clear", "night", "hanukkah"],
 	"holidays": ["Festive", "winter", "flurries", "twilight", "holidays"],
+	"newyear": ["New Year", "winter", "flurries", "night", "newyear"],
 	"july4": ["July 4th", "summer", "clear", "night", "july4"],
 	"night": ["Night", "summer", "clear", "night", "none"],
 	"blizzard": ["Blizzard", "winter", "blizzard", "day", "none"],
@@ -106,6 +107,14 @@ func explore() -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+# The panel goes first. Whoever asks for it stays where they are: it shows from home too.
+func count_down() -> void:
+	explore()
+	var show: Node3D = _town.get("new_year")
+	if show:
+		show.start()
+
+
 func play(classic: bool) -> void:
 	_town.opening.playback.start(classic)
 
@@ -139,9 +148,7 @@ func _select(key: String, value: String) -> void:
 func forecast(season: String, weather: String) -> void:
 	_select("season", season)
 	_select("weather", weather)
-	_town.landscape.easing = true
-	_apply()
-	_town.landscape.easing = false
+	_ease()
 
 
 func time_of_day(time: String) -> void:
@@ -171,8 +178,13 @@ func _scene(time: String, season: String, weather: String) -> void:
 func _set_event(id: String) -> void:
 	if _filming:
 		_event = id
-	else:
-		holiday = id
+		return
+	# The show at Town Hall follows the street's own holiday, never one borrowed for the film.
+	var was_dressed := holiday == "newyear"
+	holiday = id
+	var show: Node3D = _town.get("new_year")
+	if show and was_dressed != (id == "newyear"):
+		show.dress(not was_dressed)
 
 
 func step(key: String, direction: int) -> void:
@@ -187,7 +199,12 @@ func step(key: String, direction: int) -> void:
 			_look.step(key, direction)
 	else:
 		_town.settings.step(key, direction)
-	_town.landscape.easing = true
+	_ease()
+
+
+# Nothing can soak or dry while the film has paused the town, so there a change arrives finished.
+func _ease() -> void:
+	_town.landscape.easing = not _filming
 	_apply()
 	_town.landscape.easing = false
 
@@ -204,6 +221,7 @@ func _apply() -> void:
 		_town._apply_settings()
 		if holiday != _town.festivals.holiday:
 			_decorate(_town.weather.season, _town.weather.mode, holiday)
+			_town.landscape.set_climate(_town.weather.season, _town.weather.mode)   # there may be more snow with it
 	_refresh()
 
 
@@ -229,8 +247,12 @@ func _refresh() -> void:
 
 
 func _decorate(season: String, mode: String, event: String) -> void:
+	_town.landscape.lain = event == "newyear"
 	_town.festivals.set_holiday(event)
 	_town.storefronts.announce(season, mode, event)
+	var show: Node3D = _town.get("new_year")
+	if show:
+		show.visible = event == "newyear"
 
 
 func dress(season: String, mode: String, event: String) -> void:
@@ -245,6 +267,8 @@ func begin_film(classic: bool) -> void:
 	_filming = true
 	_look.chosen = _town.settings.chosen.duplicate()
 	_event = holiday
+	if classic:
+		_morning.remember()    # before hold(), which finishes the sky it has to give back
 	_town.landscape.hold(true)
 	if classic:
 		_event = "none"
@@ -262,6 +286,7 @@ func begin_film(classic: bool) -> void:
 
 func _preview() -> void:
 	_borrowed = true
+	_morning.remember()
 	var season := _look.season()
 	var mode: String = _look.value("weather")
 	dress(season, mode, _event)

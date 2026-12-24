@@ -18,6 +18,7 @@ const SEAT := Color("487571")
 const EDGE := Color("31505a")
 const LAMP := Color("ffdd64")
 const REAR := Color("ea4030")
+const MADE := {"RED": "shingle", "SHADE": "shingle", "BROWN": "wood", "SEAT": "upholstery", "PAPER": ""}
 
 var _b: RefCounted
 var _d: RefCounted

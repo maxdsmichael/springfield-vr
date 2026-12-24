@@ -3,15 +3,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform bool snow;
 uniform bool fast;
-
-float seed(vec2 cell) {
-	vec3 p = fract(cell.xyx * vec3(.1031, .1030, .0973));
-	p += dot(p, p.yzx + 33.33);
-	return fract((p.x + p.y) * p.z);
-}
 
 void fragment() {
 	vec2 p = vec2((UV.x - .5) * 1.55, (1.0 - UV.y) * .697);
@@ -44,14 +39,16 @@ void fragment() {
 	// Stagger columns as well as jittering within each cell. In the close-up
 	// the whole windscreen fills the frame and even a faint grid shows.
 	vec2 grid = p * vec2(49., 34.);
-	grid.y += seed(vec2(floor(grid.x), 7.));
+	grid.y += dice(vec2(floor(grid.x), 7.)).x;
 	vec2 cell = floor(grid);
-	float n = seed(cell);
-	float cycle = time * (.33 + .79 * n) + 23. * n;
+	vec3 kind = dice(cell);
+	float cycle = time * (.33 + .79 * kind.x) + 23. * kind.y;
 	float drip = fract(cycle);
-	float k = seed(cell + vec2(31., floor(cycle)));
-	float radius = .035 + .121 * k * k;
-	vec2 q = fract(grid) - vec2(.16 + .68 * n, .46 + .36 * k - .30 * drip * drip);
+	// The next drop in a cell strikes somewhere else and has a size of its own.
+	vec3 drop = dice(cell + vec2(31., 31. * mod(floor(cycle), 1009.)));
+	float radius = .035 + .121 * drop.z * drop.z;
+	float top = .30 + .54 * drop.y;
+	vec2 q = fract(grid) - vec2(.16 + .68 * drop.x, top - min(.30, top - .15) * drip * drip);
 	q.y *= snow ? 1.42 : 1.12;
 	float wet = smoothstep(.6, 5.4, age) * smoothstep(.05, .27, drip) * (1. - smoothstep(.68, .95, drip));
 	float bead = (1. - smoothstep(radius * .48, radius, length(q))) * wet;

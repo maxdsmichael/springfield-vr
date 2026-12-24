@@ -7,6 +7,7 @@
 // - Lived-in garage storytelling: twin station-wagon tire wear lanes and an engine-oil drip spot
 shader_type spatial;
 render_mode cull_back, specular_disabled;
+#include "res://shaders/dice.gdshaderinc"
 
 uniform vec3 base_colour : source_color = vec3(0.698, 0.682, 0.643);   // #B2AEA4 warm poured concrete
 uniform vec3 joint_colour : source_color = vec3(0.455, 0.443, 0.412);  // #747169 saw-cut groove
@@ -19,25 +20,42 @@ uniform vec2 car_center = vec2(2.30, 2.75);
 
 varying vec2 slab_xy;
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(127.1, 311.7));
-	p += dot(p, p + 34.23);
-	return fract(p.x * p.y);
-}
-
+// The corners ask dice(). A hash with larger numbers gave one corner two values, by rounding, and the
+// trowel marks broke off along straight lines there.
 float vnoise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(
-		mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+		mix(dice(i).x, dice(i + vec2(1.0, 0.0)).x, u.x),
+		mix(dice(i + vec2(0.0, 1.0)).x, dice(i + vec2(1.0, 1.0)).x, u.x),
 		u.y
 	);
 }
 
 float fbm2(vec2 p) {
 	return 0.64 * vnoise(p) + 0.36 * vnoise(p * 2.13 + vec2(5.7, 3.1));
+}
+
+// Chips in the concrete. x: dark ones, in 35 of 100 cells. y: pale ones, in 21. Each lies anywhere in its cell. The
+// cells are twice as tall as wide and every column of them starts at a height of its own, so only the two nearest
+// columns are asked. Thresholds of smooth noise put the chips on the corners of the cells, in rows, and the rows
+// came back every metre.
+vec2 flecks(vec2 p) {
+	vec2 found = vec2(0.0);
+	for (int i = 0; i < 2; i++) {
+		float column = floor(p.x - 0.5) + float(i);
+		float y = p.y * 0.5 + fract(column * column * 0.618);
+		vec3 own = dice(vec2(column, floor(y)));
+		if (own.z < 0.56) {
+			vec2 kind = own.z < 0.35 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+			float size = own.z < 0.35 ? 0.16 + 0.69 * own.z : 0.18 + 1.24 * (own.z - 0.35);
+			vec2 off = vec2(p.x - column - own.x, 2.0 * fract(y) - mix(size, 2.0 - size, own.y));
+			off = vec2(off.x + off.y * (own.x - 0.5), off.y * 1.15);
+			found = max(found, kind * (1.0 - smoothstep(size - 0.06, size, length(off))));
+		}
+	}
+	return found;
 }
 
 void vertex() {
@@ -49,15 +67,14 @@ void fragment() {
 	vec3 col = base_colour;
 
 	// 1. Subtle 3-band cel-stepped trowelled concrete swirl (classic Simpsons flat-cel background feel):
-	float swirl = fbm2(p * 0.92 + vec2(1.4, 2.7));
+	// At this offset no corner in the garage draws a number so near 0 or 1 that rounding could flip it.
+	float swirl = fbm2(p * 0.92 + vec2(32.4, 27.7));
 	float cel_band = (swirl < 0.37) ? -0.026 : ((swirl > 0.65) ? 0.022 : 0.0);
 	col *= (1.0 + cel_band);
 
 	// Sparse subtle cel aggregate / trowel flecks (softly anti-aliased so they never shimmer at distance):
-	float fleck_n = vnoise(p * 11.5);
-	float fleck_dark = smoothstep(0.84, 0.89, fleck_n);
-	float fleck_light = smoothstep(0.86, 0.91, vnoise(p * 9.3 + vec2(11.2, 4.8)));
-	col *= (1.0 - 0.038 * fleck_dark + 0.030 * fleck_light);
+	vec2 fleck = flecks(p * 9.0);
+	col *= 1.0 - 0.038 * fleck.x + 0.030 * fleck.y;
 
 	// 2. Perimeter wall-curing border & workbench foot-traffic scuff zone:
 	float wall_d = min(min(p.x, room_size.x - p.x), room_size.y - p.y);

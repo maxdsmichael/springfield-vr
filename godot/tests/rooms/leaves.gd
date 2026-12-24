@@ -130,14 +130,78 @@ func run(t: Node) -> void:
 	leaves.tidy()
 	t.check("tidying returns falling leaves to their branches", leaves.amount == start
 			and _accounted(leaves) and leaves._spare_bins.size() + leaves._bins.size() == leaves._leaves.size())
-	_fire_and_can(t, leaves, place, start)
+	_fire(t, leaves, place, start)
+	_heaps(t, leaves, place, start)
+	_can(t, leaves, place, start)
+	_beside_a_fence(t, leaves, start)
 	w.configure("clear", "summer")
 	w.configure(mode, season)
 	camera.queue_free()
 	t.app.head.make_current()
 
 
-func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
+# Lets what burns burn on, as fast as it goes. Nothing else in the house moves.
+func _burn(leaves: Leaves, seconds: float, until := Callable()) -> float:
+	var gone := 0.0
+	while gone < seconds and not (until.is_valid() and until.call()):
+		Fire.blaze._physics_process(1.0 / 72.0)
+		if leaves.fires.is_processing():
+			leaves.fires._process(1.0 / 72.0)
+		gone += 1.0 / 72.0
+	return gone
+
+
+# The names of what burns. Not the furnace, behind its door.
+func _burning() -> PackedStringArray:
+	var names := PackedStringArray()
+	for f in Fire.blaze.flames:
+		if f.shut:
+			continue
+		var on: Object = f.cell.skin.body if f.cell else f.feed
+		var its := String(on.get_meta(&"prop").name if on and on.has_meta(&"prop") else on.name if on is Node else "leaves")
+		if not names.has(its):
+			names.append(its)
+	return names
+
+
+func _crackles(leaves: Leaves) -> bool:
+	return leaves.fires._voices.any(func(v: Object) -> bool: return v.player.playing)
+
+
+# So many leaves lie in a heap at a place now, or in a row east and west of it, taken from round about.
+func _heap(leaves: Leaves, at: Vector3, count: int, wide: float, long := 0.0) -> void:
+	var keys := leaves._bins.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return Vector2(a * Leaves.CELL).distance_squared_to(Vector2(at.x, at.z)) < Vector2(b * Leaves.CELL).distance_squared_to(Vector2(at.x, at.z)))
+	var some: Array[Leaves.Leaf] = []
+	for key: Vector2i in keys:
+		some.append_array(leaves._bins[key])
+		if some.size() >= count:
+			break
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	for leaf in some.slice(0, count):
+		var p := at + Vector3(dice.randf_range(-1.0, 1.0) * maxf(wide, long), 0.0, dice.randf_range(-wide, wide)) * .5
+		p.y = leaves.ground.height(p)
+		if p.y == Leaves.Ground.OUT:
+			p = at
+		leaves._lift(leaf)
+		leaves._settle(leaf, p)
+
+
+# A flame as big as a lighter's, held at the foot of a heap.
+func _touch(at: Vector3) -> Fire.Flame:
+	var f := Fire.Flame.new()
+	f.at = at
+	f.tall = 0.042
+	f.wide = 0.017
+	f.power = 0.1
+	f.sears = 0.0
+	Fire.light(f)
+	return f
+
+
+func _fire(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
 	var fire := leaves.fires
 	var lighter: Node = t._behaviour("grill_lighter", "back-yard")
 	var bottle: Node = t._behaviour("lighter_fluid", "back-yard")
@@ -145,26 +209,132 @@ func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
 	if not leaf or not lighter or not bottle:
 		t.check("the patch, the patio lighter and the bottle are available", false)
 		return
+	t.app.weather.runoff.stopped = -1000000   # the shower further up has dried
 	var p := leaf.point
+	var top := p + Vector3.UP * Leaves._depth(leaf.layer)
 	var home: Transform3D = lighter.prop.global_transform
-	lighter.prop.global_position += p - lighter.tip_world()
+	lighter.prop.global_position += top + Vector3.UP * .01 - lighter.tip_world()
 	lighter.set_lit(true)
-	fire.probe()
+	var took := _burn(leaves, 12.0, func() -> bool: return fire.burnt > 0)
 	lighter.set_lit(false)
 	lighter.prop.global_transform = home
-	fire._process(.1)
-	var dry := fire.beds[fire.LIMIT - 1]
-	t.check("an actual lighter starts a weak crackling fire and a smoke plume", fire.burnt == 1
-			and dry.going and dry.hot == 0 and dry.voice.playing and fire._smoke.visible_instance_count > 0
-			and fire._ash.visible_instance_count == 1 and leaves.amount == start - 1 and _accounted(leaves))
-	t.check("water douses leaf fire through the shared fire system", Fire.douse(t.get_tree(), p, .21, .08) > 0 and not dry.voice.playing)
+	print("  the lighter has burnt a leaf after %.1f s" % took)
+	t.check("an actual lighter starts a weak crackling fire", fire.burnt > 0 and took < 9.0 and _crackles(leaves)
+			and fire._ash.visible_instance_count == fire.burnt and leaves.amount == start - fire.burnt and _accounted(leaves))
+	for i in 72:
+		Fire.blaze._physics_process(1.0 / 72.0)
+		Fire.blaze.view._process(1.0 / 72.0)
+	t.check("and it smokes", not Fire.blaze.view.puffs_near(p, 1.0).is_empty())
+	t.check("water douses leaf fire through the shared fire system", Fire.douse(t.get_tree(), p, .4, .05) > 0 and fire._piles(false).burning == 0)
+	_burn(leaves, 3.0)
+	t.check("and it is quiet then, and asleep", not _crackles(leaves) and not fire.is_processing())
+	leaves.tidy()
+	t.check("tidying brings the burnt leaf back", fire.burnt == 0 and leaves.amount == start and _accounted(leaves))
+	# One leaf by itself is ash before the next one is hot.
+	var lone := Vector2i.MAX
+	for key: Vector2i in leaves._bins:
+		if leaves._bins[key].size() == 1 and leaves._bins.has(key + Vector2i.RIGHT) and leaves._bins[key + Vector2i.RIGHT].size() < 4:
+			lone = key
+			break
+	leaves.fires.ignite(leaves._bins[lone][0].point)
+	_burn(leaves, 12.0)
+	t.check("a leaf by itself is ash in a few seconds and lights nothing (%d burnt)" % fire.burnt, fire.burnt == 1 and fire._piles(false).burning == 0)
+	leaves.tidy()
+	# Fluid.
+	fire.ignite(p)
+	_burn(leaves, 2.0)
+	var pile: Object = fire._pile_of(leaves.nearest(p, .2))
+	var dry: float = pile.flame.power if pile.flame else 0.0
 	leaves.tidy()
 	var exclude: Array[RID] = []
-	bottle._land({"position": p, "normal": Vector3.UP}, .025, null, exclude, null)
-	fire.ignite(p)
-	fire._process(.125)
-	t.check("fluid on the lawn gives a stronger burn", dry.hot > 1 and dry.voice.volume_db > -6)
+	bottle._land({"position": top, "normal": Vector3.UP}, .025, null, exclude, null)
+	fire.ignite(top)
+	_burn(leaves, 2.0)
+	pile = fire._pile_of(leaves.nearest(p, .2))
+	t.check("fluid on the lawn gives a stronger burn (%.1f kW, dry %.1f)" % [pile.flame.power if pile.flame else 0.0, dry], dry > 0.0 and pile.flame and pile.flame.power > dry * 1.8)
 	leaves.tidy()
+
+
+# Leaves raked together: they burn from one square to the next until all are gone. Damp or wet they do not
+# catch from the same flame, and raking a fire carries it along.
+func _heaps(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
+	var fire := leaves.fires
+	_heap(leaves, place, 160, .7)
+	var heap := leaves.count_near(place, .5)
+	var flame := _touch(place + Vector3(.0, Leaves._depth(leaves.nearest(place, .3).layer) + .01, .0))
+	var catches := _burn(leaves, 10.0, func() -> bool: return fire._piles(false).burning > 0)
+	Fire.put_out(flame)
+	var tall := 0.0
+	var most := 0
+	for i in 60:
+		_burn(leaves, 2.0)
+		most = maxi(most, fire._piles(false).burning)
+		for one in Fire.blaze.flames:
+			tall = maxf(tall, one.rises)
+		if fire._piles(false).burning == 0:
+			break
+	var left := leaves.count_near(place, .5)
+	print("  a heap of %d leaves catches in %.1f s, burns in %d squares at once, %.2f m high, and leaves %d" % [heap, catches, most, tall, left])
+	t.check("a heap burns from square to square until it is ash (%d of %d left)" % [left, heap], catches < 5.0 and most >= 6 and left < heap * .1 and _accounted(leaves))
+	leaves.tidy()
+	for wet: String in ["damp from the rain", "hosed"]:
+		_heap(leaves, place, 160, .7)
+		var top := place + Vector3(.0, Leaves._depth(leaves.nearest(place, .3).layer), .0)
+		var ground: Dictionary = leaves.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(top, place + Vector3.DOWN * .3, Layers.HAND_WORLD))
+		var before := WaterDrain.soaked_litres
+		if wet == "hosed":
+			Fire.wet(top, Vector3.UP, .4, .5, ground.collider, ground.shape)
+			t.check("the hosed leaves hold a film of it (%.3f L)" % (WaterDrain.soaked_litres - before), WaterDrain.soaked_litres > before + .05)
+		else:
+			leaves._damp = 1.0
+		flame = _touch(top + Vector3.UP * .01)
+		_burn(leaves, catches * 3.0)
+		Fire.put_out(flame)
+		t.check("a heap %s does not catch in three times that" % wet, fire._piles(false).burning == 0 and fire.burnt == 0)
+		leaves._damp = 0.0
+		leaves.tidy()
+		Fire.blaze.clear()
+		t.check("and its water is wiped up", absf(WaterDrain.soaked_litres - before) < .00001)
+	# A row of them with a wet stretch in the middle: the fire ends there.
+	_heap(leaves, place, 400, .5, 2.8)
+	var half := func(side: float) -> int:
+		return leaves._bins.values().reduce(func(sum: int, some: Array) -> int: return sum + some.filter(func(l: Leaves.Leaf) -> bool:
+			return absf(l.point.z - place.z) < .3 and absf(l.point.x - place.x - side * .9) < .5).size(), 0)
+	var west: int = half.call(-1.0)
+	var east: int = half.call(1.0)
+	var under: Dictionary = leaves.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(place + Vector3.UP, place + Vector3.DOWN * .3, Layers.HAND_WORLD))
+	Fire.wet(place + Vector3.UP * .05, Vector3.UP, .34, .6, under.collider, under.shape)
+	flame = _touch(place + Vector3(-1.2, Leaves._depth(leaves.nearest(place + Vector3.LEFT * 1.2, .3).layer) + .01, .0))
+	_burn(leaves, 8.0, func() -> bool: return fire._piles(false).burning > 0)
+	Fire.put_out(flame)
+	var took := _burn(leaves, 180.0, func() -> bool: return fire._piles(false).burning == 0)
+	print("  a row burns for %.0f s: %d of %d left west of the wet stretch, %d of %d east of it" % [took, half.call(-1.0), west, half.call(1.0), east])
+	t.check("a wet stretch in a row of leaves stops the fire", half.call(-1.0) < west * .15 and half.call(1.0) > east * .95)
+	leaves.tidy()
+	Fire.blaze.clear()
+	# Raked away to a clear patch while it burns.
+	_heap(leaves, place, 160, .5)
+	fire.ignite(place + Vector3.UP * Leaves._depth(leaves.nearest(place, .3).layer))
+	_burn(leaves, 5.0)
+	for i in 30:
+		var from := place + Vector3(-.4 + i * .06, .0, .0)
+		leaves.sweep(from, from + Vector3.RIGHT * .06, .3)
+	var far := 0
+	for pile in fire._piles(false).cells.values():
+		if pile.flame and pile.place.x > place.x + .8:
+			far += 1
+	t.check("raking a fire carries it along (%d squares alight beyond)" % far, far > 0 and _accounted(leaves))
+	leaves.tidy()
+	Fire.blaze.clear()
+	t.check("tidying puts all of it out (%s)" % ", ".join(_burning()), _burning().is_empty() and leaves.amount == start and _accounted(leaves))
+
+
+func _can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
+	var fire := leaves.fires
+	var bottle: Node = t._behaviour("lighter_fluid", "back-yard")
+	var leaf := leaves.nearest(place, .5)
+	var p := leaf.point
+	var exclude: Array[RID] = []
 	if not t.app.house.has_node("garage"):
 		return
 	t.check("the garage metal can accepts leaves", leaves.can != null)
@@ -177,6 +347,20 @@ func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
 			and leaves.amount == start and _accounted(leaves))
 	leaves.can.global_transform = Transform3D(Basis.IDENTITY, p + Vector3.RIGHT)
 	var rim := leaves.can.to_global(Vector3.UP * .56)
+	var board := StaticBody3D.new()
+	var wall := leaves.can.global_basis.x
+	var low := leaves.can.to_global(Vector3.UP * .1)
+	t.check("fire gets at the leaves in the can from inside, and not through its wall or a board on top of it",
+			fire.struck(leaves.can, low + wall * .19, -wall) != null and fire.struck(leaves.can, low + wall * .2, wall) == null
+			and fire.struck(board, rim, Vector3.UP) == null)
+	board.free()
+	t.check("water on the inside of the can wets the leaves in it, and on the outside it does not",
+			fire.within(low + wall * .16, .1, leaves.can).size() == 1 and fire.within(low + wall * .23, .1, leaves.can).is_empty())
+	var tray := RigidBody3D.new()
+	var lying: Vector3 = leaves._leaves.filter(func(l: Leaves.Leaf) -> bool: return not l.stored and l.point.distance_to(rim) > 1.5)[0].point
+	t.check("a tray laid over leaves on the grass keeps fire and water off them", fire.lies_at(lying) != null and fire.lies_at(lying, tray) == null
+			and not fire.within(lying, .1, null).is_empty() and fire.within(lying, .1, tray).is_empty())
+	tray.free()
 	var side := leaves.can.global_position + Vector3.UP * .11
 	var grazed := leaves._brush_can(side + Vector3.RIGHT * .21, side + Vector3(.16, 0, .08))
 	t.check("a leaf brushes past the steel wall without going through it",
@@ -189,14 +373,27 @@ func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
 	if not hit.is_empty():
 		bottle._land(hit, .02, null, exclude, null)
 		fire.ignite(hit.position)
+		_burn(leaves, 1.0)
 		leaves.can.global_position += Vector3.RIGHT * .32
-		fire._process(.08)
-		t.check("the burning bed, ash and sound travel with the can", dry.in_can and dry.hot > .1
-				and dry.voice.global_position.distance_to(leaves.can_surface()) < .01 and fire._can_ash.visible)
-		for i in 520:
-			fire._process(.12)
+		_burn(leaves, .3)
+		var bed: Object = fire._piles(true).cells.get(Vector3i.ZERO)
+		t.check("the burning bed, ash and sound travel with the can", bed and bed.flame and bed.flame.spot.distance_to(leaves.can_surface()) < .01
+				and fire._voices.any(func(v: Object) -> bool: return v.player.playing and v.player.global_position.distance_to(leaves.can_surface()) < .01)
+				and fire._can_ash.visible)
+		t.check("what lies on the lawn round the can does not burn", fire._alight().all(func(s: Object) -> bool: return s.in_can or s.burning == 0))
+		var took := _burn(leaves, 90.0, func() -> bool: return leaves.contents.is_empty())
+		_burn(leaves, 3.0)
+		print("  the can has burnt out after %.0f s" % took)
 		t.check("only ash remains and the last crackle stops", leaves.contents.is_empty() and not fire.is_processing()
-				and not dry.voice.playing and fire.burnt + leaves.amount == start and _accounted(leaves))
+				and not _crackles(leaves) and fire.burnt + leaves.amount == start and _accounted(leaves))
+	leaves.tidy()
+	t.app.weather.runoff.stopped = -1000000   # the showers further up have dried
+	leaves.can.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), p + Vector3(0,.185,-.56))
+	leaves._scoop()
+	Fire.blaze.heat_at(leaves.can, -1, leaves.can.to_global(Vector3(.185, .3, 0)), -leaves.can.global_basis.x.normalized(), 130.0, 1.0, .1)
+	var on_side: Object = fire._piles(true).cells.get(Vector3i.ZERO)
+	t.check("a jet into the can on its side lights the leaves in it", on_side != null and on_side.flame != null)
+	Fire.blaze.clear()
 	leaves.tidy()
 	leaves.can.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), p + Vector3(0,.185,-.56))
 	leaves._scoop()
@@ -206,8 +403,46 @@ func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
 			and leaves.amount == start and _accounted(leaves))
 	leaves.can.global_transform = can_home
 	leaves.tidy()
+	Fire.blaze.clear()
 	t.check("tidying removes ash, fluid and fire and restores the whole scatter", fire.burnt == 0
 			and not fire._can_ash.visible and leaf.fuel == 0 and leaves.amount == start and _accounted(leaves))
+
+
+# A heap against the back fence lights the boards, and they burn on without it. Three leaves do not.
+func _beside_a_fence(t: Node, leaves: Leaves, start: int) -> void:
+	t.app.weather.runoff.stopped = -1000000   # the showers further up have dried
+	var at := Vector3(8.5, .0, -17.36)   # between the hedges, where it is bare
+	while leaves.ground.height(at) == Leaves.Ground.OUT and at.z < -16.6:
+		at.z += .02
+	at.y = leaves.ground.height(at)
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, .25, 0), at + Vector3(0, .25, -.8), Layers.HAND_WORLD | Layers.FUEL)
+	var fence: Dictionary = leaves.get_world_3d().direct_space_state.intersect_ray(ray)
+	t.check("a fence stands behind the leaves", not fence.is_empty())
+	if fence.is_empty():
+		return
+	print("  the heap lies %.2f m from %s" % [at.z - fence.position.z, fence.collider.get_meta("prop").name if fence.collider.has_meta("prop") else fence.collider.name])
+	for count: int in [3, 150]:
+		_heap(leaves, at, count, .2 if count == 3 else .7)
+		leaves.fires.ignite(at + Vector3.UP * Leaves._depth(leaves.nearest(at, .3).layer))
+		var alight := func() -> bool:
+			var skin: Object = Fire.blaze.skins.get(fence.collider.get_instance_id())
+			return skin != null and skin.burning > 0
+		var took := _burn(leaves, 45.0, alight)
+		if count == 3:
+			t.check("three leaves only scorch it", not alight.call())
+		else:
+			print("  a heap lights it after %.1f s" % took)
+			t.check("a heap lights it", alight.call())
+			_burn(leaves, 40.0)
+			Fire.blaze.drop(leaves.fires._piles(false))
+			var skin: Object = Fire.blaze.skins.get(fence.collider.get_instance_id())
+			var before: int = skin.burning
+			_burn(leaves, 10.0)
+			print("  the fence burns in %d places, 10 s later %d" % [before, skin.burning])
+			t.check("it burns on without them", skin.burning > 0)
+		leaves.tidy()
+		Fire.blaze.clear()
+	t.check("and all is as it was", leaves.amount == start and _accounted(leaves) and leaves.fires.burnt == 0)
 
 
 func _canopies(t: Node, house: House) -> void:

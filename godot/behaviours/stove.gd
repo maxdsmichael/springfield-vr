@@ -1,11 +1,9 @@
 # Behaviour "stove": the kitchen gas range and oven.
 #
-# - Four front burner knobs ("moving stove dial 1..4") ignite cel-shaded blue/orange gas flame crowns
-#   with a piezo spark click-click-WHOOSH and soft gas hiss.
-# - Holding a VR hand in a lit burner flame singes your cartoon yellow fingers: sizzle SFX, warning
-#   TruTouch buzz, rising finger smoke wisps, and a temporary charcoal soot smudge that fades after a few beats.
+# - Four front burner knobs ("moving stove dial 1..4") light rings of blue gas flames with a piezo spark
+#   click-click-WHOOSH and soft gas hiss. Each ring is a flame like any other (lib/flame.gd), as strong as
+#   its dial: it blackens a pan, lights a page left on it and singes a hand held in it.
 # - Water-filled vessels (mugs, bowls, coffee pot, saucepan) placed on a lit burner heat up, bubble and steam.
-# - Flammable loose props (cereal box, comic book, sheet music, wood blocks) left on a lit burner smoke and scorch.
 # - Back dial ("moving stove dial 5") switches the oven on: its element glows at once, and the cavity
 #   heats up over OVEN_WARMS seconds (`oven_heat`, 0 cold to 1 hot). What is left inside gets hot the way
 #   it does on a burner: water in a mug or a pan warms and steams, paper, wood and cloth scorch, and a
@@ -24,7 +22,6 @@ const BURNER_OFFSETS := [
 	Vector3(0.2362, 0.960, -0.0980),  # dial 4: back-right octagonal grate centre
 ]
 const PETALS := 10
-const HAND_RADIUS := 0.115
 const PROP_RADIUS := 0.15
 const ELEMENT_COLD := Color(0.416, 0.392, 0.439)   # the oven's element while off: the model's own grey
 const OVEN_WARMS := 20.0   # seconds from cold to hot
@@ -38,6 +35,7 @@ var prop: Node3D
 var dials: Array[Knob] = []
 var burner_levels: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var burner_roots: Array[Node3D] = []
+var _flames: Array[Fire.Flame] = []
 var _ring_lights: Array[OmniLight3D] = []
 var oven_dial: Knob
 var oven_door: Hinge
@@ -48,9 +46,7 @@ var _oven_liner: Node3D   # the oven's heating element: where its heat and its s
 var _oven_mat: StandardMaterial3D
 var _burn_loop: AudioStreamPlayer3D
 var _boil_loop: AudioStreamPlayer3D
-var _pulse_t := 0.0
 var _steam_cd := 0.0
-var _scorch_cd := 0.0
 var _cook_time := 0.0
 var _boil_hot := false
 var _glows := {}   # source -> the glow House was last told (_glow)
@@ -61,12 +57,12 @@ func setup(p: Node3D, main: Node) -> void:
 	prop = p
 	add_to_group(Fire.GROUP)
 
+	var own := Fire.own_bodies(app.house, prop)
 	for i in 4:
 		var part := prop.find_child("moving stove dial %d" % (i + 1), true, false)
 		var knob: Knob = part.find_children("*", "Knob", false, false)[0] if part and not part.find_children("*", "Knob", false, false).is_empty() else null
 		dials.append(knob)
-		var root := _build_burner_crown(BURNER_OFFSETS[i])
-		burner_roots.append(root)
+		_build_burner(BURNER_OFFSETS[i], own)
 		if Settings.pc_detail:
 			# In a blackout the blue reflection on a pan still follows the gas dial.
 			var glow := OmniLight3D.new()
@@ -136,55 +132,28 @@ func _build_burner_caps() -> void:
 	prop.add_child(cap)
 
 
-func _build_burner_crown(local_at: Vector3) -> Node3D:
-	# A ring of cel-shaded blue/orange gas flame jets over a burner's cap (hidden while off).
+# A burner's ring of little gas flames, over its cap. The node stands in the middle of it, shown while it is lit.
+func _build_burner(local_at: Vector3, own: Array[RID]) -> void:
 	var root := Node3D.new()
 	root.name = "BurnerCrown"
 	root.visible = false
 	prop.add_child(root)
 	root.position = local_at
-
-	var blue_mat := StandardMaterial3D.new()
-	blue_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	blue_mat.albedo_color = Color(0.20, 0.62, 1.0)
-
-	var orange_mat := StandardMaterial3D.new()
-	orange_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	orange_mat.albedo_color = Color(1.0, 0.60, 0.12)
-
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.001
-	cone.bottom_radius = 0.009
-	cone.height = 0.036
-	cone.radial_segments = 6
-
-	var tip_cone := CylinderMesh.new()
-	tip_cone.top_radius = 0.0005
-	tip_cone.bottom_radius = 0.0055
-	tip_cone.height = 0.026
-	tip_cone.radial_segments = 6
-
-	# The ten blue jets and ten orange tips are one mesh of two surfaces: two draws a lit burner, not twenty.
-	var jets := SurfaceTool.new()
-	jets.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tips := SurfaceTool.new()
-	tips.begin(Mesh.PRIMITIVE_TRIANGLES)
+	burner_roots.append(root)
+	var flame := Fire.Flame.new()
+	flame.feed = self
+	flame.on = prop
+	flame.at = local_at - Vector3.UP * 0.015   # clear of the cap, under a pan
 	for k in PETALS:
-		var ang := TAU * float(k) / float(PETALS)
-		var radial := Vector3(cos(ang), 0.0, sin(ang))
-		# Each jet leans out from the ring, turned so the cone's own axis (its y) points along the lean.
-		var lean := Basis.looking_at((radial * 0.45 + Vector3.UP).normalized(), Vector3.FORWARD if absf(radial.z) < 0.9 else Vector3.RIGHT)
-		jets.append_from(cone, 0, Transform3D(lean * Basis(Vector3.RIGHT, PI * 0.5), radial * 0.048 + Vector3(0, 0.015, 0)))
-		tips.append_from(tip_cone, 0, Transform3D(Basis.IDENTITY, radial * 0.055 + Vector3(0, 0.032, 0)))
-	var crown := jets.commit()
-	tips.commit(crown)
-	crown.surface_set_material(0, blue_mat)
-	crown.surface_set_material(1, orange_mat)
-	var flames := MeshInstance3D.new()
-	flames.name = "BurnerFlames"
-	flames.mesh = crown
-	root.add_child(flames)
-	return root
+		flame.tongues.append(Vector3(cos(TAU * k / PETALS), 0.0, sin(TAU * k / PETALS)) * 0.052)
+	flame.tall = 0.05
+	flame.wide = 0.13
+	flame.gas = 1.0
+	flame.power = 2.0
+	flame.fierce = 0.5
+	flame.boils = false   # what stands on it is seen to here (_physics_process)
+	flame.own = own
+	_flames.append(flame)
 
 
 # Replaces the oven door's opaque centre window fill with genuine see-through smoked glass so the
@@ -366,8 +335,6 @@ func _on_burner_dial(_steps: int, idx: int) -> void:
 		Sounds.play("knob_click", at, 0.6)
 	else:
 		Sounds.play("stove_tick", at, 0.65)
-	burner_roots[idx].visible = now > 0.0
-	burner_roots[idx].scale = Vector3(1.0, now, 1.0)
 	_update_active_state()
 
 
@@ -377,8 +344,6 @@ func set_burner(idx: int, level: float) -> void:
 	var clamped := clampf(level, 0.0, 1.0)
 	var was := burner_levels[idx]
 	burner_levels[idx] = clamped
-	burner_roots[idx].visible = clamped > 0.0
-	burner_roots[idx].scale = Vector3(1.0, maxf(clamped, 0.35), 1.0)
 	if was <= 0.0 and clamped > 0.0:
 		Sounds.play("stove_ignite", burner_roots[idx].global_position, 0.95)
 	_update_active_state()
@@ -444,25 +409,28 @@ func flame_points() -> Array[Vector3]:
 	return pts
 
 
-func douse_at(at: Vector3, radius: float, litres: float) -> bool:
-	if litres < 0.002:
-		return false
-	var any_out := false
+# Two millilitres put a ring out: the gas goes on, and the dial says so. Returns how much they took.
+func douse_at(at: Vector3, radius: float, litres: float) -> float:
+	var took := 0.0
 	for i in 4:
-		if burner_levels[i] <= 0.0:
-			continue
 		var b_pt := burner_roots[i].global_position + Vector3(0.0, 0.025, 0.0)
-		if b_pt.distance_to(at) <= radius + 0.085:
+		if burner_levels[i] > 0.0 and litres - took >= 0.002 and b_pt.distance_to(at) <= radius + 0.085:
+			took += 0.002
 			burner_levels[i] = 0.0
-			burner_roots[i].visible = false
 			Fire.spawn_steam_burst(self, b_pt, 0.55)
-			any_out = true
-	if any_out:
+	if took > 0.0:
 		_update_active_state()
-	return any_out
+	return took
 
 
 func _update_active_state() -> void:
+	for i in 4:
+		burner_roots[i].visible = burner_levels[i] > 0.0
+		_flames[i].strength = maxf(burner_levels[i], 0.35)
+		if burner_levels[i] > 0.0:
+			Fire.light(_flames[i])
+		else:
+			Fire.put_out(_flames[i])
 	for i in _ring_lights.size():
 		_ring_lights[i].visible = burner_levels[i] > 0.0
 		_ring_lights[i].light_energy = 0.16 * burner_levels[i]
@@ -485,14 +453,11 @@ func _update_active_state() -> void:
 		_burn_loop.stop()
 		_boil_loop.stop()
 	_glow("stove_burners", Color(0.08, 0.10, 0.16) if lit else Color.BLACK)
-	Fire.changed()   # a burner lit or went out
 	set_physics_process(active)
 
 
 func _physics_process(dt: float) -> void:
-	_pulse_t += dt * 16.0
 	_steam_cd = maxf(0.0, _steam_cd - dt)
-	_scorch_cd = maxf(0.0, _scorch_cd - dt)
 
 	var boiling_at := Vector3.INF
 	var hottest_boil := 0.0
@@ -501,34 +466,13 @@ func _physics_process(dt: float) -> void:
 	var cook := _cook_time if _cook_time >= 0.125 else 0.0
 	_cook_time -= cook
 	var vessels := Water.vessels
-	var hand_points: Array = []   # for each hand: its grip, its fingertip, and the hand you see
-	if _any_burner_lit():
-		for hand: XRController3D in app.hands:
-			var seen := Hands.collision_hand(hand)
-			var pts: Array[Vector3] = [hand.global_transform * Hands.GRIP, Hands.fingertip(hand)]
-			if seen != null:
-				pts.append(seen.global_position)
-			hand_points.append(pts)
 	for i in 4:
 		var lvl := burner_levels[i]
 		if lvl <= 0.0:
 			continue
-		var root := burner_roots[i]
-		var flicker := 1.0 + 0.11 * sin(_pulse_t + float(i) * 1.9) + 0.06 * cos(_pulse_t * 2.3)
-		root.scale = Vector3(1.0 + 0.03 * sin(_pulse_t * 1.7), lvl * flicker, 1.0 + 0.03 * cos(_pulse_t * 1.7))
-		var b_pos := root.global_position
+		var b_pos := burner_roots[i].global_position
 
-		# 1. Check both VR hands for singeing!
-		for h_i in app.hands.size():
-			var hand: XRController3D = app.hands[h_i]
-			for pt: Vector3 in hand_points[h_i]:
-				var horiz := Vector2(pt.x - b_pos.x, pt.z - b_pos.z).length()
-				var above := pt.y - b_pos.y
-				if horiz < HAND_RADIUS and above > -0.04 and above < 0.22:
-					app.player.singe_hand(hand, dt, lvl)
-					break
-
-		# 2. Heat water-filled vessels placed on this burner -> simmering bubbles, rolling boil & steam plumes!
+		# Heat water-filled vessels placed on this burner -> simmering bubbles, rolling boil & steam plumes!
 		for v_node in vessels:
 			var v := v_node as Vessel
 			if v == null or v.water <= 0.01:
@@ -543,7 +487,7 @@ func _physics_process(dt: float) -> void:
 						boiling_at = top_pt
 					if _steam_cd <= 0.0:
 						var intense := clampf((temp - 0.45) / 0.55, 0.0, 1.0)
-						_steam_cd = lerpf(0.20, 0.085, intense)
+						_steam_cd = lerpf(0.20, 0.085, intense) * randf_range(0.6, 1.4)
 						var spread_r := clampf(v.mouth.x * 0.68, 0.015, 0.075)
 						var puffs := 2 if (intense > 0.55 and v.mouth.x > 0.06) else 1
 						for _p in puffs:
@@ -551,14 +495,7 @@ func _physics_process(dt: float) -> void:
 									Color(0.96, 0.98, 1.0), lerpf(0.020, 0.036, intense) * clampf(v.mouth.x / 0.055, 0.85, 1.35),
 									lerpf(0.28, 0.48, intense), lerpf(0.85, 1.20, intense), false)
 
-		# 3. Char the underside in contact with this flame.
-		if cook > 0.0:
-			var heat := Fire.scorch_above(get_world_3d(), b_pos, PROP_RADIUS, 0.18, cook * lvl)
-			if heat > 0.08 and _scorch_cd <= 0.0:
-				_scorch_cd = 0.22
-				Fire.spawn_puff(self, b_pos + Vector3(0, 0.07, 0), Color(0.28, 0.27, 0.29), 0.032, 0.36, 1.1)
-
-	# 4. The oven: it warms up while on and cools once off, and what is inside gets as hot as it is.
+	# The oven: it warms up while on and cools once off, and what is inside gets as hot as it is.
 	oven_heat = move_toward(oven_heat, 1.0 if oven_on else 0.0, dt / (OVEN_WARMS if oven_on else OVEN_COOLS))
 	if oven_heat > 0.0:
 		var element := _oven_liner.global_position
@@ -572,14 +509,11 @@ func _physics_process(dt: float) -> void:
 						hottest_boil = temp
 						boiling_at = top_pt
 					if _steam_cd <= 0.0:
-						_steam_cd = 0.16
-						Fire.spawn_puff(self, top_pt, Color(0.95, 0.97, 1.0), 0.028, 0.22, 1.05, false)
+						_steam_cd = 0.16 * randf_range(0.6, 1.4)
+						Fire.spawn_puff(self, top_pt + Vector3(randf_range(-0.03, 0.03), 0.0, randf_range(-0.03, 0.03)), Color(0.95, 0.97, 1.0), 0.028, 0.22, 1.05, false)
 		if oven_heat > OVEN_SCORCHES:
 			if cook > 0.0:
-				var centre := element + Vector3.UP * OVEN_HALF.y
-				for thing in Fire.over_heat(get_world_3d(), centre, OVEN_HALF):
-					if Matter.KINDS.find_key(thing.kind) in Fire.FLAMMABLE_KINDS and in_oven(thing.body.global_transform * thing.box.get_center()):
-						Fire.scorch_carried(thing, cook * 0.18 * oven_heat)
+				_bake(element, cook)
 			for hand: XRController3D in app.hands:   # a hand laid on the hot element
 				var tip := Hands.fingertip(hand) - element
 				if absf(tip.x) < OVEN_HALF.x and absf(tip.z) < OVEN_HALF.z and absf(tip.y) < 0.05:
@@ -597,11 +531,24 @@ func _physics_process(dt: float) -> void:
 		_boil_loop.stop()
 
 
+# What is inside browns all over, and the face it turns to the element gets the heat: enough to char paper,
+# never quite enough to light it.
+func _bake(element: Vector3, seconds: float) -> void:
+	for thing in Fire.over_heat(get_world_3d(), element + Vector3.UP * OVEN_HALF.y, OVEN_HALF):
+		var middle: Vector3 = thing.body.global_transform * thing.box.get_center()
+		if not in_oven(middle):
+			continue
+		if Matter.KINDS.find_key(thing.kind) in Fire.FLAMMABLE_KINDS:
+			Fire.scorch_carried(thing, seconds * 0.18 * oven_heat)
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(element + Vector3.UP * 0.01, middle, Layers.ITEMS))
+		if not hit.is_empty():
+			Fire.heat(hit, 7.0 * oven_heat, seconds, 0.3)
+
+
 # Whether a point in the world is inside the oven's cavity, which stands on its element.
 func in_oven(at: Vector3) -> bool:
 	var from := at - _oven_liner.global_position - Vector3(0, OVEN_HALF.y, 0)
 	return absf(from.x) < OVEN_HALF.x and absf(from.y) < OVEN_HALF.y and absf(from.z) < OVEN_HALF.z
-
 
 
 func tidy() -> void:
@@ -612,6 +559,7 @@ func tidy() -> void:
 	for i in 4:
 		burner_levels[i] = 0.0
 		burner_roots[i].visible = false
+		Fire.put_out(_flames[i])
 		if dials[i]:
 			dials[i].turn_to(0.0)
 	oven_on = false
@@ -626,5 +574,4 @@ func tidy() -> void:
 	app.house.set_glow(room, "oven", Color.BLACK)
 	app.house.set_glow(room, "stove_burners", Color.BLACK)
 	_glows.clear()
-	Fire.changed()
 	set_physics_process(false)

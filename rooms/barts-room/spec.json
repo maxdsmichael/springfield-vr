@@ -83,7 +83,7 @@
              {"name": "lamp switch", "surface": "plastic", "shape": "box", "box": [[2.88, 2.68, 0.755], [2.95, 2.75, 0.78]], "colour": "#2B2530"},
              {"name": "moving lamp button", "surface": "plastic", "shape": "round", "axis": [0, 0, 1], "box": [[2.9, 2.7, 0.78], [2.93, 2.73, 0.79]], "colour": "#D9443F",
               "button": {"push": [0, 0, -1], "travel": 0.006}}]},
-    {"name": "corkboard", "surface": "rubber", "tag": "fixed", "source": {"game": [[[13.78, 6.6, 5.1], [13.88, 9.6, 6.7]]]}, "fit": {"y": 1.1}, "at": {"y": 2.13, "flush": "east", "z": {"bottom": 1.12}}},
+    {"name": "corkboard", "surface": "rubber", "burns": "wood", "tag": "fixed", "source": {"game": [[[13.78, 6.6, 5.1], [13.88, 9.6, 6.7]]]}, "fit": {"y": 1.1}, "at": {"y": 2.13, "flush": "east", "z": {"bottom": 1.12}}},
     {"name": "krusty poster", "surface": "paper", "tag": "fixed", "note": "The game's own poster of Krusty, from the user's game.",
      "source": {"game": [[[7.0, 2.55, 4.95], [8.3, 2.85, 6.96]]]}, "fit": {"z": 0.95}, "rot": 270, "at": {"x": 0.0565, "y": 1.45, "z": {"bottom": 1.0}}},
     {"name": "rocket poster", "surface": "paper", "tag": "fixed", "note": "The game's own rocket picture from its Bart's room, beside its Krusty poster (texture house_prop_bb_pi). It faces north in the game, so it is turned to face east off the west wall.",

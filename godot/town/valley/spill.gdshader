@@ -1,8 +1,8 @@
 // Water that is not the river itself: the pour from a storm outfall, the foam where it lands and the rings
 // and tails that rocks and piers draw on the current. One mesh and one paint for all of them.
 //
-// COLOR.r: which of the three. UV: metres, with +y down the fall or downstream. UV2.x: how big the thing in
-// the way is, or how far along the fall.
+// COLOR.r: which of the three. COLOR.g: a number of its own. UV: metres, with +y down the fall or downstream.
+// UV2.x: how big the thing in the way is, or how far along the fall.
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled, depth_draw_never, specular_disabled;
 #include "res://shaders/film_clock.gdshaderinc"
@@ -11,6 +11,7 @@ uniform float rain = 0.0;
 uniform float wet = 0.0;
 uniform float pool = 0.0;
 uniform float snow = 0.0;
+uniform float slush = 0.0;     // the snow is melting, and the pipes run with it
 uniform sampler2D blobs : filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(0.62, 0.80, 0.86);
 uniform vec3 foam : source_color = vec3(0.92, 0.97, 0.99);
@@ -19,10 +20,12 @@ const float RISE = 0.40;       // as in river.gdshader
 
 varying flat float part;
 varying flat float flow;       // what still comes out of the pipes
+varying flat float ahead;      // seconds this one runs ahead of the others, or they would all pulse in step
 
 void vertex() {
 	part = floor(COLOR.r * 4.0 + 0.5);
-	flow = max(rain, 0.45 * smoothstep(0.25, 0.9, wet)) * (1.0 - smoothstep(0.0, 0.2, snow));
+	ahead = 60.0 * COLOR.g;
+	flow = max(rain, 0.45 * smoothstep(0.25, 0.9, wet)) * (1.0 - smoothstep(0.0, 0.2, snow) * (1.0 - slush));
 	if (part != 1.0) {
 		VERTEX.y += RISE * pool;
 	}
@@ -32,7 +35,7 @@ void vertex() {
 }
 
 void fragment() {
-	float now = film_seconds();
+	float now = film_seconds() + ahead;
 	float px = max(fwidth(UV.x), fwidth(UV.y));
 	ALBEDO = foam;
 	if (part == 0.0) {

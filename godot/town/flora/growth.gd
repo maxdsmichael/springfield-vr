@@ -8,6 +8,8 @@
 ##   UV2      how light the lobe is, and metres above the root
 extends RefCounted
 
+const Strew := preload("res://town/flora/strew.gd")
+
 # Parts, as the shader reads them from the alpha byte.
 const LEAF := 0.0       # follows the seasons and falls in winter
 const BLOOM := 0.05     # a leaf that turns to blossom in spring
@@ -182,7 +184,9 @@ func _leaf_out() -> void:
 			level = 2 if fine and girth > 0.055 else 1 if girth > 0.045 else 0
 		var ball: Array = _balls[Vector2i(level, lobe[1])]
 		var p: PackedVector3Array = shape * ball[0]
-		# Leave out what other lobes hide. That is half of a crown.
+		# Leave out what other lobes hide. That is half of a crown. The few flat sides of a plain lobe lie
+		# deeper than its corners, so there a corner counts as hidden later, or its shadow has slits.
+		var deep := 0.86 if fine else 0.62
 		var hidden := PackedByteArray()
 		hidden.resize(p.size())
 		if part != PETAL:
@@ -194,7 +198,7 @@ func _leaf_out() -> void:
 					continue
 				var q: PackedVector3Array = (other[0] as Transform3D).affine_inverse() * p
 				for k in q.size():
-					if q[k].length_squared() < 0.86:
+					if q[k].length_squared() < deep:
 						hidden[k] = 1
 		var bent := shape.basis.inverse().transposed()
 		var n: PackedVector3Array = Transform3D(bent, Vector3.ZERO) * (ball[1] as PackedVector3Array)
@@ -228,7 +232,7 @@ func _point(at: Vector3, normal: Vector3, paint: Color, leaf: Vector2, tone: flo
 	return points.size() - 1
 
 
-# Rings along a bent line. `flare` spreads the foot into roots.
+# Rings along a bent line. Its ends are open, so a trunk without leaves must taper out. `flare` spreads the foot into roots.
 func _wood(line: Array, radii: Array, paint: Color, sides := 8, flare := 0.0, tone := 0.5) -> void:
 	paint.a = BARK
 	if not fine:
@@ -261,7 +265,7 @@ func _limb(from: Vector3, to: Vector3, thick: float, paint: Color, spread := 0.8
 	_wood([from, elbow, to, to + Vector3(run.x * 0.2, run.length() * 0.18, run.z * 0.2)],
 			[thick, thick * 0.72, thick * 0.42, thick * 0.1], paint, 9)
 	for k in 4:
-		var root := from.lerp(to, 0.5 + 0.17 * k) if k < 3 else to
+		var root := elbow.lerp(to, 0.1 + 0.3 * k)     # on the drawn limb, which bends away from the straight line
 		var way := (run.normalized().rotated(Vector3.UP, (1.0 if k % 2 else -1.0) * _rng.randf_range(0.6, 1.2)) + Vector3.UP * _rng.randf_range(0.3, 0.9)).normalized()
 		var tip := root + way * spread * _rng.randf_range(0.8, 1.15)
 		var fork := root + way * spread * 0.5
@@ -294,7 +298,7 @@ func _oak(variant: int) -> void:
 	var bend := Vector3(_rng.randf_range(-0.2, 0.2), 0, _rng.randf_range(-0.2, 0.2))
 	var fork := bend + Vector3.UP * 2.75
 	_wood([Vector3.UP * -0.12, Vector3.UP * 0.22, Vector3.UP * 0.7, bend * 0.6 + Vector3.UP * 1.7, fork, fork + Vector3.UP * 1.6],
-			[0.44, 0.33, 0.27, 0.235, 0.24, 0.10], BROWN, 12, 0.34)
+			[0.44, 0.33, 0.27, 0.235, 0.24, 0.015], BROWN, 12, 0.34)
 	var turn := _rng.randf() * TAU
 	var wide: float = [1.12, 1.24, 1.05][variant]
 	var low := _ring(7, 1.95 * wide, 3.9, Vector3(0.98, 0.78, 0.98), 0.26, FOREST, 5, turn)
@@ -381,7 +385,7 @@ func _blossom(variant: int) -> void:
 	var paint := FOREST.lerp(LIME, 0.5)
 	foliage = BLOOM
 	var fork := Vector3(0.1 - 0.2 * variant, 1.35, 0.06)
-	_wood([Vector3.UP * -0.12, Vector3.UP * 0.2, Vector3.UP * 0.7, fork], [0.29, 0.20, 0.165, 0.16], bark, 10, 0.3)
+	_wood([Vector3.UP * -0.12, Vector3.UP * 0.2, Vector3.UP * 0.7, fork, fork + Vector3.UP * 0.25], [0.29, 0.20, 0.165, 0.16, 0.02], bark, 10, 0.3)
 	var turn := _rng.randf() * TAU
 	var low := _ring(6 + variant, 1.5, 2.85, Vector3(0.72, 0.56, 0.72), 0.32, paint, 6, turn)
 	_ring(5, 0.95, 3.45, Vector3(0.74, 0.6, 0.74), 0.54, paint, 6, turn + 0.6)
@@ -398,7 +402,7 @@ func _willow(variant: int) -> void:
 	var paint := Color("#6da542")
 	var bark := Color("#7b5a3c")
 	var fork := Vector3(0.15, 2.3, 0)
-	_wood([Vector3.UP * -0.12, Vector3.UP * 0.3, Vector3(0.12, 1.2, 0.05), fork], [0.42, 0.29, 0.24, 0.23], bark, 11, 0.34)
+	_wood([Vector3.UP * -0.12, Vector3.UP * 0.3, Vector3(0.12, 1.2, 0.05), fork, fork + Vector3.UP * 0.35], [0.42, 0.29, 0.24, 0.23, 0.03], bark, 11, 0.34)
 	var turn := _rng.randf() * TAU
 	var low := _ring(6, 1.5, 4.35, Vector3(1.0, 0.85, 1.0), 0.5, paint, 2, turn)
 	_ring(3, 0.6, 5.2, Vector3(1.05, 0.8, 1.05), 0.74, paint, 3, turn)
@@ -641,10 +645,10 @@ func _drift(variant: int) -> void:
 		var r := _rng.randf_range(0.235, 0.255)     # a little more and each ball has four times the triangles
 		if fine or k == 3:
 			_lobe(out + Vector3.UP * (0.08 if k < 3 else 0.15), Vector3(r, r * 0.72, r) * (1.0 if fine else 1.55), 0.34 + 0.05 * (k % 3), leaf, NEEDLE, 0.5)
+	var taken: Array[Vector3] = []
 	for k in 22 if fine else 9:
-		var reach := 0.42 * sqrt((k + 0.5) / (22.0 if fine else 9.0))
-		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * reach
-		var top := root * 1.10 + Vector3.UP * (0.40 - 0.42 * reach + _rng.randf_range(-0.03, 0.06))
+		var root := Strew.place(_rng, 0.41, 22 if fine else 9, taken)
+		var top := root * 1.10 + Vector3.UP * (0.40 - 0.42 * root.length() + _rng.randf_range(-0.03, 0.06))
 		var way := (root * 0.9 + Vector3.UP).normalized()
 		if fine:
 			_petals(top, way, 6 if variant == 0 else 5, 0.064 if variant == 0 else 0.074, 0.014, k, 1.0 - 0.14 * (k % 3 / 2.0), true)
@@ -668,10 +672,12 @@ func _spot(at: Vector3, way: Vector3, r: float, paint: Color, part: float) -> vo
 func _plumes(_variant: int) -> void:
 	trunk = 0.0
 	_spray(34 if fine else 12, 0.62, 1.05, 0.045 if fine else 0.13, Color("#6fa850"), 0.2)
+	var taken: Array[Vector3] = []
 	for k in 9 if fine else 5:
-		var way := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + 0.5)
+		var spread := Strew.place(_rng, 0.36 if fine else 0.24, 9 if fine else 5, taken)
+		var way := spread.normalized()
 		var tall := _rng.randf_range(1.30, 1.75)
-		var top := way * (0.10 + 0.035 * k) + Vector3.UP * tall
+		var top := spread + Vector3.UP * tall
 		_blade(way * 0.05, top, 0.022 if fine else 0.05, Color("#b9a765"))
 		_lobe(top - Vector3.UP * 0.02, Vector3(0.05, 0.20, 0.05), 0.75, Color("#ecd9ac"), GRASS, 0.8, true)
 		_lobe(top + way * 0.03 - Vector3.UP * 0.14, Vector3(0.06, 0.13, 0.06), 0.5, Color("#ecd9ac"), GRASS, 0.8, true)
@@ -682,11 +688,12 @@ func _meadow(variant: int) -> void:
 	trunk = 0.0
 	var green := [Color("#7aae4c"), Color("#94b356")][variant] as Color
 	for k in 42 if fine else 12:
-		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * 0.78 * sqrt((k + 0.5) / (42.0 if fine else 12.0))
+		var root := Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU) * 0.78 * sqrt(_rng.randf())
 		var tip := root + Vector3(_rng.randf_range(-0.16, 0.16), _rng.randf_range(0.26, 0.56), _rng.randf_range(-0.16, 0.16))
 		_blade(root, tip, 0.042 if fine else 0.18, green, GRASS, 0.25 + 0.3 * (k % 3))
+	var taken: Array[Vector3] = []
 	for k in 9 if fine else 5:
-		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + 1.0) * 0.7 * sqrt((k + 0.5) / 9.0)
+		var root := Strew.place(_rng, 0.66 if fine else 0.5, 9 if fine else 5, taken)
 		var top := root + Vector3.UP * _rng.randf_range(0.42, 0.62)
 		var paint: Color = [Color("#e2473f"), Color("#5f7fe0"), Color("#fffaf0")][(k + variant) % 3]
 		if not fine:
@@ -795,8 +802,9 @@ func _tuft(variant: int) -> void:
 func _reeds(_variant: int) -> void:
 	trunk = 0.0
 	_spray(12, 0.35, 1.15, 0.06, Color("#5d9a4a"), 0.3)
+	var taken: Array[Vector3] = []
 	for k in 5:
-		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * 0.17
+		var root := Strew.place(_rng, 0.22, 5, taken)
 		var top := root * 1.5 + Vector3.UP * _rng.randf_range(1.05, 1.45)
 		_blade(root, top, 0.03, STALK)
 		_lobe(top, Vector3(0.042, 0.15, 0.042), 0.4, Color("#74452b"), PETAL, 0.4, false)
@@ -806,8 +814,9 @@ func _tulip(variant: int) -> void:
 	trunk = 0.0
 	var paint: Color = [Color("#e2473f"), Color("#ffc83d"), Color("#e77fb0")][variant]
 	_spray(8, 0.13, 0.22, 0.06, STALK, 0.2)
+	var taken: Array[Vector3] = []
 	for k in 7:
-		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * (0.06 + 0.032 * k)
+		var root := Strew.place(_rng, 0.23, 7, taken)
 		var top := root * 1.15 + Vector3.UP * _rng.randf_range(0.28, 0.40)
 		_blade(root, top, 0.022, STALK)
 		_lobe(top + Vector3.UP * 0.03, Vector3(0.044, 0.06, 0.044), 0.6, paint, PETAL, 0.4, false)
@@ -816,8 +825,9 @@ func _tulip(variant: int) -> void:
 func _daisy(_variant: int) -> void:
 	trunk = 0.0
 	_spray(7, 0.12, 0.15, 0.05, STALK, 0.2)
+	var taken: Array[Vector3] = []
 	for k in 8:
-		var root := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * (0.05 + 0.032 * k)
+		var root := Strew.place(_rng, 0.24, 8, taken)
 		var top := root * 1.2 + Vector3.UP * _rng.randf_range(0.18, 0.31)
 		_blade(root, top, 0.018, STALK)
 		for j in 7:
@@ -829,8 +839,9 @@ func _daisy(_variant: int) -> void:
 func _lavender(_variant: int) -> void:
 	trunk = 0.0
 	_spray(9, 0.2, 0.22, 0.04, Color("#6f9e6a"), 0.18)
+	var taken: Array[Vector3] = []
 	for k in 13:
-		var way := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * (0.04 + 0.012 * k)
+		var way := Strew.place(_rng, 0.165, 13, taken)
 		var top := way * 1.9 + Vector3.UP * _rng.randf_range(0.36, 0.48)
 		_blade(way * 0.6, top, 0.014, STALK)
 		_lobe(top, Vector3(0.022, 0.075, 0.022), 0.5, Color("#9672cf"), PETAL, 0.4, false)

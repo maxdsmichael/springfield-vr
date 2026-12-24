@@ -18,6 +18,11 @@ static func supply(request: float, site := "home") -> float:
 		return 0.0
 	return municipal.draw(site, request) if is_instance_valid(municipal) else request
 
+
+# Which storm drain takes the water that runs off out of doors, at `at`. The house by itself has one.
+static func storm_at(at: Vector3) -> StringName:
+	return municipal.storm_at(at) if is_instance_valid(municipal) else &"yard/storm_runoff"
+
 static var total_drained_litres := 0.0
 static var total_evaporated_litres := 0.0
 static var total_wiped_litres := 0.0
@@ -26,6 +31,7 @@ static var roof_rain_litres := 0.0     # rain entering the connected gutters
 static var caught_rain_litres := 0.0   # rain entering vessels, before any vessel gain
 static var window_rain_litres := 0.0   # wind-driven rain blown in through open windows
 static var steam_rain_litres := 0.0    # rain on flames, also counted in evaporation
+static var soaked_litres := 0.0        # held on surfaces a fire has reached (lib/burn_skin.gd): included in active surface
 static var cistern_supply_litres := 0.0   # mains water admitted by the three toilet float valves
 static var urinal_supply_litres := 0.0    # metered flush valves, supplied directly from the mains
 static var urinal_transit_litres := 0.0   # washing down the porcelain, not yet through a grate
@@ -115,7 +121,7 @@ static func record_wiped(litres: float) -> void:
 
 
 static func summary(tree: SceneTree = null) -> Dictionary:
-	var active_surface_l := 0.0
+	var active_surface_l := soaked_litres
 	var sump_l := 0.0
 	var basement_inlet_l := 0.0
 	var active_vessel_l := 0.0
@@ -151,6 +157,7 @@ static func summary(tree: SceneTree = null) -> Dictionary:
 	return {
 		"active_surface_litres": active_surface_l,
 		"sump_litres": sump_l,   # included in active surface
+		"soaked_litres": soaked_litres,   # included in active surface
 		"basement_inlet_litres": basement_inlet_l,   # included in roof rain
 		"active_vessel_litres": active_vessel_l,
 		"frozen_vessel_litres": frozen_vessel_l,

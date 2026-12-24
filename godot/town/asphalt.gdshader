@@ -8,6 +8,9 @@ render_mode cull_disabled;
 uniform vec2 streets[16];
 uniform int street_count = 0;
 
+const mat2 TURN_A = mat2(vec2(0.814, -0.581), vec2(0.581, 0.814));
+const mat2 TURN_B = mat2(vec2(0.675, 0.738), vec2(-0.738, 0.675));
+
 varying vec3 world_pos;
 varying vec2 meters;
 varying vec3 base_tint;
@@ -68,9 +71,10 @@ void fragment() {
 	float w_grain = (1.0 / (1.0 + px * px * 110.0)) * (1.0 - smoothstep(9.0, 22.0, dist));
 
 	// Restrained regional wear: broad sun-bleach drift + subtle close-range binder grain (no noise wash).
-	float regional = (vnoise(meters * 0.055) - 0.5) * 0.65 + (vnoise(meters * 0.17 + vec2(11.3, 4.7)) - 0.5) * 0.35;
-	float binder = w_med > 0.0 ? vnoise(meters * 1.25 + vec2(5.1, 8.4)) - 0.5 : 0.0;
-	float grain = w_grain > 0.0 ? vnoise(meters * 3.80 - vec2(2.9, 6.3)) - 0.5 : 0.0;
+	// Each size lies turned its own way. This noise is made of squares, and all in line with the street they show.
+	float regional = (vnoise(TURN_A * meters * 0.055) - 0.5) * 0.65 + (vnoise(TURN_B * meters * 0.17 + vec2(11.3, 4.7)) - 0.5) * 0.35;
+	float binder = w_med > 0.0 ? vnoise(TURN_A * meters * 1.25 + vec2(5.1, 8.4)) - 0.5 : 0.0;
+	float grain = w_grain > 0.0 ? vnoise(TURN_B * meters * 3.80 - vec2(2.9, 6.3)) - 0.5 : 0.0;
 
 	// How far this spot is from the middle of its street. At a crossing it counts back from the round kerb,
 	// so it bends with it and is below zero out in the middle.
@@ -85,7 +89,8 @@ void fragment() {
 	asphalt_wear += 0.022 * wheels * w_broad;
 	vec3 dry_col = base_tint * (1.0 + mix(asphalt_wear, paint_wear, paint_mask));
 	dry_col += vec3(-0.004, -0.002, 0.006) * (regional * w_broad * (1.0 - paint_mask));
-	float chips = texture(blobs, meters * 0.61).r * 0.6 + texture(blobs, meters.yx * 1.47).r * 0.4;
+	// Askew to the lines, which would else be worn at the same spots over and over.
+	float chips = texture(blobs, TURN_A * meters * 0.61).r * 0.6 + texture(blobs, TURN_B * meters * 1.47).r * 0.4;
 	float bare = smoothstep(0.0, 0.02 + px, chips - 0.70 + 0.05 * wheels) * paint_mask * (1.0 - smoothstep(0.02, 0.07, px));
 	dry_col = mix(dry_col, mix(dry_col, vec3(0.125, 0.133, 0.258), 0.5), bare);
 	dry_col = mix(dry_col, vec3(0.128, 0.133, 0.235), 0.06 * wheels * paint_mask);
@@ -103,11 +108,7 @@ void fragment() {
 	if (wet > 0.0) {
 		damp = damp_at(meters, slope);
 		road *= 1.0 - damp * mix(0.40, 0.17, paint_mask);
-		// The road is highest along its middle and dishes towards the kerb, so the water keeps to the sides.
-		float middle = 1.0 - smoothstep(0.2, 1.5, side);
-		// Beside the kerb the gutter carries it off (runoff/), so a puddle stops short of the pan.
-		float gutter = smoothstep(2.45, 3.0, side);
-		float depth = puddle_at(meters, slope, 0.07 + 0.08 * middle + 0.4 * gutter);
+		float depth = puddle_at(meters, slope, street_thirst(side));
 		vec4 pond = water_on(world_pos, to_eye, depth, px, dist);
 		water = pond.a * step(0.02, damp);
 		// The ground stays darkest around the shore, where it was last under water.
@@ -143,7 +144,7 @@ void fragment() {
 		}
 		shine = mix(shine, pond.rgb, water);
 		shine += lamps_in(world_pos, to_eye, water, 1.0) * damp;
-		road *= 1.0 - water;
+		road *= 1.0 - water * murk();
 	}
 	float snow_cover = 0.;
 	vec3 powder = vec3(0.79, 0.83, 0.97);
@@ -165,7 +166,7 @@ void fragment() {
 		float rut = 1. - smoothstep(.13, .15 + px, track + .07 * binder * w_med);
 		float verge = smoothstep(2.3, 3.2, side);
 		// The plough leaves a thin packed layer. It fills in from the kerbs as the snow falls.
-		float field = texture(blobs, meters * .113).r * .9 + texture(drifts, meters * .19).r * .1;
+		float field = two_ways(blobs, meters * .113) * .9 + texture(drifts, meters * .19).r * .1;
 		float settled = smoothstep(0., .014 + px * .05, snow * 1.12 + .30 * verge - .10 - field * .74);
 		float thin = 1. - rut * (1. - smoothstep(.13, .58, px)) * (.80 - .22 * smoothstep(.8, 1., snow));
 		snow_cover = settled * thin;
@@ -180,11 +181,12 @@ void fragment() {
 	float light = cloud_light(meters);
 	ALBEDO = mix(road, powder, snow_cover) * light;
 	EMISSION = shine * (1. - snow_cover);
-	if (lamps_on) {
+	if (lamplight > 0.0) {
 		EMISSION += street_light(world_pos, CAMERA_POSITION_WORLD, ALBEDO);
 	}
 	// Dry, it is as rough as the street at 742, so the join hardly shows.
 	float dry_rough = mix(1.0, 0.74, paint_mask);
 	ROUGHNESS = mix(mix(dry_rough, 0.42, damp), 0.9, snow_cover);
-	SPECULAR = mix(0.50, 0.24, snow_cover) * (1.0 - water);
+	// The sun would lay a soft white blur on the wet road. The flat step of sky above stands for it.
+	SPECULAR = mix(0.50, 0.24, snow_cover) * (1.0 - water) * (1.0 - 0.85 * damp);
 }

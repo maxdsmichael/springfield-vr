@@ -7,6 +7,7 @@
 # renders cleanly from every angle, including underneath and close up in VR.
 extends RefCounted
 
+const Paints := preload("res://town/exteriors/paints.gd")
 const SURF_OPAQUE := 0
 const SURF_LANTERN := 1
 const SURF_GLASS := 2
@@ -602,6 +603,8 @@ func commit(opaque_mat: Material, lantern_mat: Material = null, glass_mat: Mater
 		arr[Mesh.ARRAY_COLOR] = _cols[s]
 		arr[Mesh.ARRAY_INDEX] = _idx[s]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if s == 0:
+			Paints.note(mesh, _verts[s], _idx[s], _cols[s])
 		var slot := mesh.get_surface_count() - 1
 		mesh.surface_set_name(slot, names[s])
 		if mats[s] != null:

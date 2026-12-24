@@ -97,6 +97,7 @@ var _wanted: Vector3         # where the hand had it last step
 var _hand_speed := 0.0       # metres a second: how fast the hand that holds it is moving it
 var _hand_speed_was := 0.0   # and the step before: two physics steps can share one hand pose, so one step may read 0
 var _strain_clock := 0.0     # throttles low-frequency weight-strain haptics on heavy lifts
+var _whole := []             # its box, its solid, and that one's shape and place, before a fire ate into it (burn_back)
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 static var _balls := {}                                     # its sizes: radius -> a ball kept, not resized each ask (that rebuilds it in the physics)
 
@@ -292,7 +293,7 @@ func knock_free() -> void:
 
 # A second resting place on its carrier, distinct from the part's home (go_back).
 func settle_on(other: Carried, pose: Transform3D, hand: XRController3D) -> void:
-	if seat != null or holder or broken or maxf(_hand_speed, _hand_speed_was) > SEAT_SPEED:
+	if seat != null or holder or broken or other.broken or maxf(_hand_speed, _hand_speed_was) > SEAT_SPEED:
 		return
 	# Contact with the rim is expected. A utensil sticking out of the bowl
 	# or a shelf just above it must still stop the lid.
@@ -638,7 +639,7 @@ func _on_released(c: XRController3D) -> void:
 	if broken:
 		return
 	# Measured to where your real hand has it: the thing itself may be held off by the very cradle it sits in.
-	if has_place and (c.global_transform * _grip).origin.distance_to(_place().origin) < PLACE_NEAR:
+	if has_place and not (_seat_home is Carried and _seat_home.broken) and (c.global_transform * _grip).origin.distance_to(_place().origin) < PLACE_NEAR:
 		go_back(c)
 		return
 	for other in body.get_colliding_bodies():   # let go lying in a drawer
@@ -834,6 +835,78 @@ func shatter() -> void:
 	(looks if looks else body).visible = false
 	body.process_mode = Node.PROCESS_MODE_DISABLED   # out of the physics world, until the room is tidied
 	broke.emit()
+
+
+# --- fire (lib/burn_skin.gd) ---
+
+# A fire has eaten part of it. `left` is the part that is left, in the body's frame: hands and the floor
+# meet that much of it and no more.
+func burn_back(left: AABB) -> void:
+	if _whole.is_empty():
+		for child in body.get_children():
+			if child is CollisionShape3D:
+				_whole = [box, child, child.shape, child.transform]
+				break
+	if _whole.is_empty():
+		return
+	var rest := BoxShape3D.new()
+	rest.size = left.size.max(Vector3.ONE * 0.004)
+	_whole[1].shape = rest
+	_whole[1].transform = Transform3D(Basis.IDENTITY, left.get_center())
+	box = left
+	_radius = -1.0   # far_from measures it afresh
+
+
+# Nothing is left of it. It is gone as a broken glass is, with no pieces, until the room is tidied.
+func burn_up() -> void:
+	if broken:
+		return
+	broken = true
+	enabled = false   # the Grabber lets go of it
+	_leave_seat()
+	unload()
+	(looks if looks else body).visible = false
+	body.process_mode = Node.PROCESS_MODE_DISABLED
+	broke.emit()
+
+
+# Whole again, for the skin that is wiped off it.
+func mend() -> void:
+	if _whole.is_empty():
+		return
+	box = _whole[0]
+	if is_instance_valid(_whole[1]):
+		_whole[1].shape = _whole[2]
+		_whole[1].transform = _whole[3]
+	_whole.clear()
+	_radius = -1.0
+
+
+# What rides on it comes loose, and so does what stands on it, and on that. Loose things lie frozen where
+# the room put them, and would hang in the air once it has gone.
+func unload() -> void:
+	for rider in riders.duplicate():
+		if is_instance_valid(rider) and rider.seat == self:
+			rider.knock_free()
+	var slab := BoxShape3D.new()
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = slab
+	query.collision_mask = Layers.ITEMS
+	var stack: Array[Carried] = [self]
+	var index := 0
+	while index < stack.size() and index < 24:
+		var bounds := stack[index].body.global_transform * stack[index].box
+		index += 1
+		slab.size = bounds.size + Vector3.UP * 0.04
+		query.transform.origin = bounds.get_center() + Vector3.UP * 0.02
+		for found: Dictionary in body.get_world_3d().direct_space_state.intersect_shape(query, 16):
+			var other := Holdable.of(found.collider) as Carried
+			if other == null or other in stack or other.holder or other.seat != null:
+				continue
+			var above := other.body.global_transform * other.box
+			if absf(above.position.y - bounds.end.y) < 0.02:
+				stack.append(other)
+				other.knock_free()
 
 
 # Where the hands want it. A heavy thing hangs lower than the hands hold it, as an arm gives under the

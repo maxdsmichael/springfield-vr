@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, shadows_disabled;
 
 #include "res://shaders/clouds.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform sampler2D noon : source_color, repeat_disable;
 uniform float hour = 13.2;
@@ -14,7 +15,7 @@ uniform bool rain = false;
 uniform bool gale = false;
 uniform bool fall = false;
 uniform bool halloween = false;
-uniform int lights = 0; // fir, blue and gold, mixed, July
+uniform int lights = 0; // fir, blue and gold, mixed, July, New Year
 
 varying flat vec3 weights;
 varying vec2 point;
@@ -31,10 +32,13 @@ float seed(vec2 p) {
 }
 
 vec3 night_sky(vec3 sky, vec2 p, float amount) {
-	float n = seed(floor(p));
-	vec2 d = abs(fract(p) - (0.13 + 0.74 * vec2(fract(n * 29.31), fract(n * 42.35))));
-	float star = 1.0 - smoothstep(0.01, 0.11, max(d.x, d.y) + 2.5 * min(d.x, d.y));
-	sky += vec3(1.1, 1.2, 1.5) * star * step(0.75, n) * amount;
+	// A star stands anywhere in its cell, so the four nearest cells are asked.
+	for (int i = 0; i < 4; i++) {
+		vec2 cell = floor(p - 0.5) + vec2(float(i % 2), float(i / 2));
+		vec2 d = abs(p - cell - dice(cell + 40.0).xy);
+		float star = 1.0 - smoothstep(0.01, 0.11, max(d.x, d.y) + 2.5 * min(d.x, d.y));
+		sky += vec3(1.1, 1.2, 1.5) * star * step(0.75, seed(cell)) * amount;
+	}
 	vec2 m = p - vec2(7.8, 5.0);
 	float r = length(m);
 	float moon = 1.0 - smoothstep(2.00, 2.04, r);
@@ -67,6 +71,8 @@ vec3 string_lights(vec3 sky, vec2 p) {
 		lamp = blue;
 	} else if (lights == 4) {
 		lamp = k < 1.0 ? red : (k < 2.0 ? vec3(1.6) : blue);
+	} else if (lights == 5) {
+		lamp = mod(k, 2.0) < 1.0 ? gold : vec3(0.42, 1.9, 1.12);
 	}
 	float r = length((q + vec2(0.0, 0.45)) * vec2(1.14, 0.81));
 	sky = mix(sky, ink, 1.0 - smoothstep(0.24, 0.28, r));
@@ -74,29 +80,40 @@ vec3 string_lights(vec3 sky, vec2 p) {
 	return sky + 0.27 * lamp * (1.0 - smoothstep(0.20, 0.55, r));
 }
 
-// A repeating field of tilted strokes, flakes or spinning leaves.
+// A field of tilted strokes, flakes or spinning leaves, one to a cell. Each lies anywhere in its cell, so the four
+// nearest are asked, and every column of cells falls at a pace of its own. Nothing stands in rows or columns, and
+// nothing comes down as one sheet.
 vec3 scatter(vec3 sky, vec2 p) {
 	bool leaf = fall && !rain && snow == 0.0;
 	float drift = gale ? 1.28 : (rain ? 0.42 : 0.25);
-	vec2 grid = vec2(p.x + p.y * drift, p.y + film_time * (rain ? 9.0 : (gale ? 6.4 : 2.1)));
-	grid /= leaf ? 3.7 : (gale ? 0.68 : 1.28);
-	float n = seed(floor(grid));
-	float margin = leaf ? 0.24 : (rain ? 0.19 : 0.11);
-	vec2 q = fract(grid) - (margin + vec2(n, fract(52.2 * n)) * (1.0 - 2.0 * margin));
-	if (leaf) {
-		float a = 2.5 * film_time + n * TAU;
-		q.x += 0.085 * sin(a);
-		q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q;
-		q.x = abs(q.x);
-		float tip = q.x + 0.47 * abs(q.y - 0.031) - 0.045;
-		float wing = abs(.54 * q.x + q.y) + .38 * abs(q.x - .045) - .033;
-		float edge = min(tip, min(wing, max(q.x - .006, abs(q.y + .079) - .046)));
-		vec3 tone = mix(vec3(0.95, 0.07, 0.01), vec3(1.42, 0.61, 0.05), n);
-		return mix(sky, tone, 1.0 - smoothstep(-0.003, 0.006, edge));
+	float size = leaf ? 3.7 : (gale ? 0.68 : 1.28);
+	float fallen = film_time * (rain ? 9.0 : (gale ? 6.4 : 2.1));
+	for (int i = 0; i < 4; i++) {
+		float across = (p.x + p.y * drift) / size;
+		float column = floor(across - 0.5) + float(i % 2);
+		vec3 lane = dice(vec2(column, -900.0));
+		float down = (p.y + fallen * mix(0.85, 1.15, lane.x)) / size + 50.0 * lane.y;
+		float row = floor(down - 0.5) + float(i / 2);
+		vec3 own = dice(vec2(column, row));
+		float n = own.z;
+		vec2 q = vec2(across - column, down - row) - own.xy;
+		if (leaf) {
+			float a = 2.5 * film_time + n * TAU;
+			q.x += 0.085 * sin(a);
+			q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q;
+			q.x = abs(q.x);
+			float tip = q.x + 0.47 * abs(q.y - 0.031) - 0.045;
+			float wing = abs(.54 * q.x + q.y) + .38 * abs(q.x - .045) - .033;
+			float edge = min(tip, min(wing, max(q.x - .006, abs(q.y + .079) - .046)));
+			vec3 tone = mix(vec3(0.95, 0.07, 0.01), vec3(1.42, 0.61, 0.05), n);
+			sky = mix(sky, tone, 1.0 - smoothstep(-0.003, 0.006, edge));
+		} else {
+			float dist = rain ? length(q * vec2(1.7, 0.15)) : length(vec2(q.x - q.y * drift, q.y));
+			float radius = rain ? 0.028 : 0.03 + n * 0.037;
+			sky = mix(sky, vec3(0.86, 0.93, 1.20), (rain ? 0.38 : 0.80) * (1.0 - smoothstep(radius * 0.60, radius, dist)));
+		}
 	}
-	float dist = rain ? length(q * vec2(1.7, 0.15)) : length(vec2(q.x - q.y * drift, q.y));
-	float radius = rain ? 0.028 : 0.03 + n * 0.037;
-	return mix(sky, vec3(0.86, 0.93, 1.20), (rain ? 0.38 : 0.80) * (1.0 - smoothstep(radius * 0.60, radius, dist)));
+	return sky;
 }
 
 void fragment() {

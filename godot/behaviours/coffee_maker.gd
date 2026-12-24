@@ -121,8 +121,8 @@ func _physics_process(dt: float) -> void:
 		_time_left -= dt
 		_steam_cd -= dt
 		if _steam_cd <= 0.0:
-			_steam_cd = 0.45
-			Fire.spawn_puff(self, prop.to_global(DRIP_LOCAL + Vector3(-0.02, 0.02, 0.0)), Color(0.95, 0.96, 0.98), 0.022, 0.24, 0.85)
+			_steam_cd = 0.45 * randf_range(0.6, 1.4)
+			Fire.spawn_puff(self, prop.to_global(DRIP_LOCAL + Vector3(-0.02 + randf_range(-0.012, 0.012), 0.02, randf_range(-0.012, 0.012))), Color(0.95, 0.96, 0.98), 0.022, 0.24, 0.85)
 		var pot_full: bool = pot_vessel != null and pot_carried != null and pot_carried.seat == carried and pot_vessel.water >= pot_vessel.holds * 0.92
 		if _time_left <= 0.0 or pot_full:
 			_set_brewing(false)

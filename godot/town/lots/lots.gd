@@ -4,6 +4,7 @@ const Batch = preload("res://town/exteriors/batch.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
 const Notices := preload("res://town/lots/notices.gd")
 const Layers = preload("res://lib/layers.gd")
+const Flora := preload("res://town/flora/flora.gd")
 const INK := Color("#33263b")
 const BLUE := Color("#326d97")
 const SKY := Color("#8ad9ed")
@@ -20,12 +21,14 @@ const ROAD := Color("#64637b")
 var _mesh: Batch
 var _fine: Batch
 var _body: StaticBody3D
+var _green: Flora.Planter    # what grows here is planted with the rest of the street
 var _paint := StandardMaterial3D.new()
 var boards: Dictionary[String, Node] = {}
 var notice := ""
 
 
-func setup(glass: Node, lots: Array) -> void:
+func setup(glass: Node, lots: Array, green := Flora.Planter.new()) -> void:
+	_green = green
 	_paint.vertex_color_use_as_albedo = true
 	_paint.vertex_color_is_srgb = true
 	_paint.roughness = 0.93
@@ -53,6 +56,7 @@ func setup(glass: Node, lots: Array) -> void:
 	announce("summer", "clear", "none")
 	_mesh = null
 	_fine = null
+	_green = null
 
 
 func _solid(at: Vector3, size: Vector3, basis := Basis.IDENTITY) -> void:
@@ -79,6 +83,10 @@ func _rod(a: Vector3, b: Vector3, radius: float, tint: Color, top := 1.0, sides 
 		_mesh.face(b, b + p * top, b + q * top, tint)
 		_mesh.face(a, a + q, a + p, tint)
 		p = q
+
+
+func _grow(kind: StringName, at: Vector3, size: float, seed: int, stretch := Vector3.ONE) -> void:
+	_green.add(kind, _body.position + at, seed * 2.4, size, seed, stretch)
 
 
 # Rings around a rounded silhouette. The lower half is in deeper shade.
@@ -203,11 +211,8 @@ func _churchyard() -> void:
 		_box(Vector3(x, .123, .81), Vector3(3.87, .246, .786), Color("a55340"))
 		_mesh.box(Vector3(x, .257, .81), Vector3(3.96, .074, .87), Color("d58556"))
 		for i in 8:
-			var plant := Vector3(x + (i - 3.5) * .454, .463 + .058 * cos(i * 2.4), .83)
-			_bud(plant, Vector3(.363, .36, .404), Color("428145") if i % 2 else Color("35734a"))
-			for j in 3:
-				var bud := plant + Vector3(.126 * (j - 1), .266 + .06 * sin(i + j), .226)
-				_bud(bud, Vector3(.083, .097, .08), [PINK, CREAM, GOLD][(i + j) % 3], 6)
+			var plant := Vector3(x + (i - 3.5) * .454, .25 + .03 * cos(i * 2.4), .83)
+			_grow(&"bloom_shrub", plant, .62, i)
 		_solid(Vector3(x, .54, .81), Vector3(3.67, .511, .71))
 
 
@@ -282,7 +287,7 @@ func _garden(narrow: bool) -> void:
 	_mesh.box(mail + Vector3(0.247, 1.36, 0.11), Vector3(0.036, 0.47, 0.046), RED)
 	_mesh.box(mail + Vector3(0.247, 1.55, 0.193), Vector3(0.043, 0.113, 0.19), RED)
 	var timber := GOLD.lightened(0.24) if narrow else CREAM
-	# The storm channel by the west corner stays open, so the fence stops short of it.
+	# The downspout by the west corner stays clear, so the fence stops short of it.
 	_pickets(-2.8 if narrow else -4.2, -1.0, near, timber)
 	if narrow:
 		_pickets(1.0, 3.4, near, timber)
@@ -292,8 +297,7 @@ func _garden(narrow: bool) -> void:
 	for run: Vector2 in beds:
 		_bed(run.x, run.y, trim)
 	var hedge := Vector3(-2.25 if narrow else -3.69, 0, 2.07)
-	_bud(hedge + Vector3.UP * 0.43, Vector3(0.47, 0.61, 0.53), Color("#3f864b"))
-	_bud(hedge + Vector3.UP * 0.83, Vector3(0.38, 0.39, 0.38), Color("#549a44"))
+	_grow(&"topiary", hedge, 0.72, 3)
 	_solid(hedge + Vector3.UP * 0.49, Vector3(0.79, 0.98, 0.82))
 	# Garage plans are measured from the outer wall, which stands outside the threshold.
 	var garage: Rect2 = Grammar.GARAGES["flanders" if narrow else "milhouse"]
@@ -302,7 +306,7 @@ func _garden(narrow: bool) -> void:
 	_solid(Vector3(middle.x, Grammar.GARAGE_WALL / 2, middle.y),
 			Vector3(garage.size.x, Grammar.GARAGE_WALL, garage.size.y))
 	if narrow:
-		# The pickets turn into the side yard before the downspout channel.
+		# The pickets turn into the side yard before the downspout.
 		for i in 12:
 			var z := 0.447 + i * 0.365
 			_mesh.box(Vector3(-3.407, 0.479, z), Vector3(0.066, 0.958, 0.328), timber)
@@ -333,11 +337,8 @@ func _bed(from: float, to: float, trim: Color) -> void:
 	_mesh.box(bed + Vector3.UP * 0.215, Vector3(length + 0.053, 0.05, 0.66), trim)
 	var plants := ceili(length / 0.47)
 	for j in plants:
-		var leaf := bed + Vector3(length * ((j + 0.5) / plants - 0.5), 0.38, 0)
-		_bud(leaf, Vector3(0.23, 0.26, 0.3), Color("#4c923d"), 8)
-		for k in 3:
-			var blossom := leaf + Vector3((k - 1) * 0.122, 0.11 if k != 1 else 0.22, 0.18)
-			_bud(blossom, Vector3.ONE * 0.073, [PINK, GOLD, RED][k], 6)
+		_grow(&"rose_bush", bed + Vector3(length * ((j + 0.5) / plants - 0.5), 0.2, 0), 0.6,
+				Flora.dyed([Flora.Dye.PINK, Flora.Dye.YELLOW, Flora.Dye.RED][j % 3], j))
 
 
 # A climber on the plain wall where a garage used to stand.
@@ -346,15 +347,10 @@ func _trellis(at: Vector3) -> void:
 		_mesh.box(at + Vector3((i - 2) * 0.26, 1.2, 0), Vector3(0.045, 1.9, 0.04), CREAM)
 	for i in 6:
 		_mesh.box(at + Vector3(0, 0.4 + i * 0.34, 0.03), Vector3(1.16, 0.045, 0.03), CREAM)
-	# Bushy at the foot and thinner as it climbs: x, y and size of each clump of leaves.
-	var clumps := [Vector3(-0.38, 0.45, 0.25), Vector3(0.02, 0.5, 0.29), Vector3(0.38, 0.46, 0.24),
-			Vector3(-0.22, 0.75, 0.27), Vector3(0.2, 0.79, 0.25), Vector3(-0.42, 0.98, 0.19),
-			Vector3(0, 1.04, 0.25), Vector3(0.36, 1.08, 0.19), Vector3(-0.2, 1.29, 0.22),
-			Vector3(0.14, 1.38, 0.19), Vector3(-0.36, 1.52, 0.15), Vector3(-0.08, 1.63, 0.18),
-			Vector3(0.24, 1.7, 0.13), Vector3(-0.2, 1.89, 0.13)]
-	for i in clumps.size():
-		var leaf: Vector3 = clumps[i]
-		var p := at + Vector3(leaf.x, leaf.y, 0.06)
-		_bud(p, Vector3(leaf.z, leaf.z * 0.72, 0.1), Color("#3f864b") if i % 2 else Color("#4c923d"), 7)
-		if i % 3 != 1:
-			_bud(p + Vector3(0.05, 0.04, 0.09), Vector3.ONE * 0.055, PINK, 6)
+	# Bushy at the foot and thinner as it climbs: x, y and size of each arm of roses.
+	var arms := [Vector3(-0.06, 0.42, 1.05), Vector3(0.08, 0.76, 0.98), Vector3(-0.1, 1.08, 0.86),
+			Vector3(0.1, 1.4, 0.7), Vector3(-0.12, 1.7, 0.55), Vector3(0.05, 1.96, 0.4)]
+	for i in arms.size():
+		var arm: Vector3 = arms[i]
+		_green.add(&"climber", _body.position + at + Vector3(arm.x, arm.y, 0.08), PI * (i % 2), arm.z,
+				Flora.dyed(Flora.Dye.PINK, i), Vector3(1, 1.1, 0.7))

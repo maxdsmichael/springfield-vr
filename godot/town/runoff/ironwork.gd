@@ -14,9 +14,10 @@ const FAR := 0.395
 
 const CONCRETE := Color("#aaa6b0")
 const JOINT := Color("#77727f")
-const IRON := Color("#7b8099")
-const IRON_LIGHT := Color("#aab1c8")
-const IRON_DARK := Color("#403e52")
+# Alpha 0.94: no puddle stands on it (outdoors.gdshader).
+const IRON := Color("#7b8099", 0.94)
+const IRON_LIGHT := Color("#aab1c8", 0.94)
+const IRON_DARK := Color("#403e52", 0.94)
 const DARK := Color("#15121c")
 const KERB := Color("#bcb8bc")
 const KERB_SIDE := Color("#908c94")

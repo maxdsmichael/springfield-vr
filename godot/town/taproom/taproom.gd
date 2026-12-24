@@ -6,6 +6,7 @@ const GLASS := [Color("268968"), Color("384779"), Color("86a544"), Color("206885
 const PAPER := [Color("ffde95"), Color("98d8cd"), Color("aad4ed"), Color("e79b76")]
 const TRIM := Color("74332d")
 const LIP := Color("af5736")
+const MADE := {"TRIM": "wood", "LIP": "wood"}
 
 
 func setup(app: Node, lots: Array) -> void:

@@ -1,12 +1,14 @@
 // The lit panes behind the windows, the porch lamps and the bright shop signs, one mesh for a district.
 // The alpha byte is each pane's own number. By the hour it says when somebody there comes home, and when
-// they go to bed. Signs carry a one and stay on all night. The last few numbers below it are porch lamps:
-// they come on one after another before it is dark and burn until morning.
+// they go to bed. The highest numbers are the shops with their signs, and the porch lamps: they come on
+// one after another before it is dark and burn until morning.
 shader_type spatial;
 render_mode unshaded;
 #include "res://shaders/film_clock.gdshaderinc"
 
 uniform float hour = 23.2;
+uniform vec4 porch_hours;      // windows.gd, PORCH
+uniform vec4 shop_hours;       // and SHOP
 varying flat vec3 glow;
 
 float own(float a, float b) {
@@ -17,10 +19,13 @@ void vertex() {
 	glow = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + .055) / 1.055, vec3(2.4)), step(.04045, COLOR.rgb));
 	float mine = COLOR.a;
 	float porch = floor(mine * 255.0 + .5) - 251.0;     // 0 to 3
-	if (mine < .995 && porch > -.5) {
+	float shop = porch + 11.0;                          // 0 to 9
+	if (shop > -.5) {
 		float evening = mod(hour + 12.0, 24.0);
-		if (evening < 5.3 + .16 * porch || evening > 18.2 + .2 * porch) { VERTEX = vec3(0.0); }
-	} else if (mine < .995) {
+		vec4 hours = porch > -.5 ? porch_hours : shop_hours;
+		float turn = porch > -.5 ? porch : shop;
+		if (evening < hours.x + hours.y * turn || evening > hours.z + hours.w * turn) { VERTEX = vec3(0.0); }
+	} else {
 		float t = film_seconds();
 		// Count the evening from noon, so midnight does not break it in two.
 		float late = mod(hour + 12.0, 24.0);

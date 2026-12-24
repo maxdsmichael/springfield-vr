@@ -3,16 +3,18 @@
 shader_type spatial;
 render_mode unshaded, world_vertex_coords, cull_disabled, depth_draw_never, shadows_disabled;
 #include "res://town/life/life.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform vec3 water = vec3(.70, .85, .97);
 varying float along;
 varying flat float string_no;
+varying flat float mine;
 varying flat float flow;
 
 void vertex() {
 	float t = film_seconds();
 	vec3 root = MODEL_MATRIX[3].xyz;
-	float mine = INSTANCE_CUSTOM.x;
+	mine = INSTANCE_CUSTOM.x;
 	flow = turn_up(mine);
 	string_no = UV2.x;
 	along = UV.y;
@@ -41,9 +43,12 @@ void fragment() {
 		ALBEDO = vec3(.05, .16, .08);
 		ALPHA = .30 * flow * (1.0 - smoothstep(.80, .92, along + .05 * sin(UV.x * TAU * 5.0) + .03 * sin(UV.x * TAU * 11.0)));
 	} else {
-		// Solid by the bar, then beads that come apart as they fly.
-		float beads = fract(along * 15.0 - film_seconds() * 4.6 + roll(string_no, 3.0));
-		float cut = mix(1.0, .42, smoothstep(.05, .5, along));
+		// Solid by the bar, then beads that come apart as they fly. Each has a length and a place of its own in
+		// its string and each string its own start, or the fan is a net of dots, the same on every lawn.
+		float beads = along * 15.0 - film_seconds() * 4.6 + 9.0 * roll(string_no, mine);
+		vec3 own = dice(vec2(floor(beads), string_no + 20.0 * floor(mine * 300.0)));
+		float cut = mix(1.0, .27 + .30 * own.x, smoothstep(.05, .5, along));
+		beads = fract(beads) - (1.0 - cut) * own.y;
 		vec2 drop = vec2(UV.x * 2.0 - 1.0, (beads / cut * 2.0 - 1.0) * step(cut, .9));
 		ALBEDO = mix(water, vec3(1.0), .7 * step(length(drop - vec2(-.2, .3)), .45));
 		ALPHA = .85 * (1.0 - smoothstep(.65, 1.0, length(drop))) * (1.0 - smoothstep(.95, 1.0, along));

@@ -87,7 +87,7 @@ func present(wakes: Node, spill: Node3D, litres: float, dt: float, audible: bool
 		_next_drop -= dt
 		if _onset:
 			_dose += litres
-	if strength > 0.0 and (burst or drop or _ring_in <= 0.0):
+	if strength > 0.0 and (burst or drop or _ring_in <= 0.0) and spill is Water.Puddle:   # a roof keeps none to ripple
 		spill.disturb(point, strength, null, false)
 		_ring_in = 0.26 - 0.15 * strength
 	if count > 0 and lift > 0.08:

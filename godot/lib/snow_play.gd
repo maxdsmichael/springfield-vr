@@ -128,10 +128,13 @@ func _packed_ball() -> ArrayMesh:
 	var data := ball.get_mesh_arrays()
 	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var colors := PackedColorArray()
+	var noise := FastNoiseLite.new()
+	noise.frequency = 1.0
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
 	for i in points.size():
 		var p := points[i]
-		var grain := sin(p.x * 37 + p.z * 11) * cos(p.y * 49 - p.x * 8)
-		var dent := sin(p.y * 9 + p.z * 3) * cos(p.x * 8 - p.y * 4)
+		var grain := noise.get_noise_3dv(p * 9.0) * 1.3
+		var dent := noise.get_noise_3dv(p * 1.3 + Vector3.ONE * 50.0) * 1.3
 		points[i] *= .987 + .024 * dent + .012 * grain
 		colors.append(Color("#A9D1EE").lerp(Color.WHITE, clampf(.79 + dent * .19 + grain * .32, 0, 1)))
 	data[Mesh.ARRAY_VERTEX] = points

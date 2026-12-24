@@ -21,6 +21,7 @@ const YELLOW := Color("#ffca45")
 const CREAM := Color("#fff2d8")
 const GREEN := Color("#3d7a5c")
 const SOIL := Color("#5b4030")
+const MADE := {"POST": "wood", "RAIL": "wood"}
 
 enum { RAILING, VIEW, GATE, BRIDGE }
 # North from west to east, east from north to south, south and west the same way as the streets are listed.
@@ -37,12 +38,10 @@ var _b: Solids            # whichever stretch is being built
 var _floor: Solids        # and what lies flat on its ground, which casts no shadow
 var _gaps := {}           # by edge: where the low rail stops
 var _g := 0.0
-var _lit: Solids
 var _views := 0
 
 
-func build(valley: Node3D, green: RefCounted, lit: Solids) -> void:
-	_lit = lit
+func build(valley: Node3D, green: RefCounted) -> void:
 	_valley = valley
 	_town = valley._town
 	_green = green
@@ -102,11 +101,11 @@ func _plant(kind: StringName, x: float, z: float, size: float, seed: int) -> voi
 
 # The land lifts the post, but not the globe: that is in the batch of everything lit.
 func _lamp(foot: Vector3) -> void:
-	_lit.frame = _b.frame
 	var at := _b.frame * foot
-	_lit.frame.origin.y += _town.terrain.height(at.x, at.z)
-	_valley.lamp(_lit.frame * Bridge.post(_b, _lit, foot, 3.0))
-	_lit.frame = Transform3D.IDENTITY
+	var glass: Solids = _valley.globes(at)
+	glass.frame = _b.frame
+	glass.frame.origin.y += _town.terrain.height(at.x, at.z)
+	_valley.lamp(glass.frame * Bridge.post(_b, glass, foot, 3.0))
 	_solid(foot + Vector3.UP * 1.5, Vector3(0.24, 3.0, 0.24))
 
 
@@ -345,14 +344,15 @@ func _fence(side: String, from: Vector2, along: Vector2, length: float, first: f
 		# Nobody gets the mower right up to a post.
 		if hash(i) % 5 < 3:
 			_green.add(&"tuft", p - Vector3.UP * 0.02, i * 1.7, 0.8 + 0.1 * (i % 5), i * 7)
-			var beside := _spot(from + along * (d + 0.4 + 0.2 * (i % 4)) + inward * 0.25)
+			var beside := _spot(from + along * (d + 0.4 + 0.01 * (hash(d) % 70)) + inward * 0.25)
 			_green.add([&"tuft", &"daisy", &"tuft", &"lavender"][i / 9 % 4], beside, i * 2.3, 0.85 + 0.1 * (i % 3), i * 11)
 		batch.box(Vector3(0, high + 0.015, 0), Vector3(0.16, 0.035, 0.16), POST.lightened(0.16))
 		# The mower leaves a few drifts of flowers on the lawn in front of it.
 		var dice := hash(Vector2(i, first))
 		if dice % 3 == 0:
 			for k in 4:
-				var place := from + along * (d + 0.42 * k + 0.1 * (dice / 7 % 5)) + inward * (0.9 + 0.55 * (dice / 11 % 4) + 0.38 * ((k * 2) % 3))
+				var throw := hash(Vector3(i, first, k))      # each flower its own, or every drift is the same zigzag
+				var place := from + along * (d + 0.01 * (throw % 170)) + inward * (0.9 + 0.55 * (dice / 11 % 4) + 0.01 * (throw / 170 % 80))
 				_green.add([&"daisy", &"tuft", &"daisy", &"lavender"][dice / 3 % 4] if k else &"tuft", _spot(place), k * 1.9, 0.75 + 0.12 * (k % 3), dice % 997 + k)
 		var e := clampf(length * (i + 1) / count, 0.17, length - 0.17)
 		if i == count or _open(side, first + e):

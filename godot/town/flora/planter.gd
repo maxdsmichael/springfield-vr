@@ -42,7 +42,7 @@ func finish(parent: Node, label: String, distance: float) -> void:
 				var cell := [Vector2i((Vector2(item[1].origin.x, item[1].origin.z) / Stock.FAR_CELL).floor()), key[1] in Stock.LOW]
 				if not far.has(cell):
 					far[cell] = []
-				far[cell].append([key[1], variant, item[1], item[2]])
+				far[cell].append([key[1], variant, item[1], item[2], item[3]])
 	for cell: Array in far:
 		_merge(root, cell[0], far[cell], distance, cell[1])
 	_plots.clear()
@@ -80,6 +80,7 @@ static func _group(root: Node3D, key: Array, list: Array) -> void:
 		var what := _traits(list[i][2])
 		what.b = 1.0 if small else 0.25 if early else 0.0
 		copies.set_instance_custom_data(i, what)
+		list[i][3].append_array([copies, i])   # for a fire: which copy it is
 	var patch := MultiMeshInstance3D.new()
 	patch.name = "%s %d %d %d" % [key[1], key[2], key[0].x, key[0].y]
 	patch.multimesh = copies
@@ -95,10 +96,13 @@ static func _merge(root: Node3D, cell: Vector2i, list: Array, distance: float, l
 	var a := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector2Array(), PackedVector3Array()]
 	var roots := PackedColorArray()    # four floats for each corner: where it is rooted, its swatch, its seed (one more for EARLY)
 	var fill := PackedColorArray()
+	var mesh := ArrayMesh.new()
 	for item: Array in list:
 		var plain: Array = Stock.plant(item[0], item[1]).plain
 		var at: Transform3D = item[2]
 		var first: Vector3 = Vector3.ONE * a[0].size()
+		if item.size() > 4 and item[4].size() > 5:   # and where the plain one is
+			item[4].append_array([mesh, a[5].size() * 3, a[0].size()])
 		a[0].append_array(at * (plain[0] as PackedVector3Array))
 		a[1].append_array(Transform3D(at.basis.inverse().transposed(), Vector3.ZERO) * (plain[1] as PackedVector3Array))
 		a[2].append_array(plain[2])
@@ -118,7 +122,6 @@ static func _merge(root: Node3D, cell: Vector2i, list: Array, distance: float, l
 	arrays[Mesh.ARRAY_TEX_UV2] = a[4]
 	arrays[Mesh.ARRAY_CUSTOM0] = roots.to_byte_array().to_float32_array()
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(Array((a[5] as PackedVector3Array).to_byte_array().to_float32_array()))
-	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
 			Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	mesh.surface_set_material(0, Stock.afar)

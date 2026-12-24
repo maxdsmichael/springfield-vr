@@ -488,10 +488,13 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 					Matter.play_contact(cue, hit.collider, hand, stop, stop - into * .015, -9.0)
 	_tap_pending = false
 	var palm := eye.basis
-	var grip := _player.grabber.held(hand) as Knob
+	var held: Holdable = _player.grabber.held(hand)
+	var grip := held as Knob
 	if grip:
 		palm = Basis((grip.part.global_basis * grip.axis).normalized(), _wrist) * palm
-	hand.global_transform = Transform3D(palm, stop - ray * 0.045)
+	# A fire hose on the crosshair hangs down the middle of the view. It is held at the hip, and points the same way.
+	var hip: Vector3 = held.get_meta(&"hip", Vector3.ZERO) if held else Vector3.ZERO
+	hand.global_transform = Transform3D(palm, stop - ray * 0.045 + eye.basis * hip)
 	if _poke and not _grab:
 		# Flat mode has no tracked fingertip. Supply the same two contact
 		# points used by the house's --hand camera, leaving switches in charge.

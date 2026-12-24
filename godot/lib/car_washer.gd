@@ -240,11 +240,14 @@ func _spray() -> void:
 		var x := -.368 + .612 * side
 		var start := Vector3(x, .868, -1.041)
 		for i in count:
-			var t := (_age - .22 * float(i) / BEADS) / (JET_TIME - .22)
+			# Three dice for each drop: when it leaves, to which side it goes and how high it lands. Counted
+			# off instead, the drops flew in three straight rows, the same from both nozzles.
+			var own := hash(Vector2i(i, side))
+			var t := (_age - .22 * (i + (own & 1023) / 1023.0) / BEADS) / (JET_TIME - .22)
 			if t < 0.0 or t >= 1.0:
 				continue
-			var fan := (i % 3 - 1) * .052
-			var end: Vector3 = _car._screen(x + fan, .227 + .022 * sin(i * 4.1))
+			var fan := .156 * ((own >> 10 & 1023) / 1023.0 - .5)
+			var end: Vector3 = _car._screen(x + fan, .227 + .054 * ((own >> 20 & 1023) / 1023.0 - .5))
 			var point := start.lerp(end, t) + Vector3.UP * (.17 * t * (1.0 - t))
 			var axis := (end - start + Vector3.UP * (.17 - .34 * t)).normalized()
 			var basis := Basis(axis.cross(Vector3.UP).normalized(), axis, Vector3.ZERO)

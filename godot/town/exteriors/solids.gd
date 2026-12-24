@@ -153,6 +153,7 @@ func skin(rings: Array[PackedVector3Array], tints: PackedColorArray) -> void:
 # Copy the finished prop into another batch, in that batch's current frame.
 func stamp(target: Batch, at := Transform3D.IDENTITY) -> void:
 	var pose := target.frame * at
+	target.mark(target.said)
 	var first := target._points.size()
 	target._points.append_array(pose * _points)
 	target._normals.append_array(Transform3D(pose.basis.orthonormalized(), Vector3.ZERO) * _normals)

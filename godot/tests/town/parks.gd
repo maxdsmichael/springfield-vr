@@ -27,6 +27,25 @@ func run(app: Node) -> void:
 		await get_tree().physics_frame
 	_walks(app)
 
+	# What has a roof keeps the rain and the snow off.
+	var cover: RefCounted = app.weather.cover
+	_check(cover.under_roof(Vector3(22, app.terrain.G + 1.7, 56)) and not cover.under_roof(Vector3(27.5, app.terrain.G + 1.7, 56)), "it is dry on the bandstand, and only there")
+	_check(not app.streets.shelters.is_empty(), "there are bus shelters")
+	for at: Vector3 in app.streets.shelters:
+		_check(cover.under_roof(at + Vector3.UP * 1.7), "the bus shelter at %s keeps the rain off" % at)
+
+	# A lamp and its reflection go out together.
+	var scene: Node = app.landscape
+	var middles: Array = parks.ways.values().map(func(plan: Array) -> Vector2: return plan[0])
+	var stray := []
+	for at: Vector3 in parks.lanterns:
+		var far := middles.map(func(middle: Vector2) -> float: return middle.distance_to(Vector2(at.x, at.z)))
+		if app.lots[scene._feeds[scene._lamps.find(at)]].block != parks._blocks[far.find(far.min())]:
+			stray.append(at)
+	_check(stray.is_empty(), "%d park lamps are mirrored while their own block has power, but for %s" % [parks.lanterns.size(), stray])
+	for at: Vector2 in [Vector2(7.3, 67.5), Vector2(-7, 40), Vector2(24, 40)]:
+		_check(not app.get_node("Gardens").pads.any(func(pad: Rect2) -> bool: return pad.has_point(at)), "no concrete under the flowers at %s" % at)
+
 	# The tavern must not show from the front door of 742. The bed between them is about 1.1 m to each side.
 	var from: Vector3 = app.destinations.get("home", app.lots[0].entry)
 	var to: Vector3 = app.lots[app.grid.index_of("moes")].entry
@@ -49,9 +68,31 @@ func run(app: Node) -> void:
 	_check(left < lamps.size() and Lively.material().get_shader_parameter("lit").z == 0.0, "a power cut darkens Foundry Park: %d left" % left)
 	app.grid.set_power(block, true)
 	_check(lit.call() == lamps.size(), "and they come back")
+	# A lamp and its reflection on the wet path hang on the same breaker.
+	var land: Node = app.landscape
+	var mirrored := 0
+	var strays := PackedStringArray()
+	for i in parks._lights.size():
+		for lamp: OmniLight3D in parks._lights[i]:
+			var k: int = land._lamps.find(lamp.position)
+			if k >= 0:
+				mirrored += 1
+				if app.lots[land._feeds[k]].block != parks._blocks[i]:
+					strays.append("%s by %s" % [lamp.position, app.lots[land._feeds[k]].block])
+	_check(mirrored == parks.lanterns.size() and strays.is_empty(), "%d lanterns mirrored, on the wrong district: %s" % [mirrored, strays])
+
+	# People come back when the grass has dried.
+	app.house.set_time_of_day("day")
+	for spell: Array in [["summer", "storm"], ["winter", "snow"]]:
+		app.seasons.forecast(spell[0], spell[1])
+		land.pass_time(60.0)
+		app.seasons.forecast("summer", "clear")
+		_check(not parks.get_node("Picnic").visible, "no picnic right after a " + spell[1])
+		land.pass_time(300.0)
+		land.pass_time(300.0)
+		_check(parks.get_node("Picnic").visible, "the picnic is back once the town has dried after a " + spell[1])
 
 	# The fountain and the ponds freeze by the same number that whitens the lawns.
-	app.house.set_time_of_day("day")
 	app.weather.configure("snow", "winter")
 	for i in 900:
 		await get_tree().process_frame

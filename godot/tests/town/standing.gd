@@ -6,7 +6,7 @@ extends Node
 const SLACK := 0.04
 # Drawn ground, and things that hang in the air on purpose. "Hall signs" hang from real ceilings, rockets are
 # folded away at the height where they burst, and "XROrigin3D" is you.
-const SKIP := ["XROrigin3D", "Fourth of July fireworks", "Roads", "Skyline", "Cooling towers", "Opening", "Travel", "Rain channels", "Seasonal landscape",
+const SKIP := ["XROrigin3D", "Fourth of July fireworks", "New Year fireworks", "Roads", "Skyline", "Cooling towers", "Opening", "Travel", "Rain channels", "Seasonal landscape",
 	"Town weather", "Seasons", "Pipe organ", "Family sedan", "Waypoints", "Hall signs"]
 const REACH := 0.012    # pieces this close are one thing
 const MOUNT := 0.17     # letters, cornices and gutters stand up to this far off the wall that carries them

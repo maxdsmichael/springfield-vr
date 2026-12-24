@@ -7,7 +7,6 @@ const OUT := -100.0
 
 var _yard := Image.create_empty(Cover.SIZE, Cover.SIZE, false, Image.FORMAT_RF)
 var _paving := Image.create_empty(Cover.SIZE, Cover.SIZE, false, Image.FORMAT_RF)
-var _cover: Cover
 var _ramps: Array[AABB] = []
 var _grades: Array[Vector3] = []
 var _verges := preload("res://lib/drive_verges.gd").new()
@@ -28,8 +27,7 @@ class Obstacle:
 		spine = AABB(b.position + edge, (b.size - edge * 2).max(Vector3.ZERO))
 
 
-func bake(layout: Dictionary, cover: Cover) -> void:
-	_cover = cover
+func bake(layout: Dictionary) -> void:
 	_verges.setup(layout)
 	_near.clear()
 	_ramps.clear()
@@ -66,8 +64,12 @@ func bake(layout: Dictionary, cover: Cover) -> void:
 				_grades.append(grade)
 
 
+# The dots of these maps that a footprint covers. They lie on the 48 metres round the house, wherever the
+# rain's own map lies: in a town it covers every street.
 func _area(box: AABB) -> Rect2i:
-	return _cover._footprint(box)
+	var from := Vector2i(((Vector2(box.position.x, box.position.z) - Cover.ORIGIN) / Cover.CELL).floor())
+	var to := Vector2i(((Vector2(box.end.x, box.end.z) - Cover.ORIGIN) / Cover.CELL).ceil())
+	return Rect2i(from, to - from).intersection(Rect2i(0, 0, Cover.SIZE, Cover.SIZE))
 
 
 func _ramp(p: Vector3) -> int:

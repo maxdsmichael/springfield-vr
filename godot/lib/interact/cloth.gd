@@ -107,6 +107,7 @@ var _asleep_mid := Vector3.ZERO   # a loose rag asleep: the middle of its points
 var _asleep_reach := 0.0          # and how far the furthest of them is from it (far_from)
 var _draw: Callable               # the soft body's own update of its mesh, called only when it may have moved (_draw_if_moved)
 var _drawn_asleep := false        # it was asleep when its mesh was last updated
+var gone := PackedByteArray()     # 1 for each point a fire has burnt away (lib/burn_weave.gd). Empty: whole
 
 
 func can_latch() -> bool:
@@ -188,13 +189,14 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		stop.global_transform = Transform3D(Basis.IDENTITY, box.get_center() - cloth._out * (box.size[thin] + BACKSTOP) / 2.0)
 		var back := StaticBody3D.new()   # and a slab that stops hands, or one would go on into the window and leave the cloth behind
 		back.set_meta("prop", pattern)
-		back.collision_layer = Layers.HAND_WORLD
+		back.collision_layer = Layers.HAND_WORLD | Layers.FUEL   # a fire feels it in the town too (Blaze.meets)
 		back.collision_mask = 0
 		cloth._backing = CollisionShape3D.new()
 		cloth._backing.shape = BoxShape3D.new()
 		back.add_child(cloth._backing)
 		pattern.add_child(back)
 		back.global_transform = Transform3D.IDENTITY
+		back.set_meta(&"burns_as", cloth)   # a flame that meets the slab has met the curtain
 	pattern.add_child(cloth)   # last: in the tree it hangs itself at once, and puts its backing in place
 	return cloth
 
@@ -324,6 +326,8 @@ func _ready() -> void:
 func _hang() -> void:
 	if soft:
 		soft.queue_free()
+	enabled = true
+	_stand_behind(true)
 	_point = -1
 	loose = false
 	_dirty = false
@@ -473,7 +477,7 @@ func reach(point: Vector3) -> float:
 # one pass over the cloth's points for all the reach points near it, not one pass each: a shower curtain
 # has 600 points. The same nearest point for each, the first of any tied, so the same answer.
 func reach_from(points: Array) -> float:
-	if measure.is_valid() or points.size() > 4:
+	if measure.is_valid() or points.size() > 4 or not gone.is_empty():
 		return super(points)
 	var nearest := INF
 	var near := []   # the reach points measured point by point: within NEAR of where it hangs, or all of them for a loose rag
@@ -556,7 +560,7 @@ func _nearest(point: Vector3) -> int:
 	var best_distance := INF
 	for i in range(0 if rag else _columns, pts.size()):   # a curtain's top edge stays on its rail
 		var d := point.distance_squared_to(pts[i])
-		if d < best_distance:
+		if d < best_distance and (gone.is_empty() or not gone[i]):
 			best_distance = d
 			best = i
 	return best
@@ -655,6 +659,46 @@ func _come_off() -> void:
 		var f: SoftBody3D = falling_ref.get_ref() as SoftBody3D
 		if f != null and is_instance_valid(f):
 			f.collision_mask |= Layers.FURNITURE)
+
+
+# --- fire (lib/burn_weave.gd) ---
+
+# One of its points has burnt away. It hangs by it no more, and a hand cannot hold it there.
+func burn_through(i: int) -> void:
+	if gone.is_empty():
+		gone.resize(_columns * _total)
+		_dirty = true
+	gone[i] = 1
+	if _sleeping_loose or not is_instance_valid(soft):
+		return
+	if not loose and i != _point and i in _pins:
+		soft.set_point_pinned(i, false)
+
+
+# Burnt from its rings, a curtain falls. From now on it lies where it lands, as a rag does.
+func come_down() -> void:
+	if loose:
+		return
+	_come_off()
+	_stand_behind(false)
+
+
+# Nothing is left of it.
+func burn_up() -> void:
+	enabled = false
+	_dirty = true
+	loose = true
+	soft.visible = false
+	_sleep_loose()   # never switched off: its points are still asked for
+	soft.collision_layer = 0
+	_stand_behind(false)
+
+
+# What stops hands and cloth behind a curtain stands there only while the curtain does.
+func _stand_behind(on: bool) -> void:
+	for stop in _pattern.get_children():
+		if stop is StaticBody3D:
+			stop.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 
 
 func _pusher_positions() -> PackedVector3Array:
@@ -778,11 +822,11 @@ func _physics_process(_dt: float) -> void:
 		if _swung < _dt * 1.5:
 			for i in _pins.size():
 				PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
-	if not rag:
+	if not rag and not loose:
 		_keep_off()
-	if _point >= 0 and not rag and _on == null:
+	if _point >= 0 and not rag and not loose and _on == null:
 		_follow()
-	if _slid:   # its pins go where its rings went
+	if _slid and not loose:   # its pins go where its rings went
 		_slid = false
 		_dirty = true
 		drawn.emit()

@@ -228,6 +228,7 @@ func _tree(x: float) -> void:
 
 
 func _awning(x: float) -> void:
+	_b.of(&"cloth")
 	var step := 6.78/29
 	for j in 29:
 		var a := Vector3(x-3.39+j*step,3.13,.012)
@@ -261,6 +262,7 @@ func _awning(x: float) -> void:
 		_ball(at+Vector3.UP*1.397,Vector3(.124,.132,.124),GRAPE)
 		_turn(at+Vector3.UP*2.264,.079,.162,.24,LILAC)
 	_box(x,2.516,1.133,6.73,.071,.13,GRAPE)
+	_b.of(&"plaster")
 
 
 func _dome(x: float) -> void:

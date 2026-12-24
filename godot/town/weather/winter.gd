@@ -9,8 +9,6 @@ const PIECE := 3.0         # metres of bank in one copy
 const OFF := 3.32          # middle of the bank from the centre line: over the pan and the kerb
 const CORNER := 7.4        # keep crossings clear
 const CLUSTER := 1.5       # metres of gutter one bunch of icicles hangs from
-# The crossings between corners, as roads.gd paints them.
-const ZEBRAS := [Vector2(-128, 16.98), Vector2(100, 16.98), Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
 
 var paint := ShaderMaterial.new()
 
@@ -20,7 +18,7 @@ func setup(town: Node) -> void:
 	paint.shader = preload("res://town/weather/banks.gdshader")
 	hide()
 	var land: RefCounted = town.terrain
-	var gaps := _drives(town.lots)
+	var gaps := _drives(town.lots, land.midblock)
 	# The street crew keeps the storm drains clear, or the thaw would have nowhere to go.
 	for inlet: RefCounted in Drains.of(land, town.lots).inlets:
 		gaps.append(Rect2(inlet.at, Vector2.ZERO).grow(Drains.APRON - .2))
@@ -38,10 +36,10 @@ func show_snow(depth: float) -> void:
 
 
 # Rectangles of kerb the plough has to leave open.
-func _drives(lots: Array) -> Array[Rect2]:
+func _drives(lots: Array, zebras: PackedVector2Array) -> Array[Rect2]:
 	# 742 shovels its own drive (drive_snow.gd).
 	var open: Array[Rect2] = [Rect2(Home.DRIVE.x, 10.0, Home.DRIVE.y - Home.DRIVE.x, 7.0)]
-	for zebra: Vector2 in ZEBRAS:
+	for zebra in zebras:
 		open.append(Rect2(zebra.x - 2.4, zebra.y - 5.0, 4.8, 10.0))
 	for lot: Dictionary in lots:
 		if Grammar.GARAGES.has(lot.kind):
@@ -184,21 +182,18 @@ func _icicles(lots: Array) -> void:
 		_scatter("Icicles " + block, bunch, blocks[block][0], blocks[block][1], 62.0)
 
 
-# Five-sided cones, thick and thin, hanging from y = 0. UV2.x marks them as ice.
+# Eleven five-sided cones of unit size, hanging from y = 0. The shader gives each its place and its length, or every
+# bunch along a gutter would be the same comb. UV2.x marks them as ice, UV2.y counts them.
 func _bunch() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_uv2(Vector2(1, 0))
-	const LONG := [.16, .34, .11, .22, .47, .19, .09, .29, .14, .38, .12]
-	for i in LONG.size():
-		var x: float = (i - (LONG.size() - 1) * .5) * .125 + .03 * sin(i * 2.4)
-		var tall: float = LONG[i]
-		var r := .014 + .052 * tall
+	for i in 11:
+		st.set_uv2(Vector2(1, i))
 		for k in 5:
 			var a := Vector3(cos(TAU * k / 5.0), 0, sin(TAU * k / 5.0))
 			var b := Vector3(cos(TAU * (k + 1) / 5.0), 0, sin(TAU * (k + 1) / 5.0))
 			st.set_normal((a + b).normalized())
-			st.add_vertex(Vector3(x, 0, 0) + a * r)
-			st.add_vertex(Vector3(x, -tall, 0))
-			st.add_vertex(Vector3(x, 0, 0) + b * r)
+			st.add_vertex(a)
+			st.add_vertex(Vector3.DOWN)
+			st.add_vertex(b)
 	return st.commit()

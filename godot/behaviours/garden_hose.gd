@@ -35,8 +35,6 @@ const RETRACT_SPEED := 10.5 # metres a second: smooth baton collapse of extended
 const REWIND := 6.5         # metres a second, winding back onto the wall hook
 const JET_SIDES := 6
 const JET_POINTS := 48      # along the stream
-const JET_STEP := 0.025     # fine ballistic step so high-pressure jets never tunnel across seams
-const JET_FLIGHT := 2.4     # seconds: as long as a stream is followed
 const JET_GRAVITY := 9.8
 
 static var _tube_ring := {}
@@ -52,6 +50,13 @@ var spraying := false
 var paid := 0.0                              # metres of hose off the hook
 var length := 0.0                            # metres of hose on the hook when it is all there
 var jet := PackedVector3Array()              # the stream's middle line, from the nozzle to where it lands
+# The stream itself. A fire hose (town/streetscape/fire_hose.gd) throws the same one farther.
+var jet_flow := 1.95                         # the Water flow at full pressure
+var jet_speed: Array[float] = [3.1, 11.8]    # metres a second out of the nozzle, at no pressure and at full
+var jet_width: Array[float] = [0.005, 0.007]    # its radius there, likewise
+var jet_spread: Array[float] = [0.010, 0.016]   # and where it lands
+var jet_step := 0.025                        # fine ballistic step so high-pressure jets never tunnel across seams
+var jet_flight := 2.4                        # seconds: as long as a stream is followed
 
 var _wraps: Array[MeshInstance3D] = []
 var _stored := PackedVector3Array()          # the hose's middle line on the hook, in the world, from the tap's end
@@ -836,9 +841,9 @@ func _stop_water() -> void:
 # looked for in short straight steps, then drawn as the true curve, in many more.
 func _spray(flow: float, hand: XRController3D) -> void:
 	var dt := get_physics_process_delta_time()
-	var pressure := clampf(flow / 1.95, 0.0, 1.0)
+	var pressure := clampf(flow / jet_flow, 0.0, 1.0)
 	var muzzle := nozzle.body.to_global(_mouth)
-	var v0 := (nozzle.body.global_basis * _tip).normalized() * lerpf(3.1, 11.8, pressure)
+	var v0 := (nozzle.body.global_basis * _tip).normalized() * lerpf(jet_speed[0], jet_speed[1], pressure)
 	if hand != null and flow > 0.85:
 		_haptic_cd -= dt
 		if _haptic_cd <= 0.0:
@@ -848,21 +853,21 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	var space := get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(muzzle, muzzle, Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.DOORS | Layers.HINGED | Layers.MOVING, [nozzle.body.get_rid()])
 	var struck: Node
-	var flight := JET_FLIGHT
+	var flight := jet_flight
 	var lands := muzzle + v0 * flight + fall * flight * flight
 	var off := Vector3.UP
 	var t := 0.0
-	while t < JET_FLIGHT:
+	while t < jet_flight:
 		ray.from = muzzle + v0 * t + fall * t * t
-		ray.to = muzzle + v0 * (t + JET_STEP) + fall * (t + JET_STEP) * (t + JET_STEP)
+		ray.to = muzzle + v0 * (t + jet_step) + fall * (t + jet_step) * (t + jet_step)
 		var hit := space.intersect_ray(ray)
 		if hit:
-			flight = t + JET_STEP * ray.from.distance_to(hit.position) / maxf(ray.from.distance_to(ray.to), 0.001)
+			flight = t + jet_step * ray.from.distance_to(hit.position) / maxf(ray.from.distance_to(ray.to), 0.001)
 			struck = hit.collider
 			lands = hit.position
 			off = hit.normal
 			break
-		t += JET_STEP
+		t += jet_step
 	# A hand of yours in the stream stops it there on the actual visible hand mesh: the water runs off the hand.
 	var struck_hand := false
 	for c: XRController3D in (app.player.hands if app.player else []):
@@ -899,13 +904,13 @@ func _spray(flow: float, hand: XRController3D) -> void:
 		var s := flight * i / (JET_POINTS - 1)
 		jet[i] = muzzle + v0 * s + fall * s * s
 	jet[JET_POINTS - 1] = lands
-	var r0 := lerpf(0.005, 0.007, pressure)
-	var r1 := lerpf(0.010, 0.016, pressure)
+	var r0 := lerpf(jet_width[0], jet_width[1], pressure)
+	var r1 := lerpf(jet_spread[0], jet_spread[1], pressure)
 	tube(_stream.mesh, jet, r0, r1, JET_SIDES, Vector2.ZERO, true)
 	_stream.visible = true
 	# The Water falls from just off what the stream struck, carrying the jet's arrival direction, runoff tint
-	# and upstream arc path so hands and tilted props deflect pressurized hose spray while systemic Fire.douse
-	# extinguishes flames anywhere along the jet.
+	# and upstream arc path so hands and tilted props deflect pressurized hose spray, and so it wets any
+	# flame it passes on its way (lib/water.gd, Fire.wet_along).
 	var runoff_colour := Water.COLOUR.lerp(Color("#6E4E32", Water.COLOUR.a), _runoff_tint)
 	water.set_liquid(runoff_colour)
 	water.arc_points = jet

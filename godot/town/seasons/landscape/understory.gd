@@ -75,12 +75,12 @@ func _maples() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 418
 	for i in 31:
-		var at := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * rng.randf_range(.37, 1.22)
+		var at := Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * rng.randf_range(.37, 1.22)
 		at.y = rng.randf_range(.001, .005)
 		var basis := Basis(Vector3.UP, rng.randf_range(-PI, PI)).scaled(Vector3.ONE * rng.randf_range(.1, .195))
 		var tint: Color = Leaf.PALETTE[i % Leaf.PALETTE.size()][i % 3]
 		if i < 5:
-			tint.a = .05 + .175 * i
+			tint.a = .04 + .168 * (i + rng.randf())      # or they would come down at one even beat
 		st.set_uv(Vector2(at.x, at.z))
 		for side: float in [-1., 1.]:
 			st.set_color(tint if side > 0 else tint.darkened(.14))
@@ -105,11 +105,14 @@ func _crocuses() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 13
 	for i in 13:
-		var root := Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * (.41 + .055 * (i % 6))
+		# Each has its share of the ring round the trunk and comes up anywhere in it.
+		var root := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + rng.randf()) / 13.0) * rng.randf_range(.41, .69)
 		st.set_uv(Vector2(root.x, root.z))
-		var top := root + Vector3.UP * (.105 + .014 * (i % 5))
-		var flower: Color = [Color("cc94ef"), Color("fdf1ff"), Color("ffc752")][i % 3]
+		var top := root + Vector3.UP * rng.randf_range(.105, .161)
+		var flower: Color = [Color("cc94ef"), Color("fdf1ff"), Color("ffc752")][rng.randi() % 3]
 		for j in 5:
 			var angle := TAU * j / 5. + i
 			var spoke := Vector3.RIGHT.rotated(Vector3.UP, angle)

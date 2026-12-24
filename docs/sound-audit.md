@@ -17,9 +17,10 @@ On PC, pour the same stream onto tile from one inch, ten inches and ten feet. Li
 The film uses the existing outdoor recordings, including rain, winter wind
 and thunder. The wipers are silent until we have a wet windscreen recording.
 
-The sky bursts are silent. A distant outdoor fireworks recording with a
-clear licence is still needed. Listen from the square and behind closed
-windows once one is available.
+The sky bursts on July 4th and at New Year are silent. A distant outdoor
+fireworks recording with a clear licence is still needed, and one would do
+for both. Listen from the square and behind closed windows once one is
+available.
 
 ## The parks
 
@@ -39,6 +40,27 @@ oscillating lawn sprinkler on grass, a mallard and washing flapping on a line.
 The glass hinge, catch and press-in letters are silent. We still need
 recordings of a hinged sign case and plastic type clicking into slots.
 Loose type uses the usual plastic contact sounds.
+
+## New Year at Town Hall
+
+The show plays recordings we already have. Four of its cues borrow the sound of something else:
+
+| Cue | What plays now | Wanted |
+|---|---|---|
+| The bell for each number | `doorbell_dong`, an octave lower | One stroke of a tower bell, heard from the square below |
+| The split-flap cards | `toilet_clack`, a toilet seat | One card of a mechanical station board turning over |
+| The ratchet that sticks | `vice_grip`, `garage_door_clunk` and `toy_chest_creak` | An iron ratchet under load: a click, a stop, a creak |
+| The latch that gives way | `slingshot_twang_1`, lower | A sprung iron latch let go |
+
+The fireworks are silent. They need the same distant outdoor recording as the other sky bursts.
+
+The crash is `break_glass_1`, `land_sheet_metal_4` and `chandelier_jingle` together. The lonely car horn
+is `car_horn`.
+
+To listen, choose New Year in Seasons, then Count down. Stand at the desk first, and then at the far
+pavement, about 60 metres away. The cards and the bell should carry to both. The horn should come from
+down the street, and the crash from the point of the roof. Listen for any cue that is too loud right
+under it, and for the pitch of the bell.
 
 ## Urinals at Moe's
 
@@ -195,7 +217,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Toaster lowering, release and ding | The timer bell comes from a recorded toaster oven. The lever and release use edited mechanical recordings. Listen for the shared knob click on the PC browning dial. A power cut should release the spring without a ding. A dedicated recording of the ratchet is still wanted. |
 | Garage door opener, relay and button | Listen for one switch click at the pressed button indoors or out, then the motor overhead. Source a dedicated garage button and relay recording. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
-| Hose spray, perfume spritz and squeeze-bottle stream | The squeeze bottle now uses direct recordings for short squirts, sustained squeeze stream, wet release suck-back and empty plastic puffs. The hose shares the running-water stream; source nozzle open/close and perfume spritz. |
+| Hose spray, perfume spritz and squeeze-bottle stream | The squeeze bottle now uses direct recordings for short squirts, sustained squeeze stream, wet release suck-back and empty plastic puffs. The garden hose shares the running-water stream; source nozzle open/close and perfume spritz. The fire hose in front of Town Hall shares it too. It is a tap running into a metal sink, which is too thin for three litres a second. Wanted: the steady roar of a fire hose close to its nozzle, as a loop, and the same water beating on a wall and on a street. |
 | Sax and skateboard | The squeaks, plops, flush, refill, washer, dryer and paper tear are recordings now. The sax uses totalaj's recorded alto C4, pitched for the melody. A real bop bag and a spring-pole reflex ball would replace the stand-ins. |
 
 ## Packaged effects

@@ -3,7 +3,7 @@ extends Node3D
 
 const REACH := 3.0
 const SPACING := 0.085
-const SOLIDS := Layers.HAND_WORLD | Layers.WORLD | Layers.MOVING | Layers.HINGED | Layers.ITEMS | Layers.CLOTH_SOUND
+const SOLIDS := Layers.HAND_WORLD | Layers.WORLD | Layers.MOVING | Layers.HINGED | Layers.ITEMS | Layers.CLOTH_SOUND | Layers.FUEL
 const BREATH := preload("res://shaders/scorchbug.gdshader")
 const COPIES := 24   # one centre, seven forks, six rolls and ten embers
 
@@ -19,10 +19,12 @@ var _mouth: Vector3
 var _points: Array[Vector3] = []
 var _clock := 0.0
 var _next_rumble := 0.0
+var _next_told := 0.0
 var _fork_time := 0.0
 var _fork := 0
 var _impact := Vector3.ZERO
 var _wet := false
+var _flame := Fire.Flame.new()   # what it lights and singes on its way. What it strikes gets its heat here
 
 
 func setup(p: Node3D, main: Node) -> void:
@@ -36,6 +38,14 @@ func setup(p: Node3D, main: Node) -> void:
 	_mouth.x = bounds.end.x
 	# The feet lower the middle of the model. Centre the effect on the round end face.
 	_mouth.y = bounds.end.y - bounds.size.z * 0.5
+	_flame.feed = self
+	_flame.on = prop
+	_flame.at = _mouth
+	_flame.tall = 0.13
+	_flame.wide = 0.13
+	_flame.power = 10.0
+	_flame.shown = false
+	_flame.own = [carried.body.get_rid()]
 	var tube := CylinderMesh.new()
 	tube.radial_segments = 8
 	tube.rings = 14
@@ -90,21 +100,6 @@ func flame_points() -> Array[Vector3]:
 	return _points
 
 
-# The contact radius of a wick must not reach through a closed door.
-func flame_near(at: Vector3, within: float) -> bool:
-	if _points.is_empty():
-		return false
-	var closest := Geometry3D.get_closest_point_to_segment(at, _points.front(), _points.back())
-	if closest.distance_to(at) > within:
-		return false
-	if closest.is_equal_approx(at):
-		return true
-	var ray := PhysicsRayQueryParameters3D.create(closest, at, Layers.WORLD | Layers.HINGED)
-	ray.hit_back_faces = true
-	ray.hit_from_inside = true
-	return prop.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
-
-
 func _physics_process(dt: float) -> void:
 	var hand := carried.holder
 	if hand == null or not app.grabber.pulling_trigger(hand):
@@ -140,7 +135,6 @@ func _physics_process(dt: float) -> void:
 	_glow.position = plume.position
 	_glow.light_energy = minf(length, 1.0) * (1.25 + 0.14 * sin(19.0 * _clock) + 0.08 * sin(31.0 * _clock))
 	if not plume.visible:
-		Fire.changed()
 		Haptics.thump(hand)
 		_next_rumble = _clock + 0.10
 		_tail.stop()
@@ -156,6 +150,11 @@ func _physics_process(dt: float) -> void:
 	_points.resize(count + 1)
 	for i in count + 1:
 		_points[i] = start + direction * (length * i / count)
+	if _clock >= _next_told:   # a town only gets ready for a fire what may soon be reached
+		_next_told = _clock + 0.25
+		Fire.blaze.tell(start + direction * REACH * 0.5, REACH * 0.5 + 0.5)
+	_flame.along = direction * length
+	Fire.light(_flame)
 	# The rolling flame widens with distance. Keep the centre on the first
 	# face struck, and sample a fork in turn so a grazing burst can catch a
 	# neighbouring object without projecting the burn through that face.
@@ -163,6 +162,7 @@ func _physics_process(dt: float) -> void:
 	var radius := lerpf(0.065, 0.245, spread)
 	if not hit.is_empty():
 		Fire.scorch_hit(hit, start, ray.to + direction * 0.004, radius, dt, 3.6)
+		Fire.heat(hit, 130.0, dt, radius)
 	_fork_time += dt
 	if _fork_time >= 0.04 and length > 0.12:
 		var turn := TAU * _fork / 6.0
@@ -173,27 +173,28 @@ func _physics_process(dt: float) -> void:
 			var reach := start.distance_to(fork.position)
 			var width := lerpf(0.036, 0.12, smoothstep(0.0, 2.7, reach))
 			Fire.scorch_hit(fork, start, ray.to, width, _fork_time, 2.1)
+			Fire.heat(fork, 130.0, _fork_time, width)
 		_fork = (_fork + 1) % 6
 		_fork_time = 0.0
 
 
-func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+func douse_at(at: Vector3, radius: float, litres: float) -> float:
 	if litres > 0.0005:
 		for point in _points:
 			if point.distance_to(at) <= radius + 0.06:
 				_wet = true
 				_stop()
 				Fire.spawn_steam_burst(self, at)
-				return true
-	return false
+				return minf(litres, 0.001)
+	return 0.0
 
 
 func _stop(release_sound := false) -> void:
-	if not _points.is_empty():
-		Fire.changed()
+	Fire.put_out(_flame)
 	_points.clear()
 	_fork_time = 0.0
 	_clock = 0.0
+	_next_told = 0.0
 	if plume.visible:
 		plume.visible = false
 		_glow.visible = false

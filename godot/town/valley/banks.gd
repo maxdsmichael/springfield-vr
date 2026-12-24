@@ -15,6 +15,7 @@ const DAMP := Color("#a68d69")
 const CONCRETE := Color("#bdb6b1")
 const DARK := Color("#33313f")
 const IRON := Color("#5b5d74")
+const MADE := {"SHINGLE": "stone"}   # on the beach
 # Bars of shingle in the stream: x, z, half the length, half the width.
 const BARS := [Vector4(351, 62, 15, 3.6), Vector4(343, 268, 13, 3.2), Vector4(196, 389, 17, 4.0), Vector4(28, 393, 14, 3.4), Vector4(-142, 396, 18, 4.6)]
 const APART := 72.0          # metres of bank between two outfalls
@@ -44,7 +45,7 @@ func build(valley: Node3D, green: RefCounted, country: Country) -> void:
 		_streets.append_array([Vector2(x, Shape.TOWN.position.y), Vector2(x, Shape.TOWN.end.y)])
 	for z: float in _town.roads.zs:
 		_streets.append_array([Vector2(Shape.TOWN.position.x, z), Vector2(Shape.TOWN.end.x, z)])
-	_drains()
+	_drains(green)
 	_bars()
 	_boulders()
 	for x: float in [326.0, 364.0]:       # the piers of the bridge
@@ -264,8 +265,13 @@ func _boulders() -> void:
 
 # --- moving water ------------------------------------------------------------------------------------
 
+# Red says what it is. Green is a number of its own, so that no two rocks or pipes pulse together.
+static func _what(part: int, at: Vector3) -> Color:
+	return Color(part * 0.25, fposmod(sin(at.x * 12.9898 + at.z * 78.233) * 43758.5453, 1.0), 0)
+
+
 func _flat_piece(at: Vector3, way: Vector2, part: int, low: Vector2, high: Vector2, extra: float) -> void:
-	var tint := Color(part * 0.25, 0, 0)
+	var tint := _what(part, at)
 	var first: int = _spill.points.size()
 	for corner: Vector2 in [Vector2(low.x, low.y), Vector2(high.x, low.y), Vector2(low.x, high.y), Vector2(high.x, high.y)]:
 		_spill.spot(at + _flat(way * corner.y + way.orthogonal() * corner.x), Vector3.UP, tint, corner, Vector2(extra, 0))
@@ -277,7 +283,7 @@ func _wake(p: Vector2, r: float) -> void:
 
 
 # The drains run out under the edge of the town. Every so often a pipe in the bank lets them into the river.
-func _drains() -> void:
+func _drains(green: RefCounted) -> void:
 	var town := Shape.TOWN
 	for inlet: RefCounted in Drains.of(_town.terrain, _town.lots).inlets:
 		var at: Vector2 = inlet.at
@@ -296,11 +302,11 @@ func _drains() -> void:
 		if wet > 60.0 or not _room(_outfalls, foot, APART) or not _clear(foot, 14.0):
 			continue
 		_outfalls.append(foot)
-		_outfall(foot, way)
+		_outfall(foot, way, green)
 
 
 # x along the bank, y up from the water, z out over the river.
-func _outfall(foot: Vector2, way: Vector2) -> void:
+func _outfall(foot: Vector2, way: Vector2, green: RefCounted) -> void:
 	var batch: Solids = _valley.patch(foot)
 	var place := Transform3D(Basis(Vector3(way.y, 0, -way.x), Vector3.UP, _flat(way)), Vector3(foot.x, _g + Shape.WATER, foot.y))
 	batch.frame = place
@@ -317,17 +323,23 @@ func _outfall(foot: Vector2, way: Vector2) -> void:
 		var half := sqrt(0.56 * 0.56 - x * x)
 		batch.strut(Vector3(x, 1.10 - half, 0.03), Vector3(x, 1.10 + half, 0.03), 0.022, IRON, 5)
 	batch.frame = Transform3D.IDENTITY
-	# Turf is heaped over the pipe behind the wall.
-	var heap := place * Vector3(0, 0.55, -2.2)
-	_lump(heap, Vector3(2.1, 1.15, 1.9), place.basis.get_euler().y, _valley.BANK, 3)
+	# Turf is heaped over the pipe behind the wall: a low rise in the lawn's own green, with long grass
+	# round its foot, where a mower does not reach.
+	var heap := place * Vector3(0, -0.15, -2.7)
+	_lump(heap, Vector3(3.4, 1.85, 2.2), place.basis.get_euler().y, _valley.TURF.lerp(_valley.BANK, 0.55), 3)
+	for k in 9:
+		var round_it := PI * (k + 0.35 * sin(k * 2.4)) / 8.0
+		var tuft := place * Vector3(2.35 * cos(round_it), 0, -2.5 - 1.7 * sin(round_it))
+		green.add(&"tuft", _at(Vector2(tuft.x, tuft.z)) - Vector3.UP * 0.02, k * 2.4, 0.9 + 0.25 * sin(k * 1.7), k)
 	# The pour leaves the lip and falls in a curve to the river.
 	const STEPS := 7
+	var pour := _what(POUR, place.origin)
 	var first: int = _spill.points.size()
 	for k in STEPS + 1:
 		var t := k / float(STEPS)
 		var p := Vector3(0, 0.62 - 0.9 * t * t, 0.02 + 0.95 * t)
 		for s: float in [-0.55, 0.55]:
-			_spill.spot(place * (p + Vector3.RIGHT * s), place.basis.z, Color(POUR * 0.25, 0, 0), Vector2(s, t * 1.5), Vector2(t, 0))
+			_spill.spot(place * (p + Vector3.RIGHT * s), place.basis.z, pour, Vector2(s, t * 1.5), Vector2(t, 0))
 		if k < STEPS:
 			var i := first + k * 2
 			_spill.index.append_array([i, i + 1, i + 2, i + 1, i + 3, i + 2])

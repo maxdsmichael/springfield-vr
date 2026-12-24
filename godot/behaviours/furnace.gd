@@ -1,7 +1,8 @@
 # Behaviour "furnace": the upright gas furnace on the basement's north wall.
 #
 # Swing open the hinged sheet-metal burner access door ("moving furnace burner door") to inspect the
-# dark firebox and four roaring blue-and-orange cel gas burner ribbons inside (registered in Fire.GROUP).
+# dark firebox and four roaring blue-and-orange gas flames inside. Shut in, they burn on and reach
+# nothing; with the door open they are flames like any other (lib/flame.gd).
 extends Node3D
 
 var app: Node
@@ -9,7 +10,7 @@ var prop: Node3D
 var door: Hinge
 var flame_roots: Array[Node3D] = []
 var lit_burners: Array[bool] = [true, true, true, true]
-var _heat_time := 0.0
+var _flames: Array[Fire.Flame] = []
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -20,8 +21,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		var hinges := door_part.find_children("*", "Hinge", false, false)
 		if not hinges.is_empty():
 			door = hinges[0]
-			door.opened.connect(func(): set_physics_process(lit_burners.has(true)))
-			door.shut.connect(func(): set_physics_process(false))
+			door.opened.connect(_shut_in.bind(false))
+			door.shut.connect(_shut_in.bind(true))
 			door.opened.connect(func(): Sounds.play("mirror_cabinet_open", door.part.global_position, -2.0, 0.78))
 			door.shut.connect(func(): Sounds.play("laundry_shut", door.part.global_position, -3.0, 0.88))
 		if door_part is MeshInstance3D:
@@ -52,19 +53,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	pipe_mesh.height = 0.30
 	pipe_mesh.radial_segments = 8
 
-	var blue_mat := StandardMaterial3D.new()
-	blue_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	blue_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	blue_mat.albedo_color = Color(0.24, 0.68, 1.0)
-	var tip_mat := StandardMaterial3D.new()
-	tip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	tip_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tip_mat.albedo_color = Color(1.0, 0.62, 0.16)
-	var cone_mesh := PrismMesh.new()
-	cone_mesh.size = Vector3(0.038, 0.088, 0.024)
-	var core_mesh := PrismMesh.new()
-	core_mesh.size = Vector3(0.024, 0.056, 0.028)
-
+	var own := Fire.own_bodies(app.house, prop)
 	for i in 4:
 		var x_off := -0.15 + float(i) * 0.10
 		var tube := MeshInstance3D.new()
@@ -76,29 +65,27 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		var f_root := Node3D.new()
 		f_root.name = "burner flame %d" % (i + 1)
 		f_root.position = Vector3(x_off, base_y + 0.25, 0.24)
-		var outer := MeshInstance3D.new()
-		outer.mesh = cone_mesh
-		outer.material_override = tip_mat
-		f_root.add_child(outer)
-		var inner := MeshInstance3D.new()
-		inner.mesh = core_mesh
-		inner.material_override = blue_mat
-		f_root.add_child(inner)
 		prop.add_child(f_root)
 		flame_roots.append(f_root)
+		var flame := Fire.Flame.new()
+		flame.feed = self
+		flame.on = f_root
+		flame.at = Vector3(0.0, -0.044, 0.0)
+		flame.tall = 0.088
+		flame.wide = 0.05
+		flame.gas = 0.8
+		flame.power = 0.8
+		flame.fierce = 0.5
+		flame.shut = door != null
+		flame.own = own
+		_flames.append(flame)
+		Fire.light(flame)
 	add_to_group(Fire.GROUP)
-	set_physics_process(false)
 
 
-# Nothing can reach a burner while the access door is latched.
-func _physics_process(dt: float) -> void:
-	_heat_time += dt
-	if _heat_time < 0.16:
-		return
-	for i in flame_roots.size():
-		if lit_burners[i]:
-			Fire.scorch_above(get_world_3d(), flame_roots[i].global_position, 0.058, 0.10, _heat_time)
-	_heat_time = 0.0
+func _shut_in(on: bool) -> void:
+	for flame in _flames:
+		Fire.shut_in(flame, on)
 
 
 func flame_points() -> Array[Vector3]:
@@ -163,31 +150,26 @@ func _fit_sight_glass(door_mi: MeshInstance3D) -> void:
 			(child as MeshInstance3D).mesh = carved
 
 
-func douse_at(at: Vector3, radius: float, litres: float) -> bool:
-	if litres < 0.002 or (door != null and door.angle() < deg_to_rad(10.0)):
-		return false
-	var any_out := false
+# Two millilitres put a burner out. Returns how much they took.
+func douse_at(at: Vector3, radius: float, litres: float) -> float:
+	if door != null and door.angle() < deg_to_rad(10.0):
+		return 0.0
+	var took := 0.0
 	for i in flame_roots.size():
-		if not lit_burners[i]:
-			continue
-		if flame_roots[i].global_position.distance_to(at) <= radius + 0.09:
+		if lit_burners[i] and litres - took >= 0.002 and flame_roots[i].global_position.distance_to(at) <= radius + 0.09:
+			took += 0.002
 			lit_burners[i] = false
 			flame_roots[i].visible = false
+			Fire.put_out(_flames[i])
 			Fire.spawn_steam_burst(self, flame_roots[i].global_position, 0.45)
-			any_out = true
-	if any_out:
-		Fire.changed()
-		if not lit_burners.has(true):
-			set_physics_process(false)
-	return any_out
+	return took
 
 
 func tidy() -> void:
-	set_physics_process(false)
-	_heat_time = 0.0
+	if door:
+		door.set_angle(0.0)
+		_shut_in(true)
 	for i in flame_roots.size():
 		lit_burners[i] = true
 		flame_roots[i].visible = true
-	Fire.changed()
-	if door:
-		door.set_angle(0.0)
+		Fire.light(_flames[i])

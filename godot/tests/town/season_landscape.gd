@@ -43,7 +43,7 @@ func run(town: Node) -> void:
 		_check(town.streets.lamp_globes.size() == town.streets.lamp_mounts.size() and missed == 0, "light under each placed globe")
 		for night in [true, false]:
 			town._daylight(23.0 if night else 13.0)
-			_check(scene.outdoors.get_shader_parameter("lamps_on") == night and scene.asphalt.get_shader_parameter("lamps_on") == night, "lamp pools follow the street lights")
+			_check(scene.outdoors.get_shader_parameter("lamplight") == float(night) and scene.asphalt.get_shader_parameter("lamplight") == float(night), "lamp pools follow the street lights")
 		town._daylight(town.house.solar_hour)
 	var axes: PackedVector2Array = scene.asphalt.get_shader_parameter("streets")
 	for i in town.roads.xs.size():

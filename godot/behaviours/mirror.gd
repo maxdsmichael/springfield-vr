@@ -372,6 +372,8 @@ func _find_glass_surface() -> void:
 
 
 static func _active_base_material(mi: MeshInstance3D, surf_idx: int) -> BaseMaterial3D:
+	if mi.has_meta("reflection_paint"):   # it is on fire, and wears a shader (lib/burn_skin.gd)
+		return mi.get_meta("reflection_paint")
 	if mi.material_override is BaseMaterial3D:
 		return mi.material_override as BaseMaterial3D
 	if surf_idx < mi.get_surface_override_material_count():
@@ -474,7 +476,7 @@ func _is_auxiliary_visual(mi: MeshInstance3D) -> bool:
 	if _refl_root != null and _refl_root.is_ancestor_of(mi):
 		return true
 	var nm := String(mi.name)
-	if nm.begins_with("Ink") or nm == "mirror steam fog" or nm == "lipstick strokes":
+	if nm.begins_with("Ink") or nm == "mirror steam fog" or nm == "lipstick strokes" or nm == "Burn":
 		return true
 	if app and app.house:   # every outline of the house wears one of these two: quicker than looking through its lists of them
 		if mi.material_override == app.house.ink_material or mi.material_override == app.house.line_material:
@@ -1026,7 +1028,7 @@ func _check_wipers() -> void:
 			var palm := c.global_transform * Hands.PALM
 			wipe_at(palm, 0.075)
 	for h in Water._wipers:
-		if h is Cloth and (h as Cloth).rag and (h as Cloth).loose:
+		if h is Cloth and h.enabled and (h as Cloth).rag and (h as Cloth).loose:
 			wipe_at((h as Cloth).where(), 0.095)
 		elif h is Carried and (h as Carried).holder != null:
 			var nm := String(h.part.name).to_lower()

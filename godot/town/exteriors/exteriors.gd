@@ -3,6 +3,7 @@ extends Node3D
 
 const Batch = preload("res://town/exteriors/batch.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
+const Flora := preload("res://town/flora/flora.gd")
 const LANDMARKS := {
 	"row-03": preload("res://town/opening/church.gd"),
 	"B3-n2": preload("res://town/opening/candy.gd"),
@@ -41,11 +42,15 @@ const SHOP_PANE := ["e8c27a", "8e9aa8", "e5b84e", "d8c9a0", "cfe8ee", "e3b24c", 
 const TIMBER := Color("#8a6148")
 const BRICK := Color("#ad5745")
 const PLAIN := ["shop", "office", "apartment", "warehouse"]
+# For the fire: the houses are sided with boards, and everything else has walls that do not burn.
+const WALLED := {"house": &"wood", "flanders": &"wood", "king-toots": &"brick", "moes": &"brick"}
+const METAL_FRAMES := ["office", "warehouse", "plant", "plant-office", "school", "school-commons"]
 # Hand-made houses pick their pitch. The rest draw one between the two in the grammar.
 const PITCH := {"flanders": 32.0, "milhouse": 30.0}
 
 var paint := StandardMaterial3D.new()
 var lights := preload("res://town/lights/windows.gd").new()
+var kindling: Node3D                  # wants to know what every face is made of (town/kindling.gd)
 var chimneys: Array[Vector3] = []     # the top of each stack
 var ridges: Array[Vector3] = []       # the far end of each roof ridge
 var _cuts := {}
@@ -60,6 +65,9 @@ var _kind: String
 var _shop := 0      # which business a plain shop lot is, index into SHOPS
 var _style := 0     # which storefront construction that shop uses
 var _spout: float = INF   # downspout x in the current facade's frame, INF elsewhere
+var _walls := &"plaster"  # what its walls are made of, and its window frames (_of)
+var _frames := &"wood"
+var _green: Flora.Planter    # what grows is planted with the rest of the street
 
 
 func setup(app: Node, lots: Array, windows: Array = []) -> void:
@@ -77,6 +85,7 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 	paint.roughness = 1
 	# Standalone mesh checks build a block without a whole town.
 	var finish: Material = app.landscape.roofs if app.get("landscape") else paint
+	_green = app.green if app.get("green") else Flora.Planter.new()
 	var blocks := {}
 	for lot: Dictionary in lots:
 		if lot.id == "home":
@@ -89,17 +98,44 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 		_detail = Batch.new()
 		for lot: Dictionary in blocks[block]:
 			lights.lot(lot)
+			_shell.lot = lot.id
+			_detail.lot = lot.id
+			_walls = WALLED.get(lot.kind, &"plaster")
+			_frames = &"metal" if lot.kind in METAL_FRAMES else &"wood"
+			_of(_walls)
 			_build(lot)
 		if app.get("terrain"):
 			_shell.frame = Transform3D.IDENTITY
 			_shell.eave = INF
+			_of(&"")
 			app.terrain.foundations(_shell, blocks[block])
 		_shell.bake(self, "Buildings " + str(block), finish, 0)
 		_detail.bake(self, "Trim " + str(block), finish, 128)
+		if kindling:
+			kindling.take([_shell, _detail])
 	_shell = null
 	_detail = null
 	_cuts.clear()
 	lights.finish(paint)
+
+
+# What the next faces of the building are made of, for the fire. Gives back what it was.
+func _of(stuff: StringName) -> StringName:
+	_detail.of(stuff)
+	return _shell.of(stuff)
+
+
+# A script with its own named paints builds the next part.
+func _by(maker: Object) -> Object:
+	_shell.paints = Batch.Paints.of(maker.get_script())
+	_detail.paints = _shell.paints
+	return maker
+
+
+func _by_us() -> void:
+	_shell.paints = {}
+	_detail.paints = {}
+	_of(_walls)
 
 
 func _build(lot: Dictionary) -> void:
@@ -131,7 +167,8 @@ func _build(lot: Dictionary) -> void:
 	if LANDMARKS.has(lot.id):
 		_shell.frame = Transform3D(Basis(Vector3.UP.cross(front), Vector3.UP, front), center + front*d*.5)
 		_detail.frame = _shell.frame
-		LANDMARKS[lot.id].new().build(_shell, _detail, lights, lot)
+		_by(LANDMARKS[lot.id].new()).build(_shell, _detail, lights, lot)
+		_by_us()
 		_shell.frame = Transform3D(Basis.IDENTITY, center)
 		_detail.frame = _shell.frame
 		_drain(lot.outlet - center, h)
@@ -165,15 +202,18 @@ func _build(lot: Dictionary) -> void:
 		if _kind == "plant-office" and normal == Vector3.BACK:
 			continue
 		if is_front and FRONTS.has(_kind):
-			FRONTS[_kind].new().build(_shell, _detail, lights, span + inset * 2, h)
+			_by(FRONTS[_kind].new()).build(_shell, _detail, lights, span + inset * 2, h)
+			_by_us()
 			continue
 		if is_front and _kind in ["flanders", "milhouse"]:
-			preload("res://town/fronts/neighbors.gd").new().build(_shell, _detail, lights,
+			_by(preload("res://town/fronts/neighbors.gd").new()).build(_shell, _detail, lights,
 					span + inset*2, h, _kind == "flanders", self)
+			_by_us()
 			continue
 		if is_front and _kind in ["moes", "king-toots"]:
 			var shopfront := preload("res://town/fronts/tavern.gd") if _kind == "moes" else preload("res://town/fronts/king_toots.gd")
-			shopfront.new().build(_shell, _detail, lights, span + .12, h, _window_cuts(lot.id), door)
+			_by(shopfront.new()).build(_shell, _detail, lights, span + .12, h, _window_cuts(lot.id), door)
+			_by_us()
 			continue
 		_holes.clear()
 		if lot.special:
@@ -185,7 +225,7 @@ func _build(lot: Dictionary) -> void:
 			_detail.frame = _shell.frame
 			if house:
 				# Drawn from the name, so the choices that follow stay as they were.
-				_porch(hash("porch/" + str(lot.id)) % 3, h)
+				_porch(Grammar.porch_style(str(lot.id), h), h)
 			elif _kind == "shop":
 				_storefront(span)
 	_shell.frame = Transform3D(Basis.IDENTITY, center)
@@ -196,6 +236,7 @@ func _build(lot: Dictionary) -> void:
 		_flat(w, h, d)
 	_drain(lot.outlet - center, h)
 	if _kind == "school":
+		_of(&"")   # a room with solids of its own
 		preload("res://town/opening/music.gd").new().build(_shell, _detail, self, paint)
 	if _kind == "plant":
 		for x in [-11.0, 20.0]:
@@ -214,7 +255,9 @@ func _liner(id: String, span: float, h: float, opening: bool, door: float) -> vo
 		if id in ["moes", "king-toots"]:
 			half = .75 if id == "moes" else .9
 		cuts.append(Rect2(-door - half, 0, 2 * half, 2.3))
+	_of(&"")
 	_shell.pierced(0, h * .5, .022, span, h, _wall.darkened(.46), cuts)
+	_of(_walls)
 	_shell.frame = base
 
 
@@ -240,10 +283,13 @@ func _room_side(id: String, span: float, h: float, opening: bool, door: float) -
 		var hole := Rect2(r.position.x, r.position.y, r.size.x, r.size.y)
 		_holes.append(hole)
 		if id == "moes":
-			preload("res://town/fronts/tavern.gd").new().side_light(_shell, _detail, lights, hole)
+			_by(preload("res://town/fronts/tavern.gd").new()).side_light(_shell, _detail, lights, hole)
+			_by_us()
 			continue
 		lights.clear(_shell.frame, center.x, center.y, r.size.x, r.size.y, center.z)
+		_of(_frames)
 		_surround(hole, true)
+	_of(_walls)
 	var side := _shell.frame.basis.z
 	if opening and _kind in ["school", "school-commons"] and side.x == 0:
 		_entry(door, true, span)
@@ -288,7 +334,9 @@ func _skin(span: float, h: float, opening: bool, door: float) -> void:
 	if opening:
 		_holes.append(Rect2(door - 1, 0, 2, 2.3))
 	_shell.pierced(0, h * .5, 0, span, h, _wall, _holes)
+	_of(&"concrete")
 	_shell.pierced(0, .17, .012, span, .34, _wall.darkened(.32), _holes)
+	_of(_walls)
 	_detail.pierced(0, .35, .017, span, .03, _line, _holes)
 	if _kind not in Grammar.HOMES:
 		# A house has real eaves to shade the top of its wall.
@@ -358,6 +406,7 @@ func _facade(span: float, h: float, opening: bool, street: bool, door: float, ho
 func _window(x: float, y: float, w: float, h: float, house: bool, display := false) -> void:
 	var hole := Rect2(x - w / 2 + .11, y - h / 2 + .11, w - .22, h - .22)
 	_holes.append(hole)
+	_of(_frames)
 	var shop := display and _kind == "shop" and w > 1.1
 	var depth := 1.26 if shop else minf(1.06, w * .68)
 	lights.recess(_shell.frame, x, y, hole.size.x, hole.size.y, .027, depth, shop, _shop == 0)
@@ -371,9 +420,11 @@ func _window(x: float, y: float, w: float, h: float, house: bool, display := fal
 	if shop:
 		var base := _detail.frame
 		_detail.frame = base.translated_local(Vector3.FORWARD * .45)
+		_of(&"")   # behind the glass
 		_display(x, y, w, h)
 		_detail.frame = base
-	elif _kind == "apartment" or (_kind == "shop" and y > 2.6):
+	_of(_walls)
+	if not shop and (_kind == "apartment" or (_kind == "shop" and y > 2.6)):
 		_shell.box(Vector3(x, y + h / 2 + .065, .025), Vector3(w + .26, .15, .09),
 				_wall.darkened(.28))
 
@@ -405,8 +456,10 @@ func _surround(hole: Rect2, real_room: bool) -> void:
 
 func _entry(x: float, opening: bool, span := 0.0) -> void:
 	lights.entry(_shell.frame, x, opening)
+	_of(_frames)
 	if _kind == "house":
 		_front_door(x)
+		_of(_walls)
 		return
 	var half := 1.0 if opening else 0.57
 	for side in [-1, 1]:
@@ -423,15 +476,19 @@ func _entry(x: float, opening: bool, span := 0.0) -> void:
 		lights.recess(_shell.frame, x, 1.69, .66, .58, .063, .04 if _kind == "school-commons" else .76)
 		_detail.panel(x, 0.64, 0.07, 0.76, 0.92, _roof)
 		_detail.box(Vector3(x + 0.43, 1.05, 0.1), Vector3(0.085, 0.085, 0.12), GOLD)
+	_of(&"metal")
 	_detail.box(Vector3(x - half - 0.32, 1.98, 0.08), Vector3(0.18, 0.32, 0.18), INK)
 	_detail.box(Vector3(x - half - 0.32, 1.98, 0.125), Vector3(0.19, 0.22, 0.17), CREAM)
+	_of(_walls)
 	if _kind != "shop" or opening:
 		return
+	_of(_frames)
 	var transom := Rect2(x - .58, 2.47, 1.16, .36)
 	_holes.append(transom)
 	_shell.pierced(x, 2.65, .04, 1.3, .5, CREAM, [transom])
 	_detail.panel(x, 2.65, .063, .05, .36, INK)
 	lights.recess(_shell.frame, x, 2.65, 1.16, .36, .028, .79)
+	_of(_walls)
 	if _style == 2 and span > 2 * (absf(x) + half + 1.4):
 		_blade(x + half + 0.78)
 
@@ -454,6 +511,7 @@ func _front_door(x: float) -> void:
 	_detail.panel(x, .64, .07, .76, .86, _roof)
 	_detail.box(Vector3(x + half - .1, 1.05, .1), Vector3(.075, .075, .12), GOLD)
 	# The lamp hangs where the night light expects it.
+	_of(&"metal")
 	_detail.box(Vector3(x - .89, 1.98, .08), Vector3(.18, .32, .18), _line)
 	_detail.box(Vector3(x - .89, 1.98, .125), Vector3(.19, .22, .17), CREAM)
 
@@ -462,28 +520,34 @@ func _front_door(x: float) -> void:
 func _blade(x: float) -> void:
 	var trim := Color(SHOP_TRIM[_shop])
 	var at := Vector3(x, 2.96, 0.0)
+	_of(&"metal")
 	_bar(at, at + Vector3(0, 0, 0.46), 0.027, INK)
 	_bar(Vector3(x, 2.72, 0.0), at + Vector3(0, -0.03, 0.38), 0.022, INK)
 	for z in [0.13, 0.36]:
 		_detail.box(Vector3(x, 2.89, z), Vector3(0.024, 0.14, 0.024), INK)
 	_detail.box(Vector3(x, 2.58, 0.245), Vector3(0.05, 0.5, 0.42), trim)
 	_detail.box(Vector3(x, 2.58, 0.245), Vector3(0.07, 0.28, 0.22), Color(SHOP_PANE[_shop]))
+	_of(_walls)
 
 
 func _shutter(x: float, w: float) -> void:
+	_of(&"sheet_metal")
 	_shell.panel(x, 1.25, 0.034, w, 2.5, INK)
 	_shell.panel(x, 1.2, 0.05, w - 0.13, 2.4, METAL)
 	for i in 12:
 		_detail.panel(x, i * 0.2 + 0.1, 0.06, w - 0.15, 0.027, METAL.lightened(0.25))
+	_of(_walls)
 
 
 func _sign(words: String, x: float, y: float, width: float, height: float,
 		background: Color, letters: Color, z := 0.32) -> void:
 	lights.signboard(_shell.frame, words, x, y, width, height, background, letters, z)
 	var depth := z + 0.01 if z < 1.0 else 0.08
+	var was := _of(&"metal")
 	_shell.box(Vector3(x, y, z - 0.5 * depth), Vector3(width, height, depth), INK)
 	_shell.panel(x, y, z + 0.012, width - 0.08, height - 0.08, background)
 	_detail.lettering(words, Vector3(x, y, z + 0.027), width * 0.89, height * 0.69, letters)
+	_of(was)
 
 
 # Every porch has the same beam and two posts. Only the roof on them changes from house to house.
@@ -495,17 +559,13 @@ func _porch(style: int, h: float) -> void:
 	var eave: float = Grammar.PORCH_EAVE
 	Grammar.posts(_shell, Grammar.porch_posts(_kind), reach - Grammar.POST / 2, under, _line)
 	# Two floors: stay below the bedroom sill. One floor: a gable runs on into the main roof and a hip
-	# stops at the gutter, but a plain slope has to tuck under it and gives way to a gable where there
-	# is no room.
-	var floors := maxi(1, roundi(h / 3.15))
-	var room := h / floors + (.68 if floors > 1 else -.01) - under - Grammar.FASCIA
+	# stops at the gutter, but a plain slope has to tuck under it.
+	var room := Grammar.porch_room(h)
 	var slope := tan(deg_to_rad(Grammar.PITCH_PORCH))
-	if floors > 1:
+	if roundi(h / 3.15) > 1:
 		slope = minf(slope, room / (half + eave))
 	elif style == 2:
 		slope = Grammar.low_hip(2 * (half + eave), h)
-	elif style == 1 and room < .6:
-		style = 0
 	_shell.frame = base.translated_local(Vector3.UP * under)
 	_detail.frame = _shell.frame
 	match style:
@@ -527,6 +587,7 @@ func _porch(style: int, h: float) -> void:
 func _storefront(span: float) -> void:
 	var trim := Color(SHOP_TRIM[_shop])
 	_sign(SHOPS[_shop], 0, 3.36, minf(6, span - 1.9), 0.84, _roof, CREAM)
+	_of(&"wood")
 	_shell.box(Vector3(0, 3.33, 0.03), Vector3(span - 1.0, 0.98, 0.06), _wall.darkened(0.14))
 	for side in [-1, 1]:
 		var px: float = side * (span / 2 - 0.42)
@@ -543,11 +604,13 @@ func _storefront(span: float) -> void:
 			if absf(i * ha * 0.45 - _spout) < 0.3:
 				continue
 			_detail.box(Vector3(i * ha * 0.45, 2.88, 0.04), Vector3(0.12, 0.14, 0.09), trim)
+	_of(_walls)
 
 
 # A striped fabric awning with closed ends, an underside and folding arms.
 func _awning(ha: float, trim: Color) -> void:
 	_shell.box(Vector3(0, 2.9, 0.05), Vector3(ha * 2 + 0.24, 0.12, 0.1), trim.darkened(0.35))
+	_of(&"cloth")
 	var stripes := maxi(4, ceili(ha * 4))
 	var dx := ha * 2 / stripes
 	for i in stripes:
@@ -571,6 +634,7 @@ func _awning(ha: float, trim: Color) -> void:
 			_shell.face(wall, out, drop, under, foot)
 		else:
 			_shell.face(wall, foot, drop, under, out)
+	_of(&"metal")
 	var arms := maxi(2, ceili(ha / 1.3))
 	for i in arms:
 		var ax := lerpf(-ha + 0.15, ha - 0.15, i / float(arms - 1))
@@ -581,9 +645,11 @@ func _awning(ha: float, trim: Color) -> void:
 
 # A rigid slab canopy on tie rods, above the transom light.
 func _canopy(ha: float, trim: Color) -> void:
+	var was := _of(&"wood")
 	_shell.box(Vector3(0, 2.92, 0.44), Vector3(ha * 2, 0.08, 0.95), TIMBER)
 	_shell.box(Vector3(0, 2.78, 0.89), Vector3(ha * 2, 0.36, 0.06), trim)
 	_detail.panel(0, 2.66, 0.922, ha * 2 - 0.1, 0.05, trim.darkened(0.4))
+	_of(&"metal")
 	var rods := maxi(2, ceili(ha / 1.5))
 	for i in rods:
 		var hx := lerpf(-ha + 0.2, ha - 0.2, i / float(rods - 1))
@@ -591,6 +657,7 @@ func _canopy(ha: float, trim: Color) -> void:
 		if absf(hx - _spout) < 0.3 or absf(hx) < minf(6, ha * 2 - 0.4) / 2 + 0.25:
 			continue
 		_bar(Vector3(hx, 3.56, 0.02), Vector3(hx, 2.97, 0.8), 0.022, METAL)
+	_of(was)
 
 
 # A projecting cap on close brackets crowns every plain street building.
@@ -779,6 +846,7 @@ func _pitched(w: float, h: float, d: float, inset: float) -> void:
 		top = _gabled(w, h, d, rise / depth, inset)
 	var stack := BRICK
 	var chimney := Vector3(ridge * 0.62, top + .78, -0.52)
+	_of(&"brick")
 	_shell.box(chimney - Vector3.UP * 0.95, Vector3(0.86, 1.9, 0.74), stack)
 	_shell.box(chimney, Vector3(1, 0.18, 0.91), stack.darkened(.3) if home else INK)
 	chimneys.append(_shell.frame * (chimney + Vector3.UP * .09))
@@ -810,8 +878,10 @@ func _hipped(half: float, depth: float, h: float, rise: float) -> float:
 	var home := _kind in Grammar.HOMES
 	var ridge := half - minf(half * 0.68, depth * 0.9)
 	var base := _shell.frame
+	_of(&"wood")
 	_shell.box(Vector3(0, h + 0.066, 0), Vector3(half * 2, 0.12, depth * 2),
 			_line if home else _roof.darkened(0.25))
+	_of(&"shingle" if home else &"stone")   # the mansion is slated
 	for side in [1, -1]:
 		_shell.frame = base * Transform3D(Basis(Vector3.UP, PI if side < 0 else 0.0),
 				Vector3(0, h + 0.11, 0))
@@ -831,6 +901,7 @@ func _hipped(half: float, depth: float, h: float, rise: float) -> float:
 	_shell.frame = base
 	_detail.frame = base
 	_shell.box(Vector3(0, h + rise + 0.1, 0), Vector3(ridge * 2 + 0.13, 0.16, 0.26), _roof)
+	_of(_walls)
 	return ridge
 
 
@@ -839,7 +910,9 @@ func _flat(w: float, h: float, d: float) -> void:
 	# Stop the slab and side caps behind it, keeping the rear lip in place.
 	var inset := .06 if _kind in ["moes", "king-toots"] else 0.
 	var depth := d + .2 - inset
+	_of(&"asphalt")
 	_shell.box(Vector3(0, h + 0.056, -inset*.5), Vector3(w + 0.2, 0.1, depth), _roof.darkened(0.17))
+	_of(&"concrete")
 	for side in [-1, 1]:
 		var run := depth
 		var cut := 0.0
@@ -855,6 +928,7 @@ func _flat(w: float, h: float, d: float) -> void:
 		_shell.box(Vector3(cut * .5, h + 0.2, side * d / 2), Vector3(w + 0.26 - cut, 0.38, 0.22), _roof)
 		_shell.box(Vector3(cut * .5, h + 0.45, side * d / 2), Vector3(w + 0.34 - cut, 0.14, 0.37), CREAM)
 	var vent := Vector3(w * 0.25, h + 0.53, -d * 0.16)
+	_of(&"metal")
 	_shell.box(vent, Vector3(1.86, 0.97, 1.4), METAL)
 	_shell.box(vent + Vector3.UP * 0.5, Vector3(2, 0.13, 1.53), METAL.lightened(0.32))
 	for i in 6:
@@ -863,6 +937,7 @@ func _flat(w: float, h: float, d: float) -> void:
 		var sky := Vector3(-w * 0.22, h + 0.17, d * 0.36 - i * 4.6)
 		_shell.box(sky, Vector3(w * 0.28, 0.23, 1.57), METAL)
 		_detail.box(sky + Vector3.UP * 0.14, Vector3(w * 0.28 - 0.17, 0.1, 1.4), Color("#93c9d8"))
+	_of(&"plaster")
 	if _kind in PLAIN:
 		_roofscape(w, h, d)
 
@@ -874,17 +949,21 @@ func _roofscape(w: float, h: float, d: float) -> void:
 	if d >= 5.5:
 		var corner := Vector3(w / 2 - 0.95, h, -(d / 2 - 0.75))
 		if _kind in ["shop", "apartment"] and _rng.randf() < 0.5:
+			_of(&"brick")
 			_shell.box(corner + Vector3.UP * 0.65, Vector3(0.5, 1.3, 0.5), BRICK)
 			_shell.box(corner + Vector3.UP * 1.33, Vector3(0.62, 0.14, 0.62), INK)
 		else:
+			_of(&"metal")
 			_shell.box(corner + Vector3.UP * 0.5, Vector3(0.16, 1.0, 0.16), METAL)
 			_shell.box(corner + Vector3.UP * 0.1, Vector3(0.24, 0.2, 0.24), METAL.darkened(0.2))
 			_shell.box(corner + Vector3.UP * 1.0, Vector3(0.26, 0.06, 0.26), INK)
+		_of(&"plaster")
 	if w >= 9 and d >= 7:
 		# the stair head, its door facing the middle of the roof
 		var at := Vector3(0.3, h, -d * 0.3)
 		_shell.box(at + Vector3.UP * 1.0, Vector3(1.4, 2.1, 2.2), _wall.darkened(0.08))
 		_shell.box(at + Vector3.UP * 2.12, Vector3(1.52, 0.12, 2.32), _roof)
+		_of(&"wood")
 		_shell.box(at + Vector3(0, 0.98, 1.13), Vector3(0.74, 1.86, 0.08), INK)
 		_shell.box(at + Vector3(0, 0.96, 1.16), Vector3(0.62, 1.76, 0.06), _roof.lightened(0.19))
 		_detail.box(at + Vector3(0.22, 0.98, 1.2), Vector3(0.06, 0.06, 0.08), GOLD)
@@ -894,10 +973,12 @@ func _roofscape(w: float, h: float, d: float) -> void:
 
 # A timber water tank on a steel stand, hooped, under a shallow cone lid.
 func _tank(base: Vector3) -> void:
+	_of(&"metal")
 	for side in [-1, 1]:
 		for leg in [-1, 1]:
 			_shell.box(base + Vector3(side * 0.55, 0.45, leg * 0.55),
 					Vector3(0.13, 0.9, 0.13), METAL)
+	_of(&"wood")
 	_shell.box(base + Vector3.UP * 0.92, Vector3(1.75, 0.1, 1.75), TIMBER.darkened(0.3))
 	var floor_y := base + Vector3.UP * 0.95
 	var top := base + Vector3.UP * 2.55
@@ -918,6 +999,7 @@ func _tank(base: Vector3) -> void:
 
 
 func _drain(outlet: Vector3, h: float) -> void:
+	_of(&"metal")
 	var home := _kind in Grammar.HOMES
 	var pipe := _line if home else METAL
 	var width := (0.45 - outlet.x) * 2 + (2 * Grammar.VERGE - .06 if home else .3)
@@ -964,6 +1046,7 @@ func _collar(at: Vector3) -> void:
 
 
 func _tower(center: Vector3) -> void:
+	_of(&"concrete")
 	var radii := [8.5, 8.5, 8.1, 6.51, 5.73, 5.62, 5.97, 6.64, 7.08, 7.08, 6.57, 6.22]
 	var levels := [0, 2, 3, 11, 18, 24, 29, 35.8, 35.8, 36.6, 36.6, 31.3]
 	for i in 32:

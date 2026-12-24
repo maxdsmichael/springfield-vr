@@ -4,6 +4,7 @@ extends RefCounted
 
 const Growth := preload("res://town/flora/growth.gd")
 const FOLIAGE := preload("res://town/flora/foliage.gdshader")
+const BURNT := preload("res://town/flora/burnt_foliage.gdshader")
 const VARIANTS := {
 	oak = 3, maple = 2, poplar = 2, birch = 2, pine = 2, blossom = 2, willow = 1, cypress = 1,
 	shrub = 2, bloom_shrub = 2, rose = 2, hedge = 1, topiary = 1,
@@ -26,12 +27,13 @@ static var rooted := {}               # kind -> [foot, size, seed, full basis, d
 static var _plants := {}              # [kind, variant] -> what tree() answers, and the plain copy's arrays
 static var close: ShaderMaterial     # one paint for every plant near you, one for the merged copies
 static var afar: ShaderMaterial
+static var burnt: Array[ShaderMaterial] = []     # one for each plant that has been near a fire
 static var breezy: Array[ShaderMaterial] = []    # what else moves in this wind: the parks' swings and water
 
 
 static func set_climate(season: int, rain: float, snow: float) -> void:
 	paints()
-	for paint: ShaderMaterial in [close, afar]:
+	for paint: ShaderMaterial in [close, afar] + burnt:
 		paint.set_shader_parameter("season", season)
 		paint.set_shader_parameter("rain", rain)
 		paint.set_shader_parameter("snow", snow)
@@ -41,7 +43,7 @@ static func set_wind(wind: Vector2) -> void:
 	paints()
 	close.set_shader_parameter("wind", wind)
 	afar.set_shader_parameter("wind", wind)
-	for paint in breezy:
+	for paint in breezy + burnt:
 		paint.set_shader_parameter("wind", wind)
 
 
@@ -53,6 +55,16 @@ static func paints() -> void:
 	close.set_shader_parameter("detail", DETAIL)
 	afar = close.duplicate()
 	afar.set_shader_parameter("merged", true)
+
+
+# What a plant wears once it has caught. `traits`: its own number and swatch (Planter._traits).
+static func burnt_paint(traits: Color) -> ShaderMaterial:
+	paints()
+	var paint: ShaderMaterial = close.duplicate()
+	paint.shader = BURNT
+	paint.set_shader_parameter("own", traits)
+	burnt.append(paint)
+	return paint
 
 
 static func plant(kind: StringName, variant: int) -> Dictionary:

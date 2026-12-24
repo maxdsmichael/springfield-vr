@@ -21,6 +21,7 @@ from config import MODELS, ROOMS, ROOT  # noqa: E402
 WALLS = ('north', 'south', 'east', 'west')
 TAGS = ('fixed', 'opens', 'grabbable', 'moves')
 MATERIALS = re.findall(r'^\t"(\w+)":', (ROOT / 'godot' / 'lib' / 'matter.gd').read_text(encoding='utf-8'), re.M)
+FUELS = re.findall(r'^\t"(\w+)":', (ROOT / 'godot' / 'lib' / 'fuel.gd').read_text(encoding='utf-8'), re.M)
 BEHAVIOURS = [p.stem for p in (ROOT / 'godot' / 'behaviours').glob('*.gd')]
 NAME = re.compile(r'^[a-z0-9][a-z0-9 \-]*$')   # also valid as a Godot node name
 HEX = re.compile(r'^#[0-9A-Fa-f]{6}$')
@@ -97,8 +98,13 @@ def check_surface(p: Problems, where: str, surface) -> None:
     p.need(surface in [*MATERIALS, 'concrete', 'carpet', 'grass'], where, f'unknown impact surface "{surface}"')
 
 
+def check_burns(p: Problems, where: str, thing: dict) -> None:
+    p.need(thing.get('burns', FUELS[0]) in FUELS, where, f'burns must be one of {FUELS} (godot/lib/fuel.gd)')
+
+
 def check_matter(p: Problems, where: str, thing: dict) -> None:
     check_surface(p, where, thing.get('surface', 'wood'))
+    check_burns(p, where, thing)
     p.need(thing.get('material', MATERIALS[0]) in MATERIALS, where, f'material must be one of {MATERIALS} (godot/lib/matter.gd)')
     p.need('mass' not in thing or (is_number(thing['mass']) and thing['mass'] > 0), where, '"mass" is kilograms')
 
@@ -119,7 +125,7 @@ def check_grow(p: Problems, where: str, part: dict) -> None:
 
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'silhouette', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
+               {'rot', 'colour', 'solid', 'closed', 'silhouette', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'burns', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
     if 'park' in prop:
         park = prop['park']
         p.need(isinstance(park, dict) and set(park) == {'slope', 'grade'} and is_number(park['grade'])
@@ -187,9 +193,10 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
     for part in prop.get('add', []):
         pw = f'{where} add "{part.get("name")}"'
         check_keys(p, pw, part, {'name', 'shape', 'box', 'colour'}, {'axis', 'mark', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                                                     'material', 'surface', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole',
+                                                                     'material', 'surface', 'burns', 'mass', 'pivot', 'on', 'span', 'vessel', 'rail', 'look', 'hole',
                                                                      'game_texture', 'crop'})
         check_surface(p, pw, part.get('surface', 'wood'))
+        check_burns(p, pw, part)
         names = part.get('game_texture')
         names = names if isinstance(names, list) and names else [names]
         p.need('game_texture' not in part or (part.get('shape') == 'box' and all(isinstance(n, str) and re.fullmatch(r'[a-z0-9_]+', n)
@@ -213,7 +220,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
         if not added:
             check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole', 'grow'})
+                                               'material', 'surface', 'burns', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole', 'grow'})
             check_grow(p, pw, part)
             p.need('hole' not in part or (set(part['hole']) == {'box', 'axis'} and 'remove' not in part), pw,
                    '"hole" is {"box": [[x, y, z], [x, y, z]], "axis": [x, y, z]}: an oval hole cut through a part that is kept')
@@ -618,6 +625,7 @@ def check_room(name: str, models: dict) -> Problems:
         p.need('railing' in colours, rw, 'colours needs "railing"')
     for b in spec.get('boxes', []):
         check_surface(p, f'{where} box "{b.get("name")}"', b.get('surface', 'wood'))
+        check_burns(p, f'{where} box "{b.get("name")}"', b)
         if 'slope' in b:
             p.need(b['slope'] in WALLS and 'dots' not in b and b.get('tag', 'fixed') == 'fixed' and not b.get('wall'), f'{where} box "{b.get("name")}"',
                    f'"slope" is the wall a ramp climbs toward, one of {WALLS}: a fixed box, with no "dots" or "wall"')

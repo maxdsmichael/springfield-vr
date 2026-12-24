@@ -1,14 +1,13 @@
-# Pooled pourable & ignitable lighter-fluid ground trail (`FluidTrail`):
+# Lighter fluid poured on the ground (`FluidTrail`):
 # - Bounded ring/node buffer (<= 84 nodes) shared across the house.
 # - 1 draw call for the wet fluid: a thin dark stain where it soaks in, with an oily sheen down its middle.
 #   Burning fluid is drawn only as flame, never as wet fluid under it.
 # - It lies on floors, walls and logs alike, and catches and burns along them in any direction. It catches
-#   from a flame, from a lit fire's bed (Fire.burning_at) or from its own burning fluid nearby.
+#   from any flame that licks at it (kindle), from a lit fire's bed or from its own burning fluid nearby.
 # - A spot laid on something that moves (the grill, a door, a lid: deposit's `host`) is kept in that
 #   thing's own frame and goes with it, as a scorch mark does (Fire.scorch_mark).
-# - Its flames light logs or coals with fluid on them (Fire.light_soaked_beds), as a spot catches and
-#   again while it burns.
-# - 1 MultiMeshInstance3D draw call for burning flame tongues (two-tone vertex-coloured cel flames).
+# - Each burning spot is a flame like any other (lib/flame.gd): it lights a curtain it licks at, and logs or
+#   coals with fluid on them. What it lies on is heated too: a page burns, a floor is only scorched.
 # - 1 pre-allocated shadowless OmniLight3D + throttled House.set_glow() for reactive night firelight.
 class_name FluidTrail
 extends Node3D
@@ -23,8 +22,11 @@ const BURN_DURATION := 5.0
 const EVAP_SECONDS := 34.0
 const TRAIL_HALF_W := 0.012   # a squirted line of fluid is a couple of centimetres wide, not a band
 const PUDDLE_HALF_W := 0.022   # where it is squirted on one spot a while, it spreads a little
-const FLAME_H := 0.21   # metres: a burning spot's flame, as drawn (_build_flame_tongue_mesh), stands this tall
+const FLAME_H := 0.21   # metres: a burning spot's flame stands this tall
 const FLAME_W := 0.042  # and licks this far to each side
+const CATCHES := 0.14   # metres from a flame to a spot it lights
+const LIES_ON := Layers.HAND_WORLD | Layers.ITEMS | Layers.HINGED | Layers.MOVING
+const WARMS := 18.0     # kilowatts a square metre from burning fluid to what it lies on
 
 # Lighter fluid soaks into what it lands on: a darker, faintly amber stain with a thin pale sheen down its
 # middle, fading as it evaporates (COLOR.a). Not a light-blue band of water, and nothing that moves.
@@ -40,25 +42,26 @@ void fragment() {
 }
 """
 
+const Fuel := preload("res://lib/fuel.gd")
+
 var app: Node
 var nodes: Array[Dictionary] = []
 
 var _wet_mi: MeshInstance3D
 var _wet_mesh: ArrayMesh
 var _wet_mat: ShaderMaterial
-var _flame_mm_mi: MultiMeshInstance3D
-var _flame_mm: MultiMesh
 var _fire_light: OmniLight3D
 var _crackle: AudioStreamPlayer3D
 
 var _dirty_mesh := false
 var _mesh_cd := 0.0
-var _ignite_probe_cd := 0.0
 var _glow_cd := 0.0
 var _ignite_sfx_cd := 0.0
 var _smoke_cd := 0.0
 var _flicker_t := 0.0
 var _glow_rooms := {}
+var _wet := AABB()      # round the spots that could still catch
+var _next_warm := 0
 
 
 static func for_house(house: Node, main: Node = null) -> FluidTrail:
@@ -97,21 +100,6 @@ func _ready() -> void:
 	_wet_mi.visible = false
 	add_child(_wet_mi)
 
-	_flame_mm = MultiMesh.new()
-	_flame_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_flame_mm.instance_count = MAX_NODES
-	_flame_mm.visible_instance_count = 0
-	_flame_mm.mesh = _build_flame_tongue_mesh()
-
-	_flame_mm_mi = MultiMeshInstance3D.new()
-	_flame_mm_mi.name = "TrailFlamesMultiMesh"
-	_flame_mm_mi.set_meta("no_ink", true)
-	_flame_mm_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flame_mm_mi.multimesh = _flame_mm
-	_flame_mm_mi.top_level = true
-	_flame_mm_mi.visible = false
-	add_child(_flame_mm_mi)
-
 	_fire_light = OmniLight3D.new()
 	_fire_light.name = "TrailFireLight"
 	_fire_light.shadow_enabled = false
@@ -131,39 +119,6 @@ func _ready() -> void:
 	add_child(_crackle)
 
 	set_physics_process(false)
-
-
-static func _build_flame_tongue_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var planes := [
-		Basis.IDENTITY,
-		Basis(Vector3.UP, PI * 0.5),
-	]
-	for b: Basis in planes:
-		# Outer orange teardrop diamond:
-		var o0 := b * Vector3(-0.042, 0.0, 0.0)
-		var o1 := b * Vector3(0.042, 0.0, 0.0)
-		var o2 := b * Vector3(0.0, 0.085, 0.0)
-		var o3 := b * Vector3(0.0, 0.21, 0.0)
-		for pt in [o0, o2, o3, o0, o3, o1, o1, o3, o2]:
-			st.set_color(Color("#FF7414"))
-			st.add_vertex(pt)
-		# Inner bright yellow core:
-		var i0 := b * Vector3(-0.022, 0.008, 0.002)
-		var i1 := b * Vector3(0.022, 0.008, 0.002)
-		var i2 := b * Vector3(0.0, 0.125, 0.002)
-		for pt in [i0, i2, i1]:
-			st.set_color(Color("#FFE84E"))
-			st.add_vertex(pt)
-	var mesh := st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mesh.surface_set_material(0, mat)
-	return mesh
 
 
 func _resolve_room(pos: Vector3) -> Node3D:
@@ -240,7 +195,7 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 			if not nodes[i].burning:
 				drop_idx = i
 				break
-		nodes.remove_at(drop_idx)
+		_drop(drop_idx)
 
 	var entry := {
 		"pos": pos + nrm * 0.004,
@@ -260,9 +215,12 @@ func deposit(pos: Vector3, normal: Vector3, litres: float, ignite_immediately :=
 		entry.host_xf = xf
 		entry.local = xf.affine_inverse() * (entry.pos as Vector3)
 		entry.local_n = (xf.basis.inverse() * nrm).normalized()
+	nodes.append(entry)
 	if near_flame:
 		_ignite_node(entry)
-	nodes.append(entry)
+	else:
+		_wet = _wet.expand(entry.pos) if Fire.waiting(self) else AABB(entry.pos, Vector3.ZERO)
+		Fire.waits(self, true)
 	_dirty_mesh = true
 	set_physics_process(true)
 
@@ -272,23 +230,54 @@ func _ignite_node(nd: Dictionary) -> void:
 		return
 	nd.burning = true
 	nd.scorch_stage = 0
-	if is_inside_tree():   # its flame licking into logs or coals with fluid on them lights them
-		var flame: Array[AABB] = [_flame_box(nd.pos)]
-		Fire.light_soaked_beds(get_tree(), flame)
-	Fire.changed()   # a new flame for Fire.any_flame_near and Fire.douse
 	_dirty_mesh = true   # drawn as flame from now on, not as wet fluid
 	# More fluid burns a little longer: 0.08 s more for a drop, up to 1.6 s for a puddle of 40 ml or more.
 	nd.burn_t = BURN_DURATION + clampf(float(nd.fuel) * 40.0, 0.08, 1.6)
 	nd.spread_cd = 0.055
 	nd.age = 0.0
+	var under := _under(nd)
+	var flame := Fire.Flame.new()
+	flame.feed = self
+	flame.fluid = true
+	flame.on = nd.host
+	flame.at = nd.local if nd.host else nd.pos
+	flame.tall = FLAME_H
+	flame.wide = FLAME_W * 2.0
+	flame.power = 5.0
+	flame.fierce = 0.6
+	if not under.is_empty():
+		flame.own.append(under.rid)
+	nd.flame = flame
+	nd.under = under if not under.is_empty() and Fuel.on(under.collider, under.shape, under.position).burns else {}
+	Fire.light(flame)   # and so it lights the logs, the coals or the wick it licks at
 	if _ignite_sfx_cd <= 0.0:
 		_ignite_sfx_cd = 0.18
 		Sounds.play("fluid_ignite", nd.pos, -4.0, randf_range(0.96, 1.12))
 
 
-# What the flame of a spot burning at `pos` fills: FLAME_H tall, FLAME_W to each side.
-static func _flame_box(pos: Vector3) -> AABB:
-	return AABB(pos, Vector3(0.0, FLAME_H, 0.0)).grow(FLAME_W)
+# A flame has come near (lib/blaze.gd): the spots it licks at catch.
+func kindle(by: Fire.Flame) -> bool:
+	if not by.moves and not Fire.room_of(by).grow(CATCHES).intersects(_wet):
+		return false
+	var met := false
+	for nd in nodes:
+		if not nd.burning and Fire.licks(by, (nd.pos as Vector3) + (nd.normal as Vector3) * 0.02, CATCHES):
+			_ignite_node(nd)
+			met = true
+	return met
+
+
+func _drop(i: int) -> void:
+	if nodes[i].burning:
+		Fire.put_out(nodes[i].flame)
+	nodes.remove_at(i)
+
+
+# What a spot lies on, by the physics. Empty if that is no longer under it.
+func _under(nd: Dictionary) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create((nd.pos as Vector3) + (nd.normal as Vector3) * 0.012, (nd.pos as Vector3) - (nd.normal as Vector3) * 0.03, LIES_ON)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return {} if not hit.is_empty() and nd.host is CollisionObject3D and nd.host != hit.collider else hit
 
 
 # A spot on something that moves keeps its place on it: moved with it, turned with it. True if it moved.
@@ -296,6 +285,11 @@ static func _flame_box(pos: Vector3) -> AABB:
 func _follow(nd: Dictionary) -> bool:
 	if not is_instance_valid(nd.host):
 		nd.host = null
+		if nd.burning:
+			Fire.put_out(nd.flame)
+			nd.flame.on = null
+			nd.flame.at = nd.pos
+			Fire.light(nd.flame)
 		return false
 	var xf: Transform3D = (nd.host as Node3D).global_transform
 	if xf.is_equal_approx(nd.host_xf):
@@ -309,16 +303,25 @@ func _follow(nd: Dictionary) -> bool:
 # A burning spot leaves a singe, then a deeper burn if it survives.
 # Limit work when a whole puddle ignites on the same tick.
 func _scorch(nd: Dictionary) -> void:
-	var n: Vector3 = nd.normal
-	var at: Vector3 = nd.pos
-	var ray := PhysicsRayQueryParameters3D.create(at + n * 0.012, at - n * 0.03,
-			Layers.HAND_WORLD | Layers.ITEMS | Layers.HINGED | Layers.MOVING)
 	Fire.mark_looks += 1
-	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
-	if not hit.is_empty() and (not nd.host is CollisionObject3D or nd.host == hit.collider):
+	var hit := _under(nd)
+	if not hit.is_empty():
 		var radius := FLAME_W + minf(0.035, float(nd.fuel) * 2.0)
-		Fire.scorch_hit(hit, ray.from, ray.to, radius, 0.18 if nd.scorch_stage == 0 else 0.85, 1.0)
+		var n: Vector3 = nd.normal
+		Fire.scorch_hit(hit, nd.pos + n * 0.012, nd.pos - n * 0.03, radius, 0.18 if nd.scorch_stage == 0 else 0.85, 1.0)
 	nd.scorch_stage += 1
+
+
+# Burning fluid heats what it lies on. A few spots at a time, each with what is due to it.
+func _warm_under(burning: Array[int], dt: float) -> void:
+	var some := mini(burning.size(), 4)
+	for k in some:
+		_next_warm = (_next_warm + 1) % burning.size()
+		var nd: Dictionary = nodes[burning[_next_warm]]
+		if not nd.under.is_empty():
+			nd.under.position = nd.pos
+			nd.under.normal = nd.normal
+			Fire.heat(nd.under, WARMS, dt * burning.size() / some, 0.05)
 
 
 func _physics_process(dt: float) -> void:
@@ -329,17 +332,10 @@ func _physics_process(dt: float) -> void:
 	_flicker_t += dt * 9.5
 	_ignite_sfx_cd = maxf(0.0, _ignite_sfx_cd - dt)
 	_mesh_cd = maxf(0.0, _mesh_cd - dt)
-	_ignite_probe_cd -= dt
 	_glow_cd -= dt
 	_smoke_cd -= dt
 
-	var probe_external := _ignite_probe_cd <= 0.0
-	if probe_external:
-		_ignite_probe_cd = 0.085
-
-	var tree := get_tree()
 	var burning_indices: Array[int] = []
-	var wet_dirty := false
 	var scorch_budget := 2
 	var carried_off := false   # a spot on something that moved this tick: drawn there now, not up to 66 ms later
 
@@ -354,7 +350,6 @@ func _physics_process(dt: float) -> void:
 			nd.life = clampf(float(nd.burn_t) / 0.85, 0.0, 1.0)
 			if float(nd.burn_t) <= 0.0:
 				nd.life = 0.0
-				Fire.changed()   # burnt out: one flame fewer
 			else:
 				burning_indices.append(i)
 				if scorch_budget > 0 and nd.scorch_stage < 2 and nd.age >= (0.15 if nd.scorch_stage == 0 else 1.0):
@@ -362,11 +357,6 @@ func _physics_process(dt: float) -> void:
 					scorch_budget -= 1
 		else:
 			nd.life = float(nd.life) - dt / EVAP_SECONDS
-			if probe_external and tree != null:
-				if Fire.burning_at(tree, (nd.pos as Vector3) + (nd.normal as Vector3) * 0.02, 0.14, self):
-					_ignite_node(nd)
-					burning_indices.append(i)
-					wet_dirty = true
 
 	# Propagate flame wave seamlessly around corners and through arches:
 	if not burning_indices.is_empty():
@@ -387,30 +377,19 @@ func _physics_process(dt: float) -> void:
 					newly_lit.append(nd)
 		for nd in newly_lit:
 			_ignite_node(nd)
-			wet_dirty = true
-
-	# Fluid that reaches logs or coals beside a spot already burning lights them too, not only fluid that was
-	# on them when the spot caught (_ignite_node): squirted onto the dry logs while the trail burns beside
-	# them, say. Asked as often as unlit spots look for a flame (_ignite_probe_cd), one question for all.
-	if probe_external and tree != null and not burning_indices.is_empty():
-		var flames: Array[AABB] = []
-		for bi in burning_indices:
-			flames.append(_flame_box(nodes[bi].pos))
-		Fire.light_soaked_beds(tree, flames)
+		_warm_under(burning_indices, dt)
 
 	# Remove expired nodes:
-	var j := nodes.size() - 1
-	while j >= 0:
+	for j in range(nodes.size() - 1, -1, -1):
 		if float(nodes[j].life) <= 0.0:
-			nodes.remove_at(j)
-			wet_dirty = true
-		j -= 1
+			_drop(j)
+			_dirty_mesh = true
 
 	if nodes.is_empty():
 		_stop_all()
 		return
 
-	if wet_dirty or carried_off:
+	if carried_off:
 		_dirty_mesh = true
 
 	if _dirty_mesh and (_mesh_cd <= 0.0 or carried_off):
@@ -418,7 +397,7 @@ func _physics_process(dt: float) -> void:
 		_dirty_mesh = false
 		_mesh_cd = 0.066
 
-	_update_burning_fx(burning_indices, dt)
+	_update_burning_fx()
 
 
 func _rebuild_wet_mesh() -> void:
@@ -429,9 +408,10 @@ func _rebuild_wet_mesh() -> void:
 	var n := nodes.size()
 	for i in n:
 		var nd: Dictionary = nodes[i]
-		if nd.burning:   # drawn as flame (_update_burning_fx), not as wet fluid
+		if nd.burning:   # drawn as flame, not as wet fluid
 			continue
 		var p: Vector3 = nd.pos
+		_wet = _wet.expand(p) if not verts.is_empty() else AABB(p, Vector3.ZERO)
 		var nrm: Vector3 = nd.normal
 		var r: float = float(nd.wet_r)
 		var col := Color(1.0, 1.0, 1.0, clampf(float(nd.life), 0.0, 1.0))
@@ -478,6 +458,7 @@ func _rebuild_wet_mesh() -> void:
 				uvs.append_array([Vector2(0.0, float(i)), Vector2(1.0, float(i)), Vector2(1.0, float(i))])
 				cols.append_array([col, col, col])
 
+	Fire.waits(self, not verts.is_empty())
 	if verts.is_empty():
 		_wet_mi.visible = false
 		return
@@ -490,7 +471,7 @@ func _rebuild_wet_mesh() -> void:
 	_wet_mi.visible = true
 
 
-func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
+func _update_burning_fx() -> void:
 	var vis := 0
 	var centroid := Vector3.ZERO
 	var active_rooms := {}
@@ -503,18 +484,11 @@ func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
 			continue
 		var ramp_in := clampf(float(nd.age) / 0.16, 0.15, 1.0)
 		var ramp_out := clampf(bt / 0.85, 0.0, 1.0)
-		var s := minf(ramp_in, ramp_out)
-		var pulse := s * (0.86 + 0.28 * sin(_flicker_t + float(i) * 1.7))
-		var pos: Vector3 = nd.pos
-		centroid += pos
-		var b := Basis(Vector3.UP, float(i) * 0.87 + 0.15 * sin(_flicker_t * 0.5 + float(i))).scaled(Vector3(0.95 * s, pulse, 0.95 * s))
-		_flame_mm.set_instance_transform(vis, Transform3D(b, pos))
+		nd.flame.strength = minf(ramp_in, ramp_out)
+		centroid += nd.pos as Vector3
 		vis += 1
 		if nd.room != null and is_instance_valid(nd.room):
 			active_rooms[nd.room] = true
-
-	_flame_mm.visible_instance_count = vis
-	_flame_mm_mi.visible = vis > 0
 
 	if vis == 0:
 		_fire_light.visible = false
@@ -537,7 +511,7 @@ func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
 	_fire_light.visible = true
 
 	if _smoke_cd <= 0.0 and is_inside_tree():
-		_smoke_cd = 0.34
+		_smoke_cd = 0.34 * randf_range(0.6, 1.4)
 		var sample_idx := randi() % nodes.size()
 		if nodes[sample_idx].burning:
 			Fire.spawn_puff(self, (nodes[sample_idx].pos as Vector3) + Vector3(0.0, 0.18, 0.0), Color(0.30, 0.28, 0.31), 0.042, 0.42, 0.85, false)
@@ -568,16 +542,12 @@ func _clear_room_glows() -> void:
 func _stop_all() -> void:
 	if _wet_mi != null:
 		_wet_mi.visible = false
-	if _flame_mm != null:
-		_flame_mm.visible_instance_count = 0
-	if _flame_mm_mi != null:
-		_flame_mm_mi.visible = false
 	if _fire_light != null:
 		_fire_light.visible = false
 	if _crackle != null and _crackle.playing:
 		_crackle.stop()
 	_clear_room_glows()
-	Fire.changed()
+	Fire.waits(self, false)
 	set_physics_process(false)
 
 
@@ -595,24 +565,25 @@ func flame_points() -> Array[Vector3]:
 	return pts
 
 
-func douse_at(at: Vector3, radius: float, _litres: float) -> bool:
-	var any := false
-	var r := radius + 0.14
-	var i := nodes.size() - 1
-	while i >= 0:
+# Water washes away the spots it covers. A burning one takes two millilitres, and there is always enough for
+# one of them. Returns how much they took.
+func douse_at(at: Vector3, radius: float, litres: float) -> float:
+	var took := 0.0
+	for i in range(nodes.size() - 1, -1, -1):
 		var nd: Dictionary = nodes[i]
-		if (nd.pos as Vector3).distance_to(at) <= r:
-			if nd.burning:
-				Fire.spawn_steam_burst(self, (nd.pos as Vector3) + Vector3.UP * 0.05, 0.45)
-			nodes.remove_at(i)
-			any = true
-		i -= 1
-	if any:
+		if (nd.pos as Vector3).distance_to(at) > radius + 0.14:
+			continue
+		if nd.burning:
+			if took >= litres:
+				continue
+			took = minf(litres, took + 0.002)
+			Fire.spawn_steam_burst(self, (nd.pos as Vector3) + Vector3.UP * 0.05, 0.45)
+		_drop(i)
 		_dirty_mesh = true
-		Fire.changed()
-	return any
+	return took
 
 
 func tidy() -> void:
-	nodes.clear()
+	while not nodes.is_empty():
+		_drop(nodes.size() - 1)
 	_stop_all()

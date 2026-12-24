@@ -28,12 +28,11 @@ var fluid_litres := 0.0
 var _hearth_root: Node3D
 var _log_mat: StandardMaterial3D
 var _ember_mat: ShaderMaterial
-var _flames: Array[MeshInstance3D] = []
+var _flame := Fire.Flame.new()
 var _fire_light: OmniLight3D
 var _crackle: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
-var _cook_cd := 0.0
 var _poke_cd := 0.0
 var _burn_heat := 0.0
 var _seen: Array[MeshInstance3D] = []   # the coals, and logs it made itself: drawn with no shape for the physics (fluid_hit)
@@ -77,7 +76,7 @@ func setup(p: Node3D, main: Node) -> void:
 	_hearth_root.add_child(_fire_light)
 	_fire_light.position = Vector3(0.06, 0.13, 0.0)
 
-	set_physics_process(true)
+	set_physics_process(false)
 
 
 func _apply_cel_brick_shader(fp_mi: MeshInstance3D) -> bool:
@@ -206,17 +205,19 @@ func _build_hearth_logs(fp_mi: MeshInstance3D, has_builtin_logs: bool) -> void:
 	for mi in _seen:
 		mi.mesh.generate_triangle_mesh()   # made now, at load, not the first time lighter fluid comes near
 
-	var flame_mesh := FluidTrail._build_flame_tongue_mesh()
+	# Five tongues of one flame along the logs, felt and drawn as every other flame is (lib/flame.gd). The
+	# bricks round it stand in its way.
+	_flame.feed = self
+	_flame.on = _hearth_root
+	_flame.at = Vector3(0.0, 0.035, 0.0)
 	for i in 5:
-		var fl := MeshInstance3D.new()
-		fl.set_meta("no_ink", true)
-		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		fl.mesh = flame_mesh
-		fl.position = Vector3(randf_range(-0.03, 0.04), 0.035, -0.14 + float(i) * 0.07)
-		fl.rotation.y = float(i) * 0.72
-		fl.visible = false
-		_hearth_root.add_child(fl)
-		_flames.append(fl)
+		_flame.tongues.append(Vector3(randf_range(-0.03, 0.04), 0.0, -0.14 + (i + randf_range(-0.25, 0.25)) * 0.07))
+	_flame.tall = 0.3
+	_flame.wide = 0.3
+	_flame.power = 12.0
+	_flame.fierce = 0.5
+	if fp_mi != null:
+		_flame.own = Fire.own_bodies(app.house, fp_mi)
 
 
 # A ragged ash bed with a heap of chunky faceted lumps on it, all one mesh, made once. UV.x is each lump's
@@ -320,26 +321,38 @@ func melt_runoff(at: Vector3) -> Vector3:
 
 func add_lighter_fluid(amount: float) -> void:
 	fluid_litres = clampf(fluid_litres + amount, 0.0, 0.40)
-	Fire.changed()   # soaked: water can dry it now
 	if lit:
 		Sounds.play("fluid_ignite", coals_world(), -1.0, randf_range(0.95, 1.06))
 		Sounds.play("fireball_boom", coals_world(), -15.5, 1.72)
 		Fire.spawn_puff(self, coals_world() + Vector3(0.04, 0.18, 0.0), Color(1.0, 0.58, 0.12), 0.14, 0.85, 0.55, true)
 		fluid_litres = 0.0
+	elif fluid_litres > 0.0:
+		Fire.waits(self, true)   # for a flame to light it, and for water to wash it off
+		Fire.ask(self, coals_world() + Vector3(0.02, 0.10, 0.0), 0.45)
 
 
-# Burning fluid that reaches the logs (a trail, a lit stream) lights them with any fluid on them. A
-# lighter's little flame needs IGNITION_FUEL on them first (_physics_process).
+# A flame has come near (lib/blaze.gd). Burning fluid that licks into the logs (a trail, a lit stream)
+# lights them with any fluid on them. A lighter's little flame needs IGNITION_FUEL there first.
+func kindle(by: Fire.Flame) -> bool:
+	if by.fluid:
+		if not AABB(coals_world() + Fire.BED.position, Fire.BED.size).intersects(by.box()):
+			return false
+	elif fluid_litres < IGNITION_FUEL or not Fire.reaches(by, coals_world() + Vector3(0.02, 0.10, 0.0), 0.25, _flame.own):
+		return false
+	ignite()
+	return lit
+
+
 func ignite() -> void:
 	if lit or fluid_litres <= 0.0:
 		return
 	lit = true
-	Fire.changed()
 	_burn_heat = 1.0
 	fluid_litres = 0.0
 	_sync_embers()
-	for fl in _flames:
-		fl.visible = true
+	_flame.strength = 1.0
+	Fire.waits(self, false)
+	Fire.light(_flame)
 	if _fire_light != null:
 		_fire_light.visible = true
 	Sounds.play("fluid_ignite", coals_world(), -1.0, randf_range(0.95, 1.04))
@@ -347,6 +360,7 @@ func ignite() -> void:
 	if not _crackle.playing:
 		_crackle.play()
 	_sync_room_glow(true)
+	set_physics_process(true)
 
 
 func _sync_room_glow(active: bool) -> void:
@@ -354,32 +368,19 @@ func _sync_room_glow(active: bool) -> void:
 		app.house.set_glow(room, "fireplace", Color(0.18, 0.08, 0.02) if active else Color.BLACK)
 
 
-func _physics_process(dt: float) -> void:
+func _physics_process(dt: float) -> void:   # only while it is lit
 	var c := coals_world()
-	if not lit:
-		if fluid_litres >= IGNITION_FUEL:
-			if Fire.any_flame_near(get_tree(), c + Vector3(0.02, 0.10, 0.0), 0.25, self, &"hearth_lighters"):
-				ignite()
-		return
-
 	_flicker_t += dt * 7.0
 	var ember_pulse := 0.5 + 0.5 * sin(_flicker_t * 2.1)
 	if _log_mat != null:
 		_log_mat.albedo_color = Color(0.36, 0.18, 0.09).lerp(Color(0.68, 0.25, 0.08), ember_pulse)
-	for i in _flames.size():
-		var fl := _flames[i]
-		fl.scale = Vector3(1.1, (0.95 + 0.36 * sin(_flicker_t * 2.4 + float(i) * 1.4)) * clampf(_burn_heat, 0.25, 1.05), 1.1)
 	if _fire_light != null:
 		var night_boost := 1.55 if (app != null and "house" in app and app.house != null and app.house.time_of_day in ["night", "twilight"]) else 1.0
 		_fire_light.light_energy = (0.90 + 0.24 * sin(_flicker_t * 2.7)) * clampf(_burn_heat, 0.3, 1.0) * night_boost
 
-	_cook_cd -= dt
-	if _cook_cd <= 0.0:
-		_cook_cd = 0.20
-		Fire.scorch_above(get_world_3d(), c, 0.22, 0.33, _cook_cd * _burn_heat)
 	_smoke_cd -= dt
 	if _smoke_cd <= 0.0:
-		_smoke_cd = 0.55
+		_smoke_cd = 0.55 * randf_range(0.6, 1.4)
 		# Up the chimney (mostly stays inside firebox):
 		Fire.spawn_puff(self, c + Vector3(0.0, 0.26, randf_range(-0.08, 0.08)), Color(0.98, 0.52, 0.14), 0.022, 0.55, 0.45, false)
 
@@ -396,57 +397,48 @@ func _physics_process(dt: float) -> void:
 			if poker.holder != null:
 				Haptics.clack(poker.holder, 0.48)
 
-	if app != null and "player" in app and app.player != null:
-		for hand: XRController3D in app.player.hands:
-			if hand != null and (hand.global_transform * Hands.GRIP).distance_to(c + Vector3(0.04, 0.12, 0.0)) < 0.22:
-				app.player.singe_hand(hand, dt, 1.0)
 
-
-func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+# Water reaches the logs: they take what cools them, and it goes up as steam. Returns how much that was.
+# Unlit, it washes the fluid off them.
+func douse_at(at: Vector3, radius: float, litres: float) -> float:
 	var c := coals_world()
 	if Vector2(at.x - c.x, at.z - c.z).length() > radius + 0.28 or absf(at.y - c.y) > radius + 0.32:
-		return false
+		return 0.0
 	if not lit:
 		fluid_litres = maxf(0.0, fluid_litres - litres * 1.6)
-		return false
-	_burn_heat = maxf(0.0, _burn_heat - litres * 18.0)
-	_sync_embers()
+		Fire.waits(self, fluid_litres > 0.0)
+		return 0.0
+	var took := minf(litres, _burn_heat / 18.0)
+	_burn_heat -= took * 18.0
 	# Small successive drops should leave the snow and the receding flame visible.
 	if _burn_heat > .001 or not Settings.pc_detail:
 		var minimum := .15 if Settings.pc_detail else .45
 		Fire.spawn_steam_burst(self, c + Vector3(.04, .14, 0), clampf(litres * 22., minimum, 1.))
 	if _burn_heat > 0.001:
-		return false
+		_flame.strength = clampf(_burn_heat, 0.25, 1.0)
+		_sync_embers()
+		return took
+	_go_out(Color(0.24, 0.16, 0.10))
+	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.18, 0.0), .52 if Settings.pc_detail else .95)
+	return took
+
+
+func _go_out(logs: Color) -> void:
 	lit = false
-	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
-	for fl in _flames:
-		fl.visible = false
+	Fire.put_out(_flame)
+	Fire.waits(self, false)
 	if _fire_light != null:
 		_fire_light.visible = false
 	if _crackle != null:
 		_crackle.stop()
 	_sync_embers()
 	if _log_mat != null:
-		_log_mat.albedo_color = Color(0.24, 0.16, 0.10)
+		_log_mat.albedo_color = logs
 	_sync_room_glow(false)
-	Fire.spawn_steam_burst(self, c + Vector3(0.04, 0.18, 0.0), .52 if Settings.pc_detail else .95)
-	return true
+	set_physics_process(false)
 
 
 func tidy() -> void:
-	lit = false
-	Fire.changed()
-	_burn_heat = 0.0
-	fluid_litres = 0.0
-	for fl in _flames:
-		fl.visible = false
-	if _fire_light != null:
-		_fire_light.visible = false
-	if _crackle != null:
-		_crackle.stop()
-	_sync_embers()
-	if _log_mat != null:
-		_log_mat.albedo_color = Color(0.40, 0.24, 0.13)
-	_sync_room_glow(false)
+	_go_out(Color(0.40, 0.24, 0.13))

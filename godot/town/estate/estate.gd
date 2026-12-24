@@ -7,11 +7,11 @@ const ROSE := Color("ae5260")
 const AZURE := Color("386073")
 const JADE := Color("42695f")
 const GLASS := Color("c1e8eb")
-const FLAME := Color("fff1b2")
 var _fires := PackedVector3Array()
+var candles := preload("res://town/estate/candles.gd").new()   # what stands on all of them, once lit
 
 
-func setup(_app: Node, lots: Array) -> void:
+func setup(app: Node, lots: Array) -> void:
 	for lot: Dictionary in lots:
 		if lot.id != "mansion":
 			continue
@@ -25,9 +25,10 @@ func setup(_app: Node, lots: Array) -> void:
 		_library()
 		_gallery()
 		_bake("Manor trim",false)
-		for p in _fires:
-			_flame(p)
-		_bake("Candle glass",true)
+		_b.frame = Transform3D.IDENTITY
+		candles.name = "Candle flames"
+		add_child(candles)
+		candles.setup(app, _fires)
 		_b = null
 		return
 
@@ -46,17 +47,7 @@ func _candle(at: Vector3) -> void:
 	# The sleeve circumscribes the square candle already built into the hall.
 	_oval(at+Vector3.UP*.184,Vector3(.141,.222,.141),IVORY,12,8)
 	_ring(at+Vector3.UP*.065,.122,.022,GILT,12)
-	_fires.append(_b.frame*(at+Vector3.UP*.386))
-
-
-func _flame(p: Vector3) -> void:
-	# Faceted amber drop, wider than the original block at the wick.
-	_oval(p,Vector3(.105,.153,.105),Color("ffcd61"),12,8)
-	for i in 12:
-		var a := Vector3.RIGHT.rotated(Vector3.UP,TAU*i/12)
-		var b := Vector3.RIGHT.rotated(Vector3.UP,TAU*(i+1)/12)
-		_b.face(p+a*.105,p+b*.105,p+Vector3(.031,.235,0),FLAME)
-	_oval(p+Vector3(0,-.025,.073),Vector3(.052,.09,.045),FLAME,8,6)
+	_fires.append(_b.frame*(at+Vector3.UP*.406))
 
 
 func _chandelier(center: Vector3, scale_factor: float) -> void:

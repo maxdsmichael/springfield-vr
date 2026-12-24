@@ -1,10 +1,19 @@
 extends RefCounted
 ## One static surface. Local +Z points out of the current facade.
 
+const Paints := preload("res://town/exteriors/paints.gd")
+
 var frame := Transform3D.IDENTITY
 var land: RefCounted      # set to app.terrain to lay the finished mesh over the hills
 var streets := false       # the mesh is the roadway and its kerbs
 var eave := INF    # Only building batches mark exposed roof faces.
+# For the fire (town/kindling.gd): whose building the next faces are, and what they are made of. A script
+# that keeps its paints in named constants gives them in `paints` (Paints.of), and need not say it.
+var lot := ""
+var paints := {}
+var marks: Array = []      # [first corner, lot, stuff], one for each run of faces
+var said := &""            # what of() said last
+var mesh: ArrayMesh        # once it is baked
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _colors := PackedColorArray()
@@ -33,7 +42,9 @@ func bake(parent: Node, label: String, paint: Material, distance: float, cast_sh
 		_normals = laid[1]
 		_colors = laid[2]
 		_indices = laid[3]
-	var mesh := mesh_with(paint)
+	mesh = mesh_with(paint)
+	if marks.is_empty():
+		Paints.note(mesh, _points, _indices, _colors)
 	var instance := MeshInstance3D.new()
 	instance.name = label
 	instance.mesh = mesh
@@ -52,8 +63,29 @@ func bake(parent: Node, label: String, paint: Material, distance: float, cast_sh
 	parent.add_child(instance)
 
 
+# What the next faces are made of: a name from lib/fuel.gd, or nothing for what no fire can reach. Gives
+# back what it was.
+func of(stuff: StringName) -> StringName:
+	var was := said
+	said = stuff
+	mark(stuff)
+	return was
+
+
+func mark(stuff: StringName) -> void:
+	if not marks.is_empty():
+		var last: Array = marks[-1]
+		if last[1] == lot and last[2] == stuff:
+			return
+		if last[0] == _indices.size():
+			marks.pop_back()
+	marks.append([_indices.size(), lot, stuff])
+
+
 # Specify faces counterclockwise from outside. Reverse for Godot's front face.
 func face(a: Vector3, b: Vector3, c: Vector3, tint: Color, d := Vector3.INF) -> void:
+	if not paints.is_empty():
+		mark(Paints.stuff_of(tint, paints, said))
 	var i := _points.size()
 	var normal := frame.basis * (b - a).cross(c - a).normalized()
 	var start := frame * a

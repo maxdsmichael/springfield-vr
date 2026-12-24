@@ -20,6 +20,10 @@ void vertex() {
 	float near = 1.0 - smoothstep(26.0, 37.0, distance(CAMERA_POSITION_WORLD, centre));
 	vec3 root = vec3(UV.x, 0.0, UV.y);
 	vec3 p = VERTEX - root;
+	if (part < .5 && INSTANCE_CUSTOM.y == 0.0) {
+		// The heaps along a kerb are one mesh. Each leaf lies a little to one side, so no two heaps are alike.
+		root.x += .8 * (roll(COLOR.g * 9.0, mine) - .5);
+	}
 	float force = length(wind);
 	mat3 world = mat3(MODEL_MATRIX);
 	if (part > .5) {

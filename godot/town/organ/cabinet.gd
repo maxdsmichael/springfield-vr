@@ -12,6 +12,7 @@ const GOLD := Color("ffe19b")
 const IVORY := Color("fff2c9")
 const FELT := Color("b3253e")
 const JADE := Color("439e8a")
+const MADE := {"EBONY": "wood", "EDGE": "wood", "BOX": "wood"}
 const HEADS := [
 	["GREAT","8'"], ["CHOIR","FULL"], ["OCT.","4'"], ["QUINT","2 2/3'"],
 	["WOOD","8'"], ["FLUTE","4'"], ["SWELL","FULL"], ["FIFE","2'"],

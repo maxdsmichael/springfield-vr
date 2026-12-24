@@ -267,9 +267,12 @@ func _bedroom() -> void:
 		last = next
 	_oval(last,Vector3(.096,.085,.094),INK)
 	_oval(last-Vector3.UP*.063,Vector3(.083,.032,.081),LIGHT)
+	# Paper stars, stuck on by hand: one to each patch of the ceiling, anywhere in it.
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 21
 	for j in 21:
-		_b.frame = Transform3D(Basis(Vector3.RIGHT,PI/2),
-				Vector3(5.83+fmod(j*1.697,3.86),2.987,-3.03-fmod(j*2.73,6.57)))
+		var at := Vector2((j%3+dice.randf_range(.1,.9))/3,(floorf(j/3.0)+dice.randf_range(.1,.9))/7)*Vector2(3.86,6.57)
+		_b.frame = Transform3D(Basis(Vector3.RIGHT,PI/2),Vector3(5.83+at.x,2.987,-3.03-at.y))
 		_star(0,0,0,.051+.027*(j%3),CREAM if j%2 else LEMON)
 	_wall(0,0)
 

@@ -24,6 +24,7 @@ const COLORS := [Color("fff5d9"), Color("ffdf24"), Color("16ecd6"), Color("51e65
 const CASES := [Color("843578"),Color("39669c"),Color("675782"),Color("278784"),
 		Color("bb643b"),Color("494e92"),Color("3b7793"),Color("458755"),
 		Color("a44839"),Color("8b508d"),Color("456978"),Color("665391")]
+const MADE := {"PLUM": "wood", "TEAL": "wood", "PURPLE": "wood", "MINT": "wood", "AMBER": "wood"}   # painted shopfronts and shelves
 
 var _b: RefCounted
 var _d: RefCounted

@@ -58,6 +58,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	slot_pull = TissueSlotPull.new(self)
 	crest.add_child(slot_pull)
 	slot_pull.taken.connect(_on_slot_pulled)
+	if box_carried:   # burnt away
+		box_carried.broke.connect(func() -> void: slot_pull.enabled = false)
 	set_physics_process(false)
 
 
@@ -120,6 +122,7 @@ func _discard_tissue(c: Carried) -> void:
 
 
 func tidy() -> void:
+	slot_pull.enabled = true
 	for c in tissues:
 		_discard_tissue(c)
 	tissues.clear()

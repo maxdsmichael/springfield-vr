@@ -136,9 +136,11 @@ class Mist extends MultiMeshInstance3D:
 		top_level = true
 		global_transform = Transform3D(Basis.IDENTITY, centre)
 		var batch := multimesh
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 23
 		for i in batch.instance_count:
-			var angle := i * 2.39996
-			var r := sqrt(float(i + 1) / batch.instance_count)
+			var angle := rng.randf() * TAU
+			var r := sqrt(rng.randf())
 			var centre_offset := Vector3(.45 * sin(angle), 0.0, .19 * cos(angle)) * r
 			batch.set_instance_transform(i, Transform3D(Basis.IDENTITY, centre_offset))
 		# Include the shader's highest rise even when the tub is out of view.

@@ -69,6 +69,9 @@ const SERVICE := {
 	"school": {"service_lps": 4.0, "lateral_lps": 6.0, "stack_l": 600.0, "inlet_lps": 10.0, "load_kw": 14.0},
 	"mansion": {"service_lps": 2.0, "lateral_lps": 3.0, "stack_l": 260.0, "inlet_lps": 8.0, "load_kw": 7.5},
 	"plant": {"service_lps": 6.0, "lateral_lps": 12.0, "stack_l": 900.0, "inlet_lps": 12.0, "load_kw": 0.0},
+	# A street hydrant has nothing but the pipe. A fire hose takes 3 L/s of it. The rest is for the 0.2 s
+	# windows, which hold 14 physics ticks one time and 15 the next.
+	"hydrant": {"service_lps": 4.0},
 }
 
 var reservoir_litres := RESERVOIR_START_LITRES
@@ -81,14 +84,19 @@ var storm_outfall_litres := 0.0     # storm mains to the river
 var sanitary_accepted_litres := 0.0
 var treated_outfall_litres := 0.0
 var water_delivered_litres := 0.0
+var lawn_litres := 0.0              # the part of it that sprinklers put on the grass
 var catchment_in_litres := 0.0      # rain that refilled the reservoir
 
 var streets: RefCounted             # the water in the street gutters, or null without a terrain
 var _app: Node
 var _lots: Array = []        # LotRecord, by index
 var _by_id := {}             # id String -> index
+var _hydrants := {}          # block name -> LotRecord. They stand on the main in the street and are nobody's lot
 var _blocks := {}            # name String -> BlockMains
 var _block_list: Array = []
+var _tripped: Array[String] = []    # dark since a strike (trip)
+var _switching: Array[String] = []  # of those, the ones still to go off or on
+var _fed := true
 var _active: Array[int] = [] # lots with water moving
 var _pending: Array[int] = []
 var _rain_mm_h := 0.0
@@ -109,6 +117,7 @@ func setup(app: Node, lots: Array) -> void:
 	_app = app
 	_lots.clear()
 	_by_id.clear()
+	_hydrants.clear()
 	_blocks.clear()
 	_block_list.clear()
 	_active.clear()
@@ -180,6 +189,35 @@ func set_rain(mm_per_hour: float) -> void:
 	_wake()
 
 
+# A picked scene arrives finished, so a dry one has no water left over from the rain before it. All of it
+# takes its usual way to the river, at once.
+func drain() -> void:
+	_pending.clear()
+	for l in _lots:
+		if l.simulate_roof:
+			l.film_litres += (_rain_depth - l.last_depth) * l.roof_area
+			l.last_depth = _rain_depth
+		var litres: float = l.film_litres + l.line_litres + l.ponded_litres
+		l.film_litres = 0.0
+		l.line_litres = 0.0
+		l.line.fill(0.0)
+		l.ponded_litres = 0.0
+		l.spout_lps = 0.0
+		if litres > 0.0:
+			if streets and streets.plan.spouts[l.index].has("cell"):
+				streets.pour(l.index, litres, STEP, 0.0)
+			else:
+				_blocks[l.block].storm_in(litres)
+	_pending_water = 0.0
+	roof_flow = false
+	if streets:
+		streets.drain(_rain_depth)
+	for b in _block_list:
+		storm_outfall_litres += b.storm_litres
+		b.storm_litres = 0.0
+		b.storm_line.fill(0.0)
+
+
 # --- per-building services -------------------------------------------------
 
 # True while there is water to see on a roof, in a downpipe or in a street.
@@ -197,7 +235,21 @@ func litres_per_second(index: int) -> float:
 # the service connection per 0.2 s window, scaled by district pressure, and
 # drawn from the reservoir (pumps live) or the block's own tank (pumps dead).
 func draw_water(index: int, requested: float) -> float:
-	var l: RefCounted = _lot(index)
+	return _draw(_lot(index), requested)
+
+
+# The same from the hydrant of a block, ahead of every house meter. It has a meter of its own.
+func draw_hydrant(block: String, requested: float) -> float:
+	if not _hydrants.has(block):
+		var h: RefCounted = LotRecord.new()
+		h.id = "hydrant/" + block
+		h.block = _block(block).block_name
+		h.service_lps = float(SERVICE["hydrant"]["service_lps"])
+		_hydrants[block] = h
+	return _draw(_hydrants[block], requested)
+
+
+func _draw(l: RefCounted, requested: float) -> float:
 	if l == null or requested <= 0.0:
 		return 0.0
 	_wake()
@@ -218,6 +270,12 @@ func draw_water(index: int, requested: float) -> float:
 	l.water_meter_litres += delivered
 	water_delivered_litres += delivered
 	return delivered
+
+
+# A sprinkler on the building's own tap. This water reaches no drain. The grass drinks it and it dries off
+# from there, so it is written down as gone.
+func water_lawn(index: int, litres: float) -> void:
+	lawn_litres += draw_water(index, litres)
 
 
 # Sanitary lateral. Returns the litres accepted: the lateral's window first,
@@ -278,7 +336,18 @@ func storm(index: int, litres: float) -> float:
 
 # --- power -----------------------------------------------------------------
 
+# A breaker. While lightning has cut the supply it only decides whether the block comes back with the others.
 func set_power(block: String, on: bool) -> void:
+	if not _fed or not _tripped.is_empty():
+		_tripped.erase(block)
+		if on:
+			_tripped.append(block)
+	if _fed:
+		_switching.erase(block)
+		_feed(block, on)
+
+
+func _feed(block: String, on: bool) -> void:
 	var b: RefCounted = _block(block)
 	if b.power_on == on:
 		return
@@ -286,6 +355,29 @@ func set_power(block: String, on: bool) -> void:
 	b.power_on = on
 	_wake()
 	power_changed.emit(block, on)
+
+
+# A fault in the supply darkens every block, a few in each frame. Blocks that were off before it stay off
+# after it.
+func trip(on: bool) -> void:
+	if _tripped.is_empty():
+		for b in _block_list:
+			if b.power_on:
+				_tripped.append(b.block_name)
+	_fed = on
+	_switching = _tripped.duplicate()
+	_wake()
+
+
+func _switch() -> void:
+	var from := Time.get_ticks_usec()
+	for i in mini(3, _switching.size()):
+		_feed(_switching.pop_back(), _fed)
+		# A block with rooms you can walk into costs as much as ten others. It has the frame to itself.
+		if Time.get_ticks_usec() - from > 1000:
+			break
+	if _fed and _switching.is_empty():
+		_tripped.clear()
 
 
 func has_power(index: int) -> bool:
@@ -395,6 +487,7 @@ func summary() -> Dictionary:
 		"reservoir_litres": reservoir_litres,
 		"block_tanks_litres": tanks,
 		"water_delivered_litres": water_delivered_litres,
+		"lawn_litres": lawn_litres,
 		"catchment_in_litres": catchment_in_litres,
 		"roof_rain_litres": roof_collected_litres,
 		"roof_film_litres": film + maxf(_pending_water,0.0),
@@ -432,6 +525,8 @@ func asleep() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if not _switching.is_empty():
+		_switch()
 	_accum += delta
 	while _accum >= STEP:
 		_accum -= STEP
@@ -500,8 +595,9 @@ func _step() -> void:
 				l.stack_litres -= move
 				if l.stack_litres < 1e-9:
 					l.stack_litres = 0.0
+		# A lot that let water out in this step rests in the next, so that the kerb shows what came out.
 		if not raining and l.film_litres <= 0.0 and l.line_litres <= 0.0 \
-				and l.ponded_litres <= 1e-9 and l.stack_litres <= 0.0:
+				and l.ponded_litres <= 1e-9 and l.stack_litres <= 0.0 and l.inlet_used <= 0.0:
 			l.spout_lps = 0.0
 			l.ponded_litres = 0.0
 			l.active = false

@@ -10,6 +10,7 @@ const STEEL := Color("b7bac6")
 const ROSE := Color("673733")
 const RED := Color("d52d36")
 const BLUE := Color("3257a0")
+const MADE := {"ROSE": "wood", "RED": "wood", "BLUE": "wood"}
 
 
 static func acoustic() -> Solids:

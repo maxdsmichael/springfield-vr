@@ -61,6 +61,17 @@ How this works is in [interactions.md](interactions.md).
 - T9. **Shade has a colour.** The town takes its fill light from the sky, by hour: blue from above, the horizon's colour from the side, a little off the ground from below. No shade is grey or black, and a night is blue and readable. Rooms keep the light they had. Change the light in `godot/town/sky/daylight.gd`, never a paint, to make an hour brighter. (2026-12-22)
 - T10. **Lightning is drawn, and gentle.** The clouds stay, lit along their edges, with an inked bolt. The sky never goes white. One pulse to a strike, seconds apart: never more than three flashes in a second. (2026-12-22)
 
+## Fire
+
+How this works is in [fire.md](fire.md).
+
+- F1. **One fire for everything.** Every flame and every hot surface uses the same heat, water, damage and drawing. A behaviour keeps its own fuel, controls and sound, and never burns a thing itself. (2026-12-22)
+- F2. **What a thing is made of decides whether it burns.** No list of burnable props and no switch. A surface nobody named does not burn. That is on purpose: `Matter.surface()` says wood for anything unknown, which is right for a knock and would set brick walls on fire. (2026-12-22)
+- F3. **Hard things turn black and stay standing.** Only paper, cloth and leaves are eaten away. Why: hands, feet and shelves must always be able to trust what is still drawn, and nothing should bury the player. (2026-12-22)
+- F4. **Tidy is the only way back.** Burnt fuel stays spent, however long you wait. (2026-12-22)
+- F5. **Drawing limits never end a fire.** When there are more flames than can be drawn, the rest burn on unseen. (2026-12-22)
+- F6. **The grill's mushroom cloud is a show.** It plays exactly as it did and gives no heat. The coals under it are the only fire. (2026-12-22)
+
 ## Media and rights
 
 - M1. **Your own files only.** The house is built from your own copy of the game; the TV and record player play your own media from the headset's storage. The repo holds none of it.

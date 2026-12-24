@@ -4,7 +4,9 @@ extends RefCounted
 
 const SPAN := preload("res://town/seasons/festivals/ornaments.gd").SPAN
 const SQUARE := preload("res://town/opening/square.gd").CENTER
-var groups := {"Strand": {}, "Badge": {}, "Display": {}}
+const Grammar := preload("res://town/exteriors/grammar.gd")
+const STAGE := preload("res://town/seasons/festivals/ornaments.gd").STAGE
+var groups := {"Strand": {}, "Badge": {}, "Display": {}, "Plinth": {}}
 var _base: Transform3D
 var _block: String
 var _blue: bool
@@ -73,7 +75,7 @@ func _front(lot: Dictionary, variant: int) -> void:
 		"milhouse":
 			_blue = true
 			_line(Vector3(0, h + .01, .27), width)
-			_display(Vector3(0, 2.661, .52), .7, .5)
+			_display(_on_the_hip(h), .7, .5)
 		"school":
 			# Two student displays sit on the entry canopy. Leave the
 			# classroom panes, clock face and sign visible between them.
@@ -132,14 +134,14 @@ func _front(lot: Dictionary, variant: int) -> void:
 				_badge(Vector3(side * 5.62, 2.74, .169), .83)
 		_:
 			if lot.kind == "house":
-				_house(width, h, variant)
+				_house(lot.id, width, h, variant)
 			elif lot.kind in ["shop", "office", "apartment"] and variant % 7 != 0:
 				_line(Vector3(0, h + .46, .185), width - .44)
 				if h < 8 and variant % 3 != 2:
 					_display(Vector3(0, h + .517, 0), 1.06, .52)
 
 
-func _house(width: float, h: float, variant: int) -> void:
+func _house(id: String, width: float, h: float, variant: int) -> void:
 	# Some houses only hang a small ornament. On low roofs the porch gable
 	# interrupts the gutter, so the two strings stop short of it.
 	if variant % 8 == 0:
@@ -151,7 +153,23 @@ func _house(width: float, h: float, variant: int) -> void:
 			for s: int in [-1, 1]:
 				_line(Vector3(s * (width * .25 + .72), h + .012, .335), width * .5 - 1.44)
 	if variant % 4 != 1:
-		_badge(Vector3(0, 2.778, 1.025), .61)
+		# In the gable of the porch, or on the edge of a porch roof that slopes towards the street.
+		if Grammar.porch_style(id, h) == 0:
+			_badge(Vector3(0, Grammar.PORCH_UNDER + .26, Grammar.PORCH_SHORT + .015), .61)
+		else:
+			_badge(Vector3(0, Grammar.PORCH_UNDER + .12, Grammar.PORCH_SHORT + Grammar.PORCH_EAVE + .005), .61)
+
+
+# On the front slope of the roof over Milhouse's porch, a hand clear of the main gutter behind it.
+func _on_the_hip(h: float) -> Vector3:
+	var posts: Array = Grammar.porch_posts("milhouse")
+	var over: float = Grammar.PORCH_END + Grammar.PORCH_EAVE
+	var half: float = (posts[1] - posts[0]) * .5 + over
+	var slope := Grammar.low_hip(half * 2.0, h)
+	var out := .56
+	var ridge: float = Grammar.PORCH_REACH + Grammar.PORCH_EAVE - half
+	return Vector3((posts[0] + posts[1]) * .5,
+			Grammar.PORCH_UNDER + Grammar.FASCIA + (half - (out - ridge)) * slope - .05, out)
 
 
 # The original front yard is offset from its lot's door. Mount on the
@@ -174,9 +192,14 @@ func _square() -> void:
 	_base = Transform3D(Basis.IDENTITY, SQUARE)
 	for side: int in [-1, 1]:
 		_blue = side > 0
-		# Stand in the flower beds on both sides of the north walk. Keep
-		# every branch over the planter and the central crosswalk open.
-		_display(Vector3(side * 2.95, .56, -10.4), 1.35, .48)
+		# In the flower beds on both sides of the north walk, clear of the walk itself.
+		_stage(Vector3(side * 2.95, STAGE, -10.4), 1.35)
 		for z: float in [-3.6, 3.6]:
 			_badge(Vector3(side * 3.6, 2.37, z + .053), .88)
-		_display(Vector3(side * 6.66, .56, 2.95), 1.62, .39)
+		_stage(Vector3(side * 6.66, STAGE, 3.25), 1.62)
+
+
+# One can walk round these, so they are as deep as they are wide, and they stand on a stage on the ground.
+func _stage(at: Vector3, size: float) -> void:
+	_display(at, size)
+	_place("Plinth", at, Vector3.ONE)

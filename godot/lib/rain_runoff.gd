@@ -10,6 +10,7 @@ const BURIED := 10     # then along the buried line to the street
 const TRANSIT := EAVES + DOWNPIPE + BURIED
 const HOT_AREA := 0.2  # m² of hot coals under the open sky
 const COOLING := 36.0  # like a bath's gain, compress time for heat loss alone
+const DRIES := 180.0   # seconds until what stood in the rain is dry again, as the streets of the town
 
 var roof_area := 0.0
 var street: WaterDrain
@@ -18,9 +19,9 @@ var flow_lps := 0.0
 var _weather: Node
 var _view: RoomView
 var _vessels: Array[Vessel] = []
-var _sources: Array[Node] = []
 var _cover_test := PhysicsRayQueryParameters3D.new()
 var _rate := 0.0
+var stopped := -1000000   # the millisecond in which the last rain ended
 var _elapsed := 0.0
 var _depth := 0.0
 var _line := PackedFloat64Array()
@@ -52,7 +53,6 @@ func setup(app: Node, weather: Node) -> void:
 	# Lighter fluid normally makes this on its first pour. Have it ready for
 	# rain along with all the other possible sources, even while unlit.
 	FluidTrail.for_house(app.house, app)
-	_sources.assign(get_tree().get_nodes_in_group(Fire.GROUP))
 	_fit_pipes(app.house)
 	if Settings.pc_detail:
 		windows = preload("res://lib/window_rain.gd").new()
@@ -66,11 +66,18 @@ func setup(app: Node, weather: Node) -> void:
 
 
 func set_rain(mm_per_hour: float) -> void:
+	if _rate > 0.0 and mm_per_hour <= 0.0:
+		stopped = Time.get_ticks_msec()
 	_rate = maxf(0.0, mm_per_hour)
 	if windows and _weather.mode != "hurricane":
 		windows.clear()
 	if _rate > 0.0 and not is_physics_processing():
 		set_physics_process(true)
+
+
+# How much of the rain lies on what stands under the open sky: all while it falls, none three minutes later.
+func lies() -> float:
+	return 1.0 if _rate > 0.0 else clampf(1.0 - (Time.get_ticks_msec() - stopped) * 0.001 / DRIES, 0.0, 1.0)
 
 
 func _physics_process(dt: float) -> void:
@@ -132,11 +139,10 @@ func _collect(depth: float) -> void:
 			vessel.stir_ripples_at(vessel.surface() + frame.basis * spot)
 
 
+# Rain on what burns in the open: each fire's share for the bed under it.
 func _cool(depth: float) -> void:
-	for source in _sources:
-		if not is_instance_valid(source):
-			continue
-		for point: Vector3 in source.flame_points():
+	for source: Node in Fire.blaze.fed.keys():   # one that goes out leaves the list
+		for point: Vector3 in source.flame_points() if source.has_method(&"flame_points") else []:
 			if not _open_sky(point):
 				continue
 			var litres := HOT_AREA * depth

@@ -14,6 +14,7 @@ var streets: Node3D
 var storefronts := preload("res://town/lots/lots.gd").new()
 var accents := preload("res://town/lights/fixtures.gd").new()
 var shells := preload("res://town/exteriors/exteriors.gd").new()
+var kindling := preload("res://town/kindling.gd").new()
 var _cells := {}
 var travel := preload("res://town/travel/travel.gd").new()
 var organ := preload("res://town/organ/organ.gd").new()
@@ -24,9 +25,13 @@ var landscape := preload("res://town/seasons/landscape.gd").new()
 var festivals := preload("res://town/seasons/festivals.gd").new()
 var squalls := preload("res://town/seasons/squalls.gd").new()
 var seasons := preload("res://town/seasons/calendar.gd").new()
+var new_year: Node3D = preload("res://town/seasons/newyear/show.gd").new()
 var light := preload("res://town/sky/daylight.gd").new()
 var _weather_step := Timer.new()
 var _night := false
+var _porch := true
+var _dull := Vector4.ZERO
+var lamps := 0.0      # how much of the street lamps' light shows: none by day or in a power cut, all of it by night
 
 
 func _ready() -> void:
@@ -131,7 +136,10 @@ func _build_city() -> void:
 	var road := preload("res://town/roads.gd").new()
 	_attach(road, "Roads")
 	road.setup(self, roads, lots)
+	_attach(kindling, "Kindling")
+	kindling.setup(lots)
 	_attach(shells, "Architecture")
+	shells.kindling = kindling
 	shells.setup(self, lots, house.layout.windows)
 	var square := preload("res://town/opening/square.gd").new()
 	_attach(square, "Town square")
@@ -158,7 +166,7 @@ func _build_city() -> void:
 	_attach(parked,"Parking")
 	parked.setup(self, roads, lots)
 	_attach(storefronts, "Storefronts")
-	storefronts.setup(shells.lights, lots)
+	storefronts.setup(shells.lights, lots, green)
 	preload("res://town/lots/marquee.gd").install(self)
 	streets = preload("res://town/streetscape/streetscape.gd").new()
 	_attach(streets, "Street furniture")
@@ -197,6 +205,7 @@ func _build_city() -> void:
 	homes.setup(self, lots)
 	_attach(accents,"Street and task lighting")
 	accents.setup(self,lots)
+	estate.candles.lamps(accents)
 	var meter_link := preload("res://town/services.gd").new()
 	_attach(meter_link,"Service lines")
 	meter_link.setup(grid,index)
@@ -214,6 +223,9 @@ func _build_city() -> void:
 	_weather_step.timeout.connect(_rain)
 	_attach(travel, "Travel")
 	travel.setup(self, destinations)
+	var hydrant := preload("res://town/streetscape/fire_hose.gd").new()
+	_attach(hydrant, "Fire hose")
+	hydrant.setup(self)
 	var net := preload("res://town/terrain/net.gd").new()
 	_attach(net, "Safety net")
 	net.setup(self, destinations)
@@ -227,24 +239,31 @@ func _build_city() -> void:
 	opening.setup(self)
 	_attach(landscape, "Seasonal landscape")
 	landscape.setup(self)
+	kindling.plant()
 	var life := preload("res://town/life/life.gd").new()
 	_attach(life, "Signs of life")
 	life.setup(self)
 	preload("res://town/home/home.gd").snow(self, weather.fall.drive)
 	preload("res://town/home/home.gd").sump(weather.runoff)
+	preload("res://town/home/home.gd").fronts(house)
 	_attach(festivals, "Holiday lights and decorations")
 	festivals.setup(self)
 	_attach(squalls, "Town weather")
 	squalls.setup(self)
 	_attach(seasons, "Seasons")
 	seasons.setup(self)
+	_attach(new_year, "New Year at Town Hall")
+	new_year.setup(self)
 	_attach(organ, "Pipe organ")
 	organ.setup(self)
+	kindling.open([$"Roads/Street walls"] + find_children("Back fences *", "StaticBody3D", true, false)
+			+ streets.find_children("MajorPolesAndTrees*", "StaticBody3D", true, false))
 	light.setup(self)
 	house.daylight_changed.connect(_daylight)
 	# The house app moves the sun for its own rooms when cloud or lightning passes. These come after it.
 	weather.cloud_cover_changed.connect(func() -> void: light.set_hour(house.solar_hour))
 	weather.lightning_changed.connect(light.flash)
+	weather.supply_changed.connect(_supply)
 	weather.climate_changed.connect(_climate)
 	_climate()
 	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms, hills ",terrain.spent," ms")
@@ -295,35 +314,66 @@ func _sun_shadows() -> void:
 	sun.directional_shadow_blend_splits = true
 	# Keep the shadow attached to the sill even in the coarser street view.
 	sun.shadow_bias = .05
-	sun.shadow_normal_bias = .4
+	# Less, and a wall that the noon sun only grazes shades itself in fine stripes.
+	sun.shadow_normal_bias = 1.2
 	sun.shadow_blur = 1.0
 	# These affect every viewport. Select once at town startup, including the
-	# cinema. Both eyes share the same detail, with fewer filter taps in VR.
+	# cinema. Both eyes share the same detail.
 	var device := RenderingServer.get_rendering_device()
 	if device and device.limit_get(RenderingDevice.LIMIT_MAX_TEXTURE_SIZE_2D) >= 8192:
 		RenderingServer.directional_shadow_atlas_set_size(8192, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-		RenderingServer.SHADOW_QUALITY_SOFT_HIGH if get_viewport().use_xr else RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	# One step above this looks the same and costs up to 0.7 ms more.
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 
 
 func _daylight(hour: float) -> void:
 	_night = hour < 6.1 or hour >= 18.0
 	shells.lights.set_hour(hour)
-	accents.set_night(_night)
-	if streets:
-		streets.set_night(_night)
-		landscape.set_night(_night)
+	accents.set_hour(hour)
+	_light_lamps(hour)
 	var day := smoothstep(5.8,7.4,hour) * (1.0-smoothstep(17.3,19.4,hour))
 	light.set_hour(hour)
 	festivals.set_hour(hour)
 	seasons.motoring.set_night(_night)
 	squalls.set_hour(hour)
 	shells.lights.set_daylight(day * (1.0 - house.overcast * .48), landscape._low, landscape._high)
+	var low: Color = landscape._low
+	var dull := Vector4(low.r, low.g, low.b, day * smoothstep(.35, .8, house.overcast))
+	if dull != _dull:
+		_dull = dull
+		for panes: Array in house._window_paints.values():
+			for pane: ShaderMaterial in panes:
+				pane.set_shader_parameter("dull", dull)
+	# The lamp at 742's door keeps the hours of the others, until somebody works its switch.
+	var porch: bool = shells.lights.porch(hour, 0)
+	if porch != _porch:
+		_porch = porch
+		house.light(house.get_node("front-porch"), porch)
+
+
+func _light_lamps(hour: float) -> void:
+	lamps = shells.lights.dusk(hour) if weather.supplied else 0.0
+	if streets:
+		streets.set_night(lamps)
+		landscape.set_night(lamps)
+
+
+# Lightning takes out the whole town, number 742 among the others (weather.gd).
+func _supply(on: bool) -> void:
+	grid.trip(on)
+	_light_lamps(house.solar_hour)
+	landscape.relight()
+	get_node("Valley")._light_up()
 
 
 func _climate() -> void:
 	seasons.dress(weather.season, weather.mode, seasons.holiday)
 	_daylight(house.solar_hour)
+	run_off()
+
+
+# Rain or melting snow has begun or ended.
+func run_off() -> void:
 	if grid:
 		_rain()
 		if weather._rate() > 0:
@@ -374,8 +424,19 @@ func nearest_site(at: Vector3) -> int:
 	return site
 
 
+# Which building's district feeds a lamp in the street, a park or at the edge of town: one in the same block.
+# A park has none, so it hangs on the nearest.
+func feeder(at: Vector3) -> int:
+	var i := clampi(roads.xs.bsearch(at.x) - 1, 0, roads.xs.size() - 2)
+	var j := clampi(roads.zs.bsearch(at.z) - 1, 0, roads.zs.size() - 2)
+	var block := String.chr(65 + i) + str(1 + j)
+	var site := lots.find_custom(func(lot: Dictionary) -> bool: return lot.block == block)
+	return site if site >= 0 else nearest_site(Vector3(roads.xs[i] + roads.xs[i + 1], 0, roads.zs[j] + roads.zs[j + 1]) * .5)
+
+
 func _district(block: String, powered: bool) -> void:
 	shells.lights.set_power(block,powered)
+	streets.set_power(block, powered)
 	festivals.set_power(block, powered)
 	if block == lots[index.home].block:
 		house.set_district(powered)

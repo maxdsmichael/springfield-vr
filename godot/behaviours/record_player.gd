@@ -86,6 +86,7 @@ var cover: Node3D            # the album's front panel, hinged on the spine
 var cover_open := 0.0        # 0 = shut, PI = lying open flat
 var lid: Node3D
 var lid_hinge: Hinge
+var _edge: Holdable       # the front cover of the album, by its free edge
 var arm: Node3D
 var arm_rest: Transform3D
 var swing := 0.0             # how far the arm has swung in toward the record, radians
@@ -414,6 +415,7 @@ func _item(item_name: String, kind: String, size: float, thick: float, pictures:
 	body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC   # in a pocket or on the stand it is moved by this script
 	var item := {"body": body, "kind": kind, "half": size / 2.0, "pocket": null, "slide": 0.0, "pockets": [], "tracks": [], "carried": carried, "slider": null}
 	items.append(item)
+	carried.broke.connect(_burnt.bind(item))
 	return item
 
 
@@ -484,6 +486,8 @@ func tidy() -> void:
 	on_stand.clear()
 	swing = 0.0
 	cover_open = 0.0
+	if _edge:
+		_edge.enabled = true
 	for it: Dictionary in items:
 		_leave(it)
 		it.body.gravity_scale = 1.0
@@ -512,6 +516,31 @@ func _leave(it: Dictionary) -> void:   # out of its pocket, loose where it is
 	it.body.visible = true
 	it.body.collision_layer = Layers.ITEMS
 	it.body.collision_mask = SOLID_TO
+
+
+# A sleeve or the album has burnt away: what was in its pockets drops out.
+func _burnt(it: Dictionary) -> void:
+	for pocket: Dictionary in it.pockets:
+		if pocket.item != null:
+			var inside: Dictionary = pocket.item
+			_leave(inside)
+			inside.body.freeze = false
+			for c: XRController3D in held.keys():   # half out already: it is in the hand
+				if held[c].kind == "slide" and is_same(held[c].item, inside):
+					app.grabber.take(c, inside.carried)
+	if is_same(it, album):
+		if _edge.holder:
+			app.grabber.finish_action(_edge.holder)
+		_edge.enabled = false
+	for c: XRController3D in held:   # a hand on the cover's edge was about to pull this out
+		if is_same(held[c].get("choice"), it):
+			held[c].choice = null
+	if it.pocket != null:
+		if it.slider and it.slider.holder:   # on its way out, or in
+			app.grabber.finish_action(it.slider.holder)
+		it.pocket.item = null
+		it.pocket = null
+	on_stand.erase(it)
 
 
 # Prop a thing on the stand, leaning back, in front of whatever is there already.
@@ -710,9 +739,9 @@ func _holdables() -> void:
 		_lift_needle()
 		held[c] = {"kind": "arm", "offset": _arm_hand(c) + swing})
 	# The front cover's free edge, while the other hand holds the album or it lies open.
-	var edge := _grip(cover, 2, func(p: Vector3) -> float: return _to_edge(cover, JACKET, p),
+	_edge = _grip(cover, 2, func(p: Vector3) -> float: return _to_edge(cover, JACKET, p),
 			func(_c: XRController3D) -> bool: return (_in_hand("item", album) or cover_open > 0.5) and not _in_hand("edge") and not _in_hand("cover"))
-	edge.taken.connect(_edge_taken)
+	_edge.taken.connect(_edge_taken)
 	for it: Dictionary in items:
 		var carried: Carried = it.carried
 		# Give the arm priority only directly on it. The rest of the exposed rim is grabbable.
