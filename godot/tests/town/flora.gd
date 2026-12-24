@@ -25,6 +25,8 @@ func run(app: Node) -> void:
 	var hollow := _inside_out()
 	bad += _check(hollow.is_empty(), "every plant is right side out " + str(hollow))
 	bad += _check(_hedge_joined(), "neighbouring hedge shadows meet at the foot and crown")
+	var sawn := _sawn_off()
+	bad += _check(sawn.is_empty(), "the leaves close over every limb " + str(sawn))
 	var roots := [app.get_node("Street furniture/Town plants"), app.get_node("Grounds/Formal planting")]
 	var land: RefCounted = app.terrain
 	var trees := 0
@@ -100,6 +102,43 @@ func _inside_out() -> Array:
 			for part: float in wrong:
 				if wrong[part] > all[part] * 0.15:      # a few coarse hems lean past their own shading
 					bad.append([kind, "fine" if fine else "plain", part, wrong[part], all[part]])
+	return bad
+
+
+# A limb that runs straight into a big smooth lobe looks sawn off. Follow the edges of its bark: wherever one goes in, the
+# first thing it meets is one of the puffs that sit round it.
+func _sawn_off() -> Array:
+	var bad := []
+	Growth.prepare()
+	for kind: StringName in TREES + ([&"magnolia"] as Array[StringName]):
+		if kind == &"pine" or kind == &"cypress":
+			continue      # needles hang down over the one, and the other is clipped
+		for variant: int in Stock.VARIANTS[kind]:
+			var grown := Growth.new()
+			grown._rng.seed = hash([kind, variant])
+			grown.call("_" + kind, variant)
+			var crown := grown._lobes.size()
+			grown._close_over()
+			var into := grown._lobes.map(func(lobe: Array) -> Transform3D: return (lobe[0] as Transform3D).affine_inverse())
+			var cut := 0
+			var ends := 0
+			for e in grown._thick.size():
+				var a := grown.points[grown._along[e * 2]]
+				var b := grown.points[grown._along[e * 2 + 1]]
+				var steps := ceili(a.distance_to(b) / 0.02)
+				var was := -2       # -2 before the first step, -1 out in the open
+				for k in steps + 1:
+					var p := a.lerp(b, float(k) / steps)
+					var now := -1
+					for i in into.size():
+						if (into[i] * p).length_squared() < 0.9:
+							now = i      # the last one counts, and the puffs come last
+					if was == -1 and now >= 0:
+						ends += 1
+						cut += int(now < crown)
+					was = now
+			if ends < 9 or cut > ends * 0.1:
+				bad.append([kind, variant, cut, ends])
 	return bad
 
 

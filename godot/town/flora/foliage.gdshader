@@ -204,6 +204,7 @@ void fragment() {
 		vec3 bright = min(paint * vec3(1.32, 1.24, 1.05) + vec3(.012, .012, .0), vec3(1.0));
 		paint = mix(shade, paint, cut(.22, tone));
 		paint = mix(paint, bright, cut(.80, tone));
+		paint = mix(shade * .66, paint, cut(-.40, tone));    // only where a limb goes in (growth.gd, DEEP)
 		paint = mix(paint, shade * .72, edge * near * .85);
 	} else if (part > .7 && UV.x > -.5) {
 		paint *= mix(.80, 1.0, cut(.05, dot(n, normalize(vec3(.6, .35, .5)))));

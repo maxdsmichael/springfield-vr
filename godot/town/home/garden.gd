@@ -173,6 +173,7 @@ static func _regrow(kind: StringName, crown: MeshInstance3D, trunk: MeshInstance
 			if maxf(r.x, r.z) > .4:
 				grown._puffs(at, r, 9, tone + .05, Growth.FOREST)
 			_bough(grown, forks, at, r)
+		grown._close_over()
 		grown._leaf_out()
 		made.append(grown)
 	var mesh := ArrayMesh.new()
@@ -234,8 +235,12 @@ static func _bark(grown: Growth, mesh: Mesh, frame: Transform3D) -> void:
 		for k in points.size():
 			# These trunks never say how far round a corner is. Below 0 the shader works that out (foliage.gdshader).
 			grown._point(points[k], frame.basis * normals[k], tint, Vector2(-.25, points[k].y), .5)
-		for k: int in arrays[Mesh.ARRAY_INDEX]:
-			grown.index.push_back(first + k)
+		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for k in corners.size():
+			grown.index.push_back(first + corners[k])
+			if grown.fine:
+				grown._along.append_array([first + corners[k], first + corners[k - 2 if k % 3 == 2 else k + 1]])
+				grown._thick.push_back(.05)
 
 
 # The house's own bushes, in the format of the town's merged copies.

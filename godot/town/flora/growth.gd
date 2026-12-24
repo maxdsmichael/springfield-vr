@@ -35,6 +35,7 @@ const IVORY := Color("#f6ecd6")
 static var _balls := {}
 
 const TWIG := 0.0       # the tone that marks a twig. The shader draws those in winter only
+const DEEP := -0.35     # the tone of the leaves round a limb. Their undersides are darker than any other (foliage.gdshader)
 const PLANK := 0.2      # how wide the boards of a wall are. foliage.gdshader has the same number
 # One copy of these serves at every distance. On the PC a fence gets a good copy near you as well (prepare). The plain
 # one is always drawn, so there it lies inside the good one, soft edges included (_plank).
@@ -64,6 +65,8 @@ var _coat := 0          # how many tufts of leaves lie on the lobes close up, an
 var _leaf_size := 0.085
 var _soil := 0.05       # no leaf grows lower than this
 var _flowers: Array[Vector4] = []     # and none grows through a flower: where those sit, and how far each reaches
+var _along := PackedInt32Array()      # the edges that run along the limbs, two corners each,
+var _thick := PackedFloat32Array()    # and how thick the limb is there
 var _piece := 0.0       # how long a straight piece in the outline of a lobe may be close up. 0 is a tree: large lobes, seen from below
 var _rng := RandomNumberGenerator.new()
 
@@ -166,6 +169,8 @@ func grow(kind: StringName, variant: int, close_up: bool) -> void:
 	fine = close_up or kind in TIMBER
 	_rng.seed = hash([kind, variant])
 	call("_" + kind, variant)
+	if trunk > 0.0 and kind != &"cypress":      # that one is clipped, all round
+		_close_over()
 	_leaf_out()
 
 
@@ -205,6 +210,48 @@ func _puffs(at: Vector3, size: Vector3, count: int, tone: float, paint: Color, p
 			_lobes.pop_back()
 
 
+# Where a limb goes into the leaves, a straight line would end it, as if it were sawn off. So a few puffs sit round it
+# there and the leaves close over it, in the dark. They fall with the leaves, and a plain copy is too far away to need them.
+func _close_over() -> void:
+	var crown := _lobes.size()
+	var into: Array[Transform3D] = []
+	var reach := PackedFloat32Array()
+	for lobe: Array in _lobes:
+		into.push_back((lobe[0] as Transform3D).affine_inverse())
+		reach.push_back(_reach(lobe[0]) if lobe[3].a < 0.3 else -INF)
+	var taken := PackedVector3Array()
+	for e in _thick.size():
+		var a := points[_along[e * 2]]
+		var b := points[_along[e * 2 + 1]]
+		var half := a.distance_to(b) * 0.5
+		var spans := PackedVector3Array()     # from where to where this edge lies in a lobe, and in which
+		for i in crown:
+			if _lobes[i][0].origin.distance_to((a + b) * 0.5) > reach[i] + half:
+				continue
+			var from := into[i] * a
+			var way := into[i] * b - from
+			var middle := -from.dot(way) / way.length_squared()
+			var rest := middle * middle - (from.length_squared() - 0.9) / way.length_squared()
+			if rest > 0.0:
+				spans.push_back(Vector3(middle - sqrt(rest), middle + sqrt(rest), i))
+		for span in spans:
+			for t: float in [span.x, span.y]:
+				var seen := t > 0.0 and t < 1.0
+				for other in spans:
+					seen = seen and (t <= other.x or t >= other.y)
+				if not seen:
+					continue
+				var lobe: Array = _lobes[int(span.z)]
+				var r := (0.075 + 0.8 * _thick[e]) * (0.8 + 0.45 * _luck(taken.size() + 900))
+				var at := a.lerp(b, t)     # beside the limb, and a little way up into the lobe
+				at += normals[_along[e * 2]] * r * 0.55 + at.direction_to(lobe[0].origin) * r * 0.15
+				for other in taken:
+					seen = seen and other.distance_to(at) > r * 1.1
+				if seen:
+					taken.push_back(at)
+					_lobe(at, Vector3.ONE * r, DEEP, lobe[3], NEEDLE if lobe[3].a > 0.1 else LEAF, lobe[5], false, lobe[4])
+
+
 func _leaf_out() -> void:
 	# Tip every lobe's shading a little toward the outside of the whole crown. The lobes then belong
 	# to one cloud, lit on one side, and not to a heap of separate balls.
@@ -230,7 +277,9 @@ func _leaf_out() -> void:
 			continue
 		var girth := sqrt(shape.basis.x.length() * shape.basis.z.length())
 		var level := (3 if girth > 0.8 else 2 if girth > 0.26 else 1) if fine else (1 if lobe[6] and reach > 0.7 else 0)
-		if fine and _piece > 0.0:
+		if fine and lobe[2] == DEEP:
+			level = -3      # just over your head
+		elif fine and _piece > 0.0:
 			level = CUTS[clampi(roundi(TAU * girth / _piece / 5.0), 3 if girth > 0.11 else 2, 6)]
 		if part == PETAL:
 			level = 2 if fine and girth > 0.055 else 1 if girth > 0.045 else 0
@@ -540,6 +589,9 @@ func _wood(line: Array, radii: Array, paint: Color, sides := 8, flare := 0.0, to
 				first = at
 			if i > 0 and k > 0:
 				index.append_array([at - sides - 2, at, at - 1, at - sides - 2, at - sides - 1, at])
+				if fine and tone > TWIG and radii[i] + radii[i - 1] > 0.06:
+					_along.append_array([at - sides - 1, at])
+					_thick.push_back((radii[i] + radii[i - 1]) * 0.5)
 
 
 # A limb, its fork and its twigs. In winter they are the tree.
