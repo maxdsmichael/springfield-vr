@@ -12,6 +12,9 @@ const DENSITY := 34.0       # ~2.9 cm wash resolution across body panels and win
 const COLUMNS := 8
 const UPLOAD_INTERVAL := 1.0 / 22.0
 const COMPLETE_SHARE := 0.91
+const WINDOW := "9cddea"    # the one colour of all glass in both car models
+# The light model shows its colours paler than they are written. Under lacquer these two meet that half way.
+const PALER := ["ff8fba", "453c4c"]
 const PAINT_STEP := 0.04   # seconds of spray on one spot painted as one brush (see Stroke)
 const GLASS_DRY := 1.0 / 0.18   # after the wipers park, give the last rivulets time to drain
 
@@ -58,7 +61,10 @@ class Stroke:
 	var tick: int                      # the physics tick it was last sprayed on
 
 var _car: Node3D
+var _house: House        # knows the hour, for paint that mirrors the sky
+var _day := -1.0
 var _outside := false
+var _open_air := -1.0    # and how far its garage is open: what the paint mirrors
 var _weather := Vector2.ZERO
 var _wash_water := 0.0
 var _swept := 0.0
@@ -106,6 +112,7 @@ func setup(car: MeshInstance3D, panels: Array, outside: bool) -> void:
 		jobs.append([coat, mesh.mesh.get_faces()])   # a mesh is read here, on the main thread
 		_coats[mesh] = coat
 		apply_panel_materials(mesh)
+		_paint_drawing(mesh)
 	if Settings.pc_detail:
 		_send_wiper()
 	# Finding the cells each panel covers is a lot of GDScript and needs nothing but the coats' own
@@ -142,26 +149,77 @@ func apply_panel_materials(mesh: MeshInstance3D) -> void:
 		var is_glass := bool(mesh.get_meta("glass_surfaces", []).has(surface))
 		if current is BaseMaterial3D and (current as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 			is_glass = true
-		var paint := ShaderMaterial.new()
-		paint.shader = GLASS_PAINT if is_glass else PAINT
+		var paint := _washable(coat, GLASS_PAINT if is_glass else PAINT)
 		if is_glass and current is BaseMaterial3D:
 			paint.set_shader_parameter("base_color", current.albedo_color)
-		paint.set_shader_parameter("grain", GRAIN)
-		paint.set_shader_parameter("dirt", coat.texture)
-		paint.set_shader_parameter("rest_pose", coat.rest)
-		paint.set_shader_parameter("grid_origin", coat.lower)
-		paint.set_shader_parameter("cells", Vector3(coat.cells))
-		paint.set_shader_parameter("density", DENSITY)
-		paint.set_shader_parameter("columns", float(COLUMNS))
-		paint.set_shader_parameter("gleam", 0.0)
-		paint.set_shader_parameter("bodywork", coat.sections > 1)
-		paint.set_shader_parameter("outside", _outside)
-		if is_glass:
-			paint.render_priority = 1
-			if mesh == _car:
-				_windshield.append(paint)
 		mesh.set_surface_override_material(surface, paint)
-		coat.materials.append(paint)
+
+
+func _washable(coat: Coat, shader: Shader) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	paint.set_shader_parameter("grain", GRAIN)
+	paint.set_shader_parameter("dirt", coat.texture)
+	paint.set_shader_parameter("rest_pose", coat.rest)
+	paint.set_shader_parameter("grid_origin", coat.lower)
+	paint.set_shader_parameter("cells", Vector3(coat.cells))
+	paint.set_shader_parameter("density", DENSITY)
+	paint.set_shader_parameter("columns", float(COLUMNS))
+	paint.set_shader_parameter("gleam", 0.0)
+	paint.set_shader_parameter("bodywork", coat.sections > 1)
+	paint.set_shader_parameter("outside", _outside)
+	if shader == GLASS_PAINT or shader == Stuff.version(GLASS_PAINT):
+		paint.render_priority = 1
+		if coat.mesh == _car:
+			_windshield.append(paint)
+	coat.materials.append(paint)
+	return paint
+
+
+# A body drawn for the PC takes this one's place after the house is built (lib/pc_detail.gd). It wears the paints that the
+# part had at first. Here each becomes lacquer, chrome, rubber or glass that can be dirty, wet and washed like the old skin.
+func _paint_drawing(mesh: MeshInstance3D) -> void:
+	if not Stuff.on() or not mesh.has_meta("paints"):
+		return
+	mesh.set_meta("paints", (mesh.get_meta("paints") as Array).map(func(plain: Material) -> Material:
+		return _glossy(_coats[mesh], plain as BaseMaterial3D) if plain is BaseMaterial3D else plain))
+
+
+func _glossy(coat: Coat, plain: BaseMaterial3D) -> ShaderMaterial:
+	var glass := plain.albedo_color.to_html(false) == WINDOW
+	var paint := _washable(coat, Stuff.version(GLASS_PAINT if glass else PAINT))
+	paint.set_shader_parameter("base_color", Color(.64, .89, .96, .15))
+	paint.set_shader_parameter("tint", Color.WHITE)
+	if not glass:
+		Stuff.give(paint)
+		var shown := Color.WHITE if plain.vertex_color_use_as_albedo else plain.albedo_color
+		if shown.to_html(false) in PALER:
+			shown = shown.lerp(shown.linear_to_srgb(), .5)
+		paint.set_shader_parameter("colour", shown)
+	return paint
+
+
+# The colours that only the drawing has are on one surface more. And the lacquer has to know how bright the sky is.
+func _keep_glossy() -> void:
+	if _house == null:
+		var top: Node = _car
+		while top and not top is House:
+			top = top.get_parent()
+		_house = top
+		for mesh: MeshInstance3D in _coats:
+			for i in mesh.mesh.get_surface_count():
+				var plain := mesh.get_surface_override_material(i) as BaseMaterial3D
+				if plain and plain.vertex_color_use_as_albedo:
+					mesh.set_surface_override_material(i, _glossy(_coats[mesh], plain))
+	if _house == null:
+		return
+	var hours := House.time_weights(_house.solar_hour)
+	var day := hours.x + .45 * (1.0 - hours.x) * clampf(hours.y + hours.z, 0.0, 1.0)
+	if not is_equal_approx(day, _day):
+		_day = day
+		for coat: Coat in _coats.values():
+			for m in coat.materials:
+				m.set_shader_parameter("daylight", day)
 
 
 static func _build_surface_mask(coat: Coat, faces: PackedVector3Array) -> void:
@@ -556,7 +614,7 @@ func _complete_section(coat: Coat, zone: int, centre: Vector3) -> void:
 		m.set_shader_parameter("shine_section", zone)
 		m.set_shader_parameter("gleam", 1.0)
 	var at := coat.mesh.to_global(coat.rest.affine_inverse() * (coat.lower + centre / DENSITY))
-	Sounds.note("toaster_ding", at, NOTES[panels_completed % NOTES.size()], -6.0)
+	Sounds.note("toaster_ding", at, NOTES[panels_completed % NOTES.size()], -14.0)
 	panels_completed += 1
 	if panels_completed == total_panels:
 		all_clean = true
@@ -573,6 +631,13 @@ func dry(body: CollisionObject3D, seconds: float) -> void:
 
 
 func weather(mode: String, exposure: float) -> void:
+	if Stuff.on():
+		_keep_glossy()
+		if not is_equal_approx(exposure, _open_air):
+			_open_air = exposure
+			for coat: Coat in _coats.values():
+				for m in coat.materials:
+					m.set_shader_parameter("open_air", exposure)
 	var rain := 1.0 if mode == "storm" or mode == "hurricane" else (.69 if mode == "rain" else 0.0)
 	var frost := .45 if mode == "flurries" else 1.0 if mode in Settings.SNOW_LEVELS else 0.0
 	var next := Vector2(rain, frost) * exposure

@@ -121,8 +121,8 @@ func setup(p: Node3D, main: Node) -> void:
 	_crackle_loop = AudioStreamPlayer3D.new()
 	_crackle_loop.stream = Sounds.looping("fire_crackle")
 	_crackle_loop.unit_size = 1.4
-	_crackle_loop.max_distance = 10.0
-	_crackle_loop.volume_db = -5.0
+	_crackle_loop.max_distance = 6.0
+	_crackle_loop.volume_db = -7.0
 	add_child(_crackle_loop)
 
 	set_physics_process(false)
@@ -689,10 +689,10 @@ func _physics_process(dt: float) -> void:
 
 	_smoke_cd -= dt
 	if _smoke_cd <= 0.0:
-		_smoke_cd = 0.34
+		_smoke_cd = 0.17 if Settings.pc_detail else 0.34
 		if prop == null or (prop.layers & 1) != 0:
 			Fire.spawn_puff(self, c + Vector3(randf_range(-0.12, 0.12), 0.22, randf_range(-0.12, 0.12)),
-				Color(0.32, 0.31, 0.34), 0.055, 0.52, 1.25, true)
+				Color(0.32, 0.31, 0.34), 0.07 if Settings.pc_detail else 0.055, 0.52, 1.8 if Settings.pc_detail else 1.25, true)
 
 	# Singe VR hands held right over the burning coals:
 	if app != null and "player" in app and app.player != null:

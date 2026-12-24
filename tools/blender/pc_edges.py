@@ -111,7 +111,10 @@ def bake(scene, spec, out):
     for ob in sorted(scene.objects, key=lambda o: bool(o.parent)):       # a prop before its doors and lids
         if ob.type != 'MESH' or ob.get('cloth') or ob.get('dome') or ob.get('kind') == 'sky':
             continue
-        if ob.name in spec.get('pc_meshes', {}):
+        # A fitting takes the whole part's place. Only the washer tank is added to its car: the car itself is drawn here.
+        if spec.get('pc_meshes', {}).get(ob.name) not in (None, 'washer-tank'):
+            if pc_props.find(ob, spec):
+                print('WARNING: the PC drawing of', ob.name, 'in', spec['room'], 'is not used, pc_meshes replaces it')
             continue
         if ob in done:
             continue

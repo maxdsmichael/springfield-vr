@@ -52,12 +52,12 @@ const TAKE_WAIT := 0.12      # seconds a fingertip's click on a thing you can ca
 static var hands: Array[XRController3D] = []   # main.gd sets these two
 static var grabber: HandGrabber                # a hand that holds something doesn't point
 static var _pointing := {}                     # hand -> how far its finger has come out to point, 0 to 1
-static var _pose_owner := RefCounted.new()
 static var _fingers_frame := -1
 static var _models := {}                       # hand -> the hand model you see (Hands.model), kept: searching the hand each frame costs
 static var fake_tips := []                     # tests: [[real fingertip, seen fingertip], ...] in place of hands. A third entry says whose hand it is
-static var _tips := []                         # this frame's fingertips, worked out once for every button (tips())
+static var _tips := []                         # the fingertips now, worked out once for every button (tips())
 static var _tips_frame := -1
+static var _tips_step := -1
 static var _ray: PhysicsRayQueryParameters3D   # asks the physics what loose thing is on a button's face (_thing_on)
 
 var part: Node3D             # what goes in. Default: this node's parent
@@ -272,13 +272,17 @@ func _thing_on(other: Carried, out: Vector3, slack: float) -> float:
 	return best
 
 
-# The fingertips that can press things this frame: [real fingertip, seen fingertip, who], where who is
+# The fingertips that can press things now: [real fingertip, seen fingertip, who], where who is
 # the hand, or "test 0", "test 1"... for a test's fingertips (fake_tips). Worked out once a frame and
 # shared by every button and touch point (lib/touch_points.gd), instead of each one asking the hands.
+# And once a physics step: one picture can have two, and each carries you and the button on (Player.ride).
+# Fingertips kept from the first would lie .08 m behind the button at 12 m/s.
 static func tips() -> Array:
 	var frame := Engine.get_process_frames()
-	if frame != _tips_frame:
+	var step := Engine.get_physics_frames()
+	if frame != _tips_frame or step != _tips_step:
 		_tips_frame = frame
+		_tips_step = step
 		_tips = []
 		for i in fake_tips.size():
 			_tips.append([fake_tips[i][0], fake_tips[i][1], fake_tips[i][2] if fake_tips[i].size() > 2 else "test %d" % i])
@@ -453,9 +457,9 @@ func _point_fingers(dt: float) -> void:
 		var now := move_toward(was, want, dt * POINT_SPEED)
 		_pointing[c] = now
 		if now > 0.0 and was == 0.0:
-			Hands.set_pose(c, _pose_owner, "Sign 1", "Grip 5")
+			Hands.set_pose(c, c, "Sign 1", "Grip 5")   # on the hand's own behalf: whichever button is first does this for them all, and XR Tools wants a node
 		if now > 0.0:
 			_model(c).force_grip_trigger(maxf(c.get_float("grip"), now), 0.0)
 		elif was > 0.0:
 			_model(c).force_grip_trigger()
-			Hands.clear_pose(c, _pose_owner)
+			Hands.clear_pose(c, c)

@@ -15,7 +15,7 @@
 extends Node3D
 
 const BEAT := TAU / 6.0   # radians the mobile turns for each beat of the tune: six beats a turn
-const LOUD := -6.0        # decibels: a music box is quiet
+const LOUD := -14.0       # decibels: a music box is quiet
 # The tune: each note is [semitones above C6, beats it lasts]. C6 is the recorded music box's own note.
 const TUNE := [
 	[4, 0.5], [4, 0.5], [7, 1.5], [4, 0.5], [4, 1.0], [7, 2.0], [4, 0.5], [7, 0.5],

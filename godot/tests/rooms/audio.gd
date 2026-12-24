@@ -75,6 +75,7 @@ func run(tt: Node) -> void:
 	await _tv()
 	await _carried()
 	await _started()
+	await _treble()
 	await _basement()
 	await _outdoors()
 	await _cost()
@@ -377,6 +378,33 @@ func _started() -> void:
 	t.check("stopped, carried to the hall and started, a sound plays through the hall's walls at once (%s, then %s)" % [before, p.bus],
 			before == &"Walls barts-room" and p.bus == &"Walls upstairs-hall")
 	p.stop()
+
+
+# A quiet sound near you keeps its treble: Godot would dull it for being quiet. Behind a shut door it is dull all
+# the same, because the walls do that. Far off in the open, only the air takes a little. A loop ends on its last sample
+# and meets its beginning.
+func _treble() -> void:
+	var door: Door = t._holdable("upstairs hall door", "barts-room")
+	door.set_angle(0.0)
+	await _ears("barts-room")
+	var near := Sounds.play("tape_tick", camera.global_position + Vector3(0.0, 0.0, -0.4), -30.0)
+	var here := walls.through(near)
+	t.check("a very quiet tick beside your ear keeps its treble (%.2f dB off it, low-pass at %.0f Hz)" % [near.attenuation_filter_db, here.y],
+			near.attenuation_filter_db > -0.1 and here.y >= 19000.0)
+	near.queue_free()
+	var own := await _sound("barts-room")
+	t.check("so does a player that a script made itself (%.2f dB)" % own.attenuation_filter_db, own.attenuation_filter_db == 0.0)
+	await _ears("upstairs-hall")
+	var behind := walls.through(own)
+	t.check("and behind the shut door it is dull (low-pass at %.0f Hz)" % behind.y, behind.y <= 2500.0)
+	var far := Sounds.play("tape_tick", camera.global_position + Vector3(30.0, 0.0, 0.0))
+	t.check("the air takes 3 dB of treble at 30 m (%.2f dB)" % far.attenuation_filter_db, absf(far.attenuation_filter_db + 3.0) < 0.1)
+	far.queue_free()
+	var fan := Sounds.looping("hood_fan") as AudioStreamWAV
+	t.check("a loop ends on its last sample, not one past it (%d)" % fan.loop_end, fan.loop_end == roundi(fan.get_length() * fan.mix_rate) - 1)
+	var cloth := Sounds.looping("pool_roll") as AudioStreamWAV   # a quarter of a second long, and its recording does not close
+	var step := absi(cloth.data.decode_s16((cloth.loop_end - 1) * 2) - cloth.data.decode_s16(0))
+	t.check("a very short loop runs from its end into its beginning without a jump (%d of 32768)" % step, step < 400)
 
 
 # The basement door at the head of the stairs muffles the basement: the washer behind it shut, and

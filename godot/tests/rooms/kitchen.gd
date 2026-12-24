@@ -622,6 +622,11 @@ func _working_checks(t: Node, heard: Array[String], tap_beh: Node, dw_b: Node, c
 	var spout: Hinge = t._holdable("moving spout", "kitchen")
 	var hot: Knob = t._holdable("moving tap hot", "kitchen")
 	if tap_beh and spout and nozzle and cold and hot:
+		spout.tidy()   # as "Tidy the room" does it: first every hinge, then the tap
+		tap_beh.tidy()
+		await t._frames(2)
+		t.check("the kitchen spout waits over a basin, not over the bar between the two",
+				tap_beh.basins.any(func(basin: Vessel) -> bool: return is_finite(basin.catches(tap_beh.water.global_position))))
 		spout.set_angle(0.0)
 		await t._frames(2)
 		t.check("the kitchen sink's spout points straight ahead with no sideways Z-offset, and its hot (left, CCW) and cold (right, CW) taps are mirrored",
@@ -1075,6 +1080,8 @@ func _shell_checks(t: Node, dw_b: Node) -> void:
 	var arm := room.find_child("moving spout arm", true, false) as Node3D
 	t.check("the tap has a spout with an arm", spout != null and arm != null)
 	if spout and arm:
+		spout.set_angle(0.0)   # it waits a little to one side
+		await t._frames(2)
 		var hold: Vector3 = arm.global_position + Vector3(0, 0, 0.04)   # past the arm's middle, 12 cm from the pipe
 		await t._go(t.right, hold + Vector3(0, 0.15, 0.2), 10)
 		await t._go(t.right, hold, 10)

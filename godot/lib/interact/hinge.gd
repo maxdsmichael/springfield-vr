@@ -61,6 +61,9 @@ var closing_speed := 0.0              # radians a second: how fast it came into 
 var _joint: HingeJoint3D
 var _mount: RigidBody3D
 var _mount_pose: Transform3D
+var _on_rest: Transform3D             # _rest as the mount sees it,
+var _on_pivot: Vector3                # _pivot,
+var _on_ways: Basis                   # and _axis, _across and _face, as columns
 var _pull: Node3D
 
 
@@ -175,6 +178,10 @@ func build(from: Vector3, to: Vector3, swing: Array, solids: Node3D) -> void:
 func mount_on(base: RigidBody3D) -> void:
 	_mount = base
 	_mount_pose = base.global_transform
+	var to_base := _mount_pose.affine_inverse()
+	_on_rest = to_base * _rest
+	_on_pivot = to_base * _pivot
+	_on_ways = to_base.basis * Basis(_axis, _across, _face)
 	_joint.reparent(base)
 	body.add_collision_exception_with(base)
 	_connect_mount(not body.freeze)
@@ -184,20 +191,30 @@ func _connect_mount(active: bool) -> void:
 	# A frozen leaf already follows the mounting pose. A joint to it would pin the cabinet to the world.
 	_joint.node_a = _joint.get_path_to(body) if active else NodePath()
 	_joint.node_b = _joint.get_path_to(_mount) if active else NodePath()
+	if active:
+		# The joint counts from the pose it is joined in, not from shut, and with a second body the other
+		# way round: joined shut with the limits of the world's joint, a lid could not open at all.
+		var a := angle()
+		_joint.set_param(HingeJoint3D.PARAM_LIMIT_LOWER, a - high)
+		_joint.set_param(HingeJoint3D.PARAM_LIMIT_UPPER, a - low)
 
 
+# The mount has moved: the hinge line and the shut pose come along, and a leaf that is latched, or held
+# up at its stop. They are worked out from the mount each time, never added up, and compared exactly: a
+# hundred streets away "nearly equal" is more than two millimetres.
 func sync_mount() -> void:
-	if _mount == null or _mount_pose.is_equal_approx(_mount.global_transform):
+	if _mount == null or _mount_pose == _mount.global_transform:
 		return
-	var delta := _mount.global_transform * _mount_pose.affine_inverse()
+	var a := angle()
 	_mount_pose = _mount.global_transform
-	_rest = delta * _rest
-	_pivot = delta * _pivot
-	_axis = delta.basis * _axis
-	_across = delta.basis * _across
-	_face = delta.basis * _face
+	_rest = _mount_pose * _on_rest
+	_pivot = _mount_pose * _on_pivot
+	var ways := _mount_pose.basis * _on_ways
+	_axis = ways.x
+	_across = ways.y
+	_face = ways.z
 	if body.freeze:
-		body.global_transform = delta * body.global_transform
+		body.global_transform = _open_by(0.0 if shut_within > 0.0 and absf(a) < LATCHED else a)
 	_balls.clear()
 
 
@@ -257,9 +274,28 @@ func angle() -> float:
 	return atan2(_axis.dot(_across.cross(now)), _across.dot(now))
 
 
+# Where the body is when it stands open by `radians`.
+func _open_by(radians: float) -> Transform3D:
+	return Transform3D(Basis(_axis, radians), _pivot) * Transform3D(Basis.IDENTITY, -_pivot) * _rest
+
+
+# Swing it shut at `rate` radians a second, whatever holds it open: a car's lids, before it drives off.
+# Call it each physics step until it says true: shut and latched. A lid on its support is frozen too, so
+# frozen alone does not mean shut. One with `stays` must not have it on meanwhile.
+func swing_shut(rate: float) -> bool:
+	var a := angle()
+	if body.freeze and absf(a) < LATCHED:
+		return true
+	_latch(false)
+	body.sleeping = false
+	set_physics_process(true)
+	_swing_at(-signf(a) * rate)
+	return false
+
+
 # Put it at an angle at once (tidying up, test hooks).
 func set_angle(radians: float) -> void:
-	body.global_transform = Transform3D(Basis(_axis, radians), _pivot) * Transform3D(Basis.IDENTITY, -_pivot) * _rest
+	body.global_transform = _open_by(radians)
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
 	_latch(stays or (shut_within > 0.0 and absf(radians) < LATCHED))

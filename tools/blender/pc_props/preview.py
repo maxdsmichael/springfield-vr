@@ -170,6 +170,15 @@ def budget(size):
     return 6000 if longest < .15 else 14000 if longest < .5 else 26000 if longest < 1.3 else 40000 if longest < 3 else 90000
 
 
+# Parts that may stand further out of their old box, in millimetres, and why. A drawing must not outgrow what hands, walls and
+# floors meet, so each one here needs something in the game that knows its new shape.
+BEYOND = {
+    # The light board is a flat plank. A real one has both ends bent up, so they stand 28 mm over the old box. On the PC the
+    # solid board is made from the drawing (_shape_ends in godot/behaviours/skateboard.gd), and so is where a hand holds it.
+    'skateboard': 30,
+}
+
+
 def judge(ob, made):
     """What a tool can see of a drawing: (facts, problems)."""
     problems, facts = [], {'triangles': 0, 'pieces': {}}
@@ -200,7 +209,7 @@ def judge(ob, made):
     short = max(max(b[0][i] - a[0][i], a[1][i] - b[1][i]) for i in range(3)) * 1000
     facts['outside_mm'], facts['short_mm'] = round(max(out, 0), 1), round(max(short, 0), 1)
     slack = max(2.5, size.length * 12)
-    if out > slack:
+    if out > max(slack, BEYOND.get(ob.name, 0)):
         problems.append(f'{out:.1f} mm outside the old box')
     if short > slack:
         problems.append(f'{short:.1f} mm smaller than the old box')

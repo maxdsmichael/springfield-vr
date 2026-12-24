@@ -15,6 +15,7 @@ extends Node3D
 
 signal steam_changed
 
+const ASIDE := deg_to_rad(24.0)   # a spout between two basins waits this far to one side: straight ahead its water runs onto the bar between them
 const DRAINS := 1.0   # the share of a basin's water that runs away each second, with no plug in
 const BRIM := 0.85    # a bath full on settles at this share of full: its overflow keeps it from spilling
 const NEARLY := 0.75  # ...and is this full after its "fills" seconds
@@ -24,6 +25,7 @@ const SHOWER_JETS := 4
 var water: Water
 var handles: Array[Knob] = []
 var basins: Array[Vessel] = []
+var _spout: Hinge
 var overflows := 0.0   # a bath full on: the share of its water its overflow takes away each second. 0: no plug
 var drain: Knob        # a bath's drain lever, or null
 var diverter: Slide    # a tub spout's pull-up shower diverter pin, or null
@@ -60,6 +62,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	var spout := prop.find_child("moving spout*", true, false) as Node3D
 	if spout:   # a spout that swings takes the water with it. It has no "shut", and it moves only in a hand: a knock doesn't swing it
 		var hinge: Hinge = spout.find_children("*", "Hinge", false, false)[0]
+		_spout = hinge
 		hinge.shut_within = 0.0
 		hinge.stays = true
 		if hinge.body:
@@ -81,6 +84,7 @@ func setup(prop: Node3D, main: Node) -> void:
 	for i in range(3, t.size(), 6):
 		var low := Vector3(t[i], t[i + 2], -t[i + 4])
 		basins.append(Vessel.basin(prop, AABB(low, Vector3(t[i + 3], t[i + 5], -t[i + 1]) - low), info.get("tap_round", false)))
+	_aside()
 	var fills: float = info.get("tap_fills", 0.0)
 	if fills > 0.0:
 		for basin in basins:
@@ -268,7 +272,7 @@ func _sync_shower(sound: bool) -> void:
 		if _thermal:
 			_heat_changed()
 		if sound:
-			Sounds.play("drain_lever", diverter.part.global_position, -7.0, 1.38 if now else 1.12)
+			Sounds.play("drain_lever", diverter.part.global_position, -15.0, 1.38 if now else 1.12)
 			if diverter.holder:
 				Haptics.thump(diverter.holder, 0.48)
 	if water.get_parent() == _shower_spray.get_parent():
@@ -367,8 +371,14 @@ func run(on: bool) -> void:
 	_set_flow()
 
 
+func _aside() -> void:
+	if _spout and basins.size() > 1:
+		_spout.set_angle(ASIDE)
+
+
 # "Tidy the room": the tap is shut, and so is a bath's drain lever (its water is gone: every vessel empties).
 func tidy() -> void:
+	_aside()
 	if sink_stop:
 		sink_stop.tidy()
 	if _grate:

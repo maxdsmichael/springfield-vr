@@ -42,8 +42,8 @@ var _yard: Node
 var _beam_root: Node3D
 var _head_lenses: MeshInstance3D   # the car's own lenses: parts of the prop
 var _tail_lenses: MeshInstance3D
-var _lens_on_mat: StandardMaterial3D
-var _tail_on_mat: StandardMaterial3D
+var _lens_on_mat: Material
+var _tail_on_mat: Material
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -431,7 +431,7 @@ func _wash_glass(hand: XRController3D) -> void:
 		wash.washer(washer_tank.pump(hand))
 		return
 	wash.washer()
-	Sounds.play("hose_rewind", frame.to_global(Vector3(0,.86,-1)), -14, 1.5)
+	Sounds.play("hose_rewind", frame.to_global(Vector3(0,.86,-1)), -16, 1.5)
 
 
 func _blade_angle(t: float) -> void:
@@ -475,13 +475,8 @@ func _process(dt: float) -> void:
 
 
 func _build_lights() -> void:
-	_lens_on_mat = StandardMaterial3D.new()
-	_lens_on_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_lens_on_mat.albedo_color = Color(1.0, 0.96, 0.78)
-
-	_tail_on_mat = StandardMaterial3D.new()
-	_tail_on_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tail_on_mat.albedo_color = Color(1.0, 0.18, 0.14)
+	_lens_on_mat = _plain(Color(1.0, 0.96, 0.78))
+	_tail_on_mat = _plain(Color(1.0, 0.18, 0.14))
 
 	_beam_root = Node3D.new()
 	_beam_root.name = "headlight beams"
@@ -489,6 +484,9 @@ func _build_lights() -> void:
 
 	_head_lenses = prop.find_child("car head lights", false, false) as MeshInstance3D
 	_tail_lenses = prop.find_child("car tail lights", false, false) as MeshInstance3D
+	if Settings.pc_detail:
+		_build_pc_lights()
+		return
 	var beam_cone := CylinderMesh.new()
 	beam_cone.top_radius = 0.08
 	beam_cone.bottom_radius = 0.36
@@ -512,6 +510,80 @@ func _build_lights() -> void:
 		_beam_root.add_child(cone)
 
 
+func _plain(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	return mat
+
+
+# On the PC a lit lamp keeps its bowl and its ribs: brightest at the bulb. A faint beam stands before each side, and one
+# real light falls on the ground and the garage door. It has a shadow, or it would shine through that door.
+func _build_pc_lights() -> void:
+	var heads: Array[Vector4] = []
+	var tails: Array[Vector4] = []
+	for side: float in [-1.0, 1.0]:
+		if sedan:
+			heads.append(Vector4(side * .603, .594, -2.27, .081))
+			heads.append(Vector4(side * .798, .594, -2.27, .081))
+			tails.append(Vector4(side * .775, .59, 2.26, .16))
+		else:
+			heads.append(Vector4(side * .697, .594, -2.34, .119))
+			tails.append(Vector4(side * .6875, .338, 2.45, .13))
+			tails.append(Vector4(side * .3695, .338, 2.45, .13))
+	_lens_on_mat = _lit(_head_lenses, heads, Color(1.0, .90, .66), Color(.80, .50, .22))
+	_tail_on_mat = _lit(_tail_lenses, tails, Color(1.0, .34, .22), Color(.50, .025, .03))
+
+	var cone := CylinderMesh.new()
+	cone.top_radius = .10
+	cone.bottom_radius = .62
+	cone.height = 2.6
+	cone.radial_segments = 28
+	cone.rings = 6
+	cone.cap_top = false
+	cone.cap_bottom = false
+	var haze := ShaderMaterial.new()
+	haze.shader = load("res://shaders/car_beam.gdshader")
+	for side: float in [-1.0, 1.0]:
+		var beam := MeshInstance3D.new()
+		beam.mesh = cone
+		beam.material_override = haze
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.transform = Transform3D(Basis(Vector3.RIGHT, PI * .5 - .05), Vector3(side * .7, .53, -3.68))
+		_beam_root.add_child(beam)
+	var throw := SpotLight3D.new()
+	throw.position = Vector3(0, .66, -2.52)     # just before the bumper, so that the car does not stand in its own light
+	throw.rotation.x = -.10
+	throw.light_color = Color(1.0, .88, .66)
+	throw.light_energy = 4.6
+	throw.light_specular = .3
+	throw.spot_range = 12.0
+	throw.spot_angle = 62.0
+	throw.spot_angle_attenuation = 1.7      # more than 1: the pool on the ground has no edge
+	throw.spot_attenuation = .7
+	throw.shadow_enabled = true
+	throw.shadow_bias = .04
+	throw.distance_fade_enabled = true
+	throw.distance_fade_begin = 45.0
+	throw.distance_fade_shadow = 25.0
+	throw.distance_fade_length = 15.0
+	_beam_root.add_child(throw)
+
+
+# lamps: the middle of each lamp in the car, and how far it reaches.
+func _lit(part: MeshInstance3D, lamps: Array[Vector4], core: Color, edge: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/car_lamp.gdshader")
+	var places := PackedVector4Array()
+	for q in lamps:
+		var at := part.transform.affine_inverse() * Vector3(q.x, q.y, q.z)
+		places.append(Vector4(at.x, at.y, at.z, q.w))
+	mat.set_shader_parameter("lamps", places)
+	mat.set_shader_parameter("core", core)
+	mat.set_shader_parameter("edge", edge)
+	return mat
+
+
 func honk(hand: Node = null) -> void:
 	honks += 1
 	Sounds.play("car_horn", frame.to_global(Vector3(0,.65,-2.1)), 2.0, .84 if sedan else 1.0)
@@ -521,7 +593,7 @@ func honk(hand: Node = null) -> void:
 
 func toggle_headlights(hand: Node = null) -> void:
 	headlights_on = not headlights_on
-	Sounds.play("knob_chunk", headlight_button.part.global_position, -3.0, 1.1 if headlights_on else 0.92)
+	Sounds.play("knob_chunk", headlight_button.part.global_position, -18.0, 1.1 if headlights_on else 0.92)
 	if hand is XRController3D:
 		Haptics.clack(hand, 0.55)
 	_apply_lights()

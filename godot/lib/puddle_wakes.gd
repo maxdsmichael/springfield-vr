@@ -148,7 +148,7 @@ func _physics_process(dt: float) -> void:
 	if _volume > 0.0:
 		# A small wash still needs to clear the room ambience. Reserve
 		# the strongest accent for a landing, even on a fast crossing.
-		_wash.volume_db = linear_to_db(_volume / (0.43 + 0.57 * _volume)) - 6.0
+		_wash.volume_db = linear_to_db(_volume / (0.43 + 0.57 * _volume)) - 13.0
 		_wash.pitch_scale = 0.78 + _volume * 0.36
 		_wash.global_position = _wash_at + Vector3.UP * 0.02
 		if not _wash.playing:

@@ -115,7 +115,7 @@ func _stop(watch := false) -> void:
 	if _stream.visible:
 		_stream.hide()
 		_pour.stop()
-		Sounds.play("knob_click", _pour.global_position, -14.0, .9)
+		Sounds.play("knob_click", _pour.global_position, -17.0, .9)
 		_paddle.position.z = 0
 	set_physics_process(watch)
 
@@ -159,7 +159,7 @@ func _physics_process(dt: float) -> void:
 		if not _stream.visible:
 			_stream.show()
 			_pour.play(randf() * 3.0)
-			Sounds.play("knob_click", nozzle, -12.0)
+			Sounds.play("knob_click", nozzle, -14.0)
 		# Ice is thicker than the soda in the recording, and a cup's note rises as it fills.
 		_pour.pitch_scale = lerpf(.74, .92, cup.water / cup.holds)
 		return

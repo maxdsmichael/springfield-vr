@@ -995,7 +995,7 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 	if body_mi and body_mi.mesh is ArrayMesh:
 		for s in (body_mi.mesh as ArrayMesh).get_surface_count():
 			var sm := body_mi.get_surface_override_material(s)
-			if (body_mi.mesh as ArrayMesh).surface_get_name(s) == "car_glass" and sm is ShaderMaterial:
+			if sm is ShaderMaterial and _is_car_glass(body_mi.mesh, s, sm):
 				has_car_glass = true
 	var doors_have_glass: bool = car_b.doors.size() == 4
 	for d: Door in car_b.doors:
@@ -1003,7 +1003,8 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 		var found_g := false
 		if dmi and dmi.mesh is ArrayMesh:
 			for s in (dmi.mesh as ArrayMesh).get_surface_count():
-				if (dmi.mesh as ArrayMesh).surface_get_name(s) == "car_glass" and dmi.get_surface_override_material(s) is ShaderMaterial:
+				var dm := dmi.get_surface_override_material(s) as ShaderMaterial
+				if dm != null and _is_car_glass(dmi.mesh, s, dm):
 					found_g = true
 		doors_have_glass = doors_have_glass and found_g
 	t.check("Marge's car body and all four passenger doors have see-through washable glass panes", has_car_glass and doors_have_glass)
@@ -1348,3 +1349,9 @@ func _vice_hose_and_drill_fit(t: Node) -> void:
 		t.check("tidied from there, the hose is back on its hook", hose_b.paid == 0.0 and hose_b.loops_on_hook() == 3)
 		t.app.house.tidy()
 		await t._frames(4)
+
+
+# The light body names its glass. The body that is drawn for the PC is told by the shader of the pane.
+func _is_car_glass(mesh: ArrayMesh, surface: int, paint: ShaderMaterial) -> bool:
+	return mesh.surface_get_name(surface) == "car_glass" \
+			or Stuff.on() and paint.shader == Stuff.version(preload("res://shaders/car_glass_dirt.gdshader"))

@@ -129,6 +129,18 @@ static func knock_on(body: Node, shape_index := -1, striker := "", at := Vector3
 	return contact_cue(surface(body, shape_index, at), striker)
 
 
+# A light touch on a tile, with paper or with a pan is nearly all treble. Godot used to cut that for being quiet
+# (Sounds.clear), and so these were lighter still. Now they are played softer instead: this many decibels less for
+# each one below LIGHT, and never more than the second number. A knock or a drop stays as it is.
+const LIGHT := -11.3   # decibels: louder than this, a touch at arm's length never lost any treble
+const SOFTER := {"knock_ceramic": Vector2(1.2, 9.0), "paper_rustle": Vector2(0.8, 6.0), "land_metal": Vector2(0.35, 4.0)}
+
+
+static func _light(cue: String, loud: float) -> float:
+	var softer: Vector2 = SOFTER.get(cue, Vector2.ZERO)
+	return loud - minf(maxf(LIGHT - loud, 0.0) * softer.x, softer.y)
+
+
 # Sample the spill at the contact itself. The sound source can sit above it on the
 # listener's side of a thin floor. One impact owns the sound even when both objects ring.
 static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, source: Vector3, loud: float, material := "") -> void:
@@ -137,7 +149,7 @@ static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, 
 	var custom := target.has_meta(&"contact_voice") and not cushioned(cue)
 	var pitch := randf_range(0.97, 1.03)
 	if not Settings.pc_detail and not custom:
-		Sounds.play(cue, source, loud, pitch)
+		Sounds.play(cue, source, _light(cue, loud), pitch)
 		return
 	var struck := Holdable.of(target)
 	var saturation: float = struck.dampness() if struck is Cloth else 0.0
@@ -175,7 +187,8 @@ static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, 
 	elif saturation > 0.0:
 		pitch *= 1.0 - 0.14 * saturation
 		if saturation > 0.75 and loud > -12.0 and depth == 0.0:
-			Sounds.play("soap_slip", source, loud - 17.0, 0.78)
+			Sounds.play("soap_slip", source, loud - 21.0, 0.78)
+	loud = _light(cue, loud)
 	if damp:
 		if striker is XRController3D and cue == "knock_plastic":
 			cue = "bop_hit_2"   # this take is a hand slapping wet plastic

@@ -577,8 +577,12 @@ var _sound: ImpactVoice
 var _deflection_sound: ImpactVoice
 var _lip_sound: AudioStreamPlayer3D
 # Match the different recording levels to the running tap. Cloth takes the sting out.
-const LEVELS := {"water_run": 0.0, "water_pan": -14.0, "water_glass": -12.0, "water_stone": -3.0,
-	"water_wood": -4.0, "water_soil": -9.0, "water_cloth": -20.0, "pour_wide": -9.0, "pour_neck": -6.0}
+const LEVELS := {"water_run": 0.0, "water_pan": -16.0, "water_glass": -12.0, "water_stone": -4.5,
+	"water_wood": -4.0, "water_soil": -13.5, "water_cloth": -25.0, "pour_wide": -12.0, "pour_neck": -6.0}
+# These recordings are mostly hiss. A thin stream of them would hiss as a full one does, only softer, so it fades
+# sooner: its decibels count this many times.
+const FADES := {"water_run": 1.15, "water_pan": 1.15, "water_stone": 1.4, "water_wood": 1.25,
+	"water_glass": 1.2, "water_soil": 1.35, "pour_wide": 1.35}
 static var _loops := {}
 var _streaks: ShaderMaterial
 var _drop_paint: StandardMaterial3D
@@ -1755,7 +1759,7 @@ func _voice(player: AudioStreamPlayer3D, cue: String, gain_db: float) -> void:
 		return
 	if player.stream != _loops[cue]:
 		player.stream = _loops[cue]
-	player.volume_db = LEVELS[cue] + gain_db
+	player.volume_db = LEVELS[cue] + gain_db * (FADES.get(cue, 1.0) if gain_db < 0.0 else 1.0)
 	if not player.playing:
 		var walls := get_tree().get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
 		if walls:

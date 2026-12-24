@@ -86,10 +86,10 @@ func _ready() -> void:
 			_tails.append(_voices(point,index,64))
 	var motor := _load_pcm("blower")
 	motor.loop_begin = 32000
-	motor.loop_end = motor.data.size() / 2
+	motor.loop_end = motor.data.size() / 2 - 1   # as Sounds.looping has it, or it ticks once a round
 	motor.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	_air.stream = motor
-	_air.volume_db = -31.
+	_air.volume_db = -38.
 	_mount(_air, Vector3(0,.37,-1.1))
 
 
