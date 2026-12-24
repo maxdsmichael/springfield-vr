@@ -476,6 +476,9 @@ func run(town: Node) -> void:
 	town.opening.pose(1216)
 	var went: float = town.opening._board.position.x - at.x
 	_check(went > .1 and absf(angle_difference(spoke, town.opening._rollers[0].rotation.z) + fposmod(went / .054 + PI, TAU) - PI) < .02, "so do the board's in the film")
+	town.opening.pose(1350)
+	var lens: Vector3 = town.opening.camera.global_position
+	_check(preload("res://town/weather/winter.gd").LOW_SHOT.has_point(Vector2(lens.x, lens.z)), "the plough leaves the kerb open where the film looks along it (%s)" % lens)
 	town.opening.hide()
 
 	# The film: laid once, the same every time, and clean in the classic's summer.
