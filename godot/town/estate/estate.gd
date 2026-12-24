@@ -257,6 +257,12 @@ func _parlor() -> void:
 		_box(x,1.251,.094,.732,.132,.153,BRASS)
 	_box(8.5,1.394,.183,2.844,.05,.047,GILT)
 	_box(8.5,1.487,.169,2.913,.044,.073,MARBLE)
+	# A folding brass fire screen stands on the hearth between the jambs.
+	_frame(8.5,.59,.30,1.08,.92,.05,BRASS)
+	_b.panel(8.5,.59,.292,1.0,.83,SHADOW)
+	for s: int in [-1,1]:
+		_box(8.5+s*.5,.08,.30,.06,.16,.2,BRASS)
+		_oval(Vector3(8.5+s*.515,1.07,.30),Vector3(.034,.05,.034),GILT,8,4)
 	# Wall opposite the sofa and the shorter wall by the tea service.
 	_b.frame = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(6.88,0,-17))
 	_finish_wall(.11,11.61,5)
@@ -335,6 +341,10 @@ func _library() -> void:
 		_box(18.2,.018,-6.3+s*1.727,4.151,.006,.038,BRASS)
 		_box(18.2+s*1.201,.733,-6.3,.023,.027,1.82,GILT)
 		_box(18.2,.733,-6.3+s*.902,2.402,.027,.023,GILT)
+	# A reading pile left on the rug corner keeps the library lived-in.
+	_box(19.9,.053,-7.7,.36,.075,.26,WINE)
+	_box(19.86,.112,-7.66,.33,.048,.24,JADE)
+	_box(19.94,.147,-7.73,.3,.03,.22,WOOD)
 
 
 func _gallery() -> void:
