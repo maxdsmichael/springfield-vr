@@ -874,8 +874,20 @@ class PropDrawings(unittest.TestCase):
                 value = value.values()
             for inner in value if not isinstance(value, (str, int, float, type(None))) else []:
                 yield from names(inner)
-        parts = {f'{spec.parent.name}/{name}' for spec in (root.parent / 'rooms').glob('*/spec.json')
-                 for name in names(json.loads(spec.read_text(encoding='utf-8')))}
+        def fitted(cupboard):  # the parts of a cupboard, which the build names itself (build_fitted in build_room.py)
+            if cupboard['box'][0][2] < 0.05 and not cupboard.get('closet'):
+                yield f"{cupboard['name']} kick"
+            rows = cupboard.get('drawer_widths', [[1]] * cupboard.get('drawers', 0))
+            for part, count in (('drawer', sum(map(len, rows))), ('door', cupboard.get('doors', 0))):
+                yield from (f"{cupboard['name']} {part} {n}" for n in range(1, count + 1))
+        parts = set()
+        for path in (root.parent / 'rooms').glob('*/spec.json'):
+            spec = json.loads(path.read_text(encoding='utf-8'))
+            made = [name for cupboard in spec.get('cupboards', []) for name in fitted(cupboard)]
+            parts.update(f'{path.parent.name}/{name}' for name in [*names(spec), *made])
+        self.assertIn('garage/tool chest drawer 5', parts)
+        for wrong in ('garage/tool chest drawer 6', 'garage/tool chest door 1', 'garage/tool chest kicks'):
+            self.assertNotIn(wrong, parts)
         seen = {}
         for path in (root / 'blender' / 'pc_props').glob('*.py'):
             marks = [mark for node in ast.walk(ast.parse(path.read_text(encoding='utf-8')))
