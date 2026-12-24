@@ -1590,6 +1590,11 @@ func _batch_static_rooms() -> void:
 				continue
 			merged_sources.append(mi)
 			var local_xf := room_inv * mi.global_transform
+			if extras(mi).get("kind", "") == "ceiling":
+				# 2 mm into the walls: edge to edge, the sky shone through the seam as single white dots
+				var sheet := local_xf * mi.get_aabb()
+				var over := Vector3(1.0 + .004 / sheet.size.x, 1.0, 1.0 + .004 / sheet.size.z)
+				local_xf = Transform3D(Basis.from_scale(over), sheet.get_center() * (Vector3.ONE - over)) * local_xf
 			var norm_xf := local_xf.basis.inverse().transposed()
 			for s in mi.mesh.get_surface_count():
 				var bm: StandardMaterial3D = surf_mats[s]
