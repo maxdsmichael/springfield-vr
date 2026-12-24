@@ -52,6 +52,7 @@ var ground := GroundState.new()
 var winter := Winter.new()
 var air := Air.new()
 var _bare := true       # nothing wears its film
+var _snowed := false    # and those that only carry snow do not wear theirs, either
 var garden := Garden.new()    # 742's own trees and hedges
 var easing := false     # calendar.gd sets this around a change that should take its time
 var props := {}         # each plain paint that was replaced -> its weatherproof twin
@@ -194,6 +195,7 @@ func _film(belt := INF, cabin := Vector4.ZERO) -> ShaderMaterial:
 	film.render_priority = 1    # over a car's own windows
 	if belt != INF:
 		film.set_shader_parameter("car", true)
+		film.set_shader_parameter("snow_only", Stuff.on())
 		film.set_shader_parameter("belt", belt)
 		film.set_shader_parameter("cabin", cabin)
 	return film
@@ -551,10 +553,13 @@ func _apply() -> void:
 	for key: String in ["rain", "wet", "pool", "snow", "slush", "soak", "spell"]:
 		_tell(key, ground.get(key))
 	var bare := ground.wet == 0.0 and ground.snow == 0.0
-	if bare != _bare:
+	var snowed := ground.snow > 0.0
+	if bare != _bare or snowed != _snowed:
 		_bare = bare
+		_snowed = snowed
 		for thing: GeometryInstance3D in _coated:
-			thing.material_overlay = null if bare else _coated[thing]
+			var film: ShaderMaterial = _coated[thing]
+			thing.material_overlay = null if bare or not snowed and film.get_shader_parameter("snow_only") else film
 		_town.get_node("Parks").picnic()
 	understory.set_climate(_season, ground.rain)
 	var damp := maxf(ground.rain, ground.wet * .5)

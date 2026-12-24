@@ -86,6 +86,11 @@ func run(town: Node) -> void:
 	_check(scene.asphalt.get_shader_parameter("rain") == 1., "wet asphalt")
 	_check(scene.outdoors.get_shader_parameter("snow") == 0., "thaw across town")
 	_check(scene.outdoors.get_shader_parameter("wind") == town.weather.wind, "branches follow storm")
+	if Settings.pc_detail:      # their own paint shows the rain. The film for the roofs of houses lay on a wing as a pale sheet
+		for thing: GeometryInstance3D in [town.house.get_node("front-porch/homers car"), town.house.get_node("garage/marges car"),
+				town.car.find_child("Coachwork", true, false)]:
+			_check(thing.material_overlay == null, "no film of rain on " + thing.name)
+		_check(town.house.get_node("front-porch/roof").material_overlay != null, "but on the roof of 742")
 	town.weather.configure("clear", "summer")
 	_check(scene.outdoors.get_shader_parameter("wind") == Vector2.ZERO, "wind stops")
 	_check(scene.asphalt.get_shader_parameter("rain") == 0., "no rain rings")

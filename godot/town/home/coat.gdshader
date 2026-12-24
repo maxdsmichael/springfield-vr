@@ -10,6 +10,7 @@ render_mode blend_mix, depth_draw_never, cull_back;
 #include "res://town/weather/weathering.gdshaderinc"
 
 uniform bool car = false;     // the marks stay on the panels when it drives off
+uniform bool snow_only = false;   // the paint under it shows its own rain: a car as the PC draws it
 uniform float belt = -10.0;   // nothing on a car lies open below this: wheel arches, sills, bumpers
 uniform float heaped = 1.0;   // how high snow blows up against it. A wall stops a drift, a barbecue's leg does not
 uniform vec4 cabin = vec4(0.0);    // and nothing in here: half its width, its front, its back, the roof lining
@@ -48,7 +49,7 @@ void fragment() {
 	float along = world.x + world.z;
 	float dark = 0.0;
 	vec3 light = vec3(0.0);
-	if (wet > 0.0 && open > 0.0) {
+	if (wet > 0.0 && open > 0.0 && !snow_only) {
 		dark = wet * exposed * 0.20;
 		if (slope > 0.15 && slope < 6.0 && dist < 90.0) {
 			vec2 down = normalize(up.xz);

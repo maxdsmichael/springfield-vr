@@ -113,17 +113,17 @@ vec4 rain_on(vec3 at, vec3 facing, float film) {
 // Water fills what makes dry lacquer soft. So wet paint is darker, and the sky in it is sharp: seen from above a deep
 // colour, and along the panel a clear picture of the roofs. A bright soft one all over looks like fog on the paint.
 float soaked(float film, float drop) {
-	return 1.0 - 0.29 * film - 0.10 * drop;
+	return 1.0 - 0.42 * film - 0.10 * drop;
 }
 
 // How soft the street is in the lacquer. In dry paint a sharp line of roofs reads as a fold in the metal.
 float lacquer_dull(float film) {
-	return mix(0.55, 0.12, film);
+	return mix(0.55, 0.18, film);
 }
 
 // How much of it the lacquer mirrors. along: 0 looking straight at the panel, 1 looking along it.
 float lacquer_mirrors(float along, float film) {
-	return mix(0.05 + 0.62 * along, 0.045 + 0.90 * along, film);
+	return mix(0.05 + 0.62 * along, 0.035 + 0.66 * along, film);
 }
 #endif
 
