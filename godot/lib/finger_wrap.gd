@@ -299,19 +299,27 @@ func glide(thing: Node3D, clear: Transform3D) -> void:
 
 # A hand that let go may be caught where it was: its open fingers under a lid, or in a rack. It stays there while your
 # real hand goes off, and would jump after it from a metre away. So as soon as it is behind and there is room for it at
-# the real hand, it is there, and what you see of it glides after it.
+# the real hand, it is there, and what you see of it glides after it. But not through a shut door, a lid or a wall: a hand
+# that you push on into one stays on your side of it, as an empty hand does.
 func _come_loose() -> void:
 	var solid := Hands.collision_hand(hand)
 	var behind := solid.global_position.distance_to(hand.global_position)
 	if solid.mode != XRToolsCollisionHand.CollisionHandMode.COLLIDE or behind > FAR_OFF or solid.global_position.distance_to(_hangs_at) > CLEAR:
 		_hangs = false
-	elif behind > HANGS and not solid.test_move(hand.global_transform, Vector3.ZERO, null, .001, true):
+	elif behind > HANGS and not _shut_off(solid) and not solid.test_move(hand.global_transform, Vector3.ZERO, null, .001, true):
 		_slides_from = hand.global_transform.affine_inverse() * _seen_at()
 		_slides = 1.0
 		_slides_fast = GLIDE
 		_slides_round = Vector3.ZERO
 		_slides_after = -1
 		Hands.put(hand, hand.global_transform)
+
+
+# Whether something stands between where it let go and your real hand. Not from where the hand is now: for a moment a door that
+# was let go is not solid to it, and it may be halfway in. And as far as your real fingers: they go through a thin door first.
+func _shut_off(solid: XRToolsCollisionHand) -> bool:
+	var way := PhysicsRayQueryParameters3D.create(_hangs_at, hand.global_transform * Hands.FINGERS, solid.collision_mask | Layers.HINGED)
+	return not solid.get_world_3d().direct_space_state.intersect_ray(way).is_empty()
 
 
 func _seen_at() -> Transform3D:

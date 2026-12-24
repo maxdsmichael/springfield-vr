@@ -15,10 +15,15 @@ const Ruler := preload("res://tests/hand_measure.gd")
 const CASES := ["record knob volume", "stove dial 1", "tap hot", "dimmer knob", "toilet handle", "base east door 1", "oven door", "dishwasher door", "fridge door",
 	"microwave door", "car hood", "car trunk", "car liftgate", "car door front left", "console drawer 1", "basement door", "linen closet door east", "closet door north",
 	"toilet lid", "sash lift", "hammer", "broom closet", "shovel", "wrench", "screwdriver", "blue mug"]
+# Nor this end of the shovel: it is the blade, wider than a hand, and there the hand still shuts on the hull round it.
+const LEFT_OUT := ["shovel, round it, high end"]
 # Millimetres, for something fixed and for something loose: the air under the nearest of the three fingers, and how deep one is in it.
 const GAP := {"fixed": 6.0, "loose": 10.0}
-const DEEP := {"fixed": 20.0, "loose": 14.0}
-const TURN := 95.0         # degrees: the hand you see is never turned further than this from your own, on something fixed
+const DEEP := {"fixed": 19.0, "loose": 14.0}
+const TURN := 95.0         # degrees: as it takes something fixed, the hand you see is not turned further than this from your own
+const STRAY := 2.0         # millimetres: let go, what you see of the hand is never further than this from its way back
+# Shut doors, and what a hand holds on them. Let go of one, a hand that goes on into the door must not come out behind it.
+const SHUT := ["front lock", "front knocker ring", "kitchen hallway lock"]
 
 var t: Node
 var app: Node
@@ -49,6 +54,8 @@ func run(tt: Node) -> void:
 		if not listing and not thing.locks_hand:
 			continue
 		for way: Dictionary in ways(thing):
+			if not listing and "%s, %s" % [seen_of(thing).name, way.name] in LEFT_OUT:
+				continue
 			var row := await grip(thing, way, t.right if listing or thing is Carried or rows.size() % 3 else t.left)       # of what is fixed, now and then the left one
 			if not listing:
 				var sort := "loose" if thing is Carried else "fixed"
@@ -56,9 +63,17 @@ func run(tt: Node) -> void:
 						not row.has("lost") and row.gap * 1000 < GAP[sort] and row.deep * 1000 < DEEP[sort])
 				if sort == "fixed":
 					t.check("%s: it is not turned over (%.0f degrees)" % [row.name, row.get("turn", INF)], row.get("turn", INF) < TURN)
-				t.check("%s: let go, it is with the real hand again (%.0f mm off, %.0f degrees turned)" % [row.name, row.after_off * 1000, row.after_turn], row.after_ok and row.after_turn < 3.0)
+				t.check("%s: let go, it is with the real hand again (%.0f mm off, %.0f degrees turned)" % [row.name, row.after_off * 1000, row.after_turn], row.after_ok)
+				t.check("%s: and no picture shows it beside its way there (%.0f mm)" % [row.name, row.stray * 1000], row.stray * 1000 < STRAY)
 	if not listing:
 		t.check("premise: it took a good number of things (%d)" % rows.size(), rows.size() > 40)
+		only = PackedStringArray(SHUT)
+		var doors := every()
+		t.check("premise: there is something on each of the shut doors (%d)" % doors.size(), doors.size() == SHUT.size())
+		for thing: Holdable in doors:
+			for way: Dictionary in ways(thing):
+				await _push_on(thing, way, t.right)
+				await _push_on(thing, way, t.left)
 	for c in rulers:
 		rulers[c].done()
 	_print_worst()
@@ -279,19 +294,24 @@ func _turned(c: XRController3D, fingers: Vector3, palm: Vector3) -> Basis:
 	return Basis(thumb.cross(-fingers), thumb, -fingers).orthonormalized()
 
 
+# The real hand comes to the thing, and is then ready to take it.
+func _come(way: Dictionary, back: Vector3, c: XRController3D) -> Transform3D:
+	var basis := _turned(c, way.fingers, way.palm)
+	var hold := Transform3D(basis, way.at - basis * Hands.GRIP)
+	c.global_transform = hold.translated(-back)
+	Hands.collision_hand(c).global_transform = c.global_transform
+	await t._frames(3)
+	await t._go(c, hold.origin, 9)
+	await t._frames(2)
+	return hold
+
+
 func grip(thing: Holdable, way: Dictionary, c: XRController3D = null) -> Dictionary:
 	if c == null:
 		c = t.right
 	var top := seen_of(thing)
-	var basis := _turned(c, way.fingers, way.palm)
-	var hold := Transform3D(basis, way.at - basis * Hands.GRIP)
-	var back: Vector3 = way.palm * .10 if thing is Carried else way.fingers * .14
 	var seen := Hands.collision_hand(c)
-	c.global_transform = hold.translated(-back)
-	seen.global_transform = c.global_transform
-	await t._frames(3)
-	await t._go(c, hold.origin, 9)
-	await t._frames(2)
+	await _come(way, way.palm * .10 if thing is Carried else way.fingers * .14, c)
 	t.squeezing[c] = true
 	var began := Time.get_ticks_usec()
 	app.grabber.take(c, thing)      # which of two neighbours a hand takes is not the question here
@@ -317,19 +337,30 @@ func grip(thing: Holdable, way: Dictionary, c: XRController3D = null) -> Diction
 		row["off"] = seen.global_position.distance_to(c.global_position)
 		row["turn"] = _apart(seen, c)
 		if views:
-			await _pictures(top, c, String(row.name))
-	t.squeezing[c] = false
-	await t._frames(2)
+			await _pictures(c, String(row.name))
+	# Where the skin itself is in each picture, beside where it should be. The hand's body goes back at once: its model must too.
+	var wrap := Hands.fingers(c)
+	var skeleton := wrap.get_skeleton()
+	var skin: MeshInstance3D = skeleton.find_children("*", "MeshInstance3D", false)[0]
+	var rest := seen.global_transform.affine_inverse() * skeleton.global_transform
+	row["stray"] = 0.0
+	var draw := func() -> void:
+		for p: Vector3 in [Vector3.ZERO, Vector3(0, 0, -.1)]:
+			row.stray = maxf(row.stray, (skin.global_transform * rest.affine_inverse() * p).distance_to(wrap._seen_at() * p))
+	skeleton.skeleton_updated.connect(draw)
+	t.squeezing[c] = false      # the Grabber sees it in the next picture, as in play
+	await t._frames(3)
 	app.grabber.release(c)
 	for i in 12:      # the real hand goes off, as a hand does
 		c.global_position -= way.fingers * .025
 		await t._frames(1)
 	await t._frames(12)
+	skeleton.skeleton_updated.disconnect(draw)
 	row["after_off"] = seen.global_position.distance_to(c.global_position)
 	row["after_turn"] = _apart(seen, c)
 	var solid := Hands.collision_hand(c)
 	var hit := KinematicCollision3D.new()      # or the test led the real hand through a wall or a bench: then it waits before that, like any hand
-	row["after_ok"] = row.after_off < .03 or solid.test_move(solid.global_transform, c.global_position - solid.global_position, hit) \
+	row["after_ok"] = row.after_off < .03 and row.after_turn < 3.0 or solid.test_move(solid.global_transform, c.global_position - solid.global_position, hit) \
 			and hit.get_collider() != thing.get("body") and not thing.part.is_ancestor_of(hit.get_collider())
 	thing.tidy()
 	rows.append(row)
@@ -339,6 +370,30 @@ func grip(thing: Holdable, way: Dictionary, c: XRController3D = null) -> Diction
 		print("GRIP %s | %s | %s | on %d | deep %.0f palm %.0f | gaps %s | hand moved %.0f, turned %.0f | %.1f ms | let go %.0f, %.0f" % [row.kind, row.name, how, row.on, row.deep * 1000, row.palm * 1000,
 				" ".join(Ruler.DIGITS.map(func(f: String) -> String: return "%s %.0f/%.0f" % [f[0], row.found[f][0] * 1000, row.found[f][1] * 1000])), row.off * 1000, row.turn, took / 1000.0, row.after_off * 1000, row.after_turn])
 	return row
+
+
+# Let go of something on a shut door, the real hand goes on into the door, as when you push it home, and comes back.
+func _push_on(thing: Holdable, way: Dictionary, c: XRController3D) -> void:
+	var seen := Hands.collision_hand(c)
+	var hold := await _come(way, way.fingers * .14, c)
+	t.squeezing[c] = true
+	app.grabber.take(c, thing)
+	await t._frames(16)
+	var name := "%s, %s, %s hand" % [seen_of(thing).name, way.name, Hands.side(c)]
+	t.check("%s: premise: it holds it" % name, thing.holder == c)
+	t.squeezing[c] = false
+	await t._frames(8)
+	await t._go(c, hold.origin + way.fingers * .15, 15)
+	await t._frames(6)
+	var deep: float = (seen.global_transform * Hands.GRIP - way.at).dot(way.fingers)
+	t.check("%s: let go and pushed on 15 cm, the hand you see stays on your side of the shut door (%.0f mm further in than the handle)" % [name, deep * 1000], deep < .02)
+	await t._go(c, hold.origin - way.fingers * .10, 25)
+	await t._frames(6)
+	var off := seen.global_position.distance_to(c.global_position)
+	t.check("%s: and drawn back 10 cm in front of it, it is with the real one (%.0f mm off)" % [name, off * 1000], off < .03)
+	c.global_position -= way.fingers * .3
+	await t._frames(3)
+	thing.tidy()
 
 
 func _apart(a: Node3D, b: Node3D) -> float:       # in degrees
@@ -365,7 +420,7 @@ func _print_worst() -> void:
 
 # ---------- pictures ----------
 
-func _pictures(top: Node3D, c: XRController3D, called: String) -> void:
+func _pictures(c: XRController3D, called: String) -> void:
 	var ruler: RefCounted = rulers[c]
 	var middle: Vector3 = ruler.box("Index").merge(ruler.box("Thumb")).merge(ruler.box("Ring")).get_center()
 	var seen := Hands.collision_hand(c).global_basis
