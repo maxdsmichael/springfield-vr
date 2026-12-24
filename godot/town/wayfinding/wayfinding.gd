@@ -85,52 +85,86 @@ func _hang(w: float, h: float, rise: float, face: Color) -> void:
 
 
 func _school() -> void:
-	_mount(8.846, 2.72, 1.55, Vector3.RIGHT)
-	_text("PRINCIPAL'S", 0, 0.057, 0.55, 0.088, INK, 0.004)
-	_text("OFFICE", 0, -0.066, 0.4, 0.075, RED, 0.004)
+	_mount(8.848, 2.72, 1.55, Vector3.RIGHT)
+	_text("PRINCIPAL'S", 0.0, 0.058, 0.55, 0.088, INK, 0.006)
+	_text("OFFICE", 0.0, -0.066, 0.40, 0.075, RED, 0.006)
 	# Both entrances lead to the same class. Fix the signs above the
 	# transoms, clear of the hinged door and its small host at 3.08 m.
 	for north: float in [2.35, 9.71]:
 		_mount(13.2, north, 3.37, Vector3.LEFT)
 		_plate(1.18, 0.29, BLUE)
-		_text("GRADE 4", 0, 0, 0.9, 0.16, IVORY)
-	_mount(11, 0.88, 2.89)
+		_text("GRADE 4", 0.0, 0.0, 0.9, 0.16, IVORY)
+	_mount(11.0, 0.88, 2.89)
 	_hang(3.45, 0.47, 1.11, GREEN)
-	_arrow(-1.47, 0, PI, 0.25, GOLD)
-	_text("OFFICE", -0.72, 0, 1.04, 0.19, IVORY)
-	_b.panel(0, 0, 0.03, 0.014, 0.3, IVORY)
-	_text("GRADE 4", 0.72, 0, 1.06, 0.19, IVORY)
-	_arrow(1.47, 0, 0, 0.25, GOLD)
-	_mount(11, 15, 2.62)
+	_arrow(-1.47, 0.0, PI, 0.25, GOLD)
+	_text("OFFICE", -0.72, 0.0, 1.04, 0.19, IVORY)
+	_b.panel(0.0, 0.0, 0.032, 0.016, 0.30, IVORY)
+	_text("GRADE 4", 0.72, 0.0, 1.06, 0.19, IVORY)
+	_arrow(1.47, 0.0, 0.0, 0.25, GOLD)
+	_mount(11.0, 15.0, 2.62)
 	_plate(2.34, 0.42, BLUE)
-	_text("PLAYGROUND", -0.14, 0, 1.73, 0.2, IVORY)
-	_arrow(0.95, 0, PI / 2, 0.22, GOLD)
+	_text("PLAYGROUND", -0.14, 0.0, 1.73, 0.20, IVORY)
+	_arrow(0.95, 0.0, PI * 0.5, 0.22, GOLD)
 	_lesson()
+	_alphabet_strip()
 
 
 func _lesson() -> void:
-	_mount(17.6, 11.455, 1.56)
-	_text("FRACTIONS", -1.39, 0.38, 1.95, 0.18, GOLD, 0.004)
-	_b.panel(-1.39, 0.219, 0.004, 2.1, 0.012, IVORY)
-	_text("1/2  +  1/4  =  3/4", -1.39, -0.075, 2.35, 0.2, IVORY, 0.004)
-	_text("How much is left?", -1.39, -0.405, 1.97, 0.14, MINT, 0.004)
-	# Three of four equal slices, drawn directly on the slate.
-	var center := Vector3(1.26, 0, 0.004)
-	for i in 48:
-		var a := Vector2.from_angle(i * TAU / 48)
-		var b := Vector2.from_angle((i + 1) * TAU / 48)
-		var u := Vector3(a.x, a.y, 0)
-		var v := Vector3(b.x, b.y, 0)
+	_mount(17.6, 11.45, 1.56)
+	var smudge: Color = Color("275b47")
+	_b.panel(-2.02, 0.04, 0.006, 1.34, 0.94, smudge)
+	_b.panel(-0.18, 0.02, 0.006, 1.92, 0.98, smudge)
+	_b.panel(1.78, -0.04, 0.006, 1.72, 0.92, smudge)
+
+	_text("TIMES TABLE", -2.02, 0.38, 1.18, 0.12, GOLD, 0.012)
+	_b.panel(-2.02, 0.25, 0.012, 1.20, 0.012, IVORY)
+	_text("7 x 8 = 56", -2.02, 0.09, 1.12, 0.125, IVORY, 0.012)
+	_text("9 x 6 = 54", -2.02, -0.11, 1.12, 0.125, IVORY, 0.012)
+	_text("12 x 12 = 144", -2.02, -0.31, 1.22, 0.125, MINT, 0.012)
+	_b.panel(-1.25, 0.0, 0.012, 0.014, 1.00, IVORY)
+
+	_text("FRACTIONS", -0.18, 0.38, 1.65, 0.165, GOLD, 0.012)
+	_b.panel(-0.18, 0.22, 0.012, 1.76, 0.012, IVORY)
+	_text("1/2 + 1/4 = 3/4", -0.18, -0.05, 1.88, 0.18, IVORY, 0.012)
+	_text("How much is left?", -0.18, -0.36, 1.72, 0.13, MINT, 0.012)
+
+	# Three of four equal slices, stepped proud of the slate and erased chalk patches.
+	var center: Vector3 = Vector3(1.38, 0.02, 0.012)
+	for i: int in 48:
+		var a: Vector2 = Vector2.from_angle(float(i) * TAU / 48.0)
+		var b: Vector2 = Vector2.from_angle(float(i + 1) * TAU / 48.0)
+		var u: Vector3 = Vector3(a.x, a.y, 0.0)
+		var v: Vector3 = Vector3(b.x, b.y, 0.0)
 		if i < 36:
-			_b.face(center, center + u * 0.455, center + v * 0.455, MINT if i < 24 else GOLD)
-		_b.face(center + u * 0.475, center + u * 0.49, center + v * 0.49, IVORY, center + v * 0.475)
-	_b.panel(1.26, 0, 0.007, 0.018, 0.96, IVORY)
-	_b.panel(1.26, 0, 0.008, 0.96, 0.018, IVORY)
-	_text("?", 1.45, -0.19, 0.17, 0.18, IVORY, 0.004)
-	for i in 6:
-		_mount(15.2 + 0.94 * i + (0.05 if i == 5 else 0.0), 11.45, 2.46)
-		_text(["A B C D", "E F G H", "I J K L", "M N O P", "Q R S T U", "V W X Y Z"][i],
-				0, 0, 0.74, 0.117, BLUE if i % 2 == 0 else RED, 0.004)
+			_b.face(center, center + u * 0.425, center + v * 0.425, MINT if i < 24 else GOLD)
+		_b.face(center + u * 0.442, center + u * 0.458, center + v * 0.458, IVORY, center + v * 0.442)
+	_b.panel(1.38, 0.02, 0.017, 0.016, 0.88, IVORY)
+	_b.panel(1.38 - 0.224, 0.02, 0.017, 0.432, 0.016, IVORY)
+	_b.panel(1.38 + 0.224, 0.02, 0.017, 0.432, 0.016, IVORY)
+	_text("?", 1.56, -0.15, 0.15, 0.16, IVORY, 0.012)
+
+	_b.panel(2.34, 0.454, 0.012, 0.78, 0.012, GOLD)
+	_b.panel(2.34, -0.254, 0.012, 0.78, 0.012, GOLD)
+	_b.panel(1.956, 0.10, 0.012, 0.012, 0.696, GOLD)
+	_b.panel(2.724, 0.10, 0.012, 0.012, 0.696, GOLD)
+	_text("HOMEWORK", 2.34, 0.30, 0.66, 0.095, GOLD, 0.012)
+	_text("READ CH. 4", 2.34, 0.10, 0.64, 0.09, IVORY, 0.012)
+	_text("MAP QUIZ FRI", 2.34, -0.10, 0.66, 0.085, MINT, 0.012)
+
+
+func _alphabet_strip() -> void:
+	var centers: Array[float] = [15.17, 16.15, 17.13, 18.11, 19.09, 20.05]
+	var groups: Array[String] = [
+		"Aa Bb Cc Dd", "Ee Ff Gg Hh", "Ii Jj Kk Ll",
+		"Mm Nn Oo Pp", "Qq Rr Ss Tt Uu", "Vv Ww Xx Yy Zz"
+	]
+	var rule: Color = Color("c48a28")
+	for i: int in 6:
+		var span: float = 0.82 if i < 5 else 0.78
+		_mount(centers[i], 11.44, 2.47)
+		_b.panel(0.0, 0.074, 0.005, span, 0.010, rule)
+		_b.panel(0.0, -0.074, 0.005, span, 0.010, rule)
+		_text(groups[i], 0.0, 0.0, span - 0.04, 0.108, INK, 0.007)
 
 
 func _plant() -> void:
