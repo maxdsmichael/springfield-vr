@@ -18,7 +18,9 @@ const UNDERFOOT := {"carpet": "carpet", "wood": "floorboards", "ceramic": "china
 const RISER := Color(0.84, 0.84, 0.84)     # of the colour of the tread
 const CEILING_ENERGY := 1.7
 const PENDANT_ENERGY := 1.2
-const PARTY_WALL := 1 << 20     # drawing layer of the unseen walls that keep the light of a lamp in its room, and of nothing else
+# Drawing layer of the unseen walls that keep the light of a lamp in its room. A shadow map only holds what the camera's
+# mask lets through, and that mask ends at layer 1 << 19. So they share the layer of the tracks, which throw no shadow.
+const PARTY_WALL := preload("res://lib/wheel_marks.gd").LAYER
 const SOLID := ["wall", "partition", "head", "stairs well"]   # what the walls of a room are called. Its rails, posts and tiles are not
 
 var house: House

@@ -4,9 +4,9 @@ extends RefCounted
 const LAMP := preload("res://behaviours/lamp.gd")
 const MIRROR := preload("res://behaviours/mirror.gd")
 const Detail := preload("res://lib/pc_detail.gd")
-# The other drawing layers that have a name: the yards, what is put away, tracks, the picture cars, the cinema, the swing
+# The other drawing layers that have a name: the yards, what is put away, the picture cars, the cinema, the swing
 # and what the sun leaves out.
-const TAKEN := [1, House.YARD_SURFACE, RoomView.PARKED, preload("res://lib/wheel_marks.gd").LAYER, preload("res://town/opening/cues.gd").CABIN,
+const TAKEN := [1, House.YARD_SURFACE, RoomView.PARKED, preload("res://town/opening/cues.gd").CABIN,
 		preload("res://town/opening/screen.gd").LAYER, preload("res://town/fronts/swing.gd").EYE, preload("res://town/home/home.gd").SUNLESS]
 
 
@@ -145,7 +145,10 @@ func _stays_in(t: Node) -> void:
 		var shade: MeshInstance3D = way.door.part.get_node("Lamp wall")
 		return (shade.global_transform * shade.get_aabb()).end.y < way.box.end.y)
 	t.check("and leaves no gap over the door %s" % [low.map(func(way: Dictionary) -> Array: return way.rooms)], low.is_empty())
-	t.check("the unseen walls have a drawing layer of their own", not Detail.PARTY_WALL in TAKEN)
+	var others: Array = t.app.find_children("*", "GeometryInstance3D", true, false).filter(func(part: GeometryInstance3D) -> bool:
+		return part.layers & Detail.PARTY_WALL and part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and not part.name.begins_with("Lamp wall"))
+	t.check("on the layer of the unseen walls nothing else throws a shadow %s" % [others], not Detail.PARTY_WALL in TAKEN and others.is_empty())
+	t.check("the camera lets the unseen walls into the shadow maps", t.get_viewport().get_camera_3d().cull_mask & Detail.PARTY_WALL)
 	var mirrors: Array = t.app.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node is MIRROR and not node._pair_src.is_empty())
 	var shown: Array = mirrors.filter(func(mirror: Node) -> bool:
 		return mirror._pair_src.any(func(part: Variant) -> bool: return is_instance_valid(part) and part.layers & Detail.PARTY_WALL))
