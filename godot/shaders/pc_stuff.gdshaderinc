@@ -31,6 +31,13 @@ vec4 tile(float layer, vec2 at, vec2 dx, vec2 dy, vec2 per_metre) {
 	return textureGrad(tiles, vec3(at * per_metre, layer), dx * per_metre, dy * per_metre) * 2.0 - 1.0;
 }
 
+// For CLEARCOAT_ROUGHNESS, with the normal of the bare shape. The highlight in a lacquer is as thin as a needle. On a
+// narrow round edge it falls between two pixels, and the edge glitters with every move of the head. So the lacquer is
+// duller where the shape turns fast from pixel to pixel. Godot does the same by itself, but only for ROUGHNESS.
+float coat_dullness(vec3 normal) {
+	return clamp(10.0 * length(fwidth(normal)), 0.12, 1.0);
+}
+
 // What bare metal sees of a room: a dark floor, walls that are lit here and not there, a pale ceiling. The duller
 // the metal, the softer all that is. About 1 on average, so the paint keeps its colour. Few lights with soft edges:
 // many hard ones look like flat sides on a pipe or a ball.

@@ -16,6 +16,7 @@ void fragment() {
 	vec3 paint = COLOR.rgb * toast_tint.rgb;
 	Feel feel;
 	if (own.w >= 1.0) {
+		CLEARCOAT_ROUGHNESS = coat_dullness(NORMAL);
 		vec3 normal = NORMAL;
 		feel = stuff(paint, normal, VERTEX, VIEW, mat3(INV_VIEW_MATRIX));
 		NORMAL = normal;
@@ -35,7 +36,6 @@ void fragment() {
 		SPECULAR = feel.specular;
 		METALLIC = feel.metal * 0.5;
 		CLEARCOAT = feel.coat;
-		CLEARCOAT_ROUGHNESS = 0.12;
 	}
 	if (powered) {
 		float light = UV.y * UV.y;

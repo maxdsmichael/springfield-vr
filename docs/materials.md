@@ -89,5 +89,6 @@ A behaviour that makes a mesh in one paint calls `Stuff.whole(part, "oak/y")`. A
 - **Low contrast.** From two metres a thing has its plain colour from the spec. The pattern is a reward for coming close.
 - **Even on average.** A pattern must not make a thing lighter or darker.
 - **Polished things stay clean.** Glazed clay and enamel have no visible pattern in their gloss. They are drawn deeper, with a small `relief`, because the picture cannot hold such shallow slopes.
+- **Nothing glitters from across the room.** The shader makes lacquer duller on a round edge that is only a few pixels wide. It cannot help a lacquered line three pixels wide. Give such a line a stuff without `coat`, and make edges round over their whole width.
 - **`plain` stays the first stuff.** The shaders read number 0 as "nothing to see".
 - **Few stuffs.** Use one that exists before you add one. Each new pattern is 1.3 MB on the graphics card.

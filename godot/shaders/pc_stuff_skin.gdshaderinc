@@ -23,6 +23,7 @@ void fragment() {
 	if (pictured == 1) {
 		paint *= swatches > 0.0 ? textureLod(picture, (floor(UV * swatches) + 0.5) / swatches, 0.0).rgb : texture(picture, UV).rgb;
 	}
+	CLEARCOAT_ROUGHNESS = coat_dullness(NORMAL);
 	vec3 normal = NORMAL;
 	Feel feel = stuff(paint, normal, VERTEX, VIEW, mat3(INV_VIEW_MATRIX));
 	NORMAL = normal;
@@ -34,5 +35,4 @@ void fragment() {
 	ANISOTROPY = feel.brush;
 	METALLIC = feel.metal * 0.5;
 	CLEARCOAT = feel.coat;
-	CLEARCOAT_ROUGHNESS = 0.12;
 }
