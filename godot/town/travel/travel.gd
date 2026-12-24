@@ -503,7 +503,9 @@ func _preview(space: PhysicsDirectSpaceState3D) -> void:
 	_target = Vector3.INF
 	if not hit.is_empty():
 		end = hit.position
-		if hit.normal.y > 0.97 and absf(end.y - _player.body.global_position.y) < 0.38:
+		# Level with you, or on the hills: up the street the ground can be a metre higher. A roof is neither.
+		var land: float = _app.terrain.G + _app.terrain.ground(end.x, end.z)
+		if hit.normal.y > Landing.LEVEL and (absf(end.y - _player.body.global_position.y) < 0.38 or absf(end.y - land) < 0.2):
 			_target = _checked(space, end)
 	var good := _target.is_finite()
 	_paint.albedo_color = Color("62ffb8") if good else Color("ff5545")

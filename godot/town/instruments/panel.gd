@@ -5,7 +5,7 @@ const LIGHT := Color("f7f3da")
 const MINT := Color("84f2cb")
 const AMBER := Color("ffcc64")
 const DIM := Color("b4cecf")
-const SERVICES := ["fresh", "storm", "sanitary", "treated", "rain"]
+const SERVICES := ["fresh", "street", "storm", "sanitary", "treated", "rain"]
 
 var _app: Node
 var _lots: Array
@@ -58,6 +58,7 @@ func _update_card(i: int, rain: float) -> void:
 	_write("roof", "%.2f L/s" % _flow(i))
 	var totals: Dictionary = _grid.summary()
 	_write("fresh", _amount(totals.reservoir_litres + totals.block_tanks_litres))
+	_write("street", _amount(totals.street_film_litres + totals.street_gutter_litres + totals.street_ponded_litres))
 	_write("storm", _amount(totals.storm_mains_litres + totals.storm_ponded_litres))
 	_write("sanitary", _amount(totals.sewer_mains_litres + totals.waste_stacks_litres + totals.treatment_trunk_litres))
 	_write("treated", _amount(totals.treated_outfall_litres))
@@ -114,7 +115,7 @@ func _desktop() -> void:
 	_card = Panel.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_card)
-	_card.size = Vector2(334,370)
+	_card.size = Vector2(334,389)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("102831eb")
 	style.border_color = AMBER
@@ -135,20 +136,20 @@ func _desktop() -> void:
 	_field("roof", "", 181, 116, 136, 28, 19, MINT)
 	_rule(153)
 	_field("", "CITY WATER", 17, 162, 210, 18, 12, AMBER)
-	var titles := ["Fresh water", "Storm drains", "Sanitary sewers", "Treated water", "Rain collected"]
+	var titles := ["Fresh water", "Street gutters", "Storm drains", "Sanitary sewers", "Treated water", "Rain collected"]
 	for i in SERVICES.size():
 		_field("", titles[i], 17, 184+i*19, 171, 19, 13, DIM)
 		_field(SERVICES[i], "", 188, 184+i*19, 129, 19, 13, LIGHT, true)
-	_rule(288)
-	_field("", "F1  Clear      F2  Rain      F3  Storm      F4  Snow", 17, 296, 303, 20, 12, LIGHT)
-	_field("", "F5  Day / night     F6  Twilight     F7  Hurricane", 17, 317, 303, 20, 12, LIGHT)
-	_field("", "F8  Toggle power for the nearest block", 17, 338, 303, 20, 12, AMBER)
+	_rule(307)
+	_field("", "F1  Clear      F2  Rain      F3  Storm      F4  Snow", 17, 315, 303, 20, 12, LIGHT)
+	_field("", "F5  Day / night     F6  Twilight     F7  Hurricane", 17, 336, 303, 20, 12, LIGHT)
+	_field("", "F8  Toggle power for the nearest block", 17, 357, 303, 20, 12, AMBER)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
 
 func _layout() -> void:
 	var size := get_viewport().get_visible_rect().size
-	var factor := clampf(minf((size.x - 28)/334, (size.y - 56)/370), .35, 1.0)
+	var factor := clampf(minf((size.x - 28)/334, (size.y - 56)/389), .35, 1.0)
 	_card.scale = Vector2.ONE * factor
 	_card.position = Vector2(size.x - 334*factor - 14, 14).round()

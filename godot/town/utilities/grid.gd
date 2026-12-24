@@ -10,8 +10,14 @@
 #     grid actually delivered or accepted, so the caller keeps the rest;
 #   - breakers call `set_power(block, on)` and listen to `power_changed`.
 #
+# A roof drains underground to a hole in the kerb and its water runs down the
+# street gutter with the rain that fell on the road, to the nearest storm inlet
+# (runoff/gutters.gd). A plan without a terrain has no streets: there a roof
+# drains straight into its block's storm main.
+#
 # Water is conserved: a litre leaves a ledger only into another one (roof film,
-# gutter run, kerb pond, waste stack, block main, trunk, tank, meter, outfall).
+# gutter run, kerb pond, street, waste stack, block main, trunk, tank, meter,
+# outfall).
 # When power is off or a store is full the water holds where it is; nothing is
 # deleted to save time. The whole grid steps every 0.2 s, touches only lots
 # with water moving, wakes roofs in batches when a shower starts, and sleeps
@@ -25,6 +31,8 @@ signal power_changed(block: String, on: bool)
 
 const LotRecord := preload("res://town/utilities/service_lot.gd")
 const BlockMains := preload("res://town/utilities/service_block.gd")
+const Drains := preload("res://town/runoff/drains.gd")
+const Gutters := preload("res://town/runoff/gutters.gd")
 
 const HOME_ID := "home"
 const STEP := 0.2               # seconds per simulation step
@@ -75,6 +83,7 @@ var treated_outfall_litres := 0.0
 var water_delivered_litres := 0.0
 var catchment_in_litres := 0.0      # rain that refilled the reservoir
 
+var streets: RefCounted             # the water in the street gutters, or null without a terrain
 var _app: Node
 var _lots: Array = []        # LotRecord, by index
 var _by_id := {}             # id String -> index
@@ -143,6 +152,13 @@ func setup(app: Node, lots: Array) -> void:
 			push_warning("utility grid: duplicate lot id " + l.id)
 		_by_id[l.id] = l.index
 		_lots.append(l)
+	streets = null
+	if app and app.get("terrain"):
+		var plan: RefCounted = Drains.of(app.terrain, lots)
+		for inlet in plan.inlets:
+			_block(inlet.block)     # the parks have no lots and still have drains
+		streets = Gutters.new()
+		streets.setup(plan, _blocks, STORM_MAIN_LITRES)
 	set_physics_process(false)
 
 
@@ -158,11 +174,18 @@ func set_rain(mm_per_hour: float) -> void:
 		for l in _lots:
 			if not l.active and l.simulate_roof and l.roof_area > 0.0:
 				_pending.append(l.index)
+	if rate > 0.0 and streets:
+		streets.wake()
 	_rain_mm_h = rate
 	_wake()
 
 
 # --- per-building services -------------------------------------------------
+
+# True while there is water to see on a roof, in a downpipe or in a street.
+func flowing() -> bool:
+	return roof_flow or streets != null and streets.wet > 0
+
 
 # The latest flow out of this building's downspout, for the visual stream.
 func litres_per_second(index: int) -> float:
@@ -340,6 +363,7 @@ func summary() -> Dictionary:
 		stacks += l.stack_litres
 		if l.spout_lps > 0.0:
 			spouts += 1
+	var street: PackedFloat64Array = streets.held_litres() if streets else PackedFloat64Array([0.0, 0.0, 0.0])
 	var tanks := 0.0
 	var storm_mains := 0.0
 	var sewer_mains := 0.0
@@ -369,6 +393,12 @@ func summary() -> Dictionary:
 		"roof_film_litres": film + maxf(_pending_water,0.0),
 		"gutter_litres": gutters,
 		"storm_ponded_litres": ponds,
+		"street_rain_litres": streets.rain_litres if streets else 0.0,
+		"street_film_litres": street[0],
+		"street_gutter_litres": street[1],
+		"street_ponded_litres": street[2],
+		"street_spout_litres": streets.spout_litres if streets else 0.0,
+		"street_drained_litres": streets.drained_litres if streets else 0.0,
 		"storm_injected_litres": storm_injected_litres,
 		"storm_mains_litres": storm_mains,
 		"storm_outfall_litres": storm_outfall_litres,
@@ -468,9 +498,14 @@ func _step() -> void:
 			l.spout_lps = 0.0
 			l.ponded_litres = 0.0
 			l.active = false
+			if streets:
+				streets.pour(l.index, 0.0, STEP, 0.0)
 			_active.remove_at(n)
+	if streets:
+		streets.step(_tick, _rain_depth)
 	# Blocks: advance the buried mains, feed the trunk, top up pump tanks.
-	var busy := _rain_mm_h > 0.0 or not _active.is_empty() or not _pending.is_empty()
+	var busy: bool = _rain_mm_h > 0.0 or not _active.is_empty() or not _pending.is_empty() \
+			or streets and streets.wet > 0
 	for b in _block_list:
 		if b.storm_litres > 0.0:
 			storm_outfall_litres += b.storm_step()
@@ -498,18 +533,24 @@ func _step() -> void:
 		_sleep()
 
 
-# The downspout meets the kerb: the inlet takes what its window and the block
-# main's headroom allow, from the spout first and then the standing pond.
-# Whatever it refuses ponds at the kerb and tries again next step.
+# The buried pipe from the downspout takes what its size allows, from the spout
+# first and then from what already waits, and lets it out at the kerb. With no
+# street it runs on into the block main, as far as that has room. Whatever it
+# refuses waits on the lot and tries again next step.
 func _kerb_inlet(l: RefCounted, b: RefCounted, spill: float) -> void:
 	var give: float = spill + l.ponded_litres
-	if give <= 0.0:
+	var at_kerb: bool = streets and streets.plan.spouts[l.index].has("cell")
+	if give <= 0.0 and not at_kerb:
 		return
-	var take: float = minf(give, l.inlet_lps * STEP - l.inlet_used)
-	take = maxf(minf(take, STORM_MAIN_LITRES - b.storm_litres), 0.0)
-	if take > 0.0:
-		b.storm_in(take)
+	var take: float = maxf(minf(give, l.inlet_lps * STEP - l.inlet_used), 0.0)
+	if at_kerb:
+		streets.pour(l.index, take, STEP, l.spout_lps)
 		l.inlet_used += take
+	else:
+		take = maxf(minf(take, STORM_MAIN_LITRES - b.storm_litres), 0.0)
+		if take > 0.0:
+			b.storm_in(take)
+			l.inlet_used += take
 	l.ponded_litres = give - take
 
 

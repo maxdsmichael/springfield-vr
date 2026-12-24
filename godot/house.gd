@@ -10,6 +10,7 @@ const RoomOccluder := preload("res://lib/room_occluder.gd")
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
 const YARD_LAMP := 0.6   # how much darker a yard is with its lamp off, times how dark the sky makes it (none by day, a third at night)
+const YARD_SURFACE := 1 << 16   # keep clear of the cinema screen and the hidden room layer
 const TIME_PALETTES := {
 	"day":      {"lit": Color.WHITE,               "off": LIGHTS_OFF,                "yard": Color.WHITE,               "sky": Color("#8FC9F0")},
 	"twilight": {"lit": Color(1.00, 0.94, 0.86),   "off": Color(0.35, 0.33, 0.52),   "yard": Color(1.00, 0.79, 0.65),   "sky": Color("#E88D67")},
@@ -49,6 +50,7 @@ var view := RoomView.new()      # draws only the rooms that can be seen, and let
 var walls := SoundWalls.new()   # muffles sounds through walls, doors and floors (lib/sound_walls.gd)
 var _solids: Node3D             # collision, kept apart from what you see
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
+var _lawns: Array[Rect2] = []   # yards a step below the house, with ground of their own
 var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer level
 var mains_on := true
 var appliances_on := true
@@ -155,7 +157,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		get_tree().node_added.connect(_on_tree_node_added)
 		get_tree().node_removed.connect(_on_tree_node_removed)
 		_tree_hooked = true
-	_ground()
+	_ground(app)
 	view.begin(layout, app)
 	if layout.has("town_rooms"):
 		view.set_window_tiers("street")
@@ -385,7 +387,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		out.append(load("res://town/opening/cart.tres"))
 		out.append(load("res://town/opening/music_prints.tres"))
 		for path: String in ["opening/cloud_card", "opening/title_sky", "seasons/landscape/outdoors",
-				"asphalt", "seasons/festivals/fireworks", "seasons/windshield"]:
+				"asphalt", "seasons/festivals/fireworks", "seasons/windshield", "runoff/stream"]:
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://town/" + path + ".gdshader")
 			out.append(paint)
@@ -1114,7 +1116,7 @@ func _step_down(layout: Dictionary) -> void:
 		boxes += more
 	for b: Array in boxes:   # Godot's low and high corners: [x, floor, z]
 		if b[0][1] < -0.05 and b[0][1] > -1.0:
-			_wells.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
+			_lawns.append(Rect2(Vector2(b[0][0], b[0][2]), Vector2(b[1][0] - b[0][0], b[1][2] - b[0][2])))
 
 
 # Attaches universal Simpsons cartoon glass streaks + 3D Stereoscopic Interior Mapping quads to every
@@ -1648,6 +1650,8 @@ func _batch_static_rooms() -> void:
 			continue
 		var batch_mi := MeshInstance3D.new()
 		batch_mi.name = "StaticBatch"
+		if _yards.has(String(room_node.name)):
+			batch_mi.layers |= YARD_SURFACE
 		batch_mi.set_meta("no_ink", true)
 		# Thin, one-sided walls must block the sun from outside as well as inside.
 		batch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if Settings.pc_detail else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1728,7 +1732,7 @@ func _no_skies_in_yards(layout: Dictionary) -> void:
 # Solid ground under the whole house, level with the floor: if tracking jumps or you walk through a
 # wall, you stand outside instead of falling forever. Where stairs go down to a basement it is left
 # open, so you can walk down them: the slab is cut into pieces round each well.
-func _ground() -> void:
+func _ground(app: Node) -> void:
 	var ground := StaticBody3D.new()
 	ground.set_meta("safety_ground", true)
 	ground.collision_layer = Layers.WORLD
@@ -1737,12 +1741,22 @@ func _ground() -> void:
 	var zs := [-30.0, 30.0]
 	var city := layout.has("town_rooms")
 	if city:
-		# The street is below the house slab. Keep the opening for the stairs.
-		xs = [-254.0, 314.0, 0.0, 16.5]
-		zs = [-164.0, 342.0, -4.84, 5.48]
+		# The street is below the house slab. Keep the opening for the stairs. Beyond the garden the
+		# town's own hills take over.
+		var core: Rect2 = app.terrain.CORE.grow(0.05)   # lapped over, so nothing drops through the seam
+		xs = [core.position.x, core.end.x, 0.0, 16.5]
+		zs = [core.position.y, core.end.y, -4.84, 5.48]
+		# A body of its own, so the car can roll over the hills and still be stopped by the slab.
+		var land := StaticBody3D.new()
+		land.set_meta("safety_ground", true)
+		land.collision_layer = Layers.WORLD
+		land.add_child(_shape(app.terrain.collider()))
+		_solids.add_child(land)
+		app.terrain.solid = land.get_rid()
+		_net(app.terrain)
 		for hole: Rect2 in layout.get("ground_holes", []):
 			_wells.append(hole)
-	for well in _wells:
+	for well: Rect2 in _wells + _lawns:
 		xs.append_array([well.position.x, well.end.x])
 		zs.append_array([well.position.y, well.end.y])
 	xs.sort()
@@ -1752,13 +1766,43 @@ func _ground() -> void:
 			var cell := Rect2(Vector2(xs[i], zs[j]), Vector2(xs[i + 1] - xs[i], zs[j + 1] - zs[j]))
 			if cell.size.x < 0.001 or cell.size.y < 0.001 or _wells.any(func(w: Rect2) -> bool: return w.has_point(cell.get_center())):
 				continue
+			var on_lawn := _lawns.any(func(w: Rect2) -> bool: return w.has_point(cell.get_center()))
+			if on_lawn and not city:
+				continue
 			var slab := BoxShape3D.new()
 			slab.size = Vector3(cell.size.x, 1, cell.size.y)
 			var shape := _shape(slab)
 			shape.position = Vector3(cell.get_center().x, -0.5, cell.get_center().y)
-			if city and not Rect2(0.0, -4.84, 16.5, 10.32).has_point(cell.get_center()):
+			# In town the street, the yard and next door are one ground. The yard's own is narrower than
+			# its box, and a strip of nothing beside the drive let you fall out of the world.
+			if city and (on_lawn or not Rect2(0.0, -4.84, 16.5, 10.32).has_point(cell.get_center())):
 				shape.position.y -= 0.34
 			ground.add_child(shape)
+
+
+# The hills are a skin, not a block: a spoon that lands hard can slip through. Whatever falls out of
+# the town is laid back on the ground above. It costs nothing until something does.
+func _net(land: RefCounted) -> void:
+	var net := Area3D.new()
+	net.collision_layer = 0
+	net.collision_mask = Layers.ITEMS
+	net.monitorable = false
+	var under := BoxShape3D.new()
+	under.size = Vector3(land.LIMITS.size.x, 40, land.LIMITS.size.y)
+	var middle: Vector2 = land.LIMITS.get_center()
+	net.add_child(_shape(under))
+	net.position = Vector3(middle.x, -25, middle.y)
+	_solids.add_child(net)
+	net.body_entered.connect(func(thing: Node3D):
+		var body := thing as RigidBody3D
+		if body == null or body.freeze or land.CORE.has_point(Vector2(body.position.x, body.position.z)):
+			return
+		(func():
+			var at := body.global_position
+			body.global_transform = Transform3D(Basis(), Vector3(at.x, land.G + land.ground(at.x, at.z) + 0.02, at.z))
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			body.freeze = true).call_deferred())   # as on its shelf: it lies there until a hand takes it
 
 
 # Outlines, baked by tools/blender/bake_ink.py: one silhouette hull and one mesh of edge lines for the

@@ -2,6 +2,8 @@ extends RefCounted
 ## One static surface. Local +Z points out of the current facade.
 
 var frame := Transform3D.IDENTITY
+var land: RefCounted      # set to app.terrain to lay the finished mesh over the hills
+var streets := false       # the mesh is the roadway and its kerbs
 var eave := INF    # Only building batches mark exposed roof faces.
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -22,9 +24,15 @@ func mesh_with(paint: Material) -> ArrayMesh:
 	return mesh
 
 
-func bake(parent: Node, label: String, paint: Material, distance: float) -> void:
+func bake(parent: Node, label: String, paint: Material, distance: float, cast_shadows := true) -> void:
 	if _points.is_empty():
 		return
+	if land:
+		var laid: Array = land.drape([_points, _normals, _colors, _indices], streets)
+		_points = laid[0]
+		_normals = laid[1]
+		_colors = laid[2]
+		_indices = laid[3]
 	var mesh := mesh_with(paint)
 	var instance := MeshInstance3D.new()
 	instance.name = label
@@ -39,6 +47,7 @@ func bake(parent: Node, label: String, paint: Material, distance: float) -> void
 		instance.visibility_range_end_margin = margin
 		if RenderingServer.get_current_rendering_method() == "forward_plus":
 			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	if distance > 0 or not cast_shadows:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(instance)
 

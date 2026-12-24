@@ -4,18 +4,24 @@ extends Node3D
 
 const Batch = preload("res://town/exteriors/batch.gd")
 const Grammar = preload("res://town/exteriors/grammar.gd")
+const Drains = preload("res://town/runoff/drains.gd")
+const Ironwork = preload("res://town/runoff/ironwork.gd")
 const G: float = -0.34
 
 # Surface elevations above the common grade G, partitioned so horizontal
 # surfaces sit edge-to-edge instead of stacking coplanar layers.
 const SKIRT_LOW: float = -0.010
 const GRASS_RISE: float = -0.006
-const DRAIN_SUB_RISE: float = 0.002
 const ROAD_RISE: float = 0.007
-const RAMP_CURB_RISE: float = 0.0105
+const RAMP_CURB_RISE: float = 0.012     # level with the walk, or daylight shows under the edge of it
 const WALK_RISE: float = 0.012
 const PLAZA_RISE: float = 0.0132
 const CURB_RISE: float = 0.018
+const KERB_FOOT: float = -0.010   # below the gutter, so no daylight shows where the two meet
+# The asphalt stops here on each side. The rest of the way to the kerb is the concrete gutter.
+const LANE: float = 3.05
+const PAN: Color = Color("#9d99a5")
+const PAN_JOINT: Color = Color("#75717e")
 
 const ASPHALT: Color = Color("#63668b")   # looks the same as the street at 742, across the join
 const PATCH_DARK: Color = Color("#5a5c73")
@@ -34,7 +40,6 @@ const GRASS: Color = Color("#6bad5bd9")  # opaque turf tag in outdoors.gdshader
 const PALE: Color = Color("#fff2c8")
 const INK: Color = Color("#322842")
 const PAINT: Color = Color("#ffca59")
-const DRAIN_BED_DARK: Color = Color("#615e69")
 const COLLAR_CONCRETE: Color = Color("#9e99a2")
 const IRON_DARK: Color = Color("#373547")
 const IRON_MID: Color = Color("#4e5164")
@@ -46,13 +51,30 @@ var _road: Batch = Batch.new()
 var _marks: Batch = Batch.new()
 var _prop: Batch = Batch.new()
 var _solid: StaticBody3D = StaticBody3D.new()
-var _drains: Array[Dictionary] = []
+var _plan: RefCounted                # where the gutters run and the storm inlets stand
+var _inlets: Dictionary = {}         # by kerb: how far along it, and whether it is number 742's own (z)
+var _lots: Array
 var _drives: Array[Vector2] = []     # where a drive crosses the pavement: west and east edge
 var _forecourts: Array[Rect2] = []
 var _grass_holes: Array[Rect2] = []
 
 
-func setup(app: Node, roads: Dictionary, lots: Array) -> void:
+func setup(app: Node, roads: Dictionary, plan: Array) -> void:
+	# Everything is laid out on the flat. The land bends it on the way into the mesh.
+	var lots: Array = app.terrain.flat_lots(plan)
+	for batch: Batch in [_road, _marks, _prop]:
+		batch.land = app.terrain
+	_road.streets = true
+	_marks.streets = true
+	_plan = Drains.of(app.terrain, plan)
+	for inlet in _plan.inlets:
+		var level: bool = inlet.along.y == 0.0
+		var at: Vector2 = inlet.at if level else Vector2(inlet.at.y, inlet.at.x)
+		var key: Vector2i = _kerb_key(level, at.y)
+		if not _inlets.has(key):
+			_inlets[key] = []
+		_inlets[key].append(Vector3(at.x, 0.0, 1.0 if inlet.home else 0.0))
+	_lots = plan
 	_solid.collision_layer = Layers.WORLD | Layers.HAND_WORLD
 	_solid.collision_mask = 0
 	_solid.name = "Street walls"
@@ -73,7 +95,6 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		Rect2(-14.1, 85.0, 41.4, 4.10),
 		Rect2(91.35, 4.0, 17.15, 7.08),
 	]
-	_drains.clear()
 	_drives.clear()
 	_grass_holes.clear()
 	# Exclude 742 Evergreen Terrace's built front and back yard ground meshes,
@@ -152,26 +173,6 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 			_drives.append(Vector2(drive.position.x, drive.end.x))
 			_grass_holes.append(drive)
 			_entry_walk(drive.get_center().x, drive.position.y, drive.end.y, Grammar.DRIVE, [])
-		if lot_id != "home":
-			var outlet: Vector3 = lot["outlet"] as Vector3
-			var grate: Vector3 = lot["grate"] as Vector3
-			if outlet.distance_to(grate) >= 0.28:
-				var st_z: float = float(lot["street"])
-				var z_lo: float = minf(outlet.z, grate.z)
-				var z_hi: float = maxf(outlet.z, grate.z)
-				var d_side: float = -1.0 if grate.z < st_z else 1.0
-				_drains.append({
-					"x": outlet.x,
-					"road": st_z,
-					"side": d_side,
-					"z0": z_lo,
-					"z1": z_hi,
-				})
-				var slot_rect: Rect2 = Rect2(outlet.x - 0.130, z_lo - 0.01, 0.260, (z_hi - z_lo) + 0.02)
-				if slot_rect.intersects(_forecourts[0]):
-					forecourt_holes_0.append(slot_rect)
-				if slot_rect.intersects(_forecourts[1]):
-					forecourt_holes_1.append(slot_rect)
 
 	for i: int in range(xs.size()):
 		for j: int in range(zs.size()):
@@ -252,8 +253,6 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	# Commercial premises open onto a single-layer tessellated forecourt notched around drains.
 	_paving(-14.1, 27.3, 85.0, 89.10, forecourt_holes_0)
 	_paving(91.35, 108.5, 4.0, 11.08, forecourt_holes_1)
-	_drain_trench_floors(_forecourts[0], forecourt_holes_0)
-	_drain_trench_floors(_forecourts[1], forecourt_holes_1)
 
 	# The market path meets the pavement along the three booth windows.
 	_grass_holes.append(Rect2(-5.99, 70.0, 8.12, 15.0))
@@ -268,18 +267,21 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		tower.radius = 8.45
 		tower.height = 36.6
 		_shape(tower, Vector3(x_tow, G + tower.height * 0.5, 105.0))
+	app.terrain.lift_children(_solid)
 	for x_lim: float in [-254.0, 314.0]:
-		_block(Vector3(x_lim, 1.0, 89.0), Vector3(0.3, 3.0, 506.0))
+		_block(Vector3(x_lim, 4.0, 89.0), Vector3(0.3, 15.0, 506.0))
 	for z_lim: float in [-164.0, 342.0]:
-		_block(Vector3(30.0, 1.0, z_lim), Vector3(568.0, 3.0, 0.3))
+		_block(Vector3(30.0, 4.0, z_lim), Vector3(568.0, 15.0, 0.3))
 
-	_road.bake(self, "Street surface", app.landscape.asphalt, 0.0)
-	_marks.bake(self, "Walking paths", app.landscape.outdoors, 0.0)
+	# The two ground surfaces span the town. Receive shadows without
+	# drawing the entire street grid into every indoor light's shadow map.
+	_road.bake(self, "Street surface", app.landscape.asphalt, 0.0, false)
+	_marks.bake(self, "Walking paths", app.landscape.outdoors, 0.0, false)
 	_prop.bake(self, "Street signs", app.landscape.outdoors, 0.0)
+	Ironwork.new().build(self, _plan, app.landscape.outdoors)
 	_road = null
 	_marks = null
 	_prop = null
-	_drains.clear()
 	_drives.clear()
 	_grass_holes.clear()
 
@@ -404,30 +406,42 @@ func _intersection(i: int, j: int, xs: PackedFloat32Array, zs: PackedFloat32Arra
 	var has_s: bool = j < zs.size() - 1
 
 	# Interior 4-way intersections occasionally host a flush octagonal storm manhole at centre.
+	var holes: Array[Rect2] = []
+	var pans: Array[Rect2] = []
 	if has_w and has_e and has_n and has_s and ((i + j) % 3 == 1):
 		var box_r: float = 0.39
-		var inter_pieces: Array[Rect2] = _cut_rects(
-			Rect2(x - 3.50, z - 3.50, 7.00, 7.00),
-			[Rect2(x - box_r, z - box_r, box_r * 2.0, box_r * 2.0)]
-		)
-		for p: Rect2 in inter_pieces:
-			_quad_up(_road, p.position.x, p.position.y, p.end.x, p.end.y, ROAD_RISE, ASPHALT)
+		holes.append(Rect2(x - box_r, z - box_r, box_r * 2.0, box_r * 2.0))
 		_manhole_cover(x, z)
-	else:
-		_quad_up(_road, x - 3.50, z - 3.50, x + 3.50, z + 3.50, ROAD_RISE, ASPHALT)
+	# The gutter turns every corner, and runs straight on where there is no side street.
+	var wide: float = 3.50 - LANE
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			pans.append(Rect2(x + sx * (LANE + wide * 0.5) - wide * 0.5, z + sz * (LANE + wide * 0.5) - wide * 0.5, wide, wide))
+	if not has_w:
+		pans.append(Rect2(x - 3.50, z - LANE, wide, LANE * 2.0))
+	if not has_e:
+		pans.append(Rect2(x + LANE, z - LANE, wide, LANE * 2.0))
+	if not has_n:
+		pans.append(Rect2(x - LANE, z - 3.50, LANE * 2.0, wide))
+	if not has_s:
+		pans.append(Rect2(x - LANE, z + LANE, LANE * 2.0, wide))
+	for p: Rect2 in _cut_rects(Rect2(x - 3.50, z - 3.50, 7.00, 7.00), holes + pans):
+		_quad_up(_road, p.position.x, p.position.y, p.end.x, p.end.y, ROAD_RISE, ASPHALT)
+	for p: Rect2 in pans:
+		_quad_up(_road, p.position.x, p.position.y, p.end.x, p.end.y, ROAD_RISE, PAN)
 
 	# Close perimeter T-heads so outer sidewalks and curbs stay continuous past dead-end intersections.
 	if not has_w:
-		_slab(_marks, x - 3.60, z - 3.50, x - 3.50, z + 3.50, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 12)
+		_slab(_marks, x - 3.60, z - 3.50, x - 3.50, z + 3.50, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 12)
 		_sidewalk_run(false, x - 5.90, x - 3.60, z - 3.50, z + 3.50, -1.0, [])
 	if not has_e:
-		_slab(_marks, x + 3.50, z - 3.50, x + 3.60, z + 3.50, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 12)
+		_slab(_marks, x + 3.50, z - 3.50, x + 3.60, z + 3.50, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 12)
 		_sidewalk_run(false, x + 3.60, x + 5.90, z - 3.50, z + 3.50, 1.0, [])
 	if not has_n:
-		_slab(_marks, x - 3.50, z - 3.60, x + 3.50, z - 3.50, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 3)
+		_slab(_marks, x - 3.50, z - 3.60, x + 3.50, z - 3.50, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 3)
 		_sidewalk_run(true, z - 5.90, z - 3.60, x - 3.50, x + 3.50, -1.0, [])
 	if not has_s:
-		_slab(_marks, x - 3.50, z + 3.50, x + 3.50, z + 3.60, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 3)
+		_slab(_marks, x - 3.50, z + 3.50, x + 3.50, z + 3.60, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 3)
 		_sidewalk_run(true, z + 3.60, z + 5.90, x - 3.50, x + 3.50, 1.0, [])
 
 	# Build each 2.40 x 2.40 m corner apron once, eliminating curb-over-sidewalk and corner stacking.
@@ -451,37 +465,37 @@ func _corner_apron(x: float, z: float, sx: float, sz: float,
 
 	if arm_x and arm_z:
 		# Active street corner: full-height nose block, dropped crosswalk curb sills, and full outer wings.
-		_slab(_marks, x_in, z_in, x_in1, z_in1, ROAD_RISE, CURB_RISE, CURB.lightened(0.03), CURB_SIDE, 15)
+		_slab(_marks, x_in, z_in, x_in1, z_in1, KERB_FOOT, CURB_RISE, CURB.lightened(0.03), CURB_SIDE, 15)
 		var xr_lo: float = minf(x + sx * 3.60, x + sx * 5.45)
 		var xr_hi: float = maxf(x + sx * 3.60, x + sx * 5.45)
 		var xw_lo: float = minf(x + sx * 5.45, x + sx * 5.90)
 		var xw_hi: float = maxf(x + sx * 5.45, x + sx * 5.90)
-		_slab(_marks, xr_lo, z_in, xr_hi, z_in1, ROAD_RISE, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
-		_slab(_marks, xw_lo, z_in, xw_hi, z_in1, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 15)
+		_slab(_marks, xr_lo, z_in, xr_hi, z_in1, KERB_FOOT, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
+		_slab(_marks, xw_lo, z_in, xw_hi, z_in1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
 
 		var zr_lo: float = minf(z + sz * 3.60, z + sz * 5.45)
 		var zr_hi: float = maxf(z + sz * 3.60, z + sz * 5.45)
 		var zw_lo: float = minf(z + sz * 5.45, z + sz * 5.90)
 		var zw_hi: float = maxf(z + sz * 5.45, z + sz * 5.90)
-		_slab(_marks, x_in, zr_lo, x_in1, zr_hi, ROAD_RISE, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
-		_slab(_marks, x_in, zw_lo, x_in1, zw_hi, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 15)
+		_slab(_marks, x_in, zr_lo, x_in1, zr_hi, KERB_FOOT, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
+		_slab(_marks, x_in, zw_lo, x_in1, zw_hi, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
 
 		_corner_four_squares(x_w0, z_w0, x_w1, z_w1, sx, sz, true, i * 4 + int(sx + 1.0), j * 4 + int(sz + 1.0))
 	elif arm_x and not arm_z:
 		# Outer sidewalk along an E-W perimeter avenue continues straight through the T-junction shoulder.
 		var x_all0: float = minf(x + sx * 3.50, x + sx * 5.90)
 		var x_all1: float = maxf(x + sx * 3.50, x + sx * 5.90)
-		_slab(_marks, x_all0, z_in, x_all1, z_in1, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 3)
+		_slab(_marks, x_all0, z_in, x_all1, z_in1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 3)
 		_sidewalk_run(true, z_w0, z_w1, x_all0, x_all1, sz, [])
 	elif not arm_x and arm_z:
 		# Outer sidewalk along a N-S perimeter street continues straight through the T-junction shoulder.
 		var z_all0: float = minf(z + sz * 3.50, z + sz * 5.90)
 		var z_all1: float = maxf(z + sz * 3.50, z + sz * 5.90)
-		_slab(_marks, x_in, z_all0, x_in1, z_all1, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 12)
+		_slab(_marks, x_in, z_all0, x_in1, z_all1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 12)
 		_sidewalk_run(false, x_w0, x_w1, z_all0, z_all1, sx, [])
 	else:
 		# Outer corner of the four map corner intersections: wrap the boulevard sidewalk around the corner.
-		_slab(_marks, x_in, z_in, x_in1, z_in1, ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 15)
+		_slab(_marks, x_in, z_in, x_in1, z_in1, KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
 		_slab(_marks, x_w0, z_in, x_w1, z_in1, SKIRT_LOW, WALK_RISE, _concrete_tint(i * 9, j * 9, 11), CURB_SIDE, 3)
 		_slab(_marks, x_in, z_w0, x_in1, z_w1, SKIRT_LOW, WALK_RISE, _concrete_tint(i * 9 + 1, j * 9, 13), CURB_SIDE, 12)
 		_corner_four_squares(x_w0, z_w0, x_w1, z_w1, sx, sz, false, i * 4, j * 4)
@@ -517,43 +531,10 @@ func _corner_four_squares(x0: float, z0: float, x1: float, z1: float,
 	_quad_up(_marks, x0, zm - g, x1, zm + g, WALK_RISE, WALK_JOINT)
 
 
-func _midblock_crossings(line: float, start: float, length_m: float, hor: bool) -> PackedFloat32Array:
-	var result: PackedFloat32Array = PackedFloat32Array()
-	if not hor:
-		return result
-	var end_pos: float = start + length_m
-	# Civic landmark mid-block crossings: Elementary (-128), Burns Manor (-125),
-	# Moe's/Market Square (6), Kwik-E-Mart (100), and Sector 7G Power Plant (177).
-	var candidates: Array[Vector2] = [
-		Vector2(-128.0, 16.98),
-		Vector2(100.0, 16.98),
-		Vector2(-125.0, -68.0),
-		Vector2(6.0, 95.0),
-		Vector2(177.0, 173.0),
-	]
-	for cand: Vector2 in candidates:
-		if not is_equal_approx(line, cand.y):
-			continue
-		var cx: float = cand.x
-		if cx <= start + 15.0 or cx >= end_pos - 15.0:
-			continue
-		# Shift slightly if a procedural opposite-curb storm grate falls inside the zebra footprint.
-		for attempt: int in range(5):
-			var clash: bool = false
-			for d: Dictionary in _drains:
-				if is_equal_approx(float(d["road"]), line) and absf(float(d["x"]) - cx) < 1.38:
-					clash = true
-					break
-			if not clash:
-				break
-			cx = cand.x + (1.45 if attempt % 2 == 0 else -1.45) * float(1 + attempt / 2)
-		result.push_back(cx)
-	return result
-
-
 func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj: int) -> void:
 	var is_home_ev: bool = hor and is_equal_approx(line, 16.98) and is_equal_approx(start, -22.0)
-	var mid_crossings: PackedFloat32Array = _midblock_crossings(line, start, length_m, hor)
+	var mid_crossings: PackedFloat32Array = \
+			Drains.crossings(line, start, start + length_m, _lots) if hor else PackedFloat32Array()
 
 	# 1. Intersection crosswalk & stop-line zones at both ends of the stretch (3.50..9.60 m from centres).
 	_intersection_approach(hor, line, start + 3.50, 1.0)
@@ -579,16 +560,19 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 	var walk_a: float = start + 5.90
 	var walk_b: float = start + length_m - 5.90
 	for side: float in [-1.0, 1.0]:
-		var drain_cuts: Array[Vector2] = []
-		if hor:
-			for d: Dictionary in _drains:
-				if is_equal_approx(float(d["road"]), line) and is_equal_approx(float(d["side"]), side):
-					var dx: float = float(d["x"])
-					if dx > walk_a + 0.15 and dx < walk_b - 0.15:
-						drain_cuts.append(Vector2(dx - 0.130, dx + 0.130))
-
-		var curb_cuts: Array[Vector2] = drain_cuts.duplicate()
-		var walk_cuts: Array[Vector2] = drain_cuts.duplicate()
+		# Roof water passes under the walk in a buried pipe, so nothing cuts the paving.
+		var curb_cuts: Array[Vector2] = []
+		var pan_cuts: Array[Vector2] = []
+		for at: Vector3 in _inlets.get(_kerb_key(hor, line + side * 3.50), []):
+			if at.x > start and at.x < start + length_m:
+				if at.z > 0.0:
+					pan_cuts.append(Vector2(at.x - 0.30, at.x + 0.30))
+				else:
+					# The kerb runs on a little way under the ends of the casting.
+					curb_cuts.append(Vector2(at.x - Ironwork.HOOD + 0.01, at.x + Ironwork.HOOD - 0.01))
+					pan_cuts.append(Vector2(at.x - Drains.APRON, at.x + Drains.APRON))
+		_gutter(hor, line + side * LANE, line + side * 3.50, start + 3.50, start + length_m - 3.50, pan_cuts)
+		var walk_cuts: Array[Vector2] = []
 		if is_home_ev and side < 0.0:
 			curb_cuts.append(Vector2(-1.0, 18.0))
 			walk_cuts.append(Vector2(-2.85, 18.80))
@@ -606,14 +590,14 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 		for ramp: Vector2 in ramp_cuts:
 			for rs: Vector2 in _cut_1d(ramp.x, ramp.y, curb_cuts):
 				_marks_slab_oriented(hor, curb_lat0, curb_lat1, rs.x, rs.y,
-						ROAD_RISE, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
+						KERB_FOOT, RAMP_CURB_RISE, CURB.darkened(0.04), CURB_SIDE, 15)
 
 		var full_curb_cuts: Array[Vector2] = curb_cuts.duplicate()
 		for rc: Vector2 in ramp_cuts:
 			full_curb_cuts.append(rc)
 		for cs: Vector2 in _cut_1d(walk_a, walk_b, full_curb_cuts):
 			_marks_slab_oriented(hor, curb_lat0, curb_lat1, cs.x, cs.y,
-					ROAD_RISE, CURB_RISE, CURB, CURB_SIDE, 15)
+					KERB_FOOT, CURB_RISE, CURB, CURB_SIDE, 15)
 
 		# Sidewalk concrete squares, trimmed around Market Square's north entry path at x in [4..8], z >= 22.0.
 		var walk_lat0: float = minf(line + side * 3.60, line + side * 5.90)
@@ -624,12 +608,40 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 		for ws: Vector2 in _cut_1d(walk_a, walk_b, walk_cuts):
 			_sidewalk_run(hor, walk_lat0, walk_lat1, ws.x, ws.y, side, extra_holes)
 
-		# Recessed sub-bed floor inside each sidewalk/curb drain notch so no green gap appears at distance.
-		if hor:
-			var notch_z0: float = minf(line + side * 3.50, line + side * 5.90)
-			var notch_z1: float = maxf(line + side * 3.50, line + side * 5.90)
-			for dc: Vector2 in drain_cuts:
-				_quad_up(_marks, dc.x, notch_z0, dc.y, notch_z1, DRAIN_SUB_RISE, DRAIN_BED_DARK)
+
+
+func _kerb_key(hor: bool, lat: float) -> Vector2i:
+	return Vector2i(roundi(lat * 100.0), int(hor))
+
+
+# The concrete gutter along one kerb, in the three-metre pours it is laid in.
+func _gutter(hor: bool, lat0: float, lat1: float, from: float, to: float, cuts: Array[Vector2]) -> void:
+	const JOINT: float = 0.011
+	var count: int = roundi((to - from) / 3.0)
+	var step_m: float = (to - from) / float(count)
+	for k: int in range(count):
+		var a: float = from + float(k) * step_m
+		if cuts.is_empty() or cuts.all(func(c: Vector2) -> bool: return c.y < a or c.x > a + step_m):
+			_pan(hor, lat0, lat1, a, a + JOINT, PAN_JOINT)
+			_pan(hor, lat0, lat1, a + JOINT, a + step_m, _concrete_tint(roundi(lat0), roundi(a), 31, PAN))
+			continue
+		for part: Vector2 in _cut_1d(a, a + JOINT, cuts):
+			_pan(hor, lat0, lat1, part.x, part.y, PAN_JOINT)
+		for part: Vector2 in _cut_1d(a + JOINT, a + step_m, cuts):
+			_pan(hor, lat0, lat1, part.x, part.y, _concrete_tint(roundi(lat0), roundi(a), 31, PAN))
+
+
+func _pan(hor: bool, lat0: float, lat1: float, from: float, to: float, tint: Color) -> void:
+	if not (hor and absf(lat0 - 16.98) < 4.0 and to > -1.0 and from < 18.0):
+		_road_rect(hor, minf(lat0, lat1), maxf(lat0, lat1), from, to, tint)
+		return
+	# Number 742 brings its own slab of street. The gutter lies on top of that one, too thin to trip on.
+	for part: Vector2 in [Vector2(from, minf(to, -1.0)), Vector2(maxf(from, -1.0), minf(to, 18.0)), Vector2(maxf(from, 18.0), to)]:
+		if part.y > part.x:
+			var on_home: bool = part.x >= -1.0 and part.y <= 18.0
+			var r: Rect2 = _oriented_rect(hor, lat0, lat1, part.x, part.y)
+			_slab(_road, r.position.x, r.position.y, r.end.x, r.end.y, 0.0, ROAD_RISE + (0.004 if on_home else 0.0),
+					tint, tint, 15 if on_home else 0)
 
 
 # In-plane intersection crosswalk, buffer, right-hand stop line, and solid yellow approach divider.
@@ -637,7 +649,7 @@ func _stretch(line: float, start: float, length_m: float, hor: bool, gi: int, gj
 func _intersection_approach(hor: bool, line: float, edge_s: float, dir: float) -> void:
 	var s_buf0: float = minf(edge_s, edge_s + dir * 0.25)
 	var s_buf1: float = maxf(edge_s, edge_s + dir * 0.25)
-	_road_rect(hor, line - 3.50, line + 3.50, s_buf0, s_buf1, ASPHALT)
+	_road_rect(hor, line - LANE, line + LANE, s_buf0, s_buf1, ASPHALT)
 
 	var s_cw0: float = minf(edge_s + dir * 0.25, edge_s + dir * 2.25)
 	var s_cw1: float = maxf(edge_s + dir * 0.25, edge_s + dir * 2.25)
@@ -645,7 +657,7 @@ func _intersection_approach(hor: bool, line: float, edge_s: float, dir: float) -
 
 	var s_gap0: float = minf(edge_s + dir * 2.25, edge_s + dir * 2.90)
 	var s_gap1: float = maxf(edge_s + dir * 2.25, edge_s + dir * 2.90)
-	_road_rect(hor, line - 3.50, line + 3.50, s_gap0, s_gap1, ASPHALT)
+	_road_rect(hor, line - LANE, line + LANE, s_gap0, s_gap1, ASPHALT)
 
 	# Approaching traffic drives along -dir toward the intersection.
 	# Right-hand lane side in Godot (X east, +Z south):
@@ -660,17 +672,17 @@ func _intersection_approach(hor: bool, line: float, edge_s: float, dir: float) -
 
 
 func _zebra_band(hor: bool, line: float, along0: float, along1: float) -> void:
-	var cursor: float = line - 3.50
+	var cursor: float = line - LANE
 	for k: int in range(10):
 		var bar_mid: float = line + (float(k) - 4.5) * 0.66
-		var bar_lo: float = bar_mid - 0.17
-		var bar_hi: float = bar_mid + 0.17
+		var bar_lo: float = maxf(bar_mid - 0.17, line - LANE)
+		var bar_hi: float = minf(bar_mid + 0.17, line + LANE)
 		if bar_lo > cursor + 0.0005:
 			_road_rect(hor, cursor, bar_lo, along0, along1, ASPHALT)
 		_road_rect(hor, bar_lo, bar_hi, along0, along1, ROAD_WHITE)
 		cursor = bar_hi
-	if line + 3.50 > cursor + 0.0005:
-		_road_rect(hor, cursor, line + 3.50, along0, along1, ASPHALT)
+	if line + LANE > cursor + 0.0005:
+		_road_rect(hor, cursor, line + LANE, along0, along1, ASPHALT)
 
 
 func _stop_and_divider_band(hor: bool, line: float, stop0: float, stop1: float,
@@ -678,35 +690,35 @@ func _stop_and_divider_band(hor: bool, line: float, stop0: float, stop1: float,
 	var div_half: float = 0.058
 	# Longitudinal slice [stop0..stop1] containing the center yellow tip and right-hand stop bar.
 	if lane_sign < 0.0:
-		var sb0: float = line - 3.26
+		var sb0: float = line - 2.98
 		var sb1: float = line - 0.22
-		_road_rect(hor, line - 3.50, sb0, stop0, stop1, ASPHALT)
+		_road_rect(hor, line - LANE, sb0, stop0, stop1, ASPHALT)
 		_road_rect(hor, sb0, sb1, stop0, stop1, ROAD_WHITE)
 		_road_rect(hor, sb1, line - div_half, stop0, stop1, ASPHALT)
 		_road_rect(hor, line - div_half, line + div_half, stop0, stop1, ROAD_YELLOW)
-		_road_rect(hor, line + div_half, line + 3.50, stop0, stop1, ASPHALT)
+		_road_rect(hor, line + div_half, line + LANE, stop0, stop1, ASPHALT)
 	else:
 		var sb0: float = line + 0.22
-		var sb1: float = line + 3.26
-		_road_rect(hor, line - 3.50, line - div_half, stop0, stop1, ASPHALT)
+		var sb1: float = line + 2.98
+		_road_rect(hor, line - LANE, line - div_half, stop0, stop1, ASPHALT)
 		_road_rect(hor, line - div_half, line + div_half, stop0, stop1, ROAD_YELLOW)
 		_road_rect(hor, line + div_half, sb0, stop0, stop1, ASPHALT)
 		_road_rect(hor, sb0, sb1, stop0, stop1, ROAD_WHITE)
-		_road_rect(hor, sb1, line + 3.50, stop0, stop1, ASPHALT)
+		_road_rect(hor, sb1, line + LANE, stop0, stop1, ASPHALT)
 
 	# Longitudinal slice [app0..app1] carrying the solid yellow approach divider.
-	_road_rect(hor, line - 3.50, line - div_half, app0, app1, ASPHALT)
+	_road_rect(hor, line - LANE, line - div_half, app0, app1, ASPHALT)
 	_road_rect(hor, line - div_half, line + div_half, app0, app1, ROAD_YELLOW)
-	_road_rect(hor, line + div_half, line + 3.50, app0, app1, ASPHALT)
+	_road_rect(hor, line + div_half, line + LANE, app0, app1, ASPHALT)
 
 
 func _midblock_crossing_paint(hor: bool, line: float, cx: float) -> void:
 	# West/north side: traffic advancing in +along stops in its right-hand lane (+1 for E-W, -1 for N-S).
 	var pos_right: float = 1.0 if hor else -1.0
 	_stop_and_divider_band(hor, line, cx - 1.97, cx - 1.65, cx - 4.50, cx - 1.97, pos_right)
-	_road_rect(hor, line - 3.50, line + 3.50, cx - 1.65, cx - 1.00, ASPHALT)
+	_road_rect(hor, line - LANE, line + LANE, cx - 1.65, cx - 1.00, ASPHALT)
 	_zebra_band(hor, line, cx - 1.00, cx + 1.00)
-	_road_rect(hor, line - 3.50, line + 3.50, cx + 1.00, cx + 1.65, ASPHALT)
+	_road_rect(hor, line - LANE, line + LANE, cx + 1.00, cx + 1.65, ASPHALT)
 	_stop_and_divider_band(hor, line, cx + 1.65, cx + 1.97, cx + 1.97, cx + 4.50, -pos_right)
 
 
@@ -742,8 +754,8 @@ func _midblock_road_segment(hor: bool, line: float, seg_a: float, seg_b: float,
 	var h: int = _hash_u32(seed_a, seed_b, 97)
 	var patch_lane: float = -1.0 if (h % 2 == 0) else 1.0
 	for lane_s: float in [-1.0, 1.0]:
-		var l0: float = minf(line + lane_s * dash_half, line + lane_s * 3.50)
-		var l1: float = maxf(line + lane_s * dash_half, line + lane_s * 3.50)
+		var l0: float = minf(line + lane_s * dash_half, line + lane_s * LANE)
+		var l1: float = maxf(line + lane_s * dash_half, line + lane_s * LANE)
 		var lane_rect: Rect2 = Rect2(seg_a, l0, seg_len, l1 - l0) if hor else Rect2(l0, seg_a, l1 - l0, seg_len)
 		var cutouts: Array[Rect2] = []
 
@@ -995,16 +1007,6 @@ func _paving(left: float, right: float, front: float, back: float, holes: Array[
 			var hj: Rect2 = Rect2(left, cz1 - g, right - left, g * 2.0)
 			for hp: Rect2 in _cut_rects(hj, holes):
 				_quad_up(_marks, hp.position.x, hp.position.y, hp.end.x, hp.end.y, PLAZA_RISE, joint_col)
-
-
-func _drain_trench_floors(plaza: Rect2, holes: Array[Rect2]) -> void:
-	for h: Rect2 in holes:
-		if h.size.x > 0.30:
-			continue
-		var clip: Rect2 = plaza.intersection(h)
-		if clip.size.x > 0.005 and clip.size.y > 0.005:
-			_quad_up(_marks, clip.position.x, clip.position.y, clip.end.x, clip.end.y,
-					DRAIN_SUB_RISE, DRAIN_BED_DARK)
 
 
 # Dimensional 3D cast-iron & brass property utility cover set into a cookie-cut opening.

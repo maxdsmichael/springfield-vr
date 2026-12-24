@@ -2,6 +2,8 @@
 // so a painted green gate never turns red with the trees.
 shader_type spatial;
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://town/seasons/landscape/lamps.gdshaderinc"
+#include "res://town/terrain/ground.gdshaderinc"
 
 uniform bool roof_only = false;
 uniform int season = 0; // summer, spring, autumn, winter
@@ -12,6 +14,7 @@ uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
 
 varying vec3 world;
 varying float exposed;
+varying float tall;    // metres above the lawn or street below, whatever the hill
 
 vec3 autumn(float swatch) {
 	vec3 red = vec3(.79, .19, .14);
@@ -23,6 +26,7 @@ vec3 autumn(float swatch) {
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	tall = world.y - ground_under(world.xz);
 	float up = (MODEL_NORMAL_MATRIX * NORMAL).y;
 	float tag = COLOR.a;
 	exposed = smoothstep(.1, .63, up);
@@ -47,9 +51,9 @@ void vertex() {
 		// forked wood. Each complete lobe shares the same tag.
 		if (season == 3 && tag > .25 && tag < .50) {
 			VERTEX = vec3(0.);
-		} else if (dot(wind, wind) > .04 && world.y > .25) {
+		} else if (dot(wind, wind) > .04 && tall > .25) {
 			float phase = film_seconds() * 2.7 - world.y * .63 + world.x * .42 + world.z * .35;
-			float bend = smoothstep(.25, 6.0, world.y);
+			float bend = smoothstep(.25, 6.0, tall);
 			vec2 sway = wind * (.020 + .009 * sin(phase) + .003 * sin(2.7 * phase));
 			sway += vec2(-wind.y, wind.x) * (.004 * sin(phase * 1.57));
 			VERTEX.xz += bend * sway;
@@ -83,7 +87,7 @@ void fragment() {
 		if (snow > 0.) {
 			float depth = snow + .84 * (field - .5);
 			// Walks are swept. Grass and roofs keep the full layer.
-			bool path = !roof_only && COLOR.a > .97 && world.y < -.26;
+			bool path = !roof_only && COLOR.a > .97 && tall < -.26;
 			float cover = smoothstep(.08, .72, depth) * exposed;
 			cover *= path ? .62 : .96;
 			vec3 snow_paint = mix(vec3(.65, .77, .89), vec3(.96, .98, 1.), field);
@@ -94,6 +98,11 @@ void fragment() {
 		}
 	}
 	ALBEDO = paint;
+	if (lamps_on && !roof_only && world.y < -0.12 && exposed > 0.0) {
+		vec3 eye = INV_VIEW_MATRIX[3].xyz + mat3(INV_VIEW_MATRIX) * EYE_OFFSET;
+		float film = COLOR.a > .97 ? sheen : 0.0;
+		EMISSION = exposed * street_light(world, eye, paint, film, sheen - .5);
+	}
 	ROUGHNESS = 1. - .77 * sheen;
 	SPECULAR = .32 + .3 * sheen;
 }

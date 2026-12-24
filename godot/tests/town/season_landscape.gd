@@ -19,6 +19,9 @@ func run(town: Node) -> void:
 	var scene: Node3D = town.landscape
 	var street := town.get_node("Roads/Street surface") as MeshInstance3D
 	var paths := town.get_node("Roads/Walking paths") as MeshInstance3D
+	var signs := town.get_node("Roads/Street signs") as MeshInstance3D
+	_check(street.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and paths.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "street and sidewalk receive shadows only")
+	_check(signs.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "street signs still cast shadows")
 	var distant := town.get_node("Parks/Foundry Park") as MeshInstance3D
 	var house := town.shells.get_node("Buildings D2") as MeshInstance3D
 	_check(paths.get_active_material(0) == scene.outdoors, "lawns and sidewalks use outdoor paint")
@@ -26,6 +29,21 @@ func run(town: Node) -> void:
 	_check(street.get_active_material(0) == scene.asphalt, "street uses the shared weather")
 	_check(house.get_active_material(0) == scene.roofs, "buildings use the roof mask")
 	_check(not scene.is_processing() and not scene.understory.is_processing(), "no landscape tick")
+	var lamps := scene.asphalt.get_shader_parameter("lamps") as Texture2D
+	_check(lamps != null and lamps == scene.outdoors.get_shader_parameter("lamps"), "road and walks share the lamp map")
+	if lamps:
+		var field := lamps.get_image()
+		var transform: Vector4 = scene.asphalt.get_shader_parameter("lamp_uv")
+		var missed := 0
+		for at: Vector3 in town.streets.lamp_globes:
+			var pair := field.get_pixel(floori(at.x - transform.x), floori(at.z - transform.y))
+			if (pair.r if at.y > 3.4 else pair.g) < .9:
+				missed += 1
+		_check(town.streets.lamp_globes.size() == town.streets.lamp_mounts.size() and missed == 0, "light under each placed globe")
+		for night in [true, false]:
+			town._daylight(23.0 if night else 13.0)
+			_check(scene.outdoors.get_shader_parameter("lamps_on") == night and scene.asphalt.get_shader_parameter("lamps_on") == night, "lamp pools follow the street lights")
+		town._daylight(town.house.solar_hour)
 	var axes: PackedVector2Array = scene.asphalt.get_shader_parameter("streets")
 	for i in town.roads.xs.size():
 		_check(is_equal_approx(axes[i].x, town.roads.xs[i]), "north-south lanes")

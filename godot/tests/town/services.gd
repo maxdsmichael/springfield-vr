@@ -221,7 +221,8 @@ func _meter_delta(index: int, before: Dictionary, wanted: float) -> bool:
 
 func _balance(s: Dictionary, stage: String) -> void:
 	var storm: float = s.roof_rain_litres + s.storm_injected_litres - s.roof_film_litres \
-			- s.gutter_litres - s.storm_ponded_litres - s.storm_mains_litres - s.storm_outfall_litres
+			- s.gutter_litres + s.street_rain_litres - s.street_film_litres - s.street_gutter_litres \
+			- s.street_ponded_litres - s.storm_ponded_litres - s.storm_mains_litres - s.storm_outfall_litres
 	var sanitary: float = s.sanitary_accepted_litres - s.waste_stacks_litres - s.sewer_mains_litres \
 			- s.treatment_trunk_litres - s.treated_outfall_litres
 	var supply: float = _grid.RESERVOIR_START_LITRES + s.blocks_total * _grid.TANK_LITRES \
@@ -248,22 +249,23 @@ func _shower() -> void:
 		depth += (_grid._tick - tick) * rain * _grid.STEP / 3600.0
 	var wet: Dictionary = _grid.summary()
 	var missing := PackedStringArray()
-	var visible_flows := 0
+	var outlets := 0
 	for i in ROOFS:
 		if i == _home:
 			continue
 		if not (_grid.litres_per_second(i) > 0):
 			missing.append(_app.lots[i].id)
-		if _app.channels._rates.get_pixel(i, 0).r > 0:
-			visible_flows += 1
+		if _grid.streets.flows[2 * (_grid.streets.plan.cell_count + _grid.streets.plan.inlets.size() + i)] > 0:
+			outlets += 1
 	_check(missing.is_empty() and wet.downspouts_flowing == ROOFS - 1 and _grid.litres_per_second(_home) == 0,
 			"%d municipal downspouts, missing %s, no duplicate at 742" % [wet.downspouts_flowing, missing])
-	_check(visible_flows > 0 and _app.channels._water.visible, "%d nearby channel rates uploaded" % visible_flows)
+	_check(outlets == ROOFS - 1 and _app.channels._water.visible, "%d roofs run out through the kerb" % outlets)
 	_check(_runoff.flow_lps > 0 and _runoff.street.drained_litres > street_start and WaterDrain.roof_transit_litres > 0,
 			"742 connected gutters %.3f L/s, house transit %.3f L" % [_runoff.flow_lps, WaterDrain.roof_transit_litres])
 	var collected: float = wet.roof_rain_litres - before.roof_rain_litres
 	_check(depth > 0 and absf(collected - depth * _area) < EPS,
 			"weather integral %.6f mm, expected %.4f L and collected %.4f L" % [depth, depth * _area, collected])
+	_streets(before, wet, depth)
 	_balance(wet, "storm")
 	_readings("storm")
 	_app.weather.configure("clear", "summer")
@@ -286,11 +288,21 @@ func _shower() -> void:
 	_check(injected >= home_out - EPS and absf(injected - physical) < EPS and _link.unaccepted_litres < EPS,
 			"physical storm drains %.5f L, injected once %.5f L" % [physical, injected])
 	var river: float = dry.storm_outfall_litres - before.storm_outfall_litres
-	_check(absf(river - collected - injected) < EPS and dry.downspouts_flowing == 0 \
+	var road: float = dry.street_rain_litres - before.street_rain_litres
+	_check(absf(river - collected - injected - road) < EPS and dry.downspouts_flowing == 0 \
 			and dry.lots_active == 0 and not _app.channels._water.visible and not _app.channels.is_processing(),
-			"river %.5f L equals municipal roofs plus physical storm drains, channels asleep" % river)
+			"river %.5f L equals roofs, streets and physical storm drains, channels asleep" % river)
 	_balance(dry, "clear")
 	_readings("clear")
+
+
+# The road's own rain, and the roofs' water that joined it at the kerb.
+func _streets(before: Dictionary, wet: Dictionary, depth: float) -> void:
+	var fell: float = wet.street_rain_litres - before.street_rain_litres
+	# A reach collects once a second, so the last second may still be in the air.
+	var most: float = depth * _grid.streets.area()
+	_check(fell <= most + EPS and fell > most * .8 and wet.street_spout_litres > before.street_spout_litres,
+			"streets collected %.1f of %.1f L, roofs added %.1f L" % [fell, most, wet.street_spout_litres - before.street_spout_litres])
 
 
 func _storm_drains() -> float:
@@ -305,6 +317,8 @@ func _storm_drains() -> float:
 func _settle() -> void:
 	# Bounded wait for the real grid, house pipe and renderer clocks.
 	for i in 120:
+		# A street takes some ten minutes to run dry, so the city's clock runs ahead of the house's.
+		_grid.advance(30.0)
 		if _grid.asleep() and not _runoff.is_physics_processing() and not _app.channels.is_processing() \
 				and _link.unaccepted_litres < EPS:
 			return

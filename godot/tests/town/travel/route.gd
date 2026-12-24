@@ -13,6 +13,7 @@ const SCHOOL_LOOP := {"hall": Vector2(-128, -7.6), "playground": Vector2(-128, -
 var travel
 var player
 var places: Dictionary
+var land: RefCounted      # the streets climb: every point between two stops is set on the ground
 var body: CharacterBody3D
 var head: Camera3D
 var sweep := PhysicsShapeQueryParameters3D.new()
@@ -28,6 +29,7 @@ func run(app: Node) -> void:
 	player = app.get("player")
 	travel = app.get("travel")
 	places = app.get("destinations")
+	land = app.get("terrain")
 	body = player.body
 	head = player.head
 	if not travel or not travel._flat:
@@ -182,7 +184,7 @@ func _walk(to: Vector3) -> bool:
 	var blocked := ""
 	for i in budget:
 		var delta := to - body.global_position
-		if absf(delta.y) > 0.24:
+		if absf(delta.y) > 0.24 and delta.length() < 0.5:
 			blocked = "grade changed"
 			break
 		delta.y = 0
@@ -236,6 +238,7 @@ func _roads(at: Vector3) -> Array[Vector3]:
 
 func _trace(path: Array[Vector3]) -> bool:
 	var space := body.get_world_3d().direct_space_state
+	var at: Vector3 = path[0] if path[0].x != 4 else path[-1]
 	var length_m := 0.0
 	for i in range(1, path.size()):
 		var a := path[i - 1]
@@ -243,6 +246,11 @@ func _trace(path: Array[Vector3]) -> bool:
 		var count := maxi(1, ceili(a.distance_to(b) / 1.5))
 		for j in count + 1:
 			var p := a.lerp(b, float(j) / count)
+			var then := a.lerp(b, float(j + 1) / count)
+			if p != at:   # the last point is a doorstep, already at its own height
+				p.y = land.G + land.ground(p.x, p.z)
+			if then != at:
+				then.y = land.G + land.ground(then.x, then.z)
 			floor_ray.from = p + Vector3.UP * 0.08
 			floor_ray.to = p - Vector3.UP * 0.08
 			var hit := space.intersect_ray(floor_ray)
@@ -257,7 +265,7 @@ func _trace(path: Array[Vector3]) -> bool:
 				return false
 			if j == count or a == b:
 				continue
-			sweep.motion = (b - a) / count
+			sweep.motion = then - p
 			var result := space.cast_motion(sweep)
 			if result[0] < 1.0:
 				why = "blocked on %s to %s near %s" % [a, b, p + sweep.motion * result[0]]

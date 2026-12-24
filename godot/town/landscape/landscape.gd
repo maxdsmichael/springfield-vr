@@ -168,7 +168,8 @@ func _init() -> void:
 	set_physics_process(false)
 
 
-func setup(app: Node, roads: Dictionary, lots: Array) -> void:
+func setup(app: Node, roads: Dictionary, plan: Array) -> void:
+	var lots: Array = app.terrain.flat_lots(plan)
 	set_process(false)
 	set_physics_process(false)
 	_prepare_plan(roads, lots)
@@ -200,6 +201,8 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 		_far = Batch.new()
 		_mid = Batch.new()
 		_near = Batch.new()
+		for batch: Batch in [_far, _mid, _near]:
+			batch.land = app.terrain
 		_body = StaticBody3D.new()
 		# Block walking, vehicle and hand contact without offering low planters as teleport floors.
 		_body.collision_layer = Layers.FURNITURE | Layers.HAND_WORLD
@@ -228,6 +231,7 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 				last_species = state.z
 
 		_back_gardens(key, float(roads.floor))
+		app.terrain.lift_children(_body)
 		_far.bake(_body, "Gardens", paint, FAR_RANGE)
 		_mid.bake(_body, "Yard props", paint, MID_RANGE)
 		_near.bake(_body, "Flowers and trim", paint, NEAR_RANGE)

@@ -44,6 +44,14 @@ func _run() -> void:
 	_check(not landing.check(space, Vector3(-2, 0.8, 0), 1.6).is_finite(), "tabletop")
 	_check(not landing.check(space, Vector3(3.95, 0, 0), 1.6).is_finite(), "ledge")
 	_check(not landing.check(space, Vector3(5, 0, 0), 1.6).is_finite(), "no floor")
+	# A street at nine in a hundred and a kerb ramp are floors. A roof is not.
+	for degrees: float in [5.2, 17.0, 30.0]:
+		var slope := _box(Vector3(20 + degrees * 10, 0, 0), Vector3(6, 0.2, 6), Layers.WORLD)
+		slope.rotation = Vector3(deg_to_rad(degrees), 0.6, 0)
+		await physics_frame
+		await physics_frame
+		var at := slope.to_global(Vector3(0, 0.1, 0))
+		_check(landing.check(root.world_3d.direct_space_state, at, 1.6, at + Vector3(0, 1.6, 2)).is_finite() == (degrees < 20.0), "slope of %s degrees" % degrees)
 	door.position.x += 2.0
 	await physics_frame
 	await physics_frame

@@ -63,6 +63,7 @@ const MAX_HERO_TRASH_CANS := 2
 
 # The pole can move around driveways. Keep the final mount for seasonal lights.
 var lamp_mounts: Array[Transform3D] = []
+var lamp_globes := PackedVector3Array()
 
 var _app: Node
 var _is_night := false
@@ -132,6 +133,7 @@ func setup(app: Node, roads: Dictionary, lots: Array) -> void:
 	_hero_trash_cans = 0
 	_tactile_summary.clear()
 	lamp_mounts.clear()
+	lamp_globes.clear()
 
 	# Build Evergreen-Terrace-adjacent blocks first in hero tactile allocation priority,
 	# while creating block nodes in deterministic (ix, iz) grid order.
@@ -419,10 +421,17 @@ static func _hash_int(a: int, b: int, salt: int) -> int:
 
 
 # Builds a right-handed local-to-world Transform3D at ground level with +Z facing `to_road`.
-func _make_edge_xf(px: float, pz: float, to_road: Vector3) -> Transform3D:
+func _make_edge_xf(px: float, pz: float, to_road: Vector3, along_slope := false) -> Transform3D:
 	var fwd := Vector3(to_road.x, 0.0, to_road.z).normalized()
 	var right := Vector3.UP.cross(fwd).normalized()
-	return Transform3D(Basis(right, Vector3.UP, fwd), Vector3(px, _road_floor, pz))
+	if along_slope:    # a long hedge follows the hill, and its stems stay upright
+		var slope: Vector2 = _app.terrain.gradient(px, pz)
+		right.y = right.x * slope.x + right.z * slope.y
+	return Transform3D(Basis(right, Vector3.UP, fwd), Vector3(px, _floor_at(px, pz), pz))
+
+
+func _floor_at(x: float, z: float) -> float:
+	return _road_floor + _app.terrain.height(x, z)
 
 
 # Comprehensive clearance test for any candidate prop at `(px, pz)`:
@@ -549,7 +558,7 @@ static func _segment_hits_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:
 func _add_trunk_or_pole_collider(body: StaticBody3D, px: float, pz: float, shape: CylinderShape3D) -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
-	cs.position = Vector3(px, _road_floor + shape.height * 0.5, pz)
+	cs.position = Vector3(px, _floor_at(px, pz) + shape.height * 0.5, pz)
 	body.add_child(cs)
 
 
@@ -718,7 +727,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 			var h_height := lerpf(0.76, 0.94, float(lot_seed % 5) / 4.0)
 			if spot_ok.call(hx, hz, l_dir, l_road, true, h_len * 0.5, h_depth * 0.5, h_depth * 0.5, h_len * 0.5 + 0.12):
 				var h_style := (lot_seed + int(h_side + 1.0)) % 2
-				StreetProps.add_hedge(mb, _make_edge_xf(hx, hz, l_dir), h_len, h_height, h_depth, h_style, lot_seed)
+				StreetProps.add_hedge(mb, _make_edge_xf(hx, hz, l_dir, true), h_len, h_height, h_depth, h_style, lot_seed)
 				placed.append([Vector2(hx, hz), h_len * 0.5 + 0.35])
 
 		# 2c. Occasional ribbed galvanized curbside trash can near lot boundary (clear of paths & outlets).
@@ -900,6 +909,9 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 					var mount := _make_edge_xf(lx, lz, l_dir)
 					StreetProps.add_lamp_post(mb, mount, lamp_style)
 					lamp_mounts.append(mount)
+					# Centre of the globe under the gooseneck, or on the
+					# shorter upright post. Keep the actual nudge at build time.
+					lamp_globes.append(mount * (Vector3(0, 4.06, .55) if lamp_style == 0 else Vector3(0, 3.32, 0)))
 					_add_trunk_or_pole_collider(collider_body, lx, lz, _lamp_shape)
 					placed.append([Vector2(lx, lz), 1.05])
 					break
@@ -1020,7 +1032,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 				var hx := h_t if t_ew else (t_road + t_sign * 7.14)
 				var hz := (t_road + t_sign * 7.14) if t_ew else h_t
 				if spot_ok.call(hx, hz, t_dir, t_road, t_ew, h_len * 0.5, h_depth * 0.5, h_depth * 0.5, h_len * 0.5 + 0.12):
-					StreetProps.add_hedge(mb, _make_edge_xf(hx, hz, t_dir), h_len, h_height, h_depth, h_hash % 2, h_hash)
+					StreetProps.add_hedge(mb, _make_edge_xf(hx, hz, t_dir, true), h_len, h_height, h_depth, h_hash % 2, h_hash)
 					placed.append([Vector2(hx, hz), h_len * 0.5 + 0.45])
 
 	# Trunks obey every rule but the one for 742. Crowns may hang over a walk or a drain.
