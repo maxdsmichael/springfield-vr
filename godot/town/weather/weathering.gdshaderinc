@@ -65,9 +65,11 @@ float puddle_at(vec2 xz, float slope, float thirst) {
 
 // How hard a spot of a street is for a puddle to reach, by its distance from the middle. The road is highest
 // along its middle and dishes towards the kerb, so the water keeps to the sides. Beside the kerb the gutter
-// carries it off (runoff/), so a puddle stops short of the pan.
+// carries it off (runoff/), so a puddle stops short of the pan. Below zero two crowns meet in the middle of a
+// crossing. That stays clear even where the land around it is higher.
 float street_thirst(float side) {
-	return 0.07 + 0.34 * (1.0 - smoothstep(0.2, 1.9, side)) + 0.4 * smoothstep(2.45, 3.0, side);
+	return 0.07 + 0.34 * (1.0 - smoothstep(0.2, 1.9, side)) + 0.4 * smoothstep(2.45, 3.0, side)
+			+ 0.45 * (1.0 - smoothstep(-0.9, 0.0, side));
 }
 
 // How much of the ground a puddle hides. After dark the sky in it is nearly black, and by a lamp you

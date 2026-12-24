@@ -32,6 +32,7 @@ const SHORE := Vector4(1.04, .70, .50, .5)   # dry, on the level, in a hollow, a
 const STREET := Vector3(.07, .34, .4)        # thirst: anywhere, more on the crown, more in the gutter
 const CROWN := Vector2(.2, 1.9)              # metres from the middle of the street
 const GUTTER := Vector2(2.45, 3.0)
+const MIDDLE := Vector2(.45, -.9)            # more thirst in the middle of a crossing, all of it from here inwards
 const PAN := 3.05                            # beyond this lies the concrete gutter, which drains (roads.gd, LANE)
 const PAVED := .06
 const TURF := Vector4(.30, .24, .02, .10)    # thirst: a lawn, less in a hollow, which starts and is full
@@ -290,7 +291,8 @@ func puddle_at(p: Vector3) -> float:
 	var hollow := _look_up(_hollows, spot, false)
 	var thirst := PAVED
 	if road:
-		thirst = STREET.x + STREET.y * (1.0 - smoothstep(CROWN.x, CROWN.y, side)) + STREET.z * smoothstep(GUTTER.x, GUTTER.y, side)
+		thirst = STREET.x + STREET.y * (1.0 - smoothstep(CROWN.x, CROWN.y, side)) + STREET.z * smoothstep(GUTTER.x, GUTTER.y, side) \
+				+ MIDDLE.x * (1.0 - smoothstep(MIDDLE.y, 0.0, side))
 	else:
 		thirst = lerpf(TURF.x - TURF.y * smoothstep(TURF.z, TURF.w, hollow), PAVED,
 				smoothstep(0.0, SEAM, _look_up(_slabs, Vector2(p.x, p.z) - land.LIMITS.position + Vector2.ONE, false)))
@@ -501,6 +503,7 @@ func _apply() -> void:
 		_bare = bare
 		for thing: GeometryInstance3D in _coated:
 			thing.material_overlay = null if bare else _coated[thing]
+		_town.get_node("Parks").picnic()
 	understory.set_climate(_season, ground.rain)
 	var damp := maxf(ground.rain, ground.wet * .5)
 	# Leaves and reeds shed their snow first. The open ground keeps it longest.

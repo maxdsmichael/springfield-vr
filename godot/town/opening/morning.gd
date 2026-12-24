@@ -52,6 +52,7 @@ func remember() -> void:
 	_was = {"hour": house.solar_hour, "time": house.time_of_day, "step": house._cycle_accum, "cloud": house.overcast,
 			"light": env.ambient_light_energy, "tint": env.ambient_light_color, "lift": weather._lift, "cast": weather._cast,
 			"fog": env.fog_density, "mist": env.fog_light_color, "brightness": env.fog_light_energy,
+			"lamp": house._room_levels.get(house.get_node("front-porch"), 1.0), "porch": _town._porch,
 			"flash": house._sky_flash, "leaves": weather.leaves.art._season,
 			"weather": weather.visible, "gutters": _town.channels.visible,
 			"drops": fall.drops.multimesh.visible_instance_count, "drip": fall._drip.visible,
@@ -105,6 +106,9 @@ func undress() -> void:
 	weather.leaves.art.season(_was.leaves)
 	house._apply_solar_hour(true)
 	house._cycle_accum = _was.step
+	# The film's hours worked the lamp at 742's door. Leave it as somebody had switched it.
+	_town._porch = _was.porch
+	house.dim(house.get_node("front-porch"), _was.lamp)
 	env.ambient_light_energy = _was.light
 	env.ambient_light_color = _was.tint
 	env.fog_density = _was.fog

@@ -175,7 +175,7 @@ Read `BENCH` for frame intervals in milliseconds. At 90 Hz the budget is 11.11 m
 
 Every site has a supply meter, a sanitary connection, power and a route from roof to street drain. The original home uses its own gutters. Other roofs use their footprints and a delayed flow calculation. Nearby gutters show the computed flow. The water balance continues at a distance. Supply, sewage and stormwater have separate ledgers.
 
-At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
+At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. Melting snow moves only the red needle. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
 
 Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
@@ -234,12 +234,12 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `terrain.gd` | | Steepest street, level places, roof water running downhill, and flat meshes laid over the hills without gaps |
 | `standing.gd` | | Every drawn piece and every solid in town: nothing floats, the far bank and its farms included, no step or front walk is too steep, no lawn is a cliff, and no garden wall stops beside a drop. Add `--grades` to skip the slow search for floating pieces |
-| `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps follow night and power, and the water freezes |
+| `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps and their reflections follow night and power, the picnic waits for dry grass, and the water freezes |
 | `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night and the power, and nothing running every frame |
 | `ground_under.gd` | | Solid ground everywhere outdoors round 742 and its neighbours, and every join between the lot, the street and next door can be walked over |
 | `home_seam.gd` | | The ground, paint, snow and garden of 742 match next door at every join. In a window it also compares pictures of them. Add `--pictures "<folder>"` to keep those |
 | `drains.gd` | | Every gutter runs downhill to an inlet, inlets keep clear of crossings, drives and walks, crossings meet a dropped kerb, and no rain goes missing |
-| `wetness.gd` | | Streets get wet and dry in their own time, a thaw runs off through the gutters, puddles keep off crowns and gutters, the clock stops, and rain is heard all over town |
+| `wetness.gd` | | Streets get wet and dry in their own time, a thaw runs off through the gutters, puddles keep off crowns, crossings and gutters, the clock stops, and rain is heard all over town |
 | `hills.gd` | | Landing, standing, sitting, driving and dropping things on slopes |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |

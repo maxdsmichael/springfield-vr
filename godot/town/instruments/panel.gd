@@ -40,7 +40,7 @@ func _input(event: InputEvent) -> void:
 func _sample() -> void:
 	var site: int = _app.nearest_site(_app.head.global_position)
 	if site >= 0 and site < _lots.size():
-		_update_card(site, _app.weather._rate())
+		_update_card(site, _app.weather.rainfall())
 
 
 func _update_card(i: int, rain: float) -> void:

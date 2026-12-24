@@ -444,10 +444,11 @@ func lantern(x: float, z: float) -> void:
 				IRON, Vector2(0.13, 3.04), Vector2(0.15, 3.09), Vector2(0.0, 3.10)], 10)
 		_post.turn(Vector3(0, 3.44, 0), Vector3.UP, [IRON, Vector2(0.0, 0.0), Vector2(0.17, 0.0), Vector2(0.16, 0.035), Vector2(0.06, 0.11), GOLD, Vector2(0.035, 0.13), Vector2(0.045, 0.17), Vector2(0.0, 0.21)], 10)
 	_post.stamp(mesh, _pose(x, z))
-	live.lamp(spot(x, z, 3.27), Vector3(0.185, 0.21, 0.185))
+	var glass := spot(x, z, 3.27)
+	live.lamp(glass, Vector3(0.185, 0.21, 0.185))
 	_solid_round(x, z, 0.14, 3.0)
-	_parent.lanterns.append(spot(x, z, 3.27))
-	app.landscape.lamp(spot(x, z, 3.27), app.feeder(Vector3(x, 0, z)))     # wet paths mirror it
+	_parent.lanterns.append(glass)
+	app.landscape.lamp(glass, app.feeder(glass))     # wet paths mirror it
 	glow(x, z, 3.27, 8.5, 1.9)
 
 

@@ -49,6 +49,12 @@ func _light_up() -> void:
 			lamp.light_energy = lamp.get_meta("full") * _app.lamps
 			lamp.visible = lit[i] > 0.0
 	Lively.material().set_shader_parameter("lit", lit)
-	var fair: bool = not _app._night and _app.weather.season in ["summer", "spring"] and _app.weather._rate() == 0.0 and _app.house.overcast < 0.6
+	picnic()
+
+
+# People sit in the grass on a fine day. After a shower they wait until it has dried (landscape.gd).
+func picnic() -> void:
+	var land: Node = _app.landscape
+	var fair: bool = not _app._night and land._season in ["summer", "spring"] and land._mode == "clear" and land._bare
 	for thing in _outings:
 		thing.visible = fair

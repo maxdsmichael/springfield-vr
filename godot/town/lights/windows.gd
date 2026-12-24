@@ -106,6 +106,9 @@ func set_power(block: String, on: bool) -> void:
 	_power[block] = on
 	if _parts.has(block):
 		_parts[block].visible = on
+	var glass := _panes.get_node_or_null("Glass " + block) as GeometryInstance3D
+	if glass:
+		glass.set_instance_shader_parameter(&"supply", float(on))
 
 
 func set_daylight(amount: float, low: Color, high: Color) -> void:

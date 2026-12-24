@@ -60,6 +60,17 @@ func run(town: Node) -> void:
 				at.y = town.terrain.G + town.terrain.ground(at.x, at.z)
 				corners = maxf(corners, land.puddle_at(at))
 	_check(corners == 0.0, "a corner drains down its ramps")
+	var ponds := PackedStringArray()
+	for x: float in town.terrain.xs:
+		for z: float in town.terrain.zs:
+			var most := 0.0
+			for i in 169:     # the middle three metres
+				var at := Vector3(x - 1.5 + .25 * (i % 13), 0, z - 1.5 + .25 * (i / 13))
+				at.y = town.terrain.G + town.terrain.ground(at.x, at.z)
+				most = maxf(most, land.puddle_at(at))
+			if most > 0.0:
+				ponds.append("(%d, %d) %.2f" % [x, z, most])
+	_check(ponds.is_empty(), "the middle of a crossing is the crown of two roads: water at %s" % [ponds])
 	_check(land.puddle_at(Vector3(5, 2.0, 17)) == 0.0, "and none in the air")
 	_check(is_equal_approx(town.house.overcast, 1.0), "the sky has closed in")
 
@@ -111,6 +122,11 @@ func run(town: Node) -> void:
 	town.seasons.choose("winter")
 	town.seasons.forecast("winter", "clear")
 	_check(town.weather.melt > 0.0, "the snow melts")
+	var gauges: Array = town.house.behaviours.filter(func(b: Object) -> bool: return b.get_script().resource_path.ends_with("storm_gauge.gd"))
+	for gauge: Node3D in gauges:
+		gauge._sample()
+	_check(gauges.size() == 2 and gauges.all(func(g: Node3D) -> bool: return is_equal_approx(g._rain.rotation.z, g.SWEEP)),
+			"the rain gauges stay at zero under a clear sky")
 	town.grid.advance(60.0)
 	_check(town.grid.flowing() and town.grid.summary().street_gutter_litres > 100.0, "meltwater in the gutters")
 	land.pass_time(300.0)

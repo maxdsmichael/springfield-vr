@@ -149,11 +149,17 @@ func stormy() -> bool:
 	return mode == "storm" or mode == "hurricane"
 
 
+# What there is to run off, in mm an hour.
 func _rate() -> float:
+	return rainfall() if mode == "rain" or stormy() else melt
+
+
+# What falls from the sky, for the gauges.
+func rainfall() -> float:
 	if mode == "hurricane":
 		return hurricane.rain
 	if mode != "rain" and mode != "storm":
-		return melt
+		return 0.0
 	return (30.0 if mode == "storm" else 8.0) * (0.70 + 0.60 * gust)
 
 

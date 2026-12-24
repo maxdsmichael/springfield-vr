@@ -45,7 +45,8 @@ func setup(prop: MeshInstance3D, app: Node) -> void:
 	add_child(_screen)
 	_screen.screen_entered.connect(_sample)
 	_screen.screen_exited.connect(_timer.stop)
-	_weather.climate_changed.connect(_weather_changed)
+	# The town starts the melt after this signal. Look once the frame is over, or the gauge misses it.
+	_weather.climate_changed.connect(_weather_changed, CONNECT_DEFERRED)
 	if plant:
 		# The town connects its districts after all the rooms have loaded.
 		_connect_plant.call_deferred(app)
@@ -78,7 +79,7 @@ func _weather_changed() -> void:
 
 
 func _sample() -> void:
-	var rain: float = _weather._rate()
+	var rain: float = _weather.rainfall()
 	# The five house gutters have their own transit time. Their grid entry
 	# deliberately has no simulated roof, even during a hurricane.
 	var flow: float = _grid.litres_per_second(_site) if _grid else _weather.runoff.flow_lps

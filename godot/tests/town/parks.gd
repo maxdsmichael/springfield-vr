@@ -56,9 +56,31 @@ func run(app: Node) -> void:
 	_check(left < lamps.size() and Lively.material().get_shader_parameter("lit").z == 0.0, "a power cut darkens Foundry Park: %d left" % left)
 	app.grid.set_power(block, true)
 	_check(lit.call() == lamps.size(), "and they come back")
+	# A lamp and its reflection on the wet path hang on the same breaker.
+	var land: Node = app.landscape
+	var mirrored := 0
+	var strays := PackedStringArray()
+	for i in parks._lights.size():
+		for lamp: OmniLight3D in parks._lights[i]:
+			var k: int = land._lamps.find(lamp.position)
+			if k >= 0:
+				mirrored += 1
+				if app.lots[land._feeds[k]].block != parks._blocks[i]:
+					strays.append("%s by %s" % [lamp.position, app.lots[land._feeds[k]].block])
+	_check(mirrored == parks.lanterns.size() and strays.is_empty(), "%d lanterns mirrored, on the wrong district: %s" % [mirrored, strays])
+
+	# People come back when the grass has dried.
+	app.house.set_time_of_day("day")
+	for spell: Array in [["summer", "storm"], ["winter", "snow"]]:
+		app.seasons.forecast(spell[0], spell[1])
+		land.pass_time(60.0)
+		app.seasons.forecast("summer", "clear")
+		_check(not parks.get_node("Picnic").visible, "no picnic right after a " + spell[1])
+		land.pass_time(300.0)
+		land.pass_time(300.0)
+		_check(parks.get_node("Picnic").visible, "the picnic is back once the town has dried after a " + spell[1])
 
 	# The fountain and the ponds freeze by the same number that whitens the lawns.
-	app.house.set_time_of_day("day")
 	app.weather.configure("snow", "winter")
 	for i in 900:
 		await get_tree().process_frame
