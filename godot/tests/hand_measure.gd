@@ -5,7 +5,7 @@ extends RefCounted
 
 const FAR := 0.06            # metres: a finger further off than this counts as in the air
 const DIGITS := ["Thumb", "Index", "Middle", "Ring"]
-const LONG := 20.0           # metres: the engine misses small triangles if it is asked about a short way (lib/grip_drawn.gd, _cut)
+const LONG := 20.0           # metres: the engine misses small triangles if it is asked about a short way (lib/scorch_patch.gd, meet)
 
 var hand: XRController3D
 var skin: MeshInstance3D

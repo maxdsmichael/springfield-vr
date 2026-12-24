@@ -1,7 +1,7 @@
 # The hand you see on something fixed: a drawer, a lid, a knob, a lever. It is fitted to what is drawn of the thing.
 # The box or the hull round it, which its physics uses, is mostly air: fingers shut on that stop in front of nothing.
 #
-# It is worked out once, as the hand takes hold, in about a millisecond:
+# It is worked out once, as the hand takes hold, in one to two milliseconds on a PC:
 # 1. What is there to hold? A knob or a lever is known. Of a drawer, a door or a lid, a small net of rays round the hand
 #    finds the pull that stands out of its face, or its lip where the face ends, or only a flat face.
 # 2. A small pull is pinched, a long one is wrapped, a lip is taken between the thumb and the fingers. On a flat face the
@@ -9,14 +9,16 @@
 # 3. Each finger then shuts until its own skin meets the drawing. What is behind the pull (the drawer's front) stops none.
 #
 # The triangles are the engine's own copy of each mesh. It is made as the house loads (prepare), never as a hand takes hold.
+# These copies stay in memory: about 30 MB for the light house, and about 380 MB for the PC's fine one.
 extends RefCounted
 
 const GripFit := preload("res://lib/grip_fit.gd")
+const Patch := preload("res://lib/scorch_patch.gd")
 const INKS := [preload("res://shaders/ink.gdshader"), preload("res://shaders/line.gdshader")]
-const STEPS := 16         # a finger is followed from open to shut in so many steps,
+const STEPS := 16         # a finger is followed from open to shut in so many steps (as many as grip_fit.gd has in a pinch, its NIPS),
 const SKIN := 0.0015      # metres: and stops this far off the drawing
 const PICKS := 0.011      # metres: how far apart the places are that are watched on the skin of a finger,
-const NIPS := 0.007       # in a pinch,
+const NIP_PICKS := 0.007  # in a pinch,
 const PALM := 0.017       # and on the palm
 const FAR := 0.07         # metres: the hand is seated from no further off than this
 const NET := 7            # the net of rays: so many to each side of the middle,
@@ -38,7 +40,6 @@ const ACROSS := 1.2       # radians: a bar that lies so far across the hand is t
 const ROOM := 1.5         # behind a bar there must be so many times its own thickness, or no finger gets round it
 const THICK := 0.075      # metres: the thickest shaft of a loose tool that is held by its drawing,
 const AIR := 0.006        # if its hull stands this far off that shaft
-const LONG := 20.0        # metres: see _cut()
 const NEAR := 0.025       # metres: the skin of a finger goes no further than this in one go
 
 var normal := Vector3.ZERO       # of what the last ray() met
@@ -105,7 +106,7 @@ func learn(fit: GripFit) -> void:
 		_rows["pinch"][finger] = fit._pinches[finger].map(func(skin: PackedVector3Array) -> PackedVector3Array: return skin.duplicate())
 		# A knob may be so low that it fits between two places on a fingertip. A pinch also watches halfway between them.
 		var rows: Array = _rows["pinch"][finger]
-		picked = _pick(rows[0], rows[STEPS * 5 / 8], NIPS)
+		picked = _pick(rows[0], rows[STEPS * 5 / 8], NIP_PICKS)
 		var tip := _tip(finger, picked[0])
 		for i: int in tip:
 			for k: int in tip:
@@ -239,21 +240,13 @@ func _look(top: Node3D, near: AABB) -> bool:
 	return not _pieces.is_empty()
 
 
-# Where the way from one point to another goes into these triangles, or {}. The engine takes a triangle for edge-on when
-# its area times the length of the way is tiny: a step of a finger goes straight through a finely drawn knob. So it is
-# asked about a long way, and what lies past the end of the short one does not count.
-static func _cut(tris: TriangleMesh, from: Vector3, to: Vector3) -> Dictionary:
-	var hit := tris.intersect_segment(from, from + from.direction_to(to) * LONG)
-	return hit if hit and from.distance_squared_to(hit.position) <= from.distance_squared_to(to) else {}
-
-
 # How far along the way from one point to another the drawing is met, 0 to 1. INF: not at all.
 func ray(from: Vector3, to: Vector3) -> float:
 	var first := INF
 	for piece: Array in _pieces:
 		var start: Vector3 = piece[1] * from
 		var end: Vector3 = piece[1] * to
-		var hit := _cut(piece[0], start, end)
+		var hit := Patch.meet(piece[0], start, end)
 		if hit:
 			var share := start.distance_to(hit.position) / start.distance_to(end)
 			if share < first:
@@ -353,9 +346,7 @@ func hold_loose(thing: Carried, hand: Transform3D, bends: Dictionary) -> Transfo
 
 
 static func _is_tool(thing: Carried) -> bool:
-	var size := thing.box.size
-	var sizes := [size.x, size.y, size.z]
-	sizes.sort()
+	var sizes := _sorted(thing.box.size)
 	return sizes[2] > .12 and sizes[2] > sizes[1] * 1.25 and thing.body and not thing.body.has_meta(&"plate") and thing.grip_pose == Transform3D.IDENTITY
 
 
@@ -399,9 +390,7 @@ func _hold(thing: Holdable, hand: Transform3D, bends: Dictionary) -> Transform3D
 
 # A door's knob or lever is held as a whole. A big plate with a grip on it is not: the net of rays finds the grip.
 func _is_plain(handle: MeshInstance3D) -> bool:
-	var size := _size(handle)
-	var sizes := [size.x, size.y, size.z]
-	sizes.sort()
+	var sizes := _sorted(_size(handle))
 	return sizes[2] < WIDEST or sizes[1] < SMALL
 
 
@@ -416,9 +405,7 @@ func _off_box(piece: MeshInstance3D, hand: Transform3D) -> float:
 func _is_handle(thing: Holdable) -> bool:
 	if thing is Slide:
 		return false
-	var size := _size(thing.part)
-	var sizes := [size.x, size.y, size.z]
-	sizes.sort()
+	var sizes := _sorted(_size(thing.part))
 	return sizes[1] < (.05 if thing is Hinge else WIDEST) and sizes[2] < LONGEST
 
 
@@ -452,6 +439,12 @@ func way_out(thing: Node3D, from: Transform3D, to: Transform3D, real: Basis) -> 
 		if least == 0:
 			break
 	return best
+
+
+static func _sorted(size: Vector3) -> Array:       # the least first
+	var sizes := [size.x, size.y, size.z]
+	sizes.sort()
+	return sizes
 
 
 func _size(mesh: MeshInstance3D) -> Vector3:
@@ -1055,7 +1048,7 @@ func _meets(at: Transform3D, kind: String, finger: String, start: int) -> float:
 			for i in picks:
 				if not box.has_point(was[i]):
 					continue
-				var hit := _cut(tris, was[i], now[i])
+				var hit := Patch.meet(tris, was[i], now[i])
 				if hit and (not _based or _height(piece[2] * (hit.position as Vector3)) > LOW):
 					var way := was[i].distance_to(now[i])
 					first = minf(first, (was[i].distance_to(hit.position) - SKIN) / maxf(way, .0001))
@@ -1111,7 +1104,7 @@ func _in_it(at: Transform3D, kind: String, finger: String, step: int) -> bool:
 		for i in picks.size():
 			if not box.has_point(skin[picks[i]]):
 				continue
-			var hit := _cut(piece[0], skin[backs[i]], skin[picks[i]])
+			var hit := Patch.meet(piece[0], skin[backs[i]], skin[picks[i]])
 			if hit and (not _based or _height(piece[2] * (hit.position as Vector3)) > LOW):
 				return true
 	return false
