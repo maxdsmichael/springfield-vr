@@ -23,6 +23,8 @@ const GROUND := ["ground", "front walk", "side garden path", "driveway slope", "
 		"side path north", "side path turn"]
 # The public walk is wider here than in the house app. These stood on it.
 const PULLED_BACK := {"mailbox": .62, "mailbox post": .62, "west side hedge": .66, "driveway hedge": .28}
+# The west hedge is wider than the gap to the house next door, whose front wall stands at z 5.48. It ends here.
+const NEXT_DOOR := 5.6
 
 
 # Before a yard gets its colliders.
@@ -30,7 +32,14 @@ static func tuck(yard: Node3D) -> void:
 	for thing: String in PULLED_BACK:
 		var node := yard.get_node_or_null(thing) as Node3D
 		if node:
+			node.set_meta(&"stood", node.transform)
 			node.position.z -= PULLED_BACK[thing]
+	var hedge := yard.get_node_or_null("west side hedge") as MeshInstance3D
+	if hedge:
+		var box := yard.transform * hedge.transform * hedge.get_aabb()
+		var left := minf((box.end.z - NEXT_DOOR) / box.size.z, 1.0)
+		hedge.scale.z *= left
+		hedge.position.z = lerpf((yard.transform.affine_inverse() * box.end).z, hedge.position.z, left)
 	for label: String in STREET + GROUND:
 		var mesh := yard.get_node_or_null(label) as MeshInstance3D
 		if mesh:
@@ -83,9 +92,9 @@ static func ink(yard: Node3D, outline: Node3D) -> void:
 	# A tree wraps round its treehouse, so go by the corners of its mesh and not by its box.
 	var stood := {}
 	for mesh in Garden.hidden(yard):
-		var back := Vector3(0, 0, PULLED_BACK.get(String(mesh.name), 0.0))
+		var was: Transform3D = mesh.get_meta(&"stood", mesh.transform)
 		for p in mesh.mesh.get_faces():
-			stood[Vector3i(((mesh.transform * p + back) / .2).round())] = true
+			stood[Vector3i((was * p / .2).round())] = true
 	var away := func(p: Vector3) -> bool:
 		return stood.has(Vector3i((p / .2).round())) or gone.any(func(b: AABB) -> bool: return b.has_point(p))
 	var keep := func(p: Vector3) -> bool: return not away.call(p)

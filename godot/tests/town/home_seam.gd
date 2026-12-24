@@ -79,6 +79,11 @@ func _garden(app: Node) -> void:
 			middle.y = .1
 			var ray := PhysicsRayQueryParameters3D.create(middle + Vector3(1.2, 0, 1.2), middle)
 			_tell(not get_viewport().world_3d.direct_space_state.intersect_ray(ray).is_empty(), "%s: still solid" % label)
+	# The west hedge is wider than the gap to the house next door, and its hall has walls 2 cm thick.
+	var hedge := app.house.get_node("front-porch/west side hedge") as MeshInstance3D
+	var box := hedge.global_transform * hedge.get_aabb()
+	var hall: Rect2 = app.lots[app.index["flanders"]].rect
+	_tell(box.position.z > hall.end.y + .05 and box.end.z > 11.0, "the west hedge ends in front of the house next door (%.2f and %.2f)" % [box.position.z, hall.end.y])
 	for label: String in garden.BUSHES:
 		var bush := app.house.find_child(label, true, false) as MeshInstance3D
 		_tell(bush != null and bush.is_visible_in_tree() and bush.get_active_material(0) == garden.paint, "%s: in the town's paint" % label)
