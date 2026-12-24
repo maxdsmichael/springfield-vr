@@ -30,7 +30,9 @@ const MADE_BOARDS := {Color("b77d49"): "cork", JADE: "slate", OAK: "oak", CREAM:
 const MADE_CHINA := {TEAL: "china", SAGE: "china", CREAM: "china", DENIM: "china", JADE: "china", LEMON: "china", CORAL: "china"}
 const MADE_PENNANT := {NAVY: "velvet", CORAL: "velvet", LEMON: "velvet"}    # felt
 const TUBE := Color("587678")      # a picture tube that is switched off
-const MADE_SET := {OAK: "oak", WALNUT: "mahogany", GILT: "brass", INK: "dull_plastic", CREAM: "dull_plastic",
+# Its thin gold lines have no lacquer. From across the room they are three pixels wide, and lacquered brass glitters there.
+const TRIM := Color("e6ab49")
+const MADE_SET := {OAK: "oak", WALNUT: "mahogany", GILT: "brass", TRIM: "copper", INK: "dull_plastic", CREAM: "dull_plastic",
 		SCARLET: "dull_plastic", TUBE: "glass"}
 const MADE_BOOKS := {JADE: "leather", RUBY: "leather", DENIM: "leather", BRASS: "leather", WALNUT: "leather",
 		TEAL: "leather", IVORY: "paper"}
@@ -348,30 +350,30 @@ func _television() -> void:
 	s.made = MADE_SET
 	_picture_tube(s,Vector3(.076,.7275,0))
 	# The controls: a cream plate in a gold rim, two dials, the power button and the loudspeaker.
-	PlantWorks.mould(s,Vector3(-.218,.7275,0),Vector2(.14,.365),.014,[GILT,Vector2(0,0),Vector2(0,.0065),Vector2(-.001,.008),
+	PlantWorks.mould(s,Vector3(-.218,.7275,0),Vector2(.14,.365),.014,[TRIM,Vector2(0,0),Vector2(0,.0065),Vector2(-.001,.008),
 			Vector2(-.003,.0086),Vector2(-.005,.008),Vector2(-.006,.0055),CREAM,Vector2(-.0065,.005),Vector2(-9,.005)],5)
 	_dial(s,Vector3(-.218,.846,.005),.62)
 	_dial(s,Vector3(-.218,.738,.005),-.35)
 	s.turn(Vector3(-.218,.667,.005),Vector3.BACK,[GILT,Vector2(.0135,0),Vector2(.0135,.003),Vector2(.0125,.0043),
 			Vector2(.0108,.0043),Vector2(.0098,.003),SCARLET,Vector2(.0094,.002),Vector2(.0094,.0065),Vector2(.0083,.0085),
 			Vector2(.0055,.0096),Vector2(0,.01)],20)
-	PlantWorks.mould(s,Vector3(-.218,.596,.005),Vector2(.104,.078),.008,[GILT,Vector2(.0028,0),Vector2(.0028,.0022),
+	PlantWorks.mould(s,Vector3(-.218,.596,.005),Vector2(.104,.078),.008,[TRIM,Vector2(.0028,0),Vector2(.0028,.0022),
 			Vector2(.0014,.0038),Vector2(-.0008,.0038),Vector2(-.0022,.0022),INK,Vector2(-.0024,.0005),Vector2(-9,.0005)],4)
-	s.edge = .0011
-	for i in 5:
-		s.box(Vector3(-.218,.596+(i-2)*.0145,.0066),Vector3(.0985,.0075,.0028),CREAM)
-	s.edge = 0.0
+	# Four broad slats, flat domes from edge to edge: a small round edge would glitter from across the room.
+	for i in 4:
+		PlantWorks.mould(s,Vector3(-.218,.596+(i-1.5)*.018,.0055),Vector2(.0985,.0125),0,[CREAM,Vector2(0,0),Vector2(-.0016,.0011),
+				Vector2(-.0036,.0019),Vector2(-.00625,.0022)])
 	# Its cable leaves the back cover and goes down between the chest and the panelling.
 	s.turn(Vector3(.17,.63,-.36),Vector3.FORWARD,[INK,Vector2(.009,-.004),Vector2(.009,.004),Vector2(.0065,.016),Vector2(.004,.018)],10)
 	s.pipe(OfficeSolids.bend([Vector3(.17,.63,-.36),Vector3(.17,.63,-.411),Vector3(.18,.52,-.4455),Vector3(.18,.36,-.4455)],[.03,.05]),
 			.0036,.0036,INK,8)
 	# The board on the chest, and two doors with a raised field in a gold bead.
-	PlantWorks.lay(s,Vector3(0,.456,-.183),Vector2(.906,.501),.014,[WALNUT,Vector2(-.03,0),Vector2(-.0105,0),Vector2(-.0085,.002),
-			Vector2(-.0085,.011),Vector2(-.002,.0135),Vector2(0,.018),Vector2(0,.033),Vector2(-.003,.0395),Vector2(-.0095,.042),
+	PlantWorks.lay(s,Vector3(0,.456,-.183),Vector2(.906,.501),.014,[WALNUT,Vector2(-.03,0),Vector2(-.0085,0),Vector2(-.0085,.0135),
+			Vector2(0,.0135),Vector2(0,.028),Vector2(-.0011,.0334),Vector2(-.0041,.0379),Vector2(-.0086,.0409),Vector2(-.014,.042),
 			Vector2(-9,.042)],4)
 	for side: int in [-1,1]:
 		PlantWorks.mould(s,Vector3(side*.2045,.2515,.048),Vector2(.399,.37),0,[OAK,Vector2(0,0),Vector2(0,.013),Vector2(-.0025,.0168),
-				Vector2(-.0075,.0185),Vector2(-.045,.0185),GILT,Vector2(-.0455,.0185),Vector2(-.047,.0208),Vector2(-.0495,.0217),
+				Vector2(-.0075,.0185),Vector2(-.045,.0185),TRIM,Vector2(-.0455,.0185),Vector2(-.047,.0208),Vector2(-.0495,.0217),
 				Vector2(-.052,.0208),Vector2(-.0535,.012),OAK,Vector2(-.0545,.0105),Vector2(-.063,.0105),Vector2(-.083,.0165),
 				Vector2(-9,.0165)])
 		s.turn(Vector3(side*.029,.29,.0665),Vector3.BACK,[GILT,Vector2(.0135,0),Vector2(.013,.0022),Vector2(.0062,.004),
@@ -386,7 +388,7 @@ func _television() -> void:
 # little. Each stop is half its width, half its height, and how far it stands out.
 func _picture_tube(s: OfficeSolids, at: Vector3) -> void:
 	var stops := [INK,Vector3(.212,.1825,0),Vector3(.212,.1825,.01),Vector3(.2105,.181,.0145),Vector3(.206,.1765,.0168),
-			Vector3(.2,.1705,.0168),Vector3(.1962,.1667,.0148),GILT,Vector3(.1955,.166,.0148),Vector3(.1945,.165,.0163),
+			Vector3(.2,.1705,.0168),Vector3(.1962,.1667,.0148),TRIM,Vector3(.1955,.166,.0148),Vector3(.1945,.165,.0163),
 			Vector3(.1925,.163,.0169),Vector3(.1905,.161,.016),Vector3(.1896,.1601,.0135),INK,Vector3(.1885,.159,.0122),
 			Vector3(.182,.1525,.0085),Vector3(.1765,.147,.0055),Vector3(.1735,.144,.0025),TUBE]
 	for t: float in [1.0,.97,.92,.85,.74,.6,.42,.22,0.0]:

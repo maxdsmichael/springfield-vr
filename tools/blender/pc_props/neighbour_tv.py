@@ -13,11 +13,12 @@ BACK = ('#4A3530', 'dull_plastic')
 
 @draw('flanders/television cabinet')
 def case(p: Prop):
-    """One bent board around a face that lies a little deeper, with a dark joint between them. The top of the chest is a
+    """One bent board that slopes down to a face 6 mm deeper. The slope is wide enough to be seen across the room, and
+    the face reaches under it: an open joint showed its lit edge as a line one pixel wide. The top of the chest is a
     board that the town lays on, 15 mm thick. So the feet are longer than they look."""
     mid = (0, 0, 244.5)
-    p.stack(mid, [(-152, 634, 431, 26), (187, 634, 431, 26), (187, 608, 405, 14), (171, 608, 405, 14)], 0, 3, NORTH, 7)
-    p.slab((0, 173, 244.5), oblong(601, 398, 11), 16, 1.6, 0, NORTH)
+    p.stack(mid, [(-152, 634, 431, 26), (187, 634, 431, 26), (187, 610, 407, 16), (171, 578, 375, 4)], 0, 3, NORTH, 7)
+    p.slab((0, 173, 244.5), oblong(606, 403, 12), 16, 0, 0, NORTH)
     p.stack(mid, [(-181, 510, 316, 40), (-170, 580, 380, 30), (-146, 600, 396, 24)], BACK, 5, NORTH, 6)
     grille(p, (0, -181, 300), (240, 110), 7, BACK, SOUTH, 3, 8)
     for x in (-250, 250):
