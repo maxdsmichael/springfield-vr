@@ -1,8 +1,8 @@
-"""Bins of the garage and the yard."""
+"""Bins of the garage and the yard, and the washing line."""
 from math import cos, sin, tau
 
 from . import draw
-from .kit import Prop, arc, curve
+from .kit import Prop, arc, curve, oblong
 
 ZINC, DARK = '#9DA6AE', '#7D868E'
 
@@ -35,3 +35,19 @@ def trash_can(p: Prop):
                       (out, 22, 440), (out - side * 3, 29, 446), (x + side * 8, 31, 452), (x + side * 3, 31, 452)], 6), 4, DARK)
         for y in (-30, 30):
             p.tube([(x + side * 3, y - 6, 452), (x + side * 3, y + 6, 452)], 7, ZINC)
+
+
+@draw('back-yard/clothesline wire 1', 'back-yard/clothesline wire 2', 'back-yard/clothesline wire 3')
+def washing_line(p: Prop):
+    """A cord that hangs in a curve, tied round the square bar at both ends: two turns, a knot and a short tail."""
+    r, top, sag, end = 9, 32, 58, p.size.y / 2                     # the bars begin where the old wire ends, 60 mm square
+    bar = 40 if p.pieces[0].ob.name.endswith('2') else 30  # the middle one goes round the post too
+    p.tube([(0, y, top - sag * (1 - (y / end) ** 2)) for y in (end * k / 12 for k in range(-12, 13))], r, 0, n=9)
+    for side in (-1, 1):
+        middle, half = side * (end + 30), bar + r - 1
+        turn = [(middle + y, 10 + z) for y, z in oblong(2 * half, 2 * half, 14, 2)]
+        for x in (-9.5, 9.5):
+            p.tube([(x, y, z) for y, z in turn], r, 0, n=9, closed=True)
+        near = middle - side * (half + 6)
+        p.ball((0, near, top - 2), (17, 14, 16), 0, n=12)
+        p.tube(curve([(4, near, top - 6), (13, near - side * 9, 8), (11, near - side * 5, -38)], 4), r - 1, 0, n=8)

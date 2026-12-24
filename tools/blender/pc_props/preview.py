@@ -176,6 +176,8 @@ BEYOND = {
     # The light board is a flat plank. A real one has both ends bent up, so they stand 28 mm over the old box. On the PC the
     # solid board is made from the drawing (_shape_ends in godot/behaviours/skateboard.gd), and so is where a hand holds it.
     'skateboard': 30,
+    # The cords go round the bars of the washing line. The bars are solid themselves, and each cord hangs within 4 cm of its old box.
+    **{f'clothesline wire {i}': 90 for i in (1, 2, 3)},
 }
 
 
