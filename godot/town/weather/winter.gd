@@ -184,21 +184,18 @@ func _icicles(lots: Array) -> void:
 		_scatter("Icicles " + block, bunch, blocks[block][0], blocks[block][1], 62.0)
 
 
-# Five-sided cones, thick and thin, hanging from y = 0. UV2.x marks them as ice.
+# Eleven five-sided cones of unit size, hanging from y = 0. The shader gives each its place and its length, or every
+# bunch along a gutter would be the same comb. UV2.x marks them as ice, UV2.y counts them.
 func _bunch() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_uv2(Vector2(1, 0))
-	const LONG := [.16, .34, .11, .22, .47, .19, .09, .29, .14, .38, .12]
-	for i in LONG.size():
-		var x: float = (i - (LONG.size() - 1) * .5) * .125 + .03 * sin(i * 2.4)
-		var tall: float = LONG[i]
-		var r := .014 + .052 * tall
+	for i in 11:
+		st.set_uv2(Vector2(1, i))
 		for k in 5:
 			var a := Vector3(cos(TAU * k / 5.0), 0, sin(TAU * k / 5.0))
 			var b := Vector3(cos(TAU * (k + 1) / 5.0), 0, sin(TAU * (k + 1) / 5.0))
 			st.set_normal((a + b).normalized())
-			st.add_vertex(Vector3(x, 0, 0) + a * r)
-			st.add_vertex(Vector3(x, -tall, 0))
-			st.add_vertex(Vector3(x, 0, 0) + b * r)
+			st.add_vertex(a)
+			st.add_vertex(Vector3.DOWN)
+			st.add_vertex(b)
 	return st.commit()

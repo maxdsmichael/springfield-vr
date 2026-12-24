@@ -264,8 +264,13 @@ func _boulders() -> void:
 
 # --- moving water ------------------------------------------------------------------------------------
 
+# Red says what it is. Green is a number of its own, so that no two rocks or pipes pulse together.
+static func _what(part: int, at: Vector3) -> Color:
+	return Color(part * 0.25, fposmod(sin(at.x * 12.9898 + at.z * 78.233) * 43758.5453, 1.0), 0)
+
+
 func _flat_piece(at: Vector3, way: Vector2, part: int, low: Vector2, high: Vector2, extra: float) -> void:
-	var tint := Color(part * 0.25, 0, 0)
+	var tint := _what(part, at)
 	var first: int = _spill.points.size()
 	for corner: Vector2 in [Vector2(low.x, low.y), Vector2(high.x, low.y), Vector2(low.x, high.y), Vector2(high.x, high.y)]:
 		_spill.spot(at + _flat(way * corner.y + way.orthogonal() * corner.x), Vector3.UP, tint, corner, Vector2(extra, 0))
@@ -322,12 +327,13 @@ func _outfall(foot: Vector2, way: Vector2) -> void:
 	_lump(heap, Vector3(2.1, 1.15, 1.9), place.basis.get_euler().y, _valley.BANK, 3)
 	# The pour leaves the lip and falls in a curve to the river.
 	const STEPS := 7
+	var pour := _what(POUR, place.origin)
 	var first: int = _spill.points.size()
 	for k in STEPS + 1:
 		var t := k / float(STEPS)
 		var p := Vector3(0, 0.62 - 0.9 * t * t, 0.02 + 0.95 * t)
 		for s: float in [-0.55, 0.55]:
-			_spill.spot(place * (p + Vector3.RIGHT * s), place.basis.z, Color(POUR * 0.25, 0, 0), Vector2(s, t * 1.5), Vector2(t, 0))
+			_spill.spot(place * (p + Vector3.RIGHT * s), place.basis.z, pour, Vector2(s, t * 1.5), Vector2(t, 0))
 		if k < STEPS:
 			var i := first + k * 2
 			_spill.index.append_array([i, i + 1, i + 2, i + 1, i + 3, i + 2])

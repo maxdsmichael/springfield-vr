@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 #include "res://shaders/rain_cover.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 #include "res://shaders/film_clock.gdshaderinc"
 #include "res://town/terrain/ground.gdshaderinc"
 
@@ -37,7 +38,11 @@ void vertex() {
 	vec3 span = vec3(radius * 2.0, 9.0, radius * 2.0);
 	vec3 focus = MODEL_MATRIX[3].xyz;
 	float speed = 0.84 + seed.w * 0.32;
-	vec3 offset = mod(seed.xyz * span + travel * speed - focus, span) - vec3(radius, below, radius);
+	vec3 at = seed.xyz * span + travel * speed - focus;
+	// Back at the top, a drop falls somewhere else. It never strikes the same spot over and over. Its place
+	// also has nothing left to do with its size, light and sway, or whole sheets of flakes would swing as one.
+	at.xz += dice(vec2(float(INSTANCE_ID), floor(at.y / span.y))).xy * span.xz;
+	vec3 offset = mod(at, span) - vec3(radius, below, radius);
 	if (snow) {
 		float phase = seed.z * 30.0 + film_seconds() * (1.2 + seed.w);
 		offset.xz += vec2(sin(phase), cos(phase * 0.63)) * 0.18;

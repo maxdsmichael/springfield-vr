@@ -6,6 +6,7 @@ render_mode cull_disabled, specular_disabled;
 #include "res://shaders/film_clock.gdshaderinc"
 #include "res://town/terrain/ground.gdshaderinc"
 #include "res://town/weather/weathering.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform vec2 wind = vec2(0.0);
 uniform vec4 lit = vec4(0.0);      // the lamps of each park, by its number
@@ -31,6 +32,7 @@ varying flat float part;
 varying vec3 world;
 varying vec3 facing;
 varying flat vec2 middle;
+varying flat vec2 stream;      // a fountain's arc: its number, and how far its clock is ahead
 
 float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 
@@ -55,7 +57,9 @@ void vertex() {
 		VERTEX.y += COLOR.r * smoothstep(0.0, .9, pool);
 	} else if (part == JET) {
 		float s = UV.x;
-		float pulse = .75 + .35 * sin((UV.y - now) * 21.0) * s;
+		// Or the arcs of a fountain would all throw the same drop at the same moment.
+		stream = vec2(n, 60.0 * dice(vec2(n, 8.0)).x);
+		float pulse = .75 + .35 * sin((UV.y - now + stream.y) * 21.0) * s;
 		VERTEX = mix(VERTEX - NORMAL * UV2.x, VERTEX, pulse);
 		VERTEX.xz += wind * .012 * s * s + .012 * s * vec2(sin(now * 3.1 + n), cos(now * 2.7 + n * 2.0));
 		if (frozen > 0.0) { VERTEX = pin; }
@@ -164,11 +168,14 @@ void fragment() {
 			paint *= 1.0 - .45 * graze;
 		}
 	} else if (part == JET) {
-		// A whole stream at the nozzle that breaks into drops on its way down.
-		float t = UV.y - now;
-		float cell = fract(t * 8.0);
-		if (UV.x > .45 && abs(cell - .5) > mix(.5, .20, (UV.x - .45) / .55)) { discard; }
-		paint = mix(GLINT, FOAM, step(.45, fract(t * 5.0 + .3)));
+		// A whole stream at the nozzle that breaks into drops on its way down. Each drop has its own length and
+		// its own place in the row.
+		float t = UV.y - now + stream.y;
+		vec3 own = dice(vec2(floor(t * 8.0), stream.x));
+		float loose = max(UV.x - .45, 0.0) / .55;
+		float drop = mix(.5, .12 + .16 * own.x, loose);
+		if (abs(fract(t * 8.0) - .5 - (.5 - drop) * (2.0 * own.y - 1.0)) > drop) { discard; }
+		paint = mix(GLINT, FOAM, step(.30 + .30 * dice(vec2(floor(t * 5.0), stream.x + 2000.0)).z, fract(t * 5.0)));
 		up = vec3(0.0, 1.0, 0.0);
 	} else if (part == VEIL) {
 		float lane = UV.x * 9.0;

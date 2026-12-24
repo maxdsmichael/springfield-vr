@@ -16,9 +16,17 @@ uniform sampler2D pools : filter_linear_mipmap, repeat_enable;
 varying vec3 p;
 varying vec2 reflection;
 varying flat float bulb_glow;
+varying vec4 nets;             // where this spot lies on the nets of this beat's drops and of the last one's
+varying flat vec4 trails;      // how far the wind draws their rings out
 
 void vertex() {
 	p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 now = rain_net(floor(film_seconds() * 1.35));
+	vec4 last = rain_net(floor(film_seconds() * 1.35) - 1.0);
+	nets = vec4(on_net(now, p.xz * 2.17), on_net(last, p.xz * 2.17));
+	// The outer rings trail the point of impact in the wind.
+	vec2 trail = driving ? upstream.xz * 0.04 : vec2(0.0);
+	trails = vec4(on_net(vec4(now.xy, 0.0, 0.0), trail), on_net(vec4(last.xy, 0.0, 0.0), trail));
 	// Intersect the line from this eye to the virtual bulb below the
 	// pavement. Each flat patch only needs its nearest yard's lamp.
 	vec2 anchor = MODEL_MATRIX[3].xz;
@@ -67,27 +75,24 @@ void fragment() {
 		ALBEDO = tone / max(cover, 0.001);
 		ALPHA = cover;
 	} else {
-		vec2 d = p.xz * 2.8;
-		vec2 tile = floor(d);
-		float h = fract(52.982 * fract(dot(tile, vec2(0.06711, 0.00584))));
-		float t = fract(film_seconds() * 1.35 + h * 5.3);
-		vec2 origin = vec2(h, fract(h * 11.3)) * 0.36 + 0.32;
-		vec2 delta = fract(d) - origin;
-		if (driving) {
-			// The outer rings trail the point of impact in the wind.
-			delta += upstream.xz * (.052 * t);
-		}
 		// Filter thin rings at grazing angles. Fade them out before a
 		// single pixel covers a large fraction of a pool.
-		vec2 footprint = fwidth(d);
+		vec2 cells = p.xz * 2.17;
+		vec2 footprint = fwidth(cells);
 		float width = max(footprint.x, footprint.y);
-		float band = max(0.027, width * 0.6);
-		float ring = 1.0 - smoothstep(0.007, band, abs(length(delta) - (0.03 + 0.25 * t)));
-		ring *= (0.027 / band) * (1.0 - smoothstep(0.12, 0.34, width));
-		float film = texture(pools, p.xz * vec2(0.104, 0.134)).r;
+		float splash = 0.0;
+		if (width < 0.26) {
+			float band = max(0.021, width * 0.6);
+			vec2 reach = vec2(0.023, 0.217);
+			vec2 line = vec2(0.0054, band);
+			float share = 0.38 + gust * 0.62;
+			float age = fract(film_seconds() * 1.35);
+			splash = max(rain_rings(nets.xy, age, reach, line, share, trails.xy), rain_rings(nets.zw, age + 1.0, reach, line, share, trails.zw));
+			splash *= (0.021 / band) * (1.0 - smoothstep(0.093, 0.26, width));
+		}
+		float film = two_ways(pools, p.xz * vec2(0.104, 0.134));
 		float edge = smoothstep(0.55, 0.58, film);
 		float fresnel = 1.0 - abs(normalize(INV_VIEW_MATRIX[3].xyz - p).y);
-		float splash = ring * (1.0 - t) * step(h, 0.23 + gust * 0.37);
 		if (splash > 0.0 && (under_canopy(p) || (driving && in_rain_shadow(p)))) {
 			splash = 0.0;
 		}

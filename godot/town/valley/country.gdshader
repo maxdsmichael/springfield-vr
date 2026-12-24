@@ -9,6 +9,7 @@ render_mode specular_disabled, depth_draw_always;
 #include "res://shaders/film_clock.gdshaderinc"
 #include "res://town/terrain/ground.gdshaderinc"
 #include "res://town/weather/weathering.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform int season = 0;        // summer, spring, autumn, winter
 uniform float flakes = 0.0;    // how thick the snow is falling now
@@ -37,8 +38,9 @@ float cut(float at, float value) {
 	return smoothstep(at - soft, at + soft, value);
 }
 
-// Round crowns, each in front of the ones behind it, so a wood is drawn as rows of scallops. `back` points
-// away from the town, the way the rows recede. rgb is the finished paint, a is how much of a top it is.
+// Round crowns, each in front of the ones behind it, so a wood is drawn as scallops. `back` points away from
+// the town, the way the wood recedes. A tree stands anywhere in its cell, or the wood looks planted in rows.
+// rgb is the finished paint, a is how much of a top it is.
 vec4 crowns(vec2 p, vec2 back, float size, float evergreen, float px) {
 	vec2 q = p / size;
 	vec2 base = floor(q) - 1.0;
@@ -47,15 +49,16 @@ vec4 crowns(vec2 p, vec2 back, float size, float evergreen, float px) {
 	float mine = 0.0;
 	for (int i = 0; i < 9; i++) {
 		vec2 cell = base + vec2(float(i % 3), float(i / 3));
-		float h = hash_cell(cell);
-		vec2 off = q - cell - 0.5 - 0.4 * vec2(h - 0.5, fract(h * 13.7) - 0.5);
-		float r = 0.70 + 0.22 * fract(h * 5.3);
+		vec3 own = dice(cell);
+		vec2 off = q - cell - own.xy;
+		// Wide enough to close over the odd places, and never so wide that a cell farther off would matter.
+		float r = 0.85 + 0.15 * fract(own.z * 5.3);
 		// Of all the crowns over this spot, the nearest one is seen. Between them it is dark.
 		float front = dot(off, off) < r * r ? dot(off, back) : -500.0 - dot(off, off);
 		if (front > best) {
 			best = front;
 			lean = off / r;
-			mine = h;
+			mine = own.z;
 		}
 	}
 	bool gap = best < -400.0;

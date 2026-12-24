@@ -2,6 +2,7 @@
 // over town (outdoors.gdshader), so this sheet leaves it alone: no edge can show at the lot line.
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/weather_marks.gdshaderinc"
 
 uniform sampler2D scrapes : filter_nearest, repeat_disable;
 uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
@@ -34,7 +35,7 @@ void vertex() {
 }
 
 void fragment() {
-	float field = texture(drifts, ground * vec2(.057, .081)).r * .78 + texture(drifts, ground * vec2(.25, .48)).r * .22;
+	float field = two_ways(drifts, ground * vec2(.057, .081)) * .78 + texture(drifts, ground * vec2(.25, .48)).r * .22;
 	bool snowy = heap > mix(.006, .021, smoothstep(.35, .83, field));
 	if (!snowy && cleared < .5) { discard; }
 	vec3 paint = COLOR.rgb;

@@ -4,6 +4,7 @@
 shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled, depth_prepass_alpha, specular_disabled, shadows_disabled;
 #include "res://town/life/life.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform bool steam = false;
 const int PUFFS = 12;
@@ -16,8 +17,8 @@ varying flat float life;
 void vertex() {
 	float force = length(wind);
 	float gale = smoothstep(.6, 12.0, force);
-	mine = INSTANCE_CUSTOM.x;
-	lit = turn_up(mine);
+	mine = INSTANCE_CUSTOM.y;
+	lit = turn_up(INSTANCE_CUSTOM.x);
 	life = steam ? 5.6 : 14.0;
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec2 to_eye = CAMERA_POSITION_WORLD.xz - root.xz;
@@ -46,12 +47,15 @@ void fragment() {
 	float crown = 9.0;
 	for (int i = 0; i < PUFFS; i++) {
 		float turn = t + float(i) / float(PUFFS);
-		float age = fract(turn);
-		float luck = roll(floor(turn) + mine * 31.0, float(i));
+		// New dice for every puff: how late it leaves (up to half a beat), how large it is, to which side it goes.
+		// With one beat and one number for all three they stood over each other like beads on a string.
+		vec3 own = dice(vec2(floor(turn), float(i) + 100.0 * floor(mine * 300.0)));
+		float late = .5 * own.x / float(PUFFS);
+		float age = max(fract(turn) - late, 0.0);
 		float r = steam ? .10 + .34 * age : .20 + .52 * age;
-		r *= (.70 + .55 * luck) * smoothstep(0.0, .06, age) * (1.0 - smoothstep(.52, 1.0, age)) * lit;
+		r *= (.70 + .55 * own.y) * smoothstep(0.0, .06, age) * (1.0 - smoothstep(.52, 1.0 - late, age)) * lit;
 		vec2 at = vec2(lean.x * age * age, lean.y * (steam ? pow(age, .82) : age * (.62 + .38 * age)) - (steam ? .05 : .16));
-		at.x += (luck - .5) * (steam ? .55 : 1.5) * age + .10 * age * sin(t * 9.0 + luck * 20.0);
+		at.x += (own.z - .5) * (steam ? .55 : 1.5) * age + .10 * age * sin(t * 9.0 + own.y * 20.0);
 		if (r < .012) { continue; }
 		cloud = join(cloud, length(spot - at) - r, .09);
 		crown = join(crown, length(spot - at - r * vec2(.12, .44)) - r * .92, .09);

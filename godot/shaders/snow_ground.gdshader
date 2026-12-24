@@ -2,6 +2,7 @@
 // share one depth field and one continuous wind pattern in world space.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
+#include "res://shaders/weather_marks.gdshaderinc"
 
 uniform sampler2D scrapes : filter_nearest, repeat_disable;
 uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
@@ -36,7 +37,7 @@ void vertex() {
 }
 
 void fragment() {
-	float broad = texture(drifts, ground * vec2(0.057, 0.081)).r;
+	float broad = two_ways(drifts, ground * vec2(0.057, 0.081));
 	float fine = texture(drifts, ground * vec2(0.25, 0.48)).r;
 	float wind = broad * 0.78 + fine * 0.22;
 	float slope = fwidth(depth) / max(length(fwidth(ground)), 0.001);
@@ -49,7 +50,7 @@ void fragment() {
 		bare *= smoothstep(.1, .5, min(rim.x, rim.y));
 		// Light snow lies in the same patches as next door, and thaws in them (asphalt, outdoors.gdshader).
 		float off = abs(ground.y - street);
-		float field = texture(blobs, ground * .113).r * .9 + texture(drifts, ground * .19).r * .1;
+		float field = two_ways(blobs, ground * .113) * .9 + texture(drifts, ground * .19).r * .1;
 		float cover = off < 3.5 ? town_snow * 1.12 + .30 * smoothstep(2.3, 3.2, off) - .10 - field * .74
 				: town_snow * 1.32 - .10 - wind * .84;
 		if (cover < 0.0) { discard; }
@@ -60,7 +61,7 @@ void fragment() {
 	vec3 powder = mix(vec3(0.67, 0.80, 0.93), vec3(0.94, 0.98, 1.0), shade);
 	ALBEDO = powder * light * (1.0 - 0.14 * smoothstep(0.045, 0.32, slope));
 	if (detailed) {
-		float crystals = texture(drifts, ground * vec2(3.2, 4.1)).r;
+		float crystals = two_ways(drifts, ground * vec2(3.2, 4.1));
 		vec2 camber = vec2(dFdx(depth), dFdy(depth)) / max(length(fwidth(ground)), 0.001);
 		vec2 sunlight = (VIEW_MATRIX * vec4(0.82, 0.0, 0.57, 0.0)).xy;
 		float ridge = clamp(dot(camber, sunlight), -0.64, 0.64);

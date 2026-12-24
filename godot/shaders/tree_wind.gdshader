@@ -2,6 +2,7 @@
 // swatches change with the season. The stroke scale is in colour alpha.
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
+#include "res://shaders/dice.gdshaderinc"
 #include "res://shaders/film_clock.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.);
@@ -28,30 +29,44 @@ void vertex() {
 	}
 }
 
-// Three little curved strokes form one clump of leaves. A different
-// size and tilt at each spot keeps the rows from reading as a pattern.
+// Three little curved strokes form one clump of leaves. Each has a size,
+// a tilt and a place of its own. Two columns share a strip: the border
+// between them and where each begins are drawn by lot, and the strips
+// bend. In plain cells the strokes stood in rows, like wallpaper.
 float brush(vec2 plane, float px) {
-	vec2 tile = floor(plane);
-	vec3 seed = fract(vec3(tile.xyx) * vec3(.1031, .1030, .0973));
-	seed += dot(seed, seed.yzx + 33.33);
-	vec3 rnd = fract((seed.xxy + seed.yxx) * seed.zyx);
-	vec2 p = fract(plane) - .5 + (rnd.xy - .5) * .37;
-	p.y += p.x * (rnd.z - .5) * 1.26;
-	p *= vec2(1.28 + rnd.z, 1.33 + rnd.x);
+	plane.x += .42 * sin(1.1 * plane.y);
+	float strip = floor(plane.x * .5);
+	vec3 lot = dice(vec2(strip, 3.0));
+	float x = plane.x - 2.0 * strip;
+	float second = step(.5 + lot.x, x);
+	float wide = mix(.5 + lot.x, 1.5 - lot.x, second);
+	// A narrow column has tall cells, so that no part of a tree gets more ink.
+	float y = plane.y * wide + 37.0 * mix(lot.y, lot.z, second);
+	vec2 cell = vec2(wide, 1.0 / wide);
+	vec3 own = dice(vec2(2.0 * strip + second, floor(y)));
+	vec2 size = vec2(1.28, 1.48) + fract(own.z * 7.31);
+	vec2 p = vec2(x - second * (.5 + lot.x), fract(y) * cell.y) - .5 * cell;
+	// As far from the middle of its cell as a stroke of this size may go.
+	p += (own.xy * 2.0 - 1.0) * (.5 * cell - vec2(.30, .27) / size);
+	p.y += p.x * (own.z - .5) * 1.26;
+	p *= size;
 	p.y += .032 * sin(15.0 * p.x);
 	float left = length(p + vec2(.179, .046)) - .126;
 	float right = length(p - vec2(.176, .012)) - .098;
 	float middle = length(p - vec2(.015, .062)) - .147;
 	float arc = min(min(left, right), middle);
 	float edge = 1.0 - smoothstep(.013, .027 + px, abs(arc));
-	return edge * smoothstep(-.068, .015 + px, p.y) * smoothstep(.25, .43, rnd.x);
+	return edge * smoothstep(-.068, .015 + px, p.y) * smoothstep(.32, .50, fract(own.y * 9.7));
 }
 
 void fragment() {
 	vec3 n = normalize(axis);
-	vec3 q = point * 8.0;
 	float width = max(length(dFdx(point)), length(dFdy(point)));
-	vec3 curl = sin(q + .63 * sin(1.47 * q.zxy + q.yzx));
+	// Three waves run askew and bend one another. Along x, y and z they
+	// drew a net of dark patches on every side of a tree.
+	const mat3 RUN = mat3(vec3(-6.4, -3.7, .7), vec3(2.9, -7.5, 3.7), vec3(-.7, 2.9, 10.3));
+	const mat3 BEND = mat3(vec3(-2.5, -2.0, -8.3), vec3(-3.9, 2.4, -3.9), vec3(7.7, 3.9, 1.8));
+	vec3 curl = sin(RUN * point + 1.5 * sin(BEND * point));
 	float dapple = 0.15 * (curl.x + curl.y + curl.z);
 	float paint = n.y + dapple * (1.0 - smoothstep(.04, .22, width));
 	float aa = clamp(fwidth(paint), .03, .25);
@@ -65,9 +80,10 @@ void fragment() {
 	float turn = abs(n.z) - abs(n.x);
 	float side = turn > 0.0 ? point.x : point.z;
 	vec2 plane = vec2(side, point.y) * 1.58;
-	plane.y += .09 * sin(3.4 * plane.x);
-	float mark = brush(plane, width * 2.3) * smoothstep(.03, .3, abs(turn))
-			* (1.0 - smoothstep(.015, .066, width));
+	float mark = smoothstep(.03, .3, abs(turn)) * (1.0 - smoothstep(.015, .066, width));
+	if (mark > 0.0) {
+		mark *= brush(plane, width * 2.3);
+	}
 	leaf *= 1.0 + mark * (sun * 1.02 - .51);
 	float rim = smoothstep(.04, .22, abs(dot(NORMAL, VIEW)));
 	leaf *= mix(.40, 1.0, rim);

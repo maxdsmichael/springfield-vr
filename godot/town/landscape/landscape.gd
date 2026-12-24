@@ -301,10 +301,11 @@ func _back_gardens(key: String, ground: float) -> void:
 		_kitchen_garden(bed[0], bed[1])
 	# Unmown grass in a loose ring, thickest close in, with drifts of one flower at a time.
 	for ring: Array in plan.get("wild", []):
+		_rng.seed = hash(ring)
 		for i in int(ring[2]):
-			var at: Vector2 = Vector2.RIGHT.rotated(i * 2.4) * (1.0 + 0.62 * ring[3] * sqrt(i)) + Vector2(ring[0], ring[1])
+			var at: Vector2 = Vector2.RIGHT.rotated(_rng.randf() * TAU) * (1.0 + 0.62 * ring[3] * sqrt(ring[2] * _rng.randf())) + Vector2(ring[0], ring[1])
 			_plant([&"tuft", &"daisy", &"tuft", &"lavender"][(i / 6) % 4] if i % 3 else &"tuft",
-					Vector3(at.x + sin(i * 5.1) * 0.5, 0.0, at.y + cos(i * 3.3) * 0.5), i, 0.85 + 0.35 * absf(sin(i * 1.7)))
+					Vector3(at.x, 0.0, at.y), i, _rng.randf_range(0.85, 1.2))
 	for thing: Array in plan.get("things", []):
 		_rng.seed = hash(thing)
 		callv(thing[0], [Transform3D(Basis(Vector3.UP, thing[3]), Vector3(thing[1], ground, thing[2]))] + thing.slice(4))

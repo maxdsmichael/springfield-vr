@@ -37,10 +37,11 @@ var _wash_at := Vector3.ZERO
 var _shots: Array[AudioStreamPlayer3D] = []
 var _last_drop: AudioStream
 var _take := 0
-var _phase := 0.0
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	_rng.seed = 24
 	set_meta("no_ink", true)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pearl := SphereMesh.new()
@@ -113,10 +114,14 @@ func splash(spill: Node3D, at: Vector3, strength: float, along := Vector2.ZERO, 
 		if upright:
 			origin.x = cup.global_position.x
 			origin.z = cup.global_position.z
-	for i in mini(count, LIMIT - _count):
-		_phase = fmod(_phase + 2.39996, TAU)
-		var scatter := Vector2.from_angle(_phase)
-		var ray := scatter if crown else side * (1.0 if i % 2 == 0 else -1.0) + along * (0.35 + scatter.y * 0.36)
+	count = mini(count, LIMIT - _count)
+	var turn := _rng.randf()
+	for i in count:
+		# Each bead has its share of the crown and leaves anywhere in it, with a speed, a height and a size of its
+		# own. Dealt out by one steady angle, every splash was the same neat wheel.
+		var own := Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1), _rng.randf_range(-1, 1))
+		var ray := Vector2.from_angle(TAU * (turn + (i + _rng.randf()) / count)) if crown \
+				else side * (1.0 if i % 2 == 0 else -1.0) + along * (0.35 + own.x * 0.36)
 		var fan := Vector3(ray.x, 0.0, ray.y)
 		var start := origin + (fan.normalized() * (outside + 0.014) if upright else fan * 0.014)
 		if cup and not spill.wet_at(start):
@@ -128,13 +133,13 @@ func splash(spill: Node3D, at: Vector3, strength: float, along := Vector2.ZERO, 
 		drop.spill = spill.get_instance_id()
 		drop.start = start
 		if lift >= 0.0:
-			var rise := lift * (0.78 + 0.22 * sin(_phase * 5.0))
-			drop.velocity = fan * lift * (0.52 + 0.23 * cos(_phase * 7.0)) + Vector3.UP * rise
-			drop.size = 0.0016 + strength * (0.003 + scatter.y * 0.0012)
+			var rise := lift * (0.78 + 0.22 * own.y)
+			drop.velocity = fan * lift * (0.52 + 0.23 * own.x) + Vector3.UP * rise
+			drop.size = 0.0016 + strength * (0.003 + own.z * 0.0012)
 		else:
-			var rise := (0.39 + strength * 1.42) * (0.79 + scatter.x * 0.21)
-			drop.velocity = fan * (0.23 + strength * 0.84) + Vector3.UP * rise * (1.0 if crown else 0.63)
-			drop.size = 0.003 + strength * (0.0042 + scatter.y * 0.002)
+			var rise := (0.39 + strength * 1.42) * (0.79 + own.y * 0.21)
+			drop.velocity = fan * (0.23 + strength * 0.84) * (1.0 + own.x * 0.2) + Vector3.UP * rise * (1.0 if crown else 0.63)
+			drop.size = 0.003 + strength * (0.0042 + own.z * 0.002)
 		drop.age = 0.0
 	set_physics_process(true)
 

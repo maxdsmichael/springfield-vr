@@ -58,12 +58,13 @@ func _siding() -> void:
 		mesh.frame = saved * at * _pose(0, 0.05 * sin(i * 3.1), 0.03 * sin(i * 5.3))
 		_slat(mesh, Vector3(0, 0.035, -1.05), Vector3(0, 0.035, 1.05), 0.24, 0.12, OAK.darkened(0.14 + 0.05 * (i % 3)), Vector3.RIGHT)
 		mesh.frame = saved
+		# Weeds come up anywhere along the line, not at every so many sleepers.
 		if i % 3 == 1:
-			var side := 1.25 if i % 2 else -1.25
-			var tuft := at * Vector3(0.2, 0, side)
+			var side := -1.0 if _rng.randf() < 0.5 else 1.0
+			var tuft := at * Vector3(_rng.randf_range(-0.8, 1.2), 0, side * _rng.randf_range(1.1, 1.4))
 			plant(&"tuft", tuft.x, tuft.z, 1.1)
 		if i % 7 == 2:
-			var weed := at * Vector3(0.3, 0, 0.0)
+			var weed := at * Vector3(_rng.randf_range(-2.0, 2.6), 0, _rng.randf_range(-0.4, 0.4))
 			plant(&"daisy", weed.x, weed.z, 0.9)
 	for side: float in [-0.72, 0.72]:
 		var rail := PackedVector3Array()
@@ -204,20 +205,21 @@ func _rain_garden() -> void:
 	live.hollow(Vector3(_origin.x + HOLLOW.x, land.G + floor_y + 0.20, _origin.z + HOLLOW.y), 8.0, 0.24)
 	patch(HOLLOW.x, HOLLOW.y, 5.6, Color("#a7937f"), 0.95, 0.002)
 	for i in 46:
-		var a := i * 2.4
-		var r := 2.7 + 3.1 * fmod(i * 0.618, 1.0)
-		var size := 0.10 + 0.22 * fmod(i * 0.37, 1.0)
-		boulder(HOLLOW.x + cos(a) * r, HOLLOW.y + sin(a) * r, Vector3(size * 1.2, size * 0.62, size), STONE.lerp(Color("#a7937f"), fmod(i * 0.41, 1.0)))
-	for i in 30:
-		var a := i * 0.21 + 0.25 * sin(i * 3.0)
-		var r := 3.6 + 1.2 * fmod(i * 0.618, 1.0)
-		if absf(wrapf(a - 2.5, -PI, PI)) > 0.5:      # leave a place to stand and look
-			plant([&"reeds", &"plumes", &"reeds"][i % 3], HOLLOW.x + cos(a) * r, HOLLOW.y + sin(a) * r, 0.95 if i % 3 != 1 else 0.62)
-	for i in 26:
-		var a := i * 0.245
-		var r := 6.0 + 0.9 * sin(i * 2.2)
-		if absf(sin(a + 0.09)) * r < 1.6:      # the plank walk
-			continue
+		# A throw each for the way, the distance, the size and the tint. Worked out from one number, all the stones
+		# lay along a single curl.
+		var at := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(2.7, 5.8)
+		var size := _rng.randf_range(0.10, 0.32)
+		boulder(HOLLOW.x + at.x, HOLLOW.y + at.y, Vector3(size * 1.2, size * 0.62, size), STONE.lerp(Color("#a7937f"), _rng.randf()))
+	for i in 25:
+		# All round the edge but for a place to stand and look.
+		var a := 3.0 + (TAU - 1.0) * (i + _rng.randf()) / 25.0
+		var r := _rng.randf_range(3.6, 4.8)
+		var plume := _rng.randf() < 0.36
+		plant(&"plumes" if plume else &"reeds", HOLLOW.x + cos(a) * r, HOLLOW.y + sin(a) * r, 0.62 if plume else 0.95)
+	for i in 22:
+		# Round the outside, on either side of the plank walk.
+		var a := 0.24 + (PI - 0.66) * (i % 11 + _rng.randf()) / 11.0 + (PI if i > 10 else 0.0)
+		var r := _rng.randf_range(5.1, 6.9)
 		plant(&"meadow", HOLLOW.x + cos(a) * r, HOLLOW.y + sin(a) * r, 0.9)
 	# A plank walk crosses the middle, high enough to stay dry.
 	var from := Vector2(HOLLOW.x - 9.2, HOLLOW.y + 0.8)
@@ -312,9 +314,10 @@ func _playground() -> void:
 	var z := YARD.y
 	_polygon(ring(x, z, 7.0, 80, 0.06, 0.82), EDGE, WOOD.darkened(0.1))
 	_polygon(ring(x, z, 6.8, 80, 0.06, 0.82), FILL + 0.003, Color("#c98f5c"))
-	for i in 60:       # bark chips
-		var at := Vector2.from_angle(i * 2.4) * 6.0 * sqrt((i + 0.5) / 60.0)
-		patch(x + at.x, z + at.y * 0.8, 0.10 + 0.05 * (i % 3), Color("#b0764a") if i % 2 else Color("#dba873"), 0.5, INLAY + 0.002)
+	var taken: Array[Vector3] = []
+	for i in 60:       # bark chips. They lie at one height, so none may touch another
+		var at := Strew.place(_rng, 6.0, 60, taken)
+		patch(x + at.x, z + at.z * 0.8, _rng.randf_range(0.10, 0.20), Color("#b0764a") if _rng.randf() < 0.5 else Color("#dba873"), 0.5, INLAY + 0.002)
 	_swings(x - 2.6, z - 2.4)
 	_slide(x + 3.0, z + 0.4)
 	_seesaw(x - 2.4, z + 2.9, 0.35)

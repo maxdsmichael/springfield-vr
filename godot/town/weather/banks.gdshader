@@ -13,14 +13,19 @@ varying vec3 turned;
 void vertex() {
 	ice = UV2.x;
 	if (ice > 0.5) {
+		// Eleven to a metre and a half of gutter, each anywhere in its stretch. A few are long and most are short.
+		vec3 own = dice(3.0 * MODEL_MATRIX[3].xz + UV2.y);
+		float tall = 0.09 + 0.38 * pow(own.x, 1.8);
+		float thick = 0.014 + 0.052 * tall;
 		// They grow once a good layer lies on the roof.
-		VERTEX.y *= smoothstep(0.30, 0.78, snow);
+		VERTEX *= vec3(thick, tall * smoothstep(0.30, 0.78, snow), thick);
+		VERTEX.x += (UV2.y + own.y) * 0.1364 - 0.75;
 		rise = 1.0 + VERTEX.y;
 		world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	} else {
 		vec3 foot = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, 0.0, 1.0)).xyz;
 		// Lumps come from the street, not from the copy, so neighbours meet without a step.
-		float lump = textureLod(blobs, foot.xz * 0.083, 0.0).r * 0.7 + textureLod(blobs, foot.zx * 0.27, 0.0).r * 0.3;
+		float lump = two_ways(blobs, foot.xz * 0.083) * 0.7 + textureLod(blobs, foot.zx * 0.27, 0.0).r * 0.3;
 		float deep = smoothstep(0.30, 0.95, snow);
 		// A run of bank ends in a rounded nose at a crossing or a drive.
 		float nose = 1.0;
@@ -28,7 +33,7 @@ void vertex() {
 		if (INSTANCE_CUSTOM.y > 0.5) { nose = min(nose, sqrt(clamp((0.5 - VERTEX.x) * 2.2, 0.0, 1.0))); }
 		rise = VERTEX.y;
 		// Long swells on top of the lumps: here a heap, there almost nothing. An even bank looks like a pipe.
-		float heap = smoothstep(0.36, 0.66, textureLod(blobs, foot.xz * 0.052 + 0.4, 0.0).r);
+		float heap = smoothstep(0.36, 0.66, two_ways(blobs, foot.xz * 0.052 + 0.4));
 		float high = (0.05 + deep * (0.02 + 0.40 * heap + 0.20 * lump)) * nose * smoothstep(0.30, 0.45, snow) * (1.0 - 0.25 * slush);
 		float wide = (0.55 + 0.35 * deep) * (0.60 + 0.55 * heap) * (0.4 + 0.6 * nose);
 		VERTEX.y = VERTEX.y * high - 0.02;

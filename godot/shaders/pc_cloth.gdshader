@@ -1,6 +1,7 @@
 // Pile, braid and upholstery. The fibres stay attached to the object in both
 // eyes. Fade out detail below a pixel to avoid crawling when the head moves.
 shader_type spatial;
+#include "res://shaders/dice.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.0);
 uniform int style = 0;
 varying vec3 local;
@@ -13,7 +14,7 @@ void vertex() {
 
 float fibre(vec2 p) {
 	float footprint = max(length(dFdx(p)), length(dFdy(p)));
-	float grain = fract(52.982 * fract(dot(floor(p), vec2(0.0671, 0.00584))));
+	float grain = dice(floor(p)).x;
 	return (grain - 0.5) * (1.0 - smoothstep(0.35, 1.25, footprint));
 }
 

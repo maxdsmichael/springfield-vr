@@ -338,10 +338,10 @@ func _fly(dt: float) -> void:
 			var palm := c.global_transform * Hands.PALM
 			if _empty(c) and palm.distance_to(to) < CATCH:
 				_flying.erase(i)
-				# It settles in the palm, each puff a golden-angle turn round from the last and spread over
-				# the palm's middle, so a rope makes a mound there and not a tower.
-				var turn := float(i) * 2.39996
-				var out := IN_PALM * sqrt(fmod(float(i) * 0.618034, 1.0))
+				# It settles in the palm, each puff anywhere on the palm's middle, so a rope makes a mound there
+				# and not a tower, nor a curl.
+				var turn := randf() * TAU
+				var out := IN_PALM * sqrt(randf())
 				_land(i, palm + Vector3(cos(turn) * out, 0.0, sin(turn) * out), Vector3.UP, c)
 				break
 		if not i in _flying:

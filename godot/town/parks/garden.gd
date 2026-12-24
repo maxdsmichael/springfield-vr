@@ -5,6 +5,7 @@ extends RefCounted
 
 const Solids := preload("res://town/exteriors/solids.gd")
 const Flora := preload("res://town/flora/flora.gd")
+const Strew := preload("res://town/flora/strew.gd")
 const Lively := preload("res://town/parks/lively.gd")
 const TactileProps := preload("res://town/streetscape/tactile_props.gd")
 const Layers := preload("res://lib/layers.gd")
@@ -363,11 +364,12 @@ func _lawn(at: Vector2) -> bool:
 	return true
 
 
-# Fill a patch with one kind, evenly but not in rows. Nothing is sown on a path.
+# Fill a patch with one kind, evenly but not in rows or rings. Nothing is sown on a path.
 func sow(kind: StringName, x: float, z: float, r: float, count: int, size := 1.0, squash := 1.0) -> void:
+	var taken: Array[Vector3] = []
 	for i in count:
-		var at := Vector2.from_angle(i * 2.4 + x) * r * sqrt((i + 0.5) / count) * Vector2(1.0, squash)
-		at += Vector2(x + _rng.randf_range(-0.2, 0.2), z + _rng.randf_range(-0.2, 0.2))
+		var fell := Strew.place(_rng, r, count, taken)
+		var at := Vector2(x + fell.x, z + fell.z * squash)
 		var grown := size * _rng.randf_range(0.85, 1.2)
 		if _lawn(at):
 			plant(kind, at.x, at.y, grown)

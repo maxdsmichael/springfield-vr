@@ -11,6 +11,7 @@ uniform vec2 streets[16];
 uniform int street_count = 0;
 varying flat float age;
 varying flat float kind;
+varying flat float strike;     // counts the drops, each in its own hundreds
 
 void vertex() {
 	vec4 seed = INSTANCE_CUSTOM;
@@ -18,6 +19,7 @@ void vertex() {
 	float turn = floor(clock);
 	age = fract(clock);
 	kind = seed.y;
+	strike = mod(turn, 100.0) + 100.0 * floor(seed.x * 500.0);
 	const float SPAN = 15.0;
 	vec3 focus = MODEL_MATRIX[3].xyz;
 	vec2 spot = vec2(hash_cell(vec2(turn, seed.x * 91.0)), hash_cell(vec2(seed.y * 57.0, turn + 3.0)));
@@ -49,11 +51,12 @@ void fragment() {
 	float rim = (0.10 + 0.42 * live * grow) * (0.45 + 0.55 * abs(cos(p.x / wide * 3.4)));
 	float bowl = step(abs(p.x), wide * (0.7 + 0.5 * p.y)) * step(p.y, rim);
 	bowl *= step(0.02, live);
-	// Beads arc out and fall.
+	// Beads arc out and fall. Each has a throw of its own, or they would hang side by side in a straight row.
 	float beads = 0.0;
 	for (int i = -1; i <= 1; i++) {
-		float reach = float(i) * (0.55 + 0.25 * kind) + (kind - 0.5) * 0.3;
-		vec2 at = vec2(reach * age * 1.5, 0.12 + 2.6 * age * (0.75 - age) * (i == 0 ? 1.15 : 0.85));
+		vec3 own = dice(vec2(strike, float(i)));
+		float reach = float(i) * (0.35 + 0.65 * own.x) + (own.z - 0.5) * 0.4 + (kind - 0.5) * 0.3;
+		vec2 at = vec2(reach * age * 1.5, 0.12 + 2.6 * age * (0.75 - age) * (0.60 + 0.70 * own.y));
 		beads = max(beads, step(length((p - at) * vec2(1.0, 0.8)), 0.065) * step(age, 0.72));
 	}
 	ALBEDO = sky_low * 1.25 + 0.10;

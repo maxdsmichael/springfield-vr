@@ -45,6 +45,8 @@ void fragment() {
 	} else if (n.z > n.x) {
 		panel = car_point.xy;
 	}
+	// The picture of grime is little more than a metre wide. Laid askew, its copies do not line up along the car.
+	panel = mat2(vec2(0.934, 0.357), vec2(-0.357, 0.934)) * panel;
 	vec3 marks = texture(grain, panel * vec2(0.85, -0.85)).rgb;
 	vec3 fine = texture(grain, panel * vec2(2.35, 2.15) + vec2(0.37, 0.19)).rgb;
 	float low = 1.0 - smoothstep(0.28, 1.28, car_point.y);

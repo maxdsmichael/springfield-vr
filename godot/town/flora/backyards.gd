@@ -212,10 +212,14 @@ func _meadow(plot: Rect2) -> void:
 	for copse in 2:
 		var heart := Vector2(lerpf(plot.position.x, plot.end.x, 0.22 + 0.5 * copse + _rng.randf_range(-0.06, 0.1)), plot.get_center().y)
 		for k in 6:
-			var at := heart + Vector2.RIGHT.rotated(k * 2.4) * (1.1 + 1.55 * sqrt(k)) * Vector2(1.5, 1.0)
-			_tree(kinds[k % 3], at, _rng.randf_range(0.8, 1.15))
+			var size := _rng.randf_range(0.8, 1.15)
+			for go in 6:      # the path or another tree may be in the way
+				# Any way round the heart. With one turn from tree to tree every copse in town was the same one.
+				var at := heart + Vector2.RIGHT.rotated(_rng.randf() * TAU) * (1.1 + 1.55 * sqrt(k)) * Vector2(1.5, 0.72)
+				if _tree(kinds[k % 3], at, size):
+					break
 		for k in 5:
-			_bush(&"shrub", heart + Vector2.RIGHT.rotated(k * 2.4 + 1.0) * _rng.randf_range(2.5, 6.0), _rng.randf_range(0.9, 1.5))
+			_bush(&"shrub", heart + Vector2.RIGHT.rotated(_rng.randf() * TAU) * _rng.randf_range(2.5, 6.0), _rng.randf_range(0.9, 1.5))
 	_wild(plot, int(plot.get_area() * 0.30))
 
 
@@ -275,17 +279,19 @@ func _bush(kind: StringName, at: Vector2, size: float) -> void:
 		_green.add(kind, _stand(at), seed % 6, size, seed)
 
 
-func _tree(kind: StringName, at: Vector2, size: float) -> void:
+# True when there was room for it.
+func _tree(kind: StringName, at: Vector2, size: float) -> bool:
 	var seed := _rng.randi()
 	var plant := Flora.tree(kind, seed, size)
 	# The crown may lean over a fence but never into a wall, and the trunk needs its own ground.
 	for zone in _shut:
 		if zone.grow(minf(plant.canopy - 0.9, 2.2) if zone.size.x > 5.0 and zone.size.y > 5.0 else 0.4).has_point(at):
-			return
+			return false
 	_shut.append(Rect2(at, Vector2.ZERO).grow(plant.canopy * 0.8 if kind == &"pine" else 0.8))
 	var foot := _stand(at)
 	_green.add(kind, foot, seed % 6, size, seed)
 	_box(Transform3D(Basis.IDENTITY, foot + Vector3.UP * 1.25), Vector3(plant.trunk * 1.7, 2.6, plant.trunk * 1.7))
+	return true
 
 
 # Two metres at a time. Each piece leans along the slope while its posts stay upright.

@@ -371,7 +371,7 @@ func _to_kerb(tree: Vector3, rows: Array, swatch: float) -> void:
 			if absf(off) > 15.0:
 				continue
 			for k in 3:
-				var along := tree[2 - axis * 2] + _rng.randf_range(-.8, .8) + k * 2.6 - 1.6
+				var along := tree[2 - axis * 2] + _rng.randf_range(-2.4, 4.4)      # any of it: heaps a stride apart look laid out
 				var at := Vector3.ZERO
 				at[axis * 2] = line + signf(off) * 3.27
 				at[2 - axis * 2] = along
@@ -422,7 +422,8 @@ func _fallen(paint: Material, petals: bool, row: bool) -> Mesh:
 			# Thick against the kerb, thinning towards both ends.
 			at = Vector3(_rng.randfn(0.0, .62), 0, .20 - absf(_rng.randfn(0.0, .13)))
 		else:
-			at = Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * (.35 + 1.75 * sqrt(float(i) / count))
+			# Anywhere under the crown. One step round the trunk for each petal drew the curls of a sunflower.
+			at = Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU) * (.35 + 1.75 * sqrt(_rng.randf()))
 		at.y = .003 + .0022 * (i % 9)
 		s.part(0 if lying else 2 if row else 1)
 		var tint := Color(_rng.randf(), _rng.randf(), _rng.randf())
@@ -459,7 +460,8 @@ func _smoke() -> void:
 func _plumes(who: String, pots: Array[Vector3]) -> void:
 	var list := []
 	for k in pots.size():
-		list.append([Transform3D(Basis.IDENTITY, pots[k]), Color(fposmod(k * .618 + .31, 1.0), 0, 0, 0)])
+		# The first number says who has a fire. The second is when it puffs: a throw, or a street smokes in time.
+		list.append([Transform3D(Basis.IDENTITY, pots[k]), Color(fposmod(k * .618 + .31, 1.0), float(hash(pots[k]) % 8191) / 8191.0, 0, 0)])
 	var paint := _paint("plume", {steam = who == "steam"})
 	var node := _copies(QuadMesh.new(), list)
 	node.material_override = paint

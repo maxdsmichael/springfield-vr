@@ -44,13 +44,16 @@ func setup(lot: Dictionary) -> void:
 	pieces.use_custom_data = true
 	pieces.mesh = puff
 	pieces.instance_count = 32
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 32
 	for i in pieces.instance_count:
-		var t := i * 2.391
+		var t := rng.randf() * TAU
 		var x := -11.0 if i < 16 else 20.0
 		var center := Vector3(x + sin(t) * 2.34, 36.6, -36 + cos(t) * 2.42)
 		pieces.set_instance_transform(i, Transform3D(Basis.IDENTITY, center))
-		pieces.set_instance_custom_data(i, Color(fposmod(i * .063, 1.), .5 + .5 * cos(t),
-				fposmod(t, 1.), .5 + .5 * sin(t)))
+		# When it rises, that it leans the way it started, how it turns, how large it is. No clump keeps the beat of
+		# the last one, or the two towers would puff like one machine.
+		pieces.set_instance_custom_data(i, Color((i % 16 + rng.randf()) / 16.0, .5 + .5 * cos(t), rng.randf(), rng.randf()))
 	# Hurricane winds can carry the steam to either side of the towers.
 	pieces.custom_aabb = AABB(Vector3(-50, 28, -76), Vector3(109, 36, 80))
 	var plume := MultiMeshInstance3D.new()

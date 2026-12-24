@@ -7,6 +7,7 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled, depth_draw_never, specular_disabled;
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform sampler2D rates : filter_nearest, repeat_disable;
 uniform float leaves = 0.0;    // how many leaves ride the water
@@ -29,7 +30,7 @@ varying float wide;            // metres of water from the kerb
 varying float rush;            // foam towards the grate
 varying float pace;            // metres a second
 varying float seen;
-varying float phase;
+varying float phase;           // of a drop: how far on its hop it is. Of a spout: seconds it runs ahead of the others
 varying float whole;           // 0 at an inlet, 1 along the open gutter
 varying float place;           // metres along the kerb, near enough, whichever way that runs
 
@@ -80,18 +81,21 @@ void vertex() {
 		float litres = COLOR.r > 0.5 ? two.g : two.r;
 		wide = sqrt(litres / (litres + 1.6));
 		seen *= 1.0 - smoothstep(34.0, 46.0, away);
+		phase = 40.0 * hash(UV2.x);
 		if (part >= DROP) {
-			float h = hash(part * 3.7 + UV2.x);
-			float t = film_seconds() * (1.9 + h) + h * 9.0;
-			float turn = hash(floor(t) + part) * 6.283;
+			vec3 own = dice(vec2(part, UV2.x));
+			float t = film_seconds() * (1.9 + own.x) + own.y * 9.0;
+			vec3 hop = dice(vec2(part + 20.0 * mod(floor(t), 1009.0), UV2.x));      // every hop has a way of its own
+			float turn = hop.x * 6.283;
+			float most = wide * min(1.0, wide * 1.25);
 			phase = fract(t);
 			vec3 up = vec3(0.0, 1.0, 0.0);
 			vec3 side = normalize(cross(up, CAMERA_POSITION_WORLD - world));
 			VERTEX += (side * (UV.x - 0.5) + up * (UV.y - 0.5)) * 0.017 * (0.6 + wide * 0.7);
-			VERTEX.xz += vec2(cos(turn), sin(turn)) * phase * (0.05 + 0.16 * wide * h);
-			VERTEX.y += 4.0 * phase * (1.0 - phase) * (0.03 + 0.12 * wide * h);
+			VERTEX.xz += vec2(cos(turn), sin(turn)) * phase * (0.05 + 0.16 * most * hop.y);
+			VERTEX.y += 4.0 * phase * (1.0 - phase) * (0.03 + 0.12 * most * hop.z);
 			seen *= 1.0 - smoothstep(9.0, 16.0, away);
-			if (h > wide * 1.25) {
+			if (own.z > wide * 1.25) {
 				VERTEX *= 0.0;
 			}
 		}
@@ -104,7 +108,8 @@ void vertex() {
 	}
 }
 
-// Light dashes with round ends, in lanes across the water.
+// Light dashes with round ends, about in three lanes. Each lies anywhere in its beat, or they would come down
+// the street at even steps.
 float dashes(float t, float across, float px, float slim) {
 	float sum = 0.0;
 	for (int i = 0; i < 3; i++) {
@@ -112,9 +117,9 @@ float dashes(float t, float across, float px, float slim) {
 		float beat = t * (0.55 + 0.13 * n) + 3.7 * n;
 		float cell = floor(beat);
 		float h = hash(cell + 17.0 * n);
-		float lane = 0.18 + 0.27 * n + 0.10 * (hash(cell + 5.3) - 0.5) + 0.03 * sin(t * 2.1 + n);
+		float lane = 0.18 + 0.27 * n + 0.22 * (hash(cell + 17.0 * n + 0.3) - 0.5) + 0.03 * sin(t * 2.1 + n);
 		float half_long = 0.12 + 0.25 * h;
-		float u = (fract(beat) - 0.5) / half_long;
+		float u = (fract(beat) - mix(half_long, 1.0 - half_long, hash(cell + 17.0 * n + 0.6))) / half_long;
 		float body = 0.055 * slim * sqrt(max(0.0, 1.0 - u * u));
 		sum = max(sum, step(0.25, h) * (1.0 - smoothstep(body - px, body + px, abs(across - lane))) * step(abs(u), 1.0));
 	}
@@ -122,7 +127,7 @@ float dashes(float t, float across, float px, float slim) {
 }
 
 void fragment() {
-	float now = film_seconds();
+	float now = film_seconds() + phase;
 	float o = UV.x;
 	float t = UV.y - now;
 	if (part == SWIRL) {
@@ -144,7 +149,8 @@ void fragment() {
 		// Across the jet in x, down it in y.
 		float half_wide = 0.35 + 0.6 * wide;
 		float s = abs(o);
-		float streak = smoothstep(0.15, 0.3, sin((o * 9.0) + sin(t * 9.0) * 0.6)) * step(0.3, fract(t * 2.3 + o));
+		float gush = t * 2.3 + o;
+		float streak = smoothstep(0.15, 0.3, sin((o * 9.0) + sin(t * 9.0) * 0.6)) * step(0.6 * hash(floor(gush)), fract(gush));
 		ALBEDO = mix(mix(shallow, light, 0.45), foam, max(streak * 0.8, smoothstep(0.75, 1.0, UV.y)));
 		ALPHA = seen * (1.0 - smoothstep(half_wide - 0.08, half_wide, s));
 	} else if (part == FAN) {
@@ -170,7 +176,8 @@ void fragment() {
 		float n = wobble(place * 0.45) * 0.75 + wobble(place * 1.1 + 9.0) * 0.25;
 		float edge = 0.40 * smoothstep(0.34, 0.80, n) * sqrt(whole) - o;
 		float px = fwidth(o);
-		float glint = smoothstep(0.93, 0.97, sin(place * 2.6 + o * 9.0)) * step(0.5, wobble(place * 0.7 + 3.0));
+		float g = place * 0.414 + o * 1.43;
+		float glint = (1.0 - smoothstep(0.039, 0.060, abs(fract(g) - 0.08 - 0.84 * hash(floor(g))))) * step(0.5, hash(floor(g) + 0.5));
 		float rim = 1.0 - smoothstep(0.012, 0.012 + px, edge);
 		ALBEDO = mix(vec3(0.55, 0.73, 0.85), vec3(0.93, 0.97, 1.0), max(glint, rim));
 		ROUGHNESS = 0.3;
@@ -212,15 +219,17 @@ void fragment() {
 		if (leaves > 0.0 && part == STREAM && near > 0.0 && wide > 0.09) {
 			float beat = t / 0.7;
 			float cell = floor(beat);
-			float h = hash(cell);
-			float lane = wide * (0.25 + 0.5 * hash(cell + 2.1)) + 0.02 * sin(now * 1.3 + cell);
-			vec2 at = vec2((fract(beat) - 0.5) * 0.7 * pace, o - lane);
-			float turn = 6.283 * h + 0.6 * sin(now * 0.8 + cell * 2.0);
+			float sway = 6.283 * hash(cell + 3.3);
+			float lane = wide * (0.25 + 0.5 * hash(cell + 2.1)) + 0.02 * sin(now * 1.3 + sway);
+			// It rides anywhere in its stretch of water that has room for the whole leaf.
+			float slide = max(0.0, 0.7 * pace - 0.18) * (hash(cell + 4.4) - 0.5);
+			vec2 at = vec2((fract(beat) - 0.5) * 0.7 * pace - slide, o - lane);
+			float turn = 6.283 * hash(cell + 6.6) + 0.6 * sin(now * 0.8 + sway);
 			at = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * at;
 			// Three soft lobes a side, narrower at the tip.
 			float s = at.x / 0.074;
 			float leaf = 0.043 * (1.0 - s * s) * (1.0 - 0.25 * s + 0.20 * cos(s * 10.5)) - abs(at.y);
-			float there = step(h, leaves * 0.75) * step(abs(s), 1.0) * near;
+			float there = step(hash(cell), leaves * 0.75) * step(abs(s), 1.0) * near;
 			float k = hash(cell + 8.8);
 			vec3 tint = k < 0.35 ? vec3(0.93, 0.42, 0.06) : k < 0.65 ? vec3(0.99, 0.58, 0.08) : k < 0.85 ? vec3(0.62, 0.09, 0.05) : vec3(0.30, 0.09, 0.03);
 			tint = mix(tint, vec3(0.10, 0.03, 0.02), 1.0 - smoothstep(0.0045, 0.0055 + px * 0.6, min(leaf, abs(at.y) + 0.0035)));

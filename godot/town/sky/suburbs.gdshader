@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
 
 #include "res://shaders/clouds.gdshaderinc"
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://shaders/dice.gdshaderinc"
 
 uniform float hour = 13.2;
 uniform float overcast = 0.0;
@@ -60,24 +61,45 @@ float seed(vec3 index) {
 	return fract((p.x + p.y) * p.z);
 }
 
+// Cells of uneven width round the sky, or whatever stands in them keeps one distance all the way round.
+// x: which cell this column is in. y: its middle. z: half its width, 0.25 to 0.75.
+vec3 uneven(float column, float cells, float which) {
+	float id = floor(column);
+	float left = id - 0.25 + 0.5 * seed(vec3(mod(id, cells), cells, which));
+	float right = id + 0.75 + 0.5 * seed(vec3(mod(id + 1.0, cells), cells, which));
+	if (column < left) {
+		id -= 1.0;
+		right = left;
+		left = id - 0.25 + 0.5 * seed(vec3(mod(id, cells), cells, which));
+	} else if (column >= right) {
+		id += 1.0;
+		left = right;
+		right = id + 0.75 + 0.5 * seed(vec3(mod(id + 1.0, cells), cells, which));
+	}
+	return vec3(mod(id, cells), 0.5 * (left + right), 0.5 * (right - left));
+}
+
 // One belt of clouds round the sky, one cloud to a cell. Each is laid flat on its own patch of sky,
 // facing the eye, so it keeps its drawn shape at any height. tilt is the cosine and sine of how
-// high the belt is. A cloud always fits in its cell: size, sway and the number of cells go together.
+// high the belt is. A cloud always fits in its cell, and stands anywhere in the room that is left.
 // Neighbours are different drawings. Both eyes see a cloud in the same direction, infinitely far off.
-vec4 belt(vec3 d, float turn, float cells, vec2 tilt, float size, vec2 sway, float first, float px, out float unit) {
+vec4 belt(vec3 d, float turn, float cells, vec2 tilt, float size, float bob, float first, float px, out float unit) {
 	float column = turn * cells;
-	float id = mod(floor(column), cells);
-	float n = seed(vec3(id, cells, 0.37 + first));
-	float j = fract(31.7 * n);
-	float a = (fract(column) - 0.5) * TAU / cells;
+	vec3 cell = uneven(column, cells, 53.0 + first);
+	float id = cell.x;
+	vec3 own = dice(vec2(id + 40.0 * cells, 831.0 + first));
+	float n = own.x;
+	float wide = cell.z * TAU / cells - 0.012;
+	float scale = min(size * (0.68 + 0.32 * own.y), tilt.x * sin(wide));
+	float room = wide - asin(scale / tilt.x);
+	float a = (column - cell.y) * TAU / cells - room * (2.0 * own.z - 1.0);
 	float reach = length(d.xz);
 	float ahead = reach * cos(a);
-	float scale = size * (0.68 + 0.32 * fract(57.3 * n));
 	unit = px / scale;
 	float depth = ahead * tilt.x + d.y * tilt.y;
 	vec2 p = vec2(reach * sin(a), d.y * tilt.x - ahead * tilt.y) / max(depth, 0.05);
-	p = (p - (vec2(j, n) - 0.5) * sway) / scale;
-	p.x *= j < 0.5 ? -1.0 : 1.0;
+	p = (p - vec2(0.0, (n - 0.5) * bob)) / scale;
+	p.x *= fract(own.z * 31.7) < 0.5 ? -1.0 : 1.0;
 	// The outline breathes. TIME starts again each hour, after whole numbers of waves.
 	p += 0.0055 * sin(p.yx * vec2(7.0, 5.0) + film_seconds() * TAU * vec2(150.0, 110.0) / 3600.0 + n * TAU);
 	if (depth < 0.05 || abs(p.x) > 1.0 || abs(p.y) > 0.5) {
@@ -106,22 +128,29 @@ vec2 stroke(float y, float corners, float reach, float turn) {
 }
 
 vec3 stars(vec3 d, vec3 sky, float fade) {
-	// Whole cells on the largest face of the direction cube. The star
-	// discs stop short of each edge, including cube boundaries.
+	// Cells on the largest face of the direction cube, with room for one star in each. A star stands anywhere
+	// in its cell, or the night sky looks like graph paper, so the four nearest cells are asked.
 	vec3 a = abs(d);
 	vec3 face = a.y >= max(a.x, a.z) ? d.xzy : (a.x > a.z ? d.zyx : d);
-	float id = a.y >= max(a.x, a.z) ? 3.0 : (a.x > a.z ? 2.0 : 1.0);
+	float id = (a.y >= max(a.x, a.z) ? 3.0 : (a.x > a.z ? 2.0 : 1.0)) * sign(face.z);
 	vec2 tile = face.xy * (40.0 / abs(face.z));
-	float roll = seed(vec3(floor(tile), id * sign(face.z)));
-	float chance = 0.094 * abs(face.z) * face.z * face.z;
-	if (roll < chance) {
-		vec2 p = abs(fract(tile) - 0.5);
-		float tint = fract(roll * 1033.0);
-		float glow = 1.0 - smoothstep(0.022, 0.17 + 0.078 * tint, length(p));
-		if (roll < chance * 0.075) {
-			glow = max(glow, 1.0 - smoothstep(0.13, 0.42, max(p.x, p.y) + 3.0 * min(p.x, p.y)));
+	for (int i = 0; i < 4; i++) {
+		vec2 cell = floor(tile - 0.5) + vec2(float(i % 2), float(i / 2));
+		float roll = seed(vec3(cell, id));
+		if (roll < 0.094) {
+			vec3 own = dice(cell + vec2(100.0 * id, 0.0));
+			vec2 at = cell + own.xy;
+			// Fewer towards the corners of the cube, where a cell covers less sky. None on an edge, which would cut it.
+			float chance = 0.094 * pow(1.0 + dot(at, at) / 1600.0, -1.5);
+			if (roll < chance && max(abs(at.x), abs(at.y)) < 39.58) {
+				vec2 p = abs(tile - at);
+				float glow = 1.0 - smoothstep(0.022, 0.17 + 0.078 * own.z, length(p));
+				if (roll < chance * 0.075) {
+					glow = max(glow, 1.0 - smoothstep(0.13, 0.42, max(p.x, p.y) + 3.0 * min(p.x, p.y)));
+				}
+				sky = mix(sky, mix(vec3(0.55, 0.76, 1.0), vec3(1.0, 0.90, 0.64), own.z), glow * fade);
+			}
 		}
-		return mix(sky, mix(vec3(0.55, 0.76, 1.0), vec3(1.0, 0.90, 0.64), tint), glow * fade);
 	}
 	return sky;
 }
@@ -189,18 +218,18 @@ void fragment() {
 		vec4 f;
 		vec4 paint;
 		if (y < 0.36) {
-			f = belt(d, turn + 0.013 + hours + gust * 0.4, 14.0, vec2(0.982, 0.191), 0.196, vec2(0.035, 0.05), 5.0, px, unit);
+			f = belt(d, turn + 0.013 + hours + gust * 0.4, 14.0, vec2(0.982, 0.191), 0.196, 0.05, 5.0, px, unit);
 			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			// Far off, a cloud takes on the colour of the air in front of it.
 			sky = mix(sky, mix(paint.rgb, sky, 0.36), paint.a * thin);
 		}
 		if (y > 0.17 && y < 0.68) {
-			f = belt(d, turn + 0.039 + 2.0 * hours + gust, 8.0, vec2(0.899, 0.438), 0.338, vec2(0.035, 0.13), 0.0, px, unit);
+			f = belt(d, turn + 0.039 + 2.0 * hours + gust, 8.0, vec2(0.899, 0.438), 0.338, 0.13, 0.0, px, unit);
 			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			sky = mix(sky, mix(paint.rgb, sky, 0.08), paint.a * thin);
 		}
 		if (y > 0.52) {
-			f = belt(d, turn + 0.127 + 3.0 * hours - gust * 0.56, 5.0, vec2(0.616, 0.788), 0.345, vec2(0.05, 0.10), 2.0, px, unit);
+			f = belt(d, turn + 0.127 + 3.0 * hours - gust * 0.56, 5.0, vec2(0.616, 0.788), 0.345, 0.10, 2.0, px, unit);
 			paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 			sky = mix(sky, paint.rgb, paint.a * thin);
 		}
@@ -208,13 +237,13 @@ void fragment() {
 			// The storm front swells out of nothing as the sky closes in.
 			float swell = cyclone.z * 0.012 - (1.0 - rain) * 0.2;
 			if (y < 0.47) {
-				f = belt(d, turn + 0.071 + hours + gust * 0.8, 10.0, vec2(0.961, 0.276), 0.275, vec2(0.02, 0.05), 6.0, px, unit);
+				f = belt(d, turn + 0.071 + hours + gust * 0.8, 10.0, vec2(0.961, 0.276), 0.275, 0.05, 6.0, px, unit);
 				f.r += swell;
 				paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 				sky = mix(sky, mix(paint.rgb, sky, 0.22), paint.a * thin);
 			}
 			if (y > 0.31 && y < 0.87) {
-				f = belt(d, turn + 0.219 + 2.0 * hours + gust * 1.31, 6.0, vec2(0.788, 0.616), 0.40, vec2(0.02, 0.06), 5.0, px, unit);
+				f = belt(d, turn + 0.219 + 2.0 * hours + gust * 1.31, 6.0, vec2(0.788, 0.616), 0.40, 0.06, 5.0, px, unit);
 				f.r += swell;
 				paint = backlit(cloud_paint(f, unit, 1.0, cloud_top, cloud_bottom, cloud_ink), f, behind);
 				sky = mix(sky, paint.rgb, paint.a * thin);
@@ -230,11 +259,14 @@ void fragment() {
 		for (int i = 0; i < 2; i++) {
 			float cells = i == 0 ? 9.0 : 17.0;
 			float column = (turn + float(i + 1) * hours + y * (0.05 + 0.03 * float(i))) * cells;
-			float n = seed(vec3(mod(floor(column), cells), cells, 4.7));
-			float across = abs(fract(column) - 0.5);
-			float half_width = (0.16 + 0.26 * n) * step(0.35, n);
+			vec3 cell = uneven(column, cells, 5.7);
+			vec3 own = dice(vec2(cell.x + 40.0 * cells, 933.0));
+			float wide = 2.0 * cell.z * (0.16 + 0.26 * mix(0.35, 1.0, own.y));
+			float inside = column - cell.y - max(cell.z - wide - 0.06, 0.0) * (2.0 * own.z - 1.0);
+			float across = abs(inside);
+			float half_width = wide * step(0.35, own.x);
 			// Torn at the edges, where single veils of rain hang apart.
-			float veil = 0.05 * sin(fract(column) * 71.0) * sin(fract(column) * 29.0 + n * 9.0);
+			float veil = 0.05 * sin(inside * 71.0) * sin(inside * 29.0 + own.x * 9.0);
 			float w = fwidth(column);
 			if (w < 0.5) {
 				shafts = max(shafts, (1.0 - smoothstep(-w, w + 0.012, across - half_width - veil)) * (i == 0 ? 1.0 : 0.6));

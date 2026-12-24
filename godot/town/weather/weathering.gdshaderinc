@@ -3,6 +3,7 @@
 // this, so a puddle can lie across the join between two of them. All positions are world metres:
 // both eyes and every mesh see the same shore line.
 // Needs film_clock.gdshaderinc and ground.gdshaderinc first.
+#include "res://shaders/weather_marks.gdshaderinc"
 
 uniform float rain = 0.0;     // falling now
 uniform float wet = 0.0;      // the film of water left behind
@@ -31,7 +32,7 @@ float hash_cell(vec2 p) {
 // Wet patches join up as rain starts and break up as it dries. High and sloping ground dries first.
 float damp_at(vec2 xz, float slope) {
 	if (wet <= 0.0) { return 0.0; }
-	float order = texture(blobs, xz * 0.071).r * 0.62 + texture(drifts, xz * 0.043).r * 0.28 + min(slope * 3.0, 0.10);
+	float order = two_ways(blobs, xz * 0.071) * 0.62 + texture(drifts, xz * 0.043).r * 0.28 + min(slope * 3.0, 0.10);
 	return smoothstep(0.0, 0.05, wet * 1.05 - order);
 }
 
@@ -44,26 +45,30 @@ float puddle_at(vec2 xz, float slope, float thirst) {
 	if (pool <= 0.0) { return -1.0; }
 	float flatness = 1.0 - smoothstep(0.010, 0.034, slope);
 	float low = smoothstep(0.012, 0.10, hollow_at(xz));
-	float bed = texture(blobs, xz * 0.047).r * 0.86 + texture(blobs, xz.yx * 0.139 + 0.37).r * 0.14;
+	float bed = two_ways(blobs, xz * 0.047) * 0.86 + texture(blobs, xz.yx * 0.139 + 0.37).r * 0.14;
 	float shore = mix(1.04, mix(0.70 + thirst, 0.50 + 0.5 * thirst, low), sqrt(pool) * flatness);
 	return bed - shore;
 }
 
 float water_ring(vec2 p, float px, float seconds) {
-	vec2 cell = floor(p);
-	float a = hash_cell(cell);
-	float b = hash_cell(cell + vec2(2.2, 5.7));
-	float age = fract(seconds * (1.15 + 0.6 * a) + 7.0 * a);
-	float r = length(fract(p) - (vec2(a, b) * 0.44 + 0.28));
 	float line = max(0.014, px * 1.4);
-	float ring = 1.0 - smoothstep(line * 0.5, line, abs(r - (0.03 + 0.21 * age)));
-	return ring * (1.0 - age) * step(b, 0.25 + 0.65 * rain);
+	float beat = floor(seconds * 1.45);
+	float ring = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float ago = float(i);      // this beat's drops, then the last one's
+		ring = max(ring, rain_rings(on_net(rain_net(beat - ago), p), seconds * 1.45 - beat + ago,
+				vec2(0.03, 0.24), vec2(line * 0.5, line), 0.25 + 0.65 * rain, vec2(0.0)));
+	}
+	return ring;
 }
 
 // A lamp in the water: a round glint in a puddle, a long streak on wet asphalt.
 vec3 lamps_in(vec3 p, vec3 to_eye, float still, float rough) {
 	vec3 glow = vec3(0.0);
+	if (wet_lamps[0].w <= 0.0) { return glow; }
 	vec2 away = -normalize(to_eye.xz + vec2(0.00001));
+	// Drops break the streak into short bars, wider towards the middle.
+	float bars = two_ways(blobs, p.xz * vec2(1.9, 1.7));
 	for (int i = 0; i < 8; i++) {
 		if (wet_lamps[i].w <= 0.0) { break; }
 		vec3 to = wet_lamps[i].xyz - p;
@@ -74,8 +79,6 @@ vec3 lamps_in(vec3 p, vec3 to_eye, float still, float rough) {
 		float side = abs(to.x * away.y - to.z * away.x) * (1.0 + 0.7 * rough);
 		float lift = abs(to.y - to_eye.y);
 		float disc = 1.0 - smoothstep(0.035, 0.05, length(vec2(side, lift * 0.55)));
-		// Drops break the streak into short bars, wider towards the middle.
-		float bars = texture(blobs, p.xz * vec2(1.9, 1.7)).r;
 		float reach = 1.0 - smoothstep(0.02, 0.24, lift);
 		float streak = smoothstep(0.0, 0.012, 0.052 * reach * bars - side + 0.012 * step(0.5, bars)) * reach * smoothstep(0.40, 0.46, bars) * 0.5;
 		glow += vec3(1.0, 0.72, 0.33) * wet_lamps[i].w * mix(streak, disc, still) / (1.0 + 0.004 * dist * dist);
@@ -88,7 +91,7 @@ vec3 mirror_at(vec3 p, vec3 to_eye) {
 	float up = clamp(to_eye.y, 0.0, 1.0);
 	vec3 tone = mix(sky_low, sky_high, smoothstep(0.06, 0.62, up));
 	vec2 sky = p.xz - to_eye.xz / max(up, 0.16) * 24.0;
-	float cloud = smoothstep(0.54, 0.58, texture(blobs, sky * 0.0093).r);
+	float cloud = smoothstep(0.54, 0.58, two_ways(blobs, sky * 0.0093));
 	return mix(tone, sky_low * 1.12, cloud * 0.30);
 }
 
@@ -116,16 +119,14 @@ vec4 water_on(vec3 p, vec3 to_eye, float depth, float px, float dist) {
 // Whole tiles an hour, because the engine's clock starts again each hour.
 float cloud_light(vec2 xz) {
 	if (shade.x <= 0.0) { return 1.0; }
-	vec2 drift = film_seconds() * vec2(12.0, 5.0) / 3600.0;
-	float cloud = smoothstep(0.56, 0.63, texture(blobs, xz * 0.0041 - drift).r);
+	float cloud = smoothstep(0.56, 0.63, two_ways(blobs, xz * 0.0041, vec2(12.0, 5.0), film_seconds() / 3600.0));
 	return 1.0 - shade.x * cloud;
 }
 
 // Pale crests that run over long grass as a gust passes.
 float gust_crest(vec2 xz) {
 	if (shade.y <= 0.0) { return 0.0; }
-	vec2 along = xz * vec2(0.021, 0.034) - blown * 0.024 - film_seconds() * vec2(66.0, 28.0) / 3600.0;
-	float crest = texture(blobs, along).r;
+	float crest = two_ways(blobs, xz * vec2(0.021, 0.034) - blown * 0.024, vec2(66.0, 28.0), film_seconds() / 3600.0);
 	// Short crescents with a sharp front. Unbroken they would look like the contour lines of a map.
 	float broken = smoothstep(0.50, 0.60, texture(blobs, xz.yx * 0.019 + 0.6).r);
 	return shade.y * broken * smoothstep(0.57, 0.59, crest) * (1.0 - smoothstep(0.60, 0.74, crest));

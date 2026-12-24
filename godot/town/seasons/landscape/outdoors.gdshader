@@ -115,7 +115,7 @@ void fragment() {
 		// A wall under the eaves gets wet all the same. Under a porch it stays dry.
 		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
 				: open_sky(world + up * mix(.60, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
-		float drift = texture(drifts, world.xz * vec2(.057, .081)).r;
+		float drift = two_ways(drifts, world.xz * vec2(.057, .081));
 		float detail = texture(drifts, world.xz * vec2(.25, .48)).r;
 		// Far hills get patches the size of a field. Small ones would only shimmer there.
 		float grain = mix(drift * .78 + detail * .22, texture(blobs, world.xz * .0045).r, smoothstep(90., 170., dist));
@@ -160,18 +160,21 @@ void fragment() {
 				if (roof_only && slope > .15 && slope < 6. && dist < 90.) {
 					vec2 down = normalize(up.xz);
 					float across = dot(world.xz, vec2(-down.y, down.x));
-					float run = texture(blobs, vec2(across * .47, dot(world.xz, down) * .043 - film_seconds() * 72. / 3600.)).r;
-					light += sky_low * .13 * rain * smoothstep(.60, .60 + .02 + px * .4, run) * (1. - smoothstep(40., 90., dist));
+					// Read at two widths that never keep step, or the same few runs come back every two metres.
+					vec2 at = vec2(across * .57, dot(world.xz, down) * .043 - film_seconds() * 72. / 3600.);
+					float run = .5 + .69 * (texture(blobs, at).r + texture(blobs, at * vec2(.70, 1.) + vec2(.31, .57)).r - 1.);
+					light += sky_low * .13 * rain * smoothstep(.585, .585 + .02 + px * .4, run) * (1. - smoothstep(40., 90., dist));
 				}
 			}
 			if (wall > 0.) {
 				// Splashes soak the foot of a wall. Tongues of wet hang from the top of it, each its own
 				// length, and the weather side takes most of them. The roof map says where the top is.
-				float edge = texture(blobs, vec2(along * .13, .31)).r;
+				// The noise is read a little askew. Straight along it, the same tongue would hang there every few steps.
+				float edge = texture(blobs, along * vec2(.13, .0497) + vec2(0., .31)).r;
 				float foot = 1. - smoothstep(0., .02 + px, over - (.10 + .46 * edge) * wet);
 				float below = textureLod(heights, (world.xz - up.xz * .25 - field.xy) * field.z, 0.).r - world.y;
-				float run = texture(blobs, vec2(along * .17, .11)).r * .65 + texture(blobs, vec2(along * .71, .43)).r * .35;
-				float reach = (run - .46 + .08 * windward) * (7. + 6. * windward) * wet;
+				float run = texture(blobs, along * vec2(.17, .065) + vec2(0., .11)).r * .65 + texture(blobs, along * vec2(.71, .271) + vec2(0., .43)).r * .35;
+				float reach = (run - .48 + .08 * windward) * (7. + 6. * windward) * wet;
 				float stain = smoothstep(0., .03 + px * 2., reach - below) * step(-.15, below);
 				float soaked = max(foot, stain) * wall;
 				paint *= 1. - .21 * soaked - .06 * wet * wall;
@@ -195,15 +198,16 @@ void fragment() {
 				float lane = walk ? 1. - smoothstep(.30, .36 + px, abs(across - centre) + .16 * (grain - .5)) : 0.;
 				// Two rows of prints, left and right in turn, at a walking pace.
 				vec2 step_at = walk ? vec2(across - centre, way) : world.xz;
-				float n = floor(step_at.y / .36);
-				float side = mod(n, 2.) * 2. - 1.;
 				float busy = step(.01, straight);
 				if (!walk) {
-					// A few wandering trails, not a carpet of them.
-					step_at.x += .7 * sin(way * .23) + .3 * sin(way * .61 + 1.7);
-					busy = step(hash_cell(vec2(floor(step_at.x / 1.4), 7.)), .22);
-					step_at.x = mod(step_at.x, 1.4) - .7;
+					// A few wandering trails, not a carpet of them. Each winds in its own way and sets out on its own foot.
+					vec3 own = dice(vec2(floor(world.x / 2.8), 7.));
+					busy = step(own.x, .44);
+					step_at.x = mod(world.x, 2.8) - 1.4 + .7 * sin(world.z * .23 + TAU * own.y) + .3 * sin(world.z * .61 + 40. * own.y);
+					step_at.y += 3. * own.z;
 				}
+				float n = floor(step_at.y / .36);
+				float side = mod(n, 2.) * 2. - 1.;
 				vec2 print = vec2(step_at.x - side * .12, mod(step_at.y, .36) - .18);
 				float boot = 1. - smoothstep(.9, 1.05, length(print / vec2(.055, .13)));
 				boot *= busy * (1. - smoothstep(.02, .06, px));
@@ -215,7 +219,7 @@ void fragment() {
 			cover *= 1. - .5 * trodden;
 			if (wall > 0.) {
 				// Snow banks up against the foot of a wall, deepest on the weather side.
-				float edge = texture(blobs, vec2(along * .061, .57)).r;
+				float edge = texture(blobs, along * vec2(.061, .0233) + vec2(0., .57)).r;
 				float bank = snow * (.05 + (.16 + .24 * windward) * edge) * smoothstep(.2, .5, snow);
 				float banked = 1. - smoothstep(0., .015 + px, over - bank);
 				cover = max(cover, banked * wall);

@@ -265,7 +265,7 @@ func puddle_at(p: Vector3) -> float:
 	elif _slabs.get_pixelv(Vector2i((Vector2(p.x, p.z) - land.LIMITS.position) * 4.0)).r < .5:
 		thirst = TURF.x - TURF.y * smoothstep(TURF.z, TURF.w, hollow)
 	var flat: float = 1.0 - smoothstep(FLAT.x, FLAT.y, land.gradient(p.x, p.z).length())
-	var bed := _look_up(_noise, Vector2(p.x, p.z) * BED.x * _noise.get_width(), true) * BED.y \
+	var bed := _two_ways(_noise, Vector2(p.x, p.z) * BED.x) * BED.y \
 			+ _look_up(_noise, (Vector2(p.z, p.x) * BED.z + Vector2.ONE * BED_SHIFT) * _noise.get_width(), true) * BED.w
 	var level := lerpf(SHORE.y + thirst, SHORE.z + SHORE.w * thirst, smoothstep(LOW.x, LOW.y, hollow))
 	var depth := bed - lerpf(SHORE.x, level, sqrt(ground.pool) * flat)
@@ -287,6 +287,13 @@ static func _look_up(picture: Image, at: Vector2, tiled: bool) -> float:
 					else c.clamp(Vector2i.ZERO, picture.get_size() - Vector2i.ONE)
 			rows.append(picture.get_pixelv(c).r)
 	return lerpf(lerpf(rows[0], rows[1], part.x), lerpf(rows[2], rows[3], part.x), part.y)
+
+
+# The two turned copies that two_ways() in shaders/weather_marks.gdshaderinc adds up.
+static func _two_ways(picture: Image, at: Vector2) -> float:
+	var turned := Vector2(.904 * at.x - .678 * at.y, .678 * at.x + .904 * at.y) + Vector2(.37, .61)
+	var t := _look_up(picture, at * picture.get_width(), true) + _look_up(picture, turned * picture.get_width(), true) - 1.0
+	return .5 + t * (.74 - .24 * t * t)
 
 
 # Once, at the end of the build: a plain vertex-coloured paint becomes one that gets wet and
