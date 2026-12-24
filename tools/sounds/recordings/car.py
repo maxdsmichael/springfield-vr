@@ -4,11 +4,14 @@ The engine on the way has its own script, engine.py.
     python tools/sounds/recordings/car.py <source folder>
 
 Each source keeps the name Freesound gives it, which begins with its number. The game ships the edits.
-Players and builders need no source downloads. See godot/sounds/CREDITS.md for each recording and licence.
+Players and builders need no source downloads. It needs numpy. See godot/sounds/CREDITS.md for each recording and licence.
 """
 import argparse
+import array
 import math
 from pathlib import Path
+
+import numpy as np
 
 if __package__:
     from .prepare import RATE, SOUNDS, decoded, save
@@ -93,12 +96,15 @@ LOOPS = [
 # The long blast begins under a voice, so the attack is that of a short one near the end. It goes over into the
 # long one HORN_LEAD seconds before the loop begins, where both tones of the horn swing alike in both.
 # The click of the horn's contact, just before the tone, is left out: the tone must come with the press.
+# It is a film sound of 1951, and it clicks four times a second, most likely from dust. mend() takes that out. The tones
+# of the horn end at 2.7 kHz, and above HORN_TOP there is only the hiss of the film.
 HORN = 438608
 HORN_PEAK = -3.4
 HORN_ATTACK = (33.895, 34.07395)
 HORN_LEAD, HORN_OVER = .12, .08
 HORN_LOOP = (17.75, 22.68159, .1)     # first and last second, and overlap. The loop begins after the overlap
 HORN_END = (36.24, 36.66)
+HORN_TOP = 4000
 
 
 def original(folder, number):
@@ -136,8 +142,48 @@ def joined(pcm, overlap, in_step):
     return loop + loop[:n]
 
 
+def mend(x, limit=4.5, order=48):
+    """Take the clicks out of a steady tone. Each sample can be told from the `order` before it, but for a little noise.
+    Where one misses that by more than `limit` times the usual, something was on the film. Those few samples are drawn
+    anew, as the 60 ms on both sides of them go on."""
+    rows = lambda y, n: np.lib.stride_tricks.sliding_window_view(y, n)
+    fit = lambda a, b: np.linalg.lstsq(a, b, rcond=None)[0]
+    bad, size, around = [], RATE // 5, round(.06 * RATE)
+    for at in range(order, len(x) - size, size):
+        before, now = rows(x[at - order:at + size - 1], order), x[at:at + size]
+        good = np.ones(size, bool)
+        for _ in range(3):        # again without what it missed, or the clicks would spoil the fit
+            miss = np.abs(now - before @ fit(before[good], now[good]))
+            usual = np.median(miss) / .6745
+            good = miss < 5 * usual
+        bad.extend(at + np.flatnonzero(miss > limit * usual))
+    for click in np.split(bad, np.flatnonzero(np.diff(bad) > 66) + 1) if bad else []:
+        a, b = int(click[0]) - 18, int(click[-1]) + 13      # it begins a little before it is noticed
+        if a < around or b > len(x) - around:
+            continue
+        y = x[a - around:b + around].copy()
+        window = rows(y, order + 1)
+        first = np.arange(len(window))
+        apart = (first + order < around) | (first >= around + b - a)
+        c = fit(window[apart][:, :-1], window[apart][:, -1])
+        near = first[~apart]
+        miss = np.zeros((len(near), len(y)))      # how far each sample near the gap is from what the ones before it tell
+        for i, r in enumerate(near):
+            miss[i, r:r + order], miss[i, r + order] = -c, 1
+        gap = slice(around, around + b - a)
+        y[gap] = 0
+        x[a:b] = fit(miss[:, gap], -(miss @ y))
+    return x
+
+
 def horn(source, output):
-    pcm = decoded(source, highpass_hz=60)
+    pcm = np.array(decoded(source, highpass_hz=60), dtype=float)
+    for a, b in (HORN_LOOP[:2], (HORN_ATTACK[0], HORN_END[1])):
+        a, b = round((a - .3) * RATE), round((b + .3) * RATE)
+        pcm[a:b] = mend(pcm[a:b])
+    wave = np.fft.rfft(pcm)
+    soft = 1 / np.sqrt(1 + (np.fft.rfftfreq(len(pcm), 1 / RATE) / HORN_TOP) ** 8)
+    pcm = array.array('f', np.fft.irfft(wave * soft, len(pcm)))
     first, last, overlap = HORN_LOOP
     begin = round(first * RATE) + round(overlap * RATE)
     attack = pcm[round(HORN_ATTACK[0] * RATE):round(HORN_ATTACK[1] * RATE)]

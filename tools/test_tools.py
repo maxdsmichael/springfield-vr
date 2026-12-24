@@ -221,6 +221,20 @@ class RecordedSounds(unittest.TestCase):
         self.assertEqual({f: db for f, db in loud.items() if db >= -1.0}, {}, 'true peak in dBFS must stay under -1.0')
         self.assertEqual([f for f, db in loud.items() if db < -60.0], [], 'silent or broken audio file in godot/sounds')
 
+    def test_the_horns_clicks_are_taken_out_and_its_tone_is_not(self):
+        import kenney_sounds
+        np = kenney_sounds.np
+        if np is None:
+            self.skipTest('needs numpy')
+        from sounds.recordings import car
+        t = np.arange(car.RATE) / car.RATE
+        tone = np.sin(2 * np.pi * 320 * t) + np.sin(2 * np.pi * 382 * t) + np.random.default_rng(1).normal(0, .003, len(t))
+        hurt = tone.copy()
+        hurt[20000:20040] += .3 * np.exp(-np.arange(40) / 10)
+        mended = car.mend(hurt.copy())
+        self.assertLess(np.abs(mended - tone).max(), .03, 'the click is still there')
+        self.assertLess((mended != hurt).mean(), .01, 'more was drawn anew than the click')
+
 
 class RoomSounds(unittest.TestCase):
     """Each room's sound script in tools/sounds runs, using make_sounds' helpers, and is never taken for a test."""

@@ -250,7 +250,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_hood_open.ogg` | Not heard yet. The latch of a Mustang hood. The hood swinging up is silent. CC0. |
 | `car_hood_shut.ogg` | Not heard yet. The Mustang hood falls shut. CC0. |
 | `car_horn_end.ogg` | Not heard yet. The same horn let go, with a little of the room after it. CC0. |
-| `car_horn_hold.wav` | Not heard yet. The same horn held. Two steady tones, 320 and 382 Hz. CC0. |
+| `car_horn_hold.wav` | Heard: a good horn, but it crackled. The clicks of the old film are gone now. Not heard again yet. Two steady tones, 320 and 382 Hz. CC0. |
 | `car_horn_start.wav` | Not heard yet. The horn of a 1951 Plymouth begins. Its attack is from a second, shorter press. Listen for the place where one goes over into the other, a tenth of a second in. CC0. |
 | `car_indicator_off.ogg` | Not heard yet. The louder click of the relay. CC BY 4.0. |
 | `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. CC BY 4.0. |
