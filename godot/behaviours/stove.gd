@@ -147,6 +147,13 @@ func _build_burner_crown(local_at: Vector3) -> Node3D:
 	prop.add_child(root)
 	root.position = local_at
 
+	if Settings.pc_detail:
+		var pc_flames := MeshInstance3D.new()
+		pc_flames.name = "BurnerFlames"
+		load("res://lib/pc_shapes/fires.gd").stove_crown(pc_flames, PETALS)
+		root.add_child(pc_flames)
+		return root
+
 	var blue_mat := StandardMaterial3D.new()
 	blue_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	blue_mat.albedo_color = Color(0.20, 0.62, 1.0)

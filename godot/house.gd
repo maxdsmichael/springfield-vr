@@ -407,6 +407,8 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		out.append(Water.spray_paint())
 	out.append(Fire.Patch.paint())
 	out.append(Fire.puff_paint())   # smoke and steam
+	if Settings.pc_detail:
+		out.append_array(load("res://lib/pc_shapes/fires.gd").warm())
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",

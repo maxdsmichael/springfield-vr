@@ -24,6 +24,8 @@ const DROP := [Vector3(0, 0, 0), Vector3(.5, .035, 0), Vector3(.84, .11, 0), Vec
 		Vector3(.3, .79, 0), Vector3(.1, .92, 0), Vector3(0, 1, 0)]
 const TONGUE := [Vector3(.84, 0, 0), Vector3(1, .12, 0), Vector3(.95, .24, 0), Vector3(.76, .4, 0), Vector3(.5, .57, 0), Vector3(.27, .74, 0),
 		Vector3(.1, .89, 0), Vector3(0, 1, 0)]
+const SOFT_TONGUE := [Vector3(.84, 0, 0), Vector3(1, .12, 0), Vector3(.95, .24, 0), Vector3(.78, .4, 0), Vector3(.55, .57, 0), Vector3(.34, .74, 0),
+		Vector3(.19, .87, 0), Vector3(.08, .955, 0), Vector3(0, 1, 0)]
 # The middle of a fire is the hottest from wherever you look, its outline and its tips the coolest. UV.y is how high in the
 # fire a point is, UV2 how far from the middle, 1 at the skin of the main tongue, UV.x the number of the fire. It sways by itself.
 const FLAME := """
@@ -33,10 +35,12 @@ render_mode unshaded, shadows_disabled, depth_prepass_alpha;
 uniform vec4 edge : source_color;
 uniform vec4 heart : source_color;
 uniform vec4 foot : source_color;
+uniform vec4 tip : source_color = vec4(0.0, 0.0, 0.0, 0.0);
 uniform float foot_high = 0.1;    // how far up the colour of the foot reaches
 uniform float fade = 0.1;         // how far up it is no longer see-through
 uniform float sway = 0.01;        // metres at the tip
 uniform float shine = 1.3;
+uniform float opacity = 1.0;
 
 void vertex() {
 	float own = MODEL_MATRIX[3].x * 31.0 + MODEL_MATRIX[3].z * 47.0 + UV.x * 2.4;
@@ -46,7 +50,12 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 eye = normalize((vec4((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, 0.0) * MODEL_MATRIX).xyz);
+	vec3 w_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+	vec3 eye = normalize(vec3(
+		dot(w_eye, normalize(MODEL_MATRIX[0].xyz)),
+		dot(w_eye, normalize(MODEL_MATRIX[1].xyz)),
+		dot(w_eye, normalize(MODEL_MATRIX[2].xyz))
+	));
 	vec2 to = eye.xz / max(length(eye.xz), 0.001);
 	float level = min(1.0, 1.6 * length(eye.xz));      // 0 when you look down on it
 	float off = length(UV2 - to * dot(UV2, to) * level);
@@ -55,8 +64,12 @@ void fragment() {
 	vec3 c = mix(edge.rgb, mix(edge.rgb, heart.rgb, 0.45), smoothstep(0.12, 0.34, 1.0 - off - 0.9 * up * up * up));
 	c = mix(c, heart.rgb, hot);
 	c = mix(foot.rgb * mix(0.75, 1.15, 1.0 - off), c, smoothstep(foot_high * 0.45, foot_high, up));
+	if (tip.a > 0.0) {
+		c = mix(c, tip.rgb, tip.a * smoothstep(0.72, 0.94, up));
+	}
+	float rim_alpha = mix(smoothstep(1.05, 0.25, off * 0.75), 1.0, step(0.99, opacity));
 	ALBEDO = c * mix(1.0, shine, hot);
-	ALPHA = smoothstep(fade * 0.3 - 0.001, fade, up);
+	ALPHA = smoothstep(fade * 0.3 - 0.001, fade, up) * opacity * mix(0.55, 1.0, rim_alpha);
 }
 """
 # Lighter fluid on the coals: a clear film that spreads from the middle and mirrors the light from above.
@@ -347,13 +360,13 @@ static func hearth_flames(parts: Array[MeshInstance3D], light: OmniLight3D) -> v
 	paint.set_shader_parameter("fade", .24)
 	paint.set_shader_parameter("foot_high", .34)
 	var low := _fire([[Vector3(-.014, 0, 0), .215, .038, Vector2(.020, -.012)], [Vector3(-.006, .058, .014), .125, .020, Vector2(.016, .034)],
-			[Vector3(-.008, .055, -.014), .080, .018, Vector2(.014, -.028)]], TONGUE)
+			[Vector3(-.008, .055, -.014), .080, .018, Vector2(.014, -.028)]], SOFT_TONGUE, 16, 2, false, .72)
 	var middle := _fire([[Vector3(-.014, 0, 0), .265, .043, Vector2(.022, .010)], [Vector3(-.006, .078, -.016), .135, .022, Vector2(.016, -.034)],
-			[Vector3(-.008, .068, .016), .085, .019, Vector2(.014, .034)]], TONGUE)
+			[Vector3(-.008, .068, .016), .085, .019, Vector2(.014, .034)]], SOFT_TONGUE, 16, 2, false, .72)
 	var high := _fire([[Vector3.ZERO, .45, .054, Vector2(.022, -.012)], [Vector3(.004, .030, .056), .310, .038, Vector2(.010, .026)],
-			[Vector3(0, .110, -.026), .190, .027, Vector2(.010, -.045)]], TONGUE)
+			[Vector3(0, .110, -.026), .190, .027, Vector2(.010, -.045)]], SOFT_TONGUE, 16, 2, false, .72)
 	var beside := _fire([[Vector3.ZERO, .37, .052, Vector2(.018, .022)], [Vector3(.002, .090, .028), .215, .030, Vector2(.012, .050)],
-			[Vector3(.003, .110, -.020), .165, .026, Vector2(.010, -.036)]], TONGUE)
+			[Vector3(.003, .110, -.020), .165, .026, Vector2(.010, -.036)]], SOFT_TONGUE, 16, 2, false, .72)
 	for i in parts.size():
 		_burn(parts[i], [low, high, middle, beside, low][i % 5], paint)
 		parts[i].position = Vector3(-.088 if i % 2 else .048, -.065, -.13 + i * .065)      # a dying fire shrinks down to the embers
@@ -402,6 +415,91 @@ static func leaf_fire(flames: MultiMeshInstance3D, scraps: MultiMeshInstance3D, 
 		in_can.position.y = .055
 
 
+static var _trail_mesh: ArrayMesh
+static var _trail_paint: ShaderMaterial
+static var _gas_meshes := {}
+static var _gas_paint: ShaderMaterial
+
+
+static func warm() -> Array[Material]:
+	return [trail_paint(), gas_paint()]
+
+
+static func trail_paint() -> ShaderMaterial:
+	if _trail_paint == null:
+		_trail_paint = _flame_paint(Color(1.0, .48, .08), Color(1.0, .92, .24), Color(.96, .24, .03), .013)
+		_trail_paint.set_shader_parameter("fade", .11)
+		_trail_paint.set_shader_parameter("foot_high", .16)
+	return _trail_paint
+
+
+# Burning lighter fluid on the ground: one main tongue and two wide low ones that bridge SPACING (.088 m) so
+# neighbouring spots melt into a single band of fire, over a soft translucent glowing mound that joins it to the grass.
+static func trail_flames(flames: MultiMeshInstance3D) -> void:
+	if _trail_mesh == null:
+		var tongues := [
+			[Vector3(0, -.005, 0), .215, .042, Vector2(.007, .003)],
+			[Vector3(.022, -.005, .008), .118, .045, Vector2(.018, .008)],
+			[Vector3(-.022, -.005, -.007), .104, .045, Vector2(-.016, -.008)],
+		]
+		var mesh := _fire(tongues, TONGUE, 12, 2, false, .65)
+		var arrays := mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var places: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var offs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		# A shallow mound (not a flat disc) avoids coplanar z-fighting where neighbouring spots overlap.
+		var dome_sides := 16
+		var rings := [[0.0, .008, .066, 0.0], [.036, .004, .050, .55], [.068, .0012, 0.0, 1.15]]
+		var base := points.size()
+		for ring: Array in rings:
+			var rad: float = ring[0]
+			var h: float = ring[1]
+			var up_uv: float = ring[2]
+			var off_r: float = ring[3]
+			for i in dome_sides + 1:
+				var side := Vector2.from_angle(-TAU * i / dome_sides)
+				points.push_back(Vector3(side.x * rad, h, side.y * rad))
+				normals.push_back(Vector3(side.x * .25, 1.0, side.y * .25).normalized())
+				places.push_back(Vector2(0.0, up_uv))
+				offs.push_back(side * off_r)
+		for j in rings.size() - 1:
+			var r0 := base + j * (dome_sides + 1)
+			var r1 := r0 + dome_sides + 1
+			for i in dome_sides:
+				indices.append_array([r0 + i, r0 + i + 1, r1 + i, r0 + i + 1, r1 + i + 1, r1 + i])
+		_trail_mesh = _surface(ArrayMesh.new(), points, normals, places, indices, PackedColorArray(), offs)
+	flames.multimesh.mesh = _trail_mesh
+	flames.material_override = trail_paint()
+
+
+static func gas_paint() -> ShaderMaterial:
+	if _gas_paint == null:
+		_gas_paint = _flame_paint(Color(.10, .36, .98), Color(.62, .90, 1.0), Color(.08, .20, .72), .0018)
+		_gas_paint.set_shader_parameter("tip", Color(1.0, .64, .18, .90))
+		_gas_paint.set_shader_parameter("opacity", .76)
+		_gas_paint.set_shader_parameter("fade", .14)
+		_gas_paint.set_shader_parameter("foot_high", .22)
+		_gas_paint.set_shader_parameter("shine", 1.25)
+	return _gas_paint
+
+
+# One ring of drop-shaped blue gas jets seated inside the burner head's ports, leaning gently outward with a thin warm tip.
+static func stove_crown(flames: MeshInstance3D, petals := 10) -> void:
+	if not _gas_meshes.has(petals):
+		var row := []
+		for k in petals:
+			var ang := TAU * float(k) / float(petals)
+			var radial := Vector2(cos(ang), sin(ang))
+			row.append([Vector3(radial.x * .043, -.0055, radial.y * .043), .032, .0068, radial * .017])
+		_gas_meshes[petals] = _fire(row, DROP, 8, 1, true)
+	flames.mesh = _gas_meshes[petals]
+	flames.material_override = gas_paint()
+	flames.set_meta("no_ink", true)
+	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 static func _burn(part: MeshInstance3D, mesh: ArrayMesh, paint: ShaderMaterial) -> void:
 	part.mesh = mesh
 	part.material_override = paint
@@ -427,8 +525,8 @@ static func _shader(code: String) -> Shader:
 
 # The first tongue is the main one, the others lick out of it. Each is [its foot, height, half its width, how far its tip leans
 # east and south]. Every corner knows its place in the main one, so the colours run on over the seams. `row`: each one is a
-# fire of its own.
-static func _fire(tongues: Array, shape: Array, sides := 16, steps := 2, row := false) -> ArrayMesh:
+# fire of its own. `own_heart`: gives low side tongues their own small warm core instead of inheriting the main tongue's rim.
+static func _fire(tongues: Array, shape: Array, sides := 16, steps := 2, row := false, own_heart := 0.0) -> ArrayMesh:
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var places := PackedVector2Array()
@@ -440,18 +538,24 @@ static func _fire(tongues: Array, shape: Array, sides := 16, steps := 2, row := 
 		for j in line.size():
 			for i in sides + 1:
 				var side := Vector2.from_angle(-TAU * i / sides)
-				var at := _axis(tongues[n], line[j].y) + Vector3(side.x, 0, side.y) * line[j].x * float(tongues[n][2])
+				var local_side := side
+				var at := _axis(tongues[n], line[j].y, not row) + Vector3(side.x, 0, side.y) * line[j].x * float(tongues[n][2])
 				points.push_back(at)
 				normals.push_back(Vector3(side.x, .3, side.y).normalized())
 				var up := clampf((at.y - main[0].y) / main[1], 0, 1)
-				places.push_back(Vector2(n if row else 0, up))
 				if n and not row:
 					var k := 1
 					while k < line.size() - 1 and line[k].y < up:
 						k += 1
 					var wide := lerpf(line[k - 1].x, line[k].x, inverse_lerp(line[k - 1].y, line[k].y, up)) * float(main[2])
-					var from := at - _axis(main, up)
+					var from := at - _axis(main, up, true)
 					side = (Vector2(from.x, from.z) / maxf(wide, .002)).limit_length(3)
+					if own_heart > 0.0:
+						var own_off := local_side / own_heart
+						if own_off.length() < side.length():
+							side = own_off
+						up = lerpf(up, line[j].y, .55 * own_heart)
+				places.push_back(Vector2(n if row else 0, up))
 				offs.push_back(side)
 			if j:
 				var at := points.size() - 2 * (sides + 1)
@@ -460,12 +564,13 @@ static func _fire(tongues: Array, shape: Array, sides := 16, steps := 2, row := 
 	return _surface(ArrayMesh.new(), points, normals, places, indices, PackedColorArray(), offs)
 
 
-# The middle of a tongue at a share of its height: it leans, and winds a little.
-static func _axis(tongue: Array, up: float) -> Vector3:
+# The middle of a tongue at a share of its height: it leans, and winds a little (skipped for radially symmetric gas rings).
+static func _axis(tongue: Array, up: float, wind := true) -> Vector3:
 	var foot: Vector3 = tongue[0]
 	var high: float = tongue[1]
 	var lean: Vector2 = tongue[3]
-	return foot + Vector3(lean.x * up * up, high * up, lean.y * up * up) + Vector3(.060, 0, .036) * high * sin(up * 5.2) * up
+	var bend := Vector3(.060, 0, .036) * high * sin(up * 5.2) * up if wind else Vector3.ZERO
+	return foot + Vector3(lean.x * up * up, high * up, lean.y * up * up) + bend
 
 
 static func _surface(mesh: ArrayMesh, points: PackedVector3Array, normals: PackedVector3Array, places: PackedVector2Array, indices: PackedInt32Array,

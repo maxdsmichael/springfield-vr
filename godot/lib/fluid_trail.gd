@@ -110,6 +110,8 @@ func _ready() -> void:
 	_flame_mm_mi.multimesh = _flame_mm
 	_flame_mm_mi.top_level = true
 	_flame_mm_mi.visible = false
+	if Settings.pc_detail:
+		load("res://lib/pc_shapes/fires.gd").trail_flames(_flame_mm_mi)
 	add_child(_flame_mm_mi)
 
 	_fire_light = OmniLight3D.new()
@@ -507,7 +509,17 @@ func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
 		var pulse := s * (0.86 + 0.28 * sin(_flicker_t + float(i) * 1.7))
 		var pos: Vector3 = nd.pos
 		centroid += pos
-		var b := Basis(Vector3.UP, float(i) * 0.87 + 0.15 * sin(_flicker_t * 0.5 + float(i))).scaled(Vector3(0.95 * s, pulse, 0.95 * s))
+		var b: Basis
+		if Settings.pc_detail:
+			var h_var := 0.60 + 0.55 * (0.5 + 0.5 * sin(float(i) * 2.13 + pos.x * 9.7 + pos.z * 11.3))
+			var w_scale := (0.98 + 0.14 * (0.5 + 0.5 * cos(float(i) * 1.71 + pos.x * 7.3))) * s
+			var yaw := float(i) * 2.39996 + pos.x * 13.0 + pos.z * 19.0 + 0.12 * sin(_flicker_t * 0.45 + float(i))
+			b = Basis(Vector3.UP, yaw).scaled(Vector3(w_scale, pulse * h_var, w_scale))
+			# Keep x and z horizontal so the glowing foot mound stays flush on the ground while the tips lean.
+			var lean := 0.11 * pulse * h_var
+			b.y += Vector3(cos(yaw * 1.7 + float(i)) * lean, 0.0, sin(yaw * 1.3 + float(i)) * lean)
+		else:
+			b = Basis(Vector3.UP, float(i) * 0.87 + 0.15 * sin(_flicker_t * 0.5 + float(i))).scaled(Vector3(0.95 * s, pulse, 0.95 * s))
 		_flame_mm.set_instance_transform(vis, Transform3D(b, pos))
 		vis += 1
 		if nd.room != null and is_instance_valid(nd.room):
