@@ -780,8 +780,8 @@ func _flat(w: float, h: float, d: float) -> void:
 			else:
 				cut = .15
 		_shell.box(Vector3(side * w / 2, h + .01 + wall / 2, -inset*.5 - (depth-run)*.5), Vector3(0.24, wall, run), _roof)
-		if side == 1 and _kind in Grammar.BARE_FRONTS:
-			continue
+		if side == 1 and (_kind in Grammar.BARE_FRONTS or _kind == "plant-office"):
+			continue     # the works stand against the south side of their office, and a coping would come through the wall
 		_shell.box(Vector3(cut * .5, h + 0.2, side * d / 2), Vector3(w + 0.26 - cut, 0.38, 0.22), _roof)
 		_shell.box(Vector3(cut * .5, h + 0.45, side * d / 2), Vector3(w + 0.34 - cut, 0.14, 0.37), CREAM)
 	_shell.edge = 0.0
@@ -839,6 +839,8 @@ func _drain(outlet: Vector3, h: float) -> void:
 	var out: float = Grammar.EAVE - .165 if home else 0.0
 	for side: float in [1.0, -1.0]:
 		var z := side * (outlet.z + toward * out)
+		if z > 0 and _kind == "plant-office":
+			continue     # the inside of the works
 		if z > 0 and _kind in Grammar.BARE_FRONTS:
 			_shell.box(Vector3(0, h - 0.012, z-.155), Vector3(width, .10, .13), _roof)
 			continue

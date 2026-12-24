@@ -1,4 +1,5 @@
-# What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter.
+# What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter and no gutter inside the
+# works.
 extends Node
 
 const Grammar := preload("res://town/exteriors/grammar.gd")
@@ -12,6 +13,7 @@ func run(app: Node) -> void:
 	_app = app
 	await get_tree().process_frame
 	_ice()
+	_works()
 	print("WALLS failures=", _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -25,6 +27,10 @@ func _failure(message: String) -> void:
 func _faces(batch: String) -> PackedVector3Array:
 	var part := _app.shells.get_node(batch) as MeshInstance3D
 	return part.global_transform * part.mesh.get_faces()
+
+
+func _lot(id: String) -> Dictionary:
+	return _app.lots[_app.index[id]]
 
 
 # Look straight up from the first, the middle and the last bunch of every row: the trough is right above.
@@ -59,3 +65,16 @@ func _ice() -> void:
 					_failure("Ice hangs in the air at height %.2f, x %.2f, z %.2f" % [key.x, lerpf(lines[key].x, lines[key].y, along), key.y])
 	if rows < 20:
 		_failure("Only %d rows of ice in the town" % rows)
+
+
+# The office of the works stands against their hall. Nothing of its roof may come through the wall.
+func _works() -> void:
+	var hall := _lot("plant")
+	var room: Rect2 = hall.rect.grow(-.12)
+	for batch: String in ["Buildings ", "Trim "]:
+		var through := 0
+		for p in _faces(batch + String(hall.block)):
+			if room.has_point(Vector2(p.x, p.z)) and p.y > hall.floor + 3.0 and p.y < hall.floor + 5.0:
+				through += 1
+		if through:
+			_failure("%d corners of %sare inside the hall of the works" % [through, batch])
