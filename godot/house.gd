@@ -170,6 +170,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		view.set_window_tiers("street")
 	walls.begin(view)
 	Stuff.dress(self)
+	load("res://lib/grip_drawn.gd").prepare(get_tree())
 	_prewarm_shaders()
 	finished_loading.emit()
 

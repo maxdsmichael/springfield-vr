@@ -192,7 +192,8 @@ func lies_still() -> bool:
 
 
 # Whether the thing is within `near` of a point in the world: what the fingers of the hand that
-# holds it shut on (lib/finger_wrap.gd). The default is that same box.
+# holds it shut on (lib/finger_wrap.gd), if they cannot shut on what is drawn of it (lib/grip_drawn.gd). The default is
+# that same box.
 func touches(point: Vector3, near: float) -> bool:
 	return reach(point) < near
 

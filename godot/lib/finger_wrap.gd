@@ -4,8 +4,9 @@
 # It is worked out once, when the hand takes hold (Hands.hold_on). The hand is locked onto the thing
 # from then on, so it stays right. It runs after the hand's pose is applied, like lib/four_fingers.gd.
 #
-# A loose object gets a fit against the outside of the actual hand model (grip_fit.gd). Fixtures
-# and hands without a mesh can still give us a touches callback and use the joint tests below.
+# The outside of the actual hand model is fitted to a loose object's solid shape (grip_fit.gd), and to the
+# drawing of a fixture or a tool's shaft (grip_drawn.gd). What says itself where a hand goes, and hands
+# without a mesh, can still give us a touches callback and use the joint tests below.
 #
 # A finger that lies along the thing already, open (a flat hand on a box, or on a big ball), stays
 # open: shutting would push it in. A finger that finds nothing to shut on (it shuts on air) does as
@@ -15,6 +16,7 @@ extends SkeletonModifier3D
 
 const OPEN := "Grip 5"    # XR Tools' open hand and its fist: the same two an empty hand moves between
 const SHUT := "Grip"
+const NIP := ["Cup", "Grip 1", "Pinch Tight"]   # a pinch: open, and shut (the fingers, the thumb)
 const FINGERS := ["Thumb", "Index", "Middle", "Ring"]   # the little finger is not seen (lib/four_fingers.gd)
 const STEPS := 16         # how finely a finger's closing is tried
 const THICK := 0.008      # metres: half a finger's thickness
@@ -25,11 +27,12 @@ const TURNS := [20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120]   # de
 const THUMB_BACK := -12   # steps: the thumb starts this far further open than the open hand (as far back as it goes), so it comes onto the near side of a thing the open thumb would be inside
 const TRIES := 6          # how many of those turns may be closed on in full: the rest are passed over, so taking hold never stalls
 const GripFit := preload("res://lib/grip_fit.gd")
+const GripDrawn := preload("res://lib/grip_drawn.gd")
 
 var hand: XRController3D
 var mitten: MeshInstance3D
 var curl := {}            # finger -> how far shut, 0 to 1. Empty when it holds nothing
-var _poses := {}          # finger -> [[bone, how it is turned open, and in a fist], ...]
+var _poses := {}          # finger -> [[bone, how it is turned open, in a fist, in an open pinch and in a shut one], ...]
 var _joints := {}         # finger -> its bones past the knuckle: the ones that touch. The knuckle is in the palm, which is on the thing already
 var _closed := 0.0        # how far the closing has got, 0 to 1
 var _was := {}            # bone -> how it was turned as the hand let go. The fingers open from there:
@@ -40,6 +43,7 @@ var _slides_after := 0    # and the hand itself is in its hold one step of the p
 var _fitted := Transform3D()   # the placing the fingers were last tried on (clear_of), and what they found there,
 var _fit := {}                 # so close_round does not work it out a second time
 var _surface := GripFit.new()
+var _drawn := GripDrawn.new()
 var _around := false
 var _thumb_base := -1
 var _thumb_axis := Vector3.ZERO
@@ -49,13 +53,18 @@ func _ready() -> void:
 	var skeleton := get_skeleton()
 	var open: Animation = load(Hands.POSES % [Hands.side(hand), OPEN])
 	var shut: Animation = load(Hands.POSES % [Hands.side(hand), SHUT])
+	var nips := NIP.map(func(pose: String) -> Animation: return load(Hands.POSES % [Hands.side(hand), pose]))
 	for track in open.get_track_count():
 		var path := open.track_get_path(track)
 		var bone := skeleton.find_bone(path.get_subname(0))
 		var finger := String(path.get_subname(0)).get_slice("_", 0)
 		var other := shut.find_track(path, Animation.TYPE_ROTATION_3D)
 		if bone >= 0 and other >= 0 and finger in FINGERS and open.track_get_type(track) == Animation.TYPE_ROTATION_3D:
-			_poses.get_or_add(finger, []).append([bone, open.track_get_key_value(track, 0), shut.track_get_key_value(other, 0)])
+			var turns := [bone, open.track_get_key_value(track, 0), shut.track_get_key_value(other, 0)]
+			for nip: Animation in [nips[0], nips[2] if finger == "Thumb" else nips[1]]:
+				var same := nip.find_track(path, Animation.TYPE_ROTATION_3D)
+				turns.append(nip.track_get_key_value(same, 0) if same >= 0 else turns[1])
+			_poses.get_or_add(finger, []).append(turns)
 	for bone in skeleton.get_bone_count():
 		var named := skeleton.get_bone_name(bone).split("_")
 		if named[0] in _poses and named[1] in ["Intermediate", "Distal", "Tip"]:
@@ -70,6 +79,7 @@ func _ready() -> void:
 		_thumb_axis = base.basis.orthonormalized().inverse() * Vector3.UP * side
 		_around = true
 		_surface.prepare(self, local, side)
+		_drawn.learn(_surface)
 		_around = false
 
 
@@ -81,8 +91,26 @@ func fit_carried(thing: Carried, reach: Transform3D) -> Transform3D:
 	if not _surface.available(thing):
 		return clear_of(thing.touches, thing.grip_at(reach))
 	_around = true
+	_surface.pinch = false
 	_fitted = _surface.place(thing, reach, _fit)
 	return _fitted
+
+
+# Where the hand you see sits on whatever it takes. Something loose is fitted to its solid shape, something fixed and a
+# tool's shaft to what is drawn (grip_drawn.gd), unless it says itself where a hand goes (a steering wheel). Then call
+# close_round.
+func fit(thing: Holdable, reach: Transform3D) -> Transform3D:
+	_around = false
+	_fit = {}
+	_drawn.what = ""
+	var own := reach if thing is Carried else thing.grip_at(reach)
+	if own == reach or thing is Hinge:
+		var at := _drawn.hold_loose(thing, reach, _fit) if thing is Carried else _drawn.hold(thing, reach, _fit)
+		if not _fit.is_empty():
+			_around = true
+			_fitted = at
+			return at
+	return fit_carried(thing, reach) if thing is Carried else own
 
 
 # Where the hand you see should sit on a thing so that its fingers go round it: `seen` (where it was
@@ -201,6 +229,7 @@ func close_round(touches: Callable, seen: Transform3D) -> void:
 func fit_handle(frame: Transform3D, radius: float, low: float, high: float, reach: Transform3D) -> Transform3D:
 	_around = true
 	_fit = {}
+	_surface.pinch = false
 	_fitted = _surface.handle(frame, radius, low, high, reach, _fit)
 	return _fitted
 
@@ -212,6 +241,7 @@ func fit_ball(radius: float, bends: Dictionary) -> Vector3:
 func cup(bends: Dictionary) -> void:
 	_around = true
 	_surface.flat = false
+	_surface.pinch = false
 	_closed = 0.0
 	curl.assign(bends)
 
@@ -244,6 +274,8 @@ func _seen_at() -> Transform3D:
 
 
 func _turned(finger: String, pose: Array, shut: float) -> Quaternion:
+	if _around and _surface.pinch:
+		return pose[3].slerp(pose[4], shut)
 	if finger != "Thumb" or not _around:
 		return pose[1].slerp(pose[2], shut)
 	if _surface.flat:

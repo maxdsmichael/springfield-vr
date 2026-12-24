@@ -26,6 +26,8 @@ Some tests cover the whole house or a shared interaction. Run each with its own 
 - `--room plumbing` with `--pc-detail` tests the toilet supply, cover, float, manual filling, paper, blockage, overflow and cleanup.
 - `--room sink-stop` with `--pc-detail` checks both ways of working a stopper, runoff through the upper opening, hand washing and towel soaking. Both tests also check the standard fixtures when run without the PC option.
 
+- `--room grips` takes one of every kind of handle and tool, and measures the drawn fingers against the drawn thing. Its first lines say how to list every one, or to take pictures.
+
 The `perf-` scripts check that a change preserves the behaviour and print `PERF` lines for timing comparisons.
 
 - `perf-mirror.gd` checks that each mirror reflects only while its glass is in view. It times the mirror, lipstick and steam (`--room perf-mirror`).

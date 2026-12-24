@@ -6,6 +6,7 @@ extends RefCounted
 const CLEARANCE := 0.0018
 const SEAT := 0.019   # distance from the centre of the grip to the line of knuckles
 const BENDS := 32
+const NIPS := 16          # the steps of a pinch, from wide open to shut
 const REACHES := 0.05     # metres of reach that the way of the fingers is worth, where a hand takes the edge of a plate
 const SLANTS := [0.0, 0.35]                            # radians: how far it may slant along that edge, thumb inward
 const ROUND := Vector3(-0.74, -0.69, -0.84)            # and how it is turned round it, as for a page
@@ -20,7 +21,9 @@ var _flat_thumb: Array[PackedVector3Array] = []
 var _flat_open := PackedVector3Array()
 var _areas := {}
 var _pads := {}
+var _pinches := {}         # finger -> the same for a pinch, in NIPS steps
 var flat := false
+var pinch := false         # the thumb against the first fingers: something small that is fixed (grip_drawn.gd)
 var _pad := Vector3.ZERO
 var _braced := {}
 
@@ -54,6 +57,7 @@ func prepare(wrap, local: Transform3D, side: float) -> void:
 	for finger: String in wrap._poses:
 		saved[finger] = wrap._pose_of(finger)
 		_digits[finger] = []
+		_pinches[finger] = []
 	# Keep seams only once. A vertex that spans two joints follows the digit
 	# with the greater weight. The wrist is part of the stationary palm.
 	var samples := {}
@@ -70,13 +74,14 @@ func prepare(wrap, local: Transform3D, side: float) -> void:
 		var name := String(sk.get_bone_name(binds[bones[strongest]])).get_slice("_", 0)
 		if name in _digits or name == "Wrist":
 			samples[i] = name
-	for frame in (BENDS + 1) * 2:
+	for frame in (BENDS + 1) * 2 + NIPS + 1:
 		var step := frame % (BENDS + 1)
-		flat = frame > BENDS
+		pinch = frame >= (BENDS + 1) * 2
+		flat = frame > BENDS and not pinch
 		for finger: String in _digits:
-			wrap._bend(finger, float(step) / BENDS, 1.0)
+			wrap._bend(finger, pinch_curl(float(step) / NIPS) if pinch else float(step) / BENDS, 1.0)
 			if not flat:
-				_digits[finger].append(PackedVector3Array())
+				(_pinches if pinch else _digits)[finger].append(PackedVector3Array())
 		if flat:
 			_flat_thumb.append(PackedVector3Array())
 		var pose: Array[Transform3D] = []
@@ -94,11 +99,12 @@ func prepare(wrap, local: Transform3D, side: float) -> void:
 					_flat_open.append(p)
 				if samples[i] == "Thumb":
 					_flat_thumb[step].append(p)
-			elif step == 0:
+			elif step == 0 and not pinch:
 				_open.append(p)
 			if not flat and samples[i] != "Wrist":
-				_digits[samples[i]][step].append(p)
+				(_pinches if pinch else _digits)[samples[i]][step].append(p)
 	flat = false
+	pinch = false
 	for finger: String in saved:
 		wrap._put_back(finger, saved[finger])
 		_areas[finger] = _digits[finger].map(_area)
@@ -127,6 +133,11 @@ func prepare(wrap, local: Transform3D, side: float) -> void:
 				break
 			last = step
 		_braced[finger] = float(last) / BENDS
+
+
+# How far a pinch is shut, for the pose, given how far it is on its way from wide open. Its open pose is no wider than an egg.
+static func pinch_curl(share: float) -> float:
+	return lerpf(-0.75, 1.0, share)
 
 
 func available(thing: Carried) -> bool:

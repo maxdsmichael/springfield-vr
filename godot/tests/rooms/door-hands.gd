@@ -141,7 +141,7 @@ func _walk_round() -> void:
 	var to := minf(90.0, rad_to_deg(h.high) - 8.0)
 	await _take(s)
 	if h is Door:
-		var off := _grip_point().distance_to(_grab(s))
+		var off := minf(_grip_point().distance_to(_grab(s)), _pinch_point().distance_to(_grab(s)))
 		t.check("%s: the hand you see takes the knob where the knob is (%.3f m off)" % [label, off], off < 0.04)
 	var start := c.global_position
 	var held := _grip_point()
@@ -484,6 +484,11 @@ func _round(start: Vector3, radians: float) -> Vector3:
 # Where the hand you see holds things: against its palm.
 func _grip_point() -> Vector3:
 	return seen.global_transform * Hands.GRIP
+
+
+# And where it holds a knob that it pinches: between the tips of the thumb and the first finger.
+func _pinch_point() -> Vector3:
+	return (seen.find_child("Thumb_Tip*", true, false).global_position + seen.find_child("Index_Tip*", true, false).global_position) * 0.5
 
 
 func _up(n: Vector3) -> Vector3:

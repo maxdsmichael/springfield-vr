@@ -19,7 +19,7 @@
 #     hand takes nothing, so walking into a door with a fist doesn't grab it
 #   - a thing smaller than a hand (Holdable.small: a pull chain's ball, a lever, a lipstick) is taken only
 #     by a squeeze begun on it, or SMALL_WINDOW before: a shut hand sweeping past doesn't catch it
-#   - the fingers of the hand you see go round a loose thing, never into it (FingerWrap.clear_of)
+#   - the fingers of the hand you see go round what they hold, never into it (FingerWrap.fit)
 #   - an open, empty hand feels a small tick when something comes within reach
 #
 # Behaviours never read the squeeze themselves. They listen to a Holdable's `taken` and `released`, or
@@ -378,10 +378,10 @@ func _take_with_source(c: XRController3D, thing: Holdable, source: String) -> vo
 	if hand:
 		if thing.locks_hand:
 			var reach := hand.global_transform
-			var wrap: FingerWrap = Hands.fingers(c) if thing is Carried else null   # a search of the hand: once
+			var wrap := Hands.fingers(c)
 			if thing is Carried and thing.grip_pose != Transform3D.IDENTITY:
 				reach = thing.part.global_transform * thing.grip_pose.affine_inverse()
-			var at := wrap.fit_carried(thing, reach) if wrap else thing.grip_at(reach)
+			var at := wrap.fit(thing, reach) if wrap else thing.grip_at(reach)
 			anchor = Hands.hold_on(c, thing.part, self, at, thing.touches)
 		else:   # the hand stays your own, shut on the thing
 			Hands.set_pose(c, self, Hands.HOLDING)

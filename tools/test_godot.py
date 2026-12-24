@@ -33,6 +33,7 @@ SLICE_NEEDS = {
     'contacts': {'kitchen', 'parents-bathroom'},
     'temperature-touch': {'kitchen'},
     'door-hands': {'garage', 'kitchen-hallway', 'barts-room', 'upstairs-hall'},
+    'grips': {'tv-room', 'kitchen', 'front-hall', 'front-porch', 'garage', 'half-bath', 'upstairs-hall', 'parents-bedroom', 'dining-room'},
     'menu': {'tv-room', 'kitchen'},
     'walk-cost': {'living-room', 'front-hall', 'tv-room'},
     'house-time': {'kitchen', 'living-room', 'parents-bedroom'},
