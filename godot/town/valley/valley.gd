@@ -187,12 +187,13 @@ func _climate() -> void:
 			_clouds.kill()
 		_clouds = create_tween()
 		_clouds.tween_property(country, "shader_parameter/flakes", falling, 4.0)
-	var pouring: bool = _town.weather.mode in _town.landscape.GroundState.RAIN
 	for voice in _voices:
-		if pouring and not voice.playing:
-			voice.play(randf() * voice.stream.get_length())
-		elif not pouring:
+		if not _town.weather.mode in _town.landscape.GroundState.RAIN:    # it can clear up again while they start
 			voice.stop()
+		elif not voice.playing:
+			voice.play(randf() * voice.stream.get_length())
+			# One a frame. Finding a place in the recording takes a while, and all at once held up a frame.
+			await get_tree().process_frame
 
 
 func _light_up() -> void:
