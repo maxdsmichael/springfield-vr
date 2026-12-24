@@ -159,14 +159,32 @@ void fragment() {
 	ROUGHNESS = mix(0.15, 0.95, dust);
 #ifdef STUFF
 	vec3 normal = NORMAL;        // cull_disabled: it looks at you already, from either side of the pane
-	float along = pow(1.0 - clamp(dot(normal, VIEW), 0.0, 1.0), 5.0);
+	float flat_look = 1.0 - clamp(dot(normal, VIEW), 0.0, 1.0);
 	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normal);
 	// The ribs of a head lamp would cut a sharp horizon into teeth.
 	bool lamp = bodywork && car_point.z < -2.15;
-	float mirror = (0.10 + 0.62 * along) * (1.0 - dust) * (1.0 - white);
+	float mirror = (0.045 + 0.85 * pow(flat_look, 4.0)) * (1.0 - dust) * (1.0 - white);      // weak from the front, strong along the car
 	vec3 seen = around(ray, lamp ? 0.6 : 0.0, car_point);
-	if (!FRONT_FACING) {         // from a seat: a little of the dark cabin lies in the pane, and one looks through it
-		mirror = (0.025 + 0.35 * along) * (1.0 - dust) * (1.0 - white);
+	if (FRONT_FACING) {
+		// From outside a clean dry pane is clear: a thin dark tint, and one sees the seats sharply. The glass of a lamp has
+		// hardly any, so its bowl and its bulb show. What lies on the glass comes on top of that, each layer with its own
+		// colour: road dust, the film of water, and then suds, frost and the flash of a finished pane.
+		vec3 shade = vec3(0.020, 0.045, 0.055);
+		float thick = lamp ? 0.05 : 0.20;
+		if (lamp) {
+			// An upright rib is a small lens: one of its sides gathers the light, and the other one is darker.
+			float side = normalize(car_normal).x;
+			mirror += 0.18 * smoothstep(0.10, 0.62, side) * (1.0 - dust);
+			thick += 0.30 * smoothstep(0.10, 0.62, -side);
+		}
+		vec4 film = vec4(shade * thick, thick);                      // how much of each colour, and how much it hides
+		film = film * (1.0 - 0.60 * dust) + vec4(mix(soil, vec3(0.60, 0.56, 0.49), 0.45), 1.0) * 0.60 * dust;
+		film = film * (1.0 - 0.05 * wet) + vec4(0.88, 0.97, 1.0, 1.0) * 0.05 * wet;
+		film = film * (1.0 - 0.72 * white) + vec4(0.96, 0.99, 1.0, 1.0) * 0.72 * white;
+		ALPHA = clamp(film.a, 0.02, 0.9);
+		ALBEDO = film.rgb / max(film.a, 0.001) * tint;
+	} else {                     // from a seat: a little of the dark cabin lies in the pane, and one looks through it
+		mirror = (0.025 + 0.35 * pow(flat_look, 5.0)) * (1.0 - dust) * (1.0 - white);
 		seen = mix(vec3(0.045, 0.038, 0.042), vec3(0.17, 0.15, 0.15), smoothstep(-0.2, 0.9, ray.y)) * mix(0.10, 1.0, daylight);
 	}
 	// The image lies over what is behind the pane: it counts by how much of it there is, not by the tint of the glass.

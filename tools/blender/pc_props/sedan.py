@@ -504,7 +504,7 @@ def openings(p):
         pillar([(340, -1178, -1092, 680, 912), (705, -1178, -1092, 680, 914), (775, -1178, -1102, 680, 914), (820, -1178, -1112, 680, 900), (850, -1178, -1118, 680, 878), (861, -1178, -1119, 680, 850)], 9)
         pillar([(350, -226, -132, 800, 900), (372, -226, -132, 800, 900), (396, -204, -156, 800, 900), (740, -204, -156, 800, 900)], 8)
         pillar([(740, -204, -156, 800, 900), (780, -204, -156, 800, 900), (810, -204, -156, 800, 894), (825, -204, -156, 800, 884), (835, -204, -156, 800, 868)], 8, INK)
-        p.box((806, -172, 580), (34, 104, 566), 7, PINK, steps=2)
+        p.box((806, -172, 569.5), (34, 104, 545), 7, PINK, steps=2)      # it ends inside the foot of the dark post, and does not come out through it
         rings = []
         for y in (-1117, -600, 0, 500, 876):
             x = lambda z: HALF(abs(y)) - TUCK(z)
@@ -512,7 +512,7 @@ def openings(p):
                                                   (x(361) - 8, 361), (908, 361), (904, 365), (900, 385), (893, 390), (792, 390)]])
         p.loft(rings, PINK)
         for line in ([(860, 725), (848, 712), (848, 390.5), (-156, 390.5), (-156, 815)],
-                     [(-204, 815), (-204, 390.5), (-1090, 390.5), (-1090, 712), (-1102, 725)]):
+                     [(-204, 800), (-204, 390.5), (-1090, 390.5), (-1090, 712), (-1102, 725)]):
             p.tube([(894, y, z) for y, z in soft(line, 16, 2)], 5, RUBBER, 5, ref=(1, 0, 0))
         # The hinges, and the strap that stops an open door. The pins stand just outside the way of the door's front lip, which
         # swings in around the line that the room gives.
@@ -524,7 +524,8 @@ def openings(p):
         # Rubber in the gaps between the panels, and on the edges beside them. From outside every shut line is one even dark
         # line. The rolled edges stand out 5 mm further than the outlines. None of this is where a door swings through.
         for one, two, out in ((876.4, 884, -3.2), (869.5, 882, -34), (-182, -173, -34), (-1122.5, -1115.5, -3.2)):
-            rows = [[on_skin(s, v, h) for s, h in ((one, out), (two, out), (two, -46), (one, -46))] for v in SEAM[:-1]]
+            back = lambda v: out - (6 if one == -182 and 640 < v < 830 else 0)      # the rear door swings in close past the one in the middle
+            rows = [[on_skin(s, v, h) for s, h in ((one, back(v)), (two, back(v)), (two, -46), (one, -46))] for v in SEAM[:-1]]
             p.loft(rows, INK)
         for one, two, levels in ((868.5, 884, ((365, 909), (775, 909), (820, 901), (850, 879))), (-1122.5, -1113, ((365, 913), (705, 915), (775, 915)))):
             p.loft([[(x, one, z), (x, two, z), (x - 6, two, z), (x - 6, one, z)] for z, x in levels], INK)      # and on the posts behind them
@@ -613,6 +614,10 @@ def bays(p):
     p.moving = ''
     # The hood: a firewall, the wall behind the grille, dark sides and a dark floor.
     p.box((0, 954, 584), (1676, 172, 508), 8, PINK, steps=1)
+    p.box((0, 858, 584), (1586, 20, 512), 7, CARPET, steps=2)      # before it a dark panel, for who looks in past the open door
+    for x in (-748, 748):
+        for z in (500, 756):
+            bolt(p, (x, 847.8, z), 9, CHROME, turned(x=90))
     p.box((0, 2196, 589), (1328, 40, 386), 8, PINK, steps=1)
     p.box((0, 2190, 782), (52, 22, 3), 0, INK)
     flat(p, [(-646, 1038, 413), (646, 1038, 413), (646, 2178, 413), (-646, 2178, 413)], (0, 0, 1), BAY)
@@ -673,12 +678,17 @@ def fittings(p):
         p.box((x, 1022, deck(x, 1036) + 1), (26, 14, 8), 3, INK, steps=1)
     for x in (-116, 496):
         p.turn((x, 1008, 843), [(12, 0), (12, 6), (9, 10), (8, 16), (0, 18)], CHROME, n=10)
-    # A dark crack in the paint. It bends back in the middle of the dent, and has a short branch there.
+    # Where the wing broke, one edge of the sheet lies folded over the other, with a thin dark line under it. The fold bends back
+    # in the middle of the dent, and has a short branch there.
     for line in ([(680, 14, .6), (712, 6, 2.6), (742, -2, 3.8), (EDGE, -6, 4.6), (800, 2, 4.4), (828, 13, 3.6), (850, 27, 2.4), (862, 44, .7)],
                  [(730, -34, .6), (758, -22, 2.2), (776, -5, 2.4)]):
         y, r = (flow(*((knot[0], knot[i]) for knot in line)) for i in (1, 2))
         vs = np.linspace(line[0][0], line[-1][0], 3 * len(line))
-        p.tube([(-q.x, q.y, q.z) for q in (on_skin(DENT + y(v), v, .6, True) for v in vs)], [r(v) for v in vs], INK, 6)
+        left = lambda q: Vector((-q.x, q.y, q.z))
+        path = [left(on_skin(DENT + y(v), v, .3, True)) for v in vs]
+        look = [left(facing(lambda a, b: flank(a, b, True), DENT + y(v), v)) for v in vs]
+        for cut, paint in (([(-3.4, -1.5), (-2.6, .9), (.4, 1.1)], INK), ([(-.6, .2), (0, 2.4), (1.6, 3.5), (4.5, 2.7), (9, -1.2)], PINK)):
+            strip(p, path, look, [[(w * r(v) / 4.6, h * min(r(v) / 4.6, 1)) for w, h in cut] for v in vs], paint)
 
 
 @draw('pink_sedan')

@@ -271,6 +271,20 @@ def moulding(p, path, out, wide, high, paint, closed=False, at=(0, 0), ends=True
     strip(p, path, out, [[(at[0] + x * wide * (.5 + .5 * k), at[1] + high * ((z + .3) * k - .3)) for x, z in cut] for k in sizes], paint, closed)
 
 
+def capped(path, out, cut, r=14):
+    """The same line for a cord that ends in a round cap: its path, the way out at each point, and a cut for each. Near the
+    ends the cut gets as narrow as a circle of the radius r, and sinks to its foot."""
+    foot, sizes = min(z for _, z in cut), [(1, 1)] * len(path)
+    for _ in range(2):                                      # one end, and then the other
+        far = np.cumsum([0, *((b - a).length for a, b in zip(path, path[1:]))])
+        spot = lambda line, d: Vector([float(np.interp(d, far, [q[i] for q in line])) for i in range(3)])
+        near, rest = (0, .12, .45, 1), [i for i, d in enumerate(far) if d > r * 1.2]
+        caps = [(sqrt(max(1 - (1 - k) ** 2, .06)), min(k * 6, 1)) for k in near]
+        path, out = [*(spot(path, k * r) for k in near), *(path[i] for i in rest)], [*(spot(out, k * r).normalized() for k in near), *(out[i] for i in rest)]
+        path, out, sizes = path[::-1], out[::-1], [*caps, *(sizes[i] for i in rest)][::-1]
+    return path, out, [[(w * wide, foot + (z - foot) * high) for w, z in cut] for wide, high in sizes]
+
+
 def fine(path, most):
     """The same line with more points: none are further apart than this."""
     out = [path[0]]
@@ -347,9 +361,10 @@ def wheel(p, at, sign, cover=None, n=48):
     rim = [(115, 157.5), (127, 162), (130, 172), (124, 188), (108, 197)]
     p.loft(tube_ring(place, tyre, n)[::-sign], RUBBER, caps=False)
     p.loft(tube_ring(place, wall, 56)[::-sign], RUBBER, caps=False)
-    p.loft(tube_ring(place, rim, 40)[::-sign], CHROME, caps=False)
-    # The outer shoulder: blocks with a real cut between each two. A cut leans a little, and runs out on the side of the tyre.
-    bm, cuts = bmesh.new(), [(tau * k / (n // 2), w, low) for k in range(n // 2) for w, low in ((-.013, 0), (-.009, 1), (.009, 1), (.013, 0), (pi / (n // 2), 0))]
+    p.loft(tube_ring(place, rim, 48)[::-sign], CHROME, caps=False)
+    # The outer shoulder: blocks with a real cut between each two, 15 mm wide, with a dark floor. A cut leans a little, and
+    # runs out on the side of the tyre.
+    bm, cuts = bmesh.new(), [(tau * k / (n // 2), w, low) for k in range(n // 2) for w, low in ((-.024, 0), (-.018, 1), (.018, 1), (.024, 0), (pi / (n // 2), 0))]
     rows = [[bm.verts.new(place(r - deep * low, h, t + w + lean)) for t, w, low in cuts]
             for h, r, deep, lean in ((44, 313.5, 0, 0), (49, 322, 8, .002), (89, 320, 8, .010), (106, 309, 7, .018), (114.2, 285, 0, .026))][::sign]
     for one, two in zip(rows, rows[1:]):
@@ -394,18 +409,18 @@ def valve(p, place, t):
     p.tube([place(139.7, 127, t), place(142, 135, t)], 4.8, STEEL, 7)
 
 
-def round_lamp(p, at, r, part, ribs=24, wave=1.5):
-    """A round lamp that looks forwards: a bright ring, a bowl that mirrors, a bulb, and a ribbed glass over it. part: the moving
-    part that shines (the bowl and the bulb). ribs, wave: how many lines of points the glass has across, and how deep its ribs
-    are. The place needs a hole of radius r - .1 and 36 mm deep."""
+def round_lamp(p, at, r, part, ribs=24, wave=3):
+    """A round lamp that looks forwards: a bright ring, a bowl that mirrors, a bulb in a collar, and a ribbed glass over it.
+    part: the moving part that shines (the bowl and the bulb). ribs, wave: how many lines of points the glass has across, and
+    how deep its ribs are. The place needs a hole of radius r - .1 and 36 mm deep."""
     x, y, z = at
     p.moving = ''
-    p.turn(at, [(r + 13.4, -3), (r + 13.4, 9), (r + 9.9, 18), (r + 4.4, 20), (r - .6, 14.5), (r - 1.8, 4)], CHROME, Y, 34)
+    p.turn(at, [(r + 13.4, -3), (r + 13.4, 9), (r + 9.9, 18), (r + 4.4, 20), (r - .6, 14.5), (r - 1.8, 4)], CHROME, Y, 48)
     for a in (.6, 2.54, 4.71):                              # the small screws that hold the ring
         bolt(p, (x + (r + 7) * cos(a), y + 18.4, z + (r + 7) * sin(a)), 3.4, STEEL, Y)
     # Upright ribs: each line of points runs from the lower edge of the glass to the upper one.
     across, rows = [-r + 2 * r * k / ribs for k in range(ribs + 1)], []
-    for k in (-1, -.94, -.78, -.45, 0, .45, .78, .94, 1):
+    for k in (-1, -.91, -.62, 0, .62, .91, 1):
         rows.append([])
         for i, a in enumerate(across):
             b = k * sqrt(max(r * r - a * a, 9))
@@ -413,8 +428,11 @@ def round_lamp(p, at, r, part, ribs=24, wave=1.5):
             rows[-1].append((x - a, y + 9 + 28 * sqrt(1 - far * far) + (0, wave, wave)[i % 3] * (1 - far ** 6), z + b))
     p.sheet(rows, GLASS)
     p.moving = part
-    p.turn(at, [(r - 1.7, 8), (r * .955, -3), (r * .86, -14), (r * .70, -23.5), (r * .50, -30), (r * .30, -33.5), (0, -34)], BRIGHT, Y, 32)
-    p.turn(at, [(19, -33.5), (19, -27), (15, -24), (14, -10), (9, -4), (0, -2)], CREAM, Y, 14)
+    # The bowl is pressed in two steps, so its light and its dark lie in rings around the bulb.
+    p.turn(at, [(r - 1.7, 8), (r * .955, -3), (r * .87, -13), (r * .745, -20.5), (r * .72, -24.5), (r * .56, -28), (r * .53, -31.5), (r * .30, -34)], BRIGHT, Y, 32)
+    k = max(r / 85, 1)
+    p.turn(at, [(r * .31, -34), (27 * k, -30), (23 * k, -24), (17 * k, -24)], BRIGHT, Y, 16)
+    p.turn(at, [(17 * k, -30), (19 * k, -21), (18.5 * k, -13), (14 * k, -5), (8 * k, -1), (0, 0)], CREAM, Y, 16)
     p.moving = ''
 
 
@@ -466,11 +484,9 @@ def bumper(p, end, line, z, guards, cut=STAMPED, cords=None, horns=True):
         cuts.append([(w * k, (y + 24) * k - 24) for w, y in cut])
         out.append((path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).cross(Vector((0, 0, 1))).normalized())
     p.loft(rings_of(path, out, cuts), CHROME)
-    cord = [(-14, -6), (-12.5, 0), (-9, 2.2), (9, 2.2), (12.5, 0), (14, -6)]
-    sunk = [(w, y - 9) for w, y in cord]
     for a, b in cords or [(-1e4, 1e4)]:
         on = [i for i in range(2, n - 2) if a - .1 <= path[i].x <= b + .1]
-        strip(p, [path[i] for i in on], [out[i] for i in on], [sunk, *[cord] * (len(on) - 2), sunk], RUBBER)
+        strip(p, *capped([path[i] for i in on], [out[i] for i in on], [(-14, -6), (-12.5, 0), (-9, 2.2), (9, 2.2), (12.5, 0), (14, -6)]), RUBBER)
     front = max(q.y for q in line)
     for x in (-guards, guards):
         if horns:
@@ -542,7 +558,7 @@ def engine(p):
         way = Vector((0, 0, 1)).rotation_difference(hose[i + 1] - hose[i - 1]).to_matrix()
         p.turn(hose[i], [(34, -7), (37, -6), (37, 6), (34, 7)], STEEL, way, 12)
     for k in range(14):                                     # its fins
-        p.box((-520 + 80 * k, 2040.5, 540), (6, 4, 268), 0, STEEL)
+        strip(p, [(-520 + 80 * k, 2042.5, 406), (-520 + 80 * k, 2042.5, 674)], (0, -1, 0), [(-3, 0), (-3, 4), (3, 4), (3, 0)], STEEL)
     p.turn((0, 2010, 560), [(0, 0), (44, 0), (44, 26), (0, 26)], STEEL, turned(x=90), 14)
     for k in range(5):
         t = tau * k / 5 + .3
