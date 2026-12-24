@@ -4,6 +4,7 @@
 // sky flashes when Homer's Treehouse of Horror barbecue fireball erupts.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://shaders/dice.gdshaderinc"
 
 uniform float hour = 13.2;                                             // 0..24 solar hour
 uniform float overcast = 0.0;
@@ -23,12 +24,6 @@ varying flat vec3 zenith;
 varying flat vec3 cloud_light;
 varying flat vec3 cloud_shade;
 
-float hash13(vec3 p) {
-	p = fract(p * 0.1031);
-	p += dot(p, p.zyx + 31.32);
-	return fract((p.x + p.y) * p.z);
-}
-
 // Soft procedural cloud band for window panes and backdrops that don't pack sky.png.
 float window_clouds(vec3 dir) {
 	float elev = clamp(dir.y, 0.0, 1.0);
@@ -45,25 +40,40 @@ float window_clouds(vec3 dir) {
 
 // A face of the unit cube gives each star a complete cell. A 3D grid
 // cut stars into slivers where its edges intersected the sky sphere.
+// A star stands anywhere in its cell, or the night sky looks like graph
+// paper. The cells are twice as tall as wide, with room for a whole star
+// up and down, and every column of them starts at a height of its own. So
+// only the two nearest columns are asked.
 vec3 star_field(vec3 dir, vec3 sky, float fade) {
 	vec3 a = abs(dir);
 	vec3 face = a.y >= max(a.x, a.z) ? dir.xzy : (a.x > a.z ? dir.zyx : dir);
-	float side = a.y >= max(a.x, a.z) ? 3.0 : (a.x > a.z ? 2.0 : 1.0);
+	float side = (a.y >= max(a.x, a.z) ? 3.0 : (a.x > a.z ? 2.0 : 1.0)) * sign(face.z);
 	vec2 grid = face.xy * (74.0 / abs(face.z));
-	float rnd = hash13(vec3(floor(grid), side * sign(face.z)));
-	// A cell near a cube corner covers less sky. Thin those stars out.
-	float density = 0.070 * abs(face.z) * face.z * face.z;
-	if (rnd > 1.0 - density) {
-		vec2 p = abs(fract(grid) - 0.5);
-		float small = fract(rnd * 413.0);
-		float twinkle = 0.82 + 0.18 * sin(TIME * (0.45 + small * 0.52) + rnd * 801.0);
-		float core = 1.0 - smoothstep(0.05, 0.31 - 0.14 * small, length(p));
-		if (rnd > 1.0 - density * 0.07) {
-			float sparkle = min(p.x, p.y) * 3.0 + max(p.x, p.y);
-			core = max(core, 1.0 - smoothstep(0.14, 0.47, sparkle));
+	for (int i = 0; i < 2; i++) {
+		float column = floor(grid.x - 0.5) + float(i);
+		float start = fract(column * column * 0.618);
+		vec2 cell = vec2(column + 200.0 * side, floor(grid.y * 0.5 + start));
+		vec3 own = dice(cell);
+		vec2 at = vec2(column + own.x, 2.0 * (cell.y - start) + mix(0.47, 1.53, own.y));
+		vec2 p = abs(grid - at);
+		// No star reaches farther than this. Few pixels have to go on.
+		if (own.z < 0.140 && p.x + p.y < 0.47) {
+			// A cell near a cube corner covers less sky. Thin those stars out, and keep
+			// them off the edges of a face, which would cut them.
+			float density = 0.140 * pow(1.0 + dot(at, at) / 5476.0, -1.5);
+			if (own.z < density && max(abs(at.x), abs(at.y)) < 73.5) {
+				vec3 look = dice(cell + vec2(0.0, 1000.0));
+				float small = look.x;
+				float twinkle = 0.82 + 0.18 * sin(TIME * (0.45 + look.y * 0.52) + look.z * TAU);
+				float core = 1.0 - smoothstep(0.05, 0.31 - 0.14 * small, length(p));
+				if (own.z < density * 0.07) {
+					float sparkle = min(p.x, p.y) * 3.0 + max(p.x, p.y);
+					core = max(core, 1.0 - smoothstep(0.14, 0.47, sparkle));
+				}
+				vec3 cream = mix(vec3(1.0, 0.94, 0.78), vec3(0.80, 0.90, 1.0), small);
+				sky = mix(sky, cream, core * fade * twinkle);
+			}
 		}
-		vec3 cream = mix(vec3(1.0, 0.94, 0.78), vec3(0.80, 0.90, 1.0), small);
-		sky = mix(sky, cream, core * fade * twinkle);
 	}
 	return sky;
 }

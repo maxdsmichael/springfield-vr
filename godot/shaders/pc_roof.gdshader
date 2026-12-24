@@ -1,6 +1,7 @@
 // Staggered shingles on the existing pitched faces. Keep the straight fascia and
 // gable paint untouched. Fade the grooves before they shimmer at street distance.
 shader_type spatial;
+#include "res://shaders/dice.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 clay : source_color = vec4(0.58, 0.31, 0.21, 1.0);
 varying vec3 world;
@@ -19,7 +20,7 @@ void fragment() {
 	grid.x += 0.5 * mod(floor(grid.y), 2.0);
 	vec2 tile = fract(grid);
 	vec2 join = 1.0 - smoothstep(vec2(0.0), vec2(0.014, 0.045) + aa, min(tile, 1.0 - tile));
-	float accent = fract(52.982 * fract(dot(floor(grid), vec2(0.0671, 0.00584)))) - 0.5;
+	float accent = dice(floor(grid)).x - 0.5;
 	float relief = 0.10 * accent + 0.14 * (0.5 - tile.y) - 0.35 * join.x - 0.58 * join.y;
 	relief += 0.24 * (1.0 - smoothstep(0.015, 0.075 + aa.y, abs(tile.y - 0.08)));
 	float fade = 1.0 - smoothstep(0.15, 0.55, max(aa.x, aa.y));
