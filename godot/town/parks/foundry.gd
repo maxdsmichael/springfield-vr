@@ -474,8 +474,9 @@ func _seesaw(x: float, z: float, yaw: float) -> void:
 	var board := mesh.frame
 	_slat(mesh, Vector3(-1.75, 0, 0), Vector3(1.75, 0, 0), 0.24, 0.07, Color("#5cae5c"))
 	for side: float in [-1.0, 1.0]:
+		# The seat is wider than the board, so it has an underside too.
 		mesh.frame = board * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(side * 1.54, 0, 0))
-		mesh.raise(Solids.plate(Vector2(0.36, 0.32), 0.09, 5), Vector2.ZERO, [GOLD, Vector2(0.08, 0.034), Vector2(0.0, 0.044), Vector2(0.0, 0.064), Vector2(0.03, 0.075), Vector2(0.10, 0.080), Vector2(1.0, 0.081)])
+		mesh.raise(Solids.plate(Vector2(0.36, 0.32), 0.09, 5), Vector2.ZERO, [GOLD, Vector2(1.0, 0.034), Vector2(0.08, 0.034), Vector2(0.0, 0.044), Vector2(0.0, 0.064), Vector2(0.03, 0.075), Vector2(0.10, 0.080), Vector2(1.0, 0.081)])
 		# One of two plates under the board. The axle runs through them and the top of the cone.
 		mesh.frame = board * Transform3D(Basis.IDENTITY, Vector3(-0.0144, -0.075, side * 0.100))
 		mesh.raise(Solids.plate(Vector2(0.15, 0.13), 0.055, 4), Vector2.ZERO, [IRON, Vector2(1.0, -0.007), Vector2(0.05, -0.007), Vector2(0.0, -0.004), Vector2(0.0, 0.004), Vector2(0.05, 0.007), Vector2(1.0, 0.007)])

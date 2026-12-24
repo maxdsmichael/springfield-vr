@@ -464,7 +464,8 @@ func _playground() -> void:
 			var low := Vector3(x,0,-28+s*1.44)
 			play.strut(low,Vector3(x,2.84,-28),.057,BLUE,16)
 			_bar(low,Vector3(x,2.86,-28),.114)
-			play.turn(low,Vector3.UP,[STEEL,Vector2(.115,0),Vector2(.115,.08),Vector2(.1,.115),Vector2(.05,.13)],16)
+			# The leg leans out of the middle of its foot, so the foot needs a closed top.
+			play.turn(low,Vector3.UP,[STEEL,Vector2(.115,0),Vector2(.115,.08),Vector2(.1,.115),Vector2(.05,.13),Vector2(0,.13)],16)
 		play.strut(Vector3(x,.94,-28.98),Vector3(x,.94,-27.02),.045,GOLD,14)
 		_block(Vector3(x,.94,-28),Vector3(.089,.093,1.96))
 		play.turn(Vector3(x-.11,2.84,-28),Vector3.RIGHT,[STEEL,Vector2(.064,0),Vector2(.079,.012),Vector2(.079,.208),Vector2(.064,.22)],16)
@@ -535,7 +536,7 @@ func _bar(a: Vector3, b: Vector3, width: float) -> void:
 func _slide(x: float, z: float) -> void:
 	var play := Solids.new()
 	play.made = MADE_PLAY
-	var foot: Array = [RUBBER,Vector2(.086,0),Vector2(.086,.045),Vector2(.076,.07),Vector2(.035,.09)]
+	var foot: Array = [RUBBER,Vector2(.086,0),Vector2(.086,.045),Vector2(.076,.07),Vector2(.035,.09),Vector2(0,.09)]      # closed, for the ladder leans
 	play.edge = .014
 	play.box(Vector3(x,1.88,z),Vector3(1.48,.16,1.45),RED)
 	_block(Vector3(x,1.88,z),Vector3(1.48,.16,1.45))
