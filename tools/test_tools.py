@@ -228,12 +228,16 @@ class RecordedSounds(unittest.TestCase):
             self.skipTest('needs numpy')
         from sounds.recordings import car
         t = np.arange(car.RATE) / car.RATE
-        tone = np.sin(2 * np.pi * 320 * t) + np.sin(2 * np.pi * 382 * t) + np.random.default_rng(1).normal(0, .003, len(t))
+        tone = sum(np.sin(2 * np.pi * f * k * t + k) / k for f in (320, 382) for k in range(1, 8))
+        tone += np.random.default_rng(1).normal(0, .003, len(t))
         hurt = tone.copy()
-        hurt[20000:20040] += .3 * np.exp(-np.arange(40) / 10)
-        mended = car.mend(hurt.copy())
-        self.assertLess(np.abs(mended - tone).max(), .03, 'the click is still there')
-        self.assertLess((mended != hurt).mean(), .01, 'more was drawn anew than the click')
+        hurt[20000:20040] += .3 * np.exp(-np.arange(40) / 2)
+        mended = car.mend(hurt, 2900)
+        above = lambda x: np.abs(x - car.below(x, 5000))[19900:20200].max()
+        self.assertGreater(above(hurt), 5 * above(tone), 'the test has no click')
+        self.assertLess(above(mended), 1.5 * above(tone), 'the click is still there')
+        self.assertLess(np.abs(car.below(mended - hurt, 1500)).max(), .01, 'the tone itself was changed')
+        self.assertGreater((np.abs(mended - hurt) < 1e-9).mean(), .99, 'more was changed than the click')
 
 
 class RoomSounds(unittest.TestCase):

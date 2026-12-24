@@ -97,14 +97,14 @@ LOOPS = [
 # long one HORN_LEAD seconds before the loop begins, where both tones of the horn swing alike in both.
 # The click of the horn's contact, just before the tone, is left out: the tone must come with the press.
 # It is a film sound of 1951, and it clicks four times a second, most likely from dust. mend() takes that out. The tones
-# of the horn end at 2.7 kHz, and above HORN_TOP there is only the hiss of the film.
+# of the horn end at 2.7 kHz, just below HORN_TONES, and above HORN_TOP there is only the hiss of the film.
 HORN = 438608
 HORN_PEAK = -3.4
 HORN_ATTACK = (33.895, 34.07395)
 HORN_LEAD, HORN_OVER = .12, .08
 HORN_LOOP = (17.75, 22.68159, .1)     # first and last second, and overlap. The loop begins after the overlap
 HORN_END = (36.24, 36.66)
-HORN_TOP = 4000
+HORN_TONES, HORN_TOP = 2900, 4000
 
 
 def original(folder, number):
@@ -142,48 +142,36 @@ def joined(pcm, overlap, in_step):
     return loop + loop[:n]
 
 
-def mend(x, limit=4.5, order=48):
+def below(x, top, steep=8):
+    """What lies below `top`, in step with x."""
+    return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (np.fft.rfftfreq(len(x), 1 / RATE) / top) ** steep), len(x))
+
+
+def mend(x, tones, limit=4.5, order=48):
     """Take the clicks out of a steady tone. Each sample can be told from the `order` before it, but for a little noise.
-    Where one misses that by more than `limit` times the usual, something was on the film. Those few samples are drawn
-    anew, as the 60 ms on both sides of them go on."""
-    rows = lambda y, n: np.lib.stride_tricks.sliding_window_view(y, n)
-    fit = lambda a, b: np.linalg.lstsq(a, b, rcond=None)[0]
-    bad, size, around = [], RATE // 5, round(.06 * RATE)
+    Where one misses that by more than `limit` times the usual, something was on the film. There all that lies above the
+    `tones` is faded out for a thousandth of a second or two. The tones stay as they are: samples drawn anew from their
+    neighbours come out a little wrong, and each such place knocks."""
+    spots, size = np.zeros(len(x)), RATE // 5
     for at in range(order, len(x) - size, size):
-        before, now = rows(x[at - order:at + size - 1], order), x[at:at + size]
-        good = np.ones(size, bool)
+        before = np.lib.stride_tricks.sliding_window_view(x[at - order:at + size - 1], order)
+        now, good = x[at:at + size], np.ones(size, bool)
         for _ in range(3):        # again without what it missed, or the clicks would spoil the fit
-            miss = np.abs(now - before @ fit(before[good], now[good]))
+            miss = np.abs(now - before @ np.linalg.lstsq(before[good], now[good], rcond=None)[0])
             usual = np.median(miss) / .6745
             good = miss < 5 * usual
-        bad.extend(at + np.flatnonzero(miss > limit * usual))
-    for click in np.split(bad, np.flatnonzero(np.diff(bad) > 66) + 1) if bad else []:
-        a, b = int(click[0]) - 18, int(click[-1]) + 13      # it begins a little before it is noticed
-        if a < around or b > len(x) - around:
-            continue
-        y = x[a - around:b + around].copy()
-        window = rows(y, order + 1)
-        first = np.arange(len(window))
-        apart = (first + order < around) | (first >= around + b - a)
-        c = fit(window[apart][:, :-1], window[apart][:, -1])
-        near = first[~apart]
-        miss = np.zeros((len(near), len(y)))      # how far each sample near the gap is from what the ones before it tell
-        for i, r in enumerate(near):
-            miss[i, r:r + order], miss[i, r + order] = -c, 1
-        gap = slice(around, around + b - a)
-        y[gap] = 0
-        x[a:b] = fit(miss[:, gap], -(miss @ y))
-    return x
+        spots[at:at + size] = miss > limit * usual
+    round_them = np.convolve(spots, np.ones(61), 'same') > .5
+    gone = np.convolve(round_them, np.ones(21) / 21, 'same')
+    return x - (x - below(x, tones, 12)) * gone
 
 
 def horn(source, output):
     pcm = np.array(decoded(source, highpass_hz=60), dtype=float)
     for a, b in (HORN_LOOP[:2], (HORN_ATTACK[0], HORN_END[1])):
         a, b = round((a - .3) * RATE), round((b + .3) * RATE)
-        pcm[a:b] = mend(pcm[a:b])
-    wave = np.fft.rfft(pcm)
-    soft = 1 / np.sqrt(1 + (np.fft.rfftfreq(len(pcm), 1 / RATE) / HORN_TOP) ** 8)
-    pcm = array.array('f', np.fft.irfft(wave * soft, len(pcm)))
+        pcm[a:b] = mend(pcm[a:b], HORN_TONES)
+    pcm = array.array('f', below(pcm, HORN_TOP))
     first, last, overlap = HORN_LOOP
     begin = round(first * RATE) + round(overlap * RATE)
     attack = pcm[round(HORN_ATTACK[0] * RATE):round(HORN_ATTACK[1] * RATE)]
