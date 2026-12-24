@@ -389,6 +389,35 @@ func _is_handle(thing: Holdable) -> bool:
 	return sizes[1] < (.05 if thing is Hinge else WIDEST) and sizes[2] < LONGEST
 
 
+# A hand lets go of something fixed and glides from its hold to where your real hand is. Straight there, its open fingers
+# may go through what they held. Then this is how far it swings out on the way, in the controller's frame: off the
+# back of the hand, or back along its fingers. ZERO: straight on, for that is clear, or no other way is either.
+func way_out(thing: Node3D, from: Transform3D, to: Transform3D) -> Vector3:
+	if _rows.is_empty() or not thing is MeshInstance3D or thing.has_meta("carried"):
+		return Vector3.ZERO
+	if from.origin.distance_to(to.origin) > .3 or not _look(thing, AABB(from.origin, Vector3.ZERO).expand(to.origin).grow(.14)):
+		return Vector3.ZERO
+	var side: float = _fit._side
+	for way: Vector3 in [Vector3.ZERO, Vector3(.045 * side, 0, 0), Vector3(.03 * side, 0, .045), Vector3(0, 0, .07)]:
+		var clear := true
+		var last := from
+		for still: float in [.75, .4, 0.0]:
+			var next := to.interpolate_with(from, still)
+			next.origin += to.basis * way * sin(PI * still)
+			var was := last * _spread
+			var now := next * _spread
+			for i in was.size():
+				if ray(was[i], now[i]) < INF:
+					clear = false
+					break
+			if not clear:
+				break
+			last = next
+		if clear:
+			return way
+	return Vector3.ZERO
+
+
 func _size(mesh: MeshInstance3D) -> Vector3:
 	return mesh.mesh.get_aabb().size * mesh.global_basis.get_scale()
 

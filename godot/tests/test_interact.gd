@@ -1481,8 +1481,14 @@ func _let_go_checks(c: XRController3D, wrap: FingerWrap, solid: Node3D, skeleton
 			check("and what you see of it slides there in 3 or 4 pictures (%s)" % [slides], soft.call(slides, 2, 4, .65))
 		check("then it is drawn just where the hand is", skin.transform.is_equal_approx(Transform3D.IDENTITY))
 		pictures.clear()
+		var held: Transform3D = now.hold
+		now.hold = solid.global_transform if not locks else reach      # from here on: how far it is from the real hand
 		grabber.release(c)
 		await wait.call(.3)
+		if locks:
+			var back: Array = left.call(1, reach.origin.distance_to(held.origin))
+			check("let go, what you see of it glides back to the real hand in 5 or 6 pictures (%s)" % [back], soft.call(back, 4, 6, .55))
+		now.hold = held
 		var whole: float = off.call(now.shut, now.open)
 		var opens: Array = left.call(0, whole)
 		check("it lets go of %s: the fingers open in a tenth of a second (%s)" % [what, opens], whole > .5 and soft.call(opens, 4, 8, .4))
@@ -1500,9 +1506,52 @@ func _let_go_checks(c: XRController3D, wrap: FingerWrap, solid: Node3D, skeleton
 		grabber.release(c)
 		await wait.call(.3)
 		check("and nothing is left to move", wrap.get("_opens") == 0.0 and wrap.get("_slides") == 0.0)
+		if locks:       # a hand that lets go and is gone at 3 m/s: what you see of it is not left behind
+			take.call()
+			await wait.call(.3)
+			grabber.release(c)
+			var way := held.origin.distance_to(reach.origin)
+			var lags := []
+			for i in 14:
+				c.global_position += reach.basis.z * .05
+				await get_tree().process_frame
+				lags.append((skin.global_transform * skeleton.global_transform.affine_inverse() * solid.global_transform).origin.distance_to(c.global_position))
+			check("pulled away at 3 m/s it is never further behind than it was from its hold, and one step (%.3f m, then %.3f)" % [lags.max(), lags.back()],
+					lags.max() < way + .12 and lags.slice(8).max() < .11)
+			await wait.call(.1)
 		body.free()
+	_glide_checks(c, wrap, reach)
 	Engine.max_fps = 0
 	skeleton.skeleton_updated.disconnect(draw)
+
+
+# A hand that was shut round a bar or on a knob glides round it as it lets go, if its open fingers would go through it.
+func _glide_checks(c: XRController3D, wrap: FingerWrap, reach: Transform3D) -> void:
+	var bar := MeshInstance3D.new()
+	bar.mesh = CylinderMesh.new()
+	bar.mesh.top_radius = .012
+	bar.mesh.bottom_radius = .012
+	bar.mesh.height = .2
+	add_child(bar)
+	bar.global_position = reach * Vector3(0, 0, -.06)
+	var drawn: RefCounted = wrap.get("_drawn")
+	var hold := Holdable.new()
+	hold.part = bar
+	bar.add_child(hold)
+	c.global_transform = reach
+	Hands.collision_hand(c).global_transform = reach
+	var at := wrap.fit(hold, reach)
+	check("a hand shuts round what is drawn of a bar (%s, %s)" % [drawn.what, wrap._fit], drawn.what == "wrap" and wrap._fit.size() == 4)
+	check("a straight way back is taken if it is clear", drawn.way_out(bar, at, reach.translated(reach.basis.z * .1)) == Vector3.ZERO)
+	bar.mesh.top_radius = .02          # and now a knob, whose stem comes toward the hand
+	bar.mesh.bottom_radius = .02
+	bar.mesh.height = .026
+	bar.global_transform = reach * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -.03, -.16))
+	at = wrap.fit(hold, reach)
+	var past: Vector3 = drawn.way_out(bar, at, reach)
+	check("it pinches a knob (%s), and its way back goes past it (%s)" % [drawn.what, past], drawn.what == "pinch" and past != Vector3.ZERO)
+	wrap.open()
+	bar.free()
 
 
 # What a lamp's behaviour reads from the app: the house, for House.light.

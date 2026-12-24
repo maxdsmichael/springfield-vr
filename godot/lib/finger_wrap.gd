@@ -21,7 +21,8 @@ const FINGERS := ["Thumb", "Index", "Middle", "Ring"]   # the little finger is n
 const STEPS := 16         # how finely a finger's closing is tried
 const THICK := 0.008      # metres: half a finger's thickness
 const SPEED := 10.0       # the fingers close in a tenth of a second, and open in one
-const SLIDE := 18.0       # and the hand you see is in its hold in an eighteenth: four pictures
+const SLIDE := 18.0       # and the hand you see is in its hold in an eighteenth: four pictures,
+const GLIDE := 10.0       # and out of it, back where your real hand is, in a tenth
 const INSIDE := 0.002     # metres: an open finger's joint whose middle is in the thing, or this near it, starts inside it
 const TURNS := [20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120]   # degrees: the turns about the palm that are tried, least first
 const THUMB_BACK := -12   # steps: the thumb starts this far further open than the open hand (as far back as it goes), so it comes onto the near side of a thing the open thumb would be inside
@@ -38,7 +39,9 @@ var _closed := 0.0        # how far the closing has got, 0 to 1
 var _was := {}            # bone -> how it was turned as the hand let go. The fingers open from there:
 var _opens := 0.0         # so much of that is left, 1 to 0
 var _slides := 0.0        # and what you see of the hand slides into its hold: so much of its way is left, 1 to 0.
+var _slides_fast := SLIDE            # It goes this much of the way in a second.
 var _slides_from := Transform3D()   # It began there, in the controller's frame,
+var _slides_round := Vector3.ZERO   # and swings out so far on the way, in the same frame: round what it held
 var _slides_after := 0    # and the hand itself is in its hold one step of the physics after this one
 var _fitted := Transform3D()   # the placing the fingers were last tried on (clear_of), and what they found there,
 var _fit := {}                 # so close_round does not work it out a second time
@@ -265,12 +268,29 @@ func open() -> void:
 func slide() -> void:
 	_slides_from = hand.global_transform.affine_inverse() * _seen_at()
 	_slides = 1.0
+	_slides_fast = SLIDE
+	_slides_round = Vector3.ZERO
 	_slides_after = Engine.get_physics_frames()
+
+
+# The hand is about to let go of `thing` (Hands.let_go), and goes back to where the controller is. That again happens
+# at once, and what you see of it glides there. The way it still has to go belongs to the controller, not to the place
+# it left, so it never trails a hand that moves fast. Straight on it might go through the bar it was shut round: then
+# it goes round it.
+func glide(thing: Node3D) -> void:
+	slide()
+	_slides_fast = GLIDE
+	_slides_round = _drawn.way_out(thing, _seen_at(), hand.global_transform)
 
 
 func _seen_at() -> Transform3D:
 	var at := Hands.collision_hand(hand).global_transform
-	return at.interpolate_with(hand.global_transform * _slides_from, smoothstep(0.0, 1.0, _slides)) if _slides > 0.0 else at
+	if _slides <= 0.0:
+		return at
+	var still := smoothstep(0.0, 1.0, _slides)
+	at = at.interpolate_with(hand.global_transform * _slides_from, still)
+	at.origin += hand.global_basis * _slides_round * sin(PI * still)
+	return at
 
 
 func _turned(finger: String, pose: Array, shut: float) -> Quaternion:
@@ -308,7 +328,7 @@ func _process_modification() -> void:
 		if _opens == 0.0:
 			_was.clear()
 	if _slides > 0.0 and Engine.get_physics_frames() > _slides_after:
-		_slides = move_toward(_slides, 0.0, get_process_delta_time() * SLIDE)
+		_slides = move_toward(_slides, 0.0, get_process_delta_time() * _slides_fast)
 		var bones := get_skeleton().global_transform
 		var by := bones.affine_inverse() * _seen_at() * Hands.collision_hand(hand).global_transform.affine_inverse() * bones if _slides > 0.0 else Transform3D()
 		for skin in get_skeleton().get_children():   # the hand, and its mitten

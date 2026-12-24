@@ -195,8 +195,12 @@ static func add_pusher(seen: Node3D, skeleton: Skeleton3D = null) -> void:
 		seen.add_child(ball)
 
 
+# The hand lets go: it is at the controller again in the next step of the physics. What you see of it glides there as
+# its fingers open (FingerWrap.glide).
 static func let_go(c: XRController3D, anchor: Node3D, owner: Node) -> void:
 	var hand := collision_hand(c)
+	if fingers(c):
+		fingers(c).glide(anchor.get_parent() as Node3D)
 	hand.remove_target_override(anchor)
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.COLLIDE
 	anchor.queue_free()
