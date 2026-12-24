@@ -48,6 +48,7 @@ func setup(app: Node, start: Vector3) -> void:
 	_start = Transform3D(Basis(Vector3.UP, -PI/2), start)
 	global_transform = _start
 	_model.build(self)
+	preload("res://lib/car_shade.gd").under(self)
 	if "house" in app:
 		_marks = app.house.wheel_marks
 	if "landscape" in app:
