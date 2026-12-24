@@ -1,0 +1,164 @@
+{
+  "room": "plant-office",
+  "about": "The plant manager's office floor: a visitor anteroom inside the street door, then a full-height partition with a columned gap, and beyond it the long walk up a crimson runner to an oversized walnut desk under three tall glowing faux windows. Original clean-room dressing throughout; the exterior renderer adds the real outside windows.",
+  "size": [12, 10],
+  "ceiling": 4.4,
+  "wall_thickness": 0.06,
+  "offset": [179, -125.88, -0.34],
+  "skirting": {"height": 0.12, "depth": 0.018},
+  "floor_surface": "wood",
+  "colours": {
+    "wall": "#6E8F7C", "skirting": "#3A2A1E", "floor": "#7A4A26", "ceiling": "#CBBB90",
+    "sky": "#8FC9F0", "beyond": "#4A5A52",
+    "cabinet": "#5B3A24", "door": "#6E4A2E", "knob": "#C9A43A", "kick": "#2E1D12",
+    "desk": "#3E6B4F", "crimson": "#8E2F2B", "glow": "#F7E6A8", "frame": "#2F2620",
+    "stone": "#A89F8D", "brass": "#D9B44A", "paper": "#F4F1E6", "chart": "#EFE7CE", "bar": "#4FA65A"
+  },
+  "openings": [
+    {"name": "street", "wall": "south", "type": "square", "from": 5.0, "width": 2.0, "height": 2.3, "open": true}
+  ],
+  "props": [
+    {"name": "light switch", "material": "plastic", "tag": "moves", "behaviour": "light_switch", "note": "Beside the street opening on its east side, at your hand as you come in. It switches both ceiling domes.",
+     "source": {"model": "light_switch"}, "fit": {"z": 0.115}, "at": {"x": 7.3, "flush": "south", "z": {"centre": 1.2}}},
+    {"name": "ceiling lamp south", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Frosted dome over the anteroom; the light switch and the other dome follow it.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.55}, "at": {"x": 6.0, "y": 1.6, "z": "ceiling"}},
+    {"name": "ceiling lamp north", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "Frosted dome over the office, between the coffer beams.",
+     "source": {"model": "ceiling_dome"}, "fit": {"x": 0.55}, "at": {"x": 6.0, "y": 6.8, "z": "ceiling"}},
+    {"name": "floor lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp", "note": "The gym's known-good gooseneck floor lamp assembly, translated whole to the desk's east end: press the red button on the switch block and the shade and bulb light.",
+     "source": {"model": "floor_lamp"}, "fit": {"z": 1.6}, "rot": 180, "at": {"x": 8.35, "y": 7.9},
+     "split": [{"name": "lamp shade", "surface": "cloth", "pieces": true, "box": [[8.34, 7.57, 1.05], [8.75, 7.98, 1.36]]}],
+     "add": [
+       {"name": "lamp bulb", "surface": "glass", "shape": "ball", "box": [[8.51, 7.74, 1.09], [8.58, 7.81, 1.17]], "colour": "#F4F1E6"},
+       {"name": "lamp switch", "surface": "plastic", "shape": "box", "box": [[8.136, 8.002, 0.97], [8.176, 8.042, 1.03]], "colour": "#C9A43A"},
+       {"name": "moving lamp button", "surface": "plastic", "shape": "round", "axis": [1, 0, 0], "box": [[8.176, 8.01, 0.988], [8.19, 8.034, 1.012]], "colour": "#D9443F",
+        "button": {"push": [-1, 0, 0], "travel": 0.008}}
+     ]},
+    {"name": "valley print", "tag": "grabbable", "material": "picture_frame", "has_place": true, "note": "Framed sunset print at eye height on the anteroom's east wall; it snaps back onto its nail.",
+     "source": {"model": "valley_print"}, "fit": {"x": 0.84, "y": 0.04, "z": 0.52}, "rot": 270, "at": {"y": 1.5, "flush": "east", "z": {"centre": 1.6}}},
+    {"name": "office plant", "tag": "grabbable", "material": "ceramic", "mass": 0.82,
+     "source": {"model": "potted_aloe"}, "fit": {"x": 0.265, "y": 0.26, "z": 0.385}, "at": {"x": 8.4, "y": 0.3, "z": {"bottom": 0.55}}},
+    {"name": "inbox letters", "tag": "grabbable", "material": "paper", "rot": 15,
+     "source": {"model": "letters"}, "fit": {"y": 0.218}, "at": {"x": 2.0, "y": 2.25, "z": {"bottom": 0.98}}},
+    {"name": "coffee mug", "tag": "grabbable", "material": "ceramic", "vessel": {}, "colour": "#3E6B4F", "rot": 40,
+     "source": {"model": "mug"}, "fit": {"z": 0.095}, "at": {"x": 5.1, "y": 8.05, "z": {"bottom": 0.84}}},
+    {"name": "outlet south", "material": "plastic", "tag": "fixed", "source": {"model": "wall_outlet"}, "fit": {"z": 0.115}, "at": {"x": 3.9, "flush": "south", "z": {"centre": 0.3}}},
+    {"name": "air vent", "surface": "metal", "tag": "fixed", "source": {"model": "wall_register"}, "fit": {"x": 0.5}, "at": {"x": 1.0, "flush": "south", "z": {"centre": 0.35}}}
+  ],
+  "boxes": [
+    {"name": "partition west", "colour": "wall", "wall": true, "box": [[0.0, 3.0, 0.0], [4.4, 3.12, 4.4]]},
+    {"name": "partition east", "colour": "wall", "wall": true, "box": [[7.6, 3.0, 0.0], [12.0, 3.12, 4.4]]},
+    {"name": "column gap west", "colour": "stone", "wall": true, "batch": "columns", "box": [[3.95, 3.12, 0.0], [4.4, 3.57, 4.4]]},
+    {"name": "column gap east", "colour": "stone", "wall": true, "batch": "columns", "box": [[7.6, 3.12, 0.0], [8.05, 3.57, 4.4]]},
+    {"name": "column hall west", "colour": "stone", "wall": true, "batch": "columns", "box": [[3.95, 6.4, 0.0], [4.4, 6.85, 4.4]]},
+    {"name": "column hall east", "colour": "stone", "wall": true, "batch": "columns", "box": [[7.6, 6.4, 0.0], [8.05, 6.85, 4.4]]},
+
+    {"name": "runner", "colour": "crimson", "surface": "carpet", "decoration": true, "box": [[5.2, 0.05, 0.0], [6.8, 6.9, 0.012]]},
+
+    {"name": "desk slab", "colour": "cabinet", "box": [[4.3, 7.1, 0.76], [7.7, 8.4, 0.835]]},
+    {"name": "desk leather", "colour": "desk", "box": [[4.45, 7.2, 0.835], [7.55, 8.3, 0.84]]},
+    {"name": "desk modesty panel", "colour": "cabinet", "box": [[5.5, 7.26, 0.12], [6.5, 7.34, 0.76]]},
+    {"name": "memo folder", "colour": "crimson", "tag": "grabbable", "material": "paper", "mass": 0.3, "box": [[6.35, 7.65, 0.84], [6.67, 7.89, 0.858]]},
+
+    {"name": "chair seat", "colour": "cabinet", "box": [[5.55, 8.45, 0.0], [6.45, 9.1, 0.52]]},
+    {"name": "chair back", "colour": "crimson", "surface": "cloth", "box": [[5.55, 9.1, 0.0], [6.45, 9.27, 1.9]]},
+    {"name": "chair cushion", "colour": "crimson", "decoration": true, "batch": "throne trim", "box": [[5.62, 8.51, 0.52], [6.38, 9.04, 0.58]]},
+    {"name": "chair finial west", "colour": "brass", "decoration": true, "batch": "throne trim", "box": [[5.55, 9.12, 1.9], [5.69, 9.26, 2.04]]},
+    {"name": "chair finial east", "colour": "brass", "decoration": true, "batch": "throne trim", "box": [[6.31, 9.12, 1.9], [6.45, 9.26, 2.04]]},
+
+    {"name": "guest chair west seat", "colour": "crimson", "surface": "cloth", "box": [[3.5, 5.6, 0.0], [4.1, 6.2, 0.46]]},
+    {"name": "guest chair west back", "colour": "crimson", "surface": "cloth", "box": [[3.5, 5.45, 0.0], [4.1, 5.6, 1.05]]},
+    {"name": "guest chair east seat", "colour": "crimson", "surface": "cloth", "box": [[7.9, 5.6, 0.0], [8.5, 6.2, 0.46]]},
+    {"name": "guest chair east back", "colour": "crimson", "surface": "cloth", "box": [[7.9, 5.45, 0.0], [8.5, 5.6, 1.05]]},
+
+    {"name": "west window stile west", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[1.56, 9.9, 0.94], [1.65, 9.98, 3.86]]},
+    {"name": "west window stile east", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[3.15, 9.9, 0.94], [3.24, 9.98, 3.86]]},
+    {"name": "west window sill", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[1.56, 9.88, 0.86], [3.24, 9.98, 0.94]]},
+    {"name": "west window head", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[1.56, 9.88, 3.86], [3.24, 9.98, 3.94]]},
+    {"name": "west window mullion", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[2.37, 9.92, 1.0], [2.43, 9.975, 3.8]]},
+    {"name": "west window transom", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[1.65, 9.92, 2.36], [3.15, 9.975, 2.42]]},
+    {"name": "middle window stile west", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[5.16, 9.9, 0.94], [5.25, 9.98, 3.86]]},
+    {"name": "middle window stile east", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[6.75, 9.9, 0.94], [6.84, 9.98, 3.86]]},
+    {"name": "middle window sill", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[5.16, 9.88, 0.86], [6.84, 9.98, 0.94]]},
+    {"name": "middle window head", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[5.16, 9.88, 3.86], [6.84, 9.98, 3.94]]},
+    {"name": "middle window mullion", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[5.97, 9.92, 1.0], [6.03, 9.975, 3.8]]},
+    {"name": "middle window transom", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[5.25, 9.92, 2.36], [6.75, 9.975, 2.42]]},
+    {"name": "east window stile west", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[8.76, 9.9, 0.94], [8.85, 9.98, 3.86]]},
+    {"name": "east window stile east", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[10.35, 9.9, 0.94], [10.44, 9.98, 3.86]]},
+    {"name": "east window sill", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[8.76, 9.88, 0.86], [10.44, 9.98, 0.94]]},
+    {"name": "east window head", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[8.76, 9.88, 3.86], [10.44, 9.98, 3.94]]},
+    {"name": "east window mullion", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[9.57, 9.92, 1.0], [9.63, 9.975, 3.8]]},
+    {"name": "east window transom", "colour": "frame", "decoration": true, "batch": "faux window trim", "box": [[8.85, 9.92, 2.36], [10.35, 9.975, 2.42]]},
+
+    {"name": "west window pane", "colour": "glow", "decoration": true, "batch": "faux window glow", "box": [[1.65, 9.93, 1.0], [3.15, 9.965, 3.8]]},
+    {"name": "middle window pane", "colour": "glow", "decoration": true, "batch": "faux window glow", "box": [[5.25, 9.93, 1.0], [6.75, 9.965, 3.8]]},
+    {"name": "east window pane", "colour": "glow", "decoration": true, "batch": "faux window glow", "box": [[8.85, 9.93, 1.0], [10.35, 9.965, 3.8]]},
+
+    {"name": "west window drape west", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[1.3, 9.84, 0.6], [1.56, 9.99, 3.98]]},
+    {"name": "west window drape east", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[3.24, 9.84, 0.6], [3.5, 9.99, 3.98]]},
+    {"name": "west window pelmet", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[1.26, 9.82, 3.94], [3.54, 9.99, 4.2]]},
+    {"name": "middle window drape west", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[4.9, 9.84, 0.6], [5.16, 9.99, 3.98]]},
+    {"name": "middle window drape east", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[6.84, 9.84, 0.6], [7.1, 9.99, 3.98]]},
+    {"name": "middle window pelmet", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[4.86, 9.82, 3.94], [7.14, 9.99, 4.2]]},
+    {"name": "east window drape west", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[8.5, 9.84, 0.6], [8.76, 9.99, 3.98]]},
+    {"name": "east window drape east", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[10.44, 9.84, 0.6], [10.7, 9.99, 3.98]]},
+    {"name": "east window pelmet", "colour": "crimson", "decoration": true, "batch": "drapes", "box": [[8.46, 9.82, 3.94], [10.74, 9.99, 4.2]]},
+
+    {"name": "tower model west", "colour": "stone", "tag": "grabbable", "material": "wood", "mass": 0.9, "box": [[2.3, 9.55, 0.82], [2.5, 9.75, 1.18]]},
+    {"name": "tower model east", "colour": "stone", "tag": "grabbable", "material": "wood", "mass": 0.9, "box": [[9.4, 9.55, 0.82], [9.6, 9.75, 1.18]]},
+
+    {"name": "chart backing", "colour": "chart", "decoration": true, "batch": "output chart", "box": [[11.95, 4.5, 1.1], [11.995, 7.1, 2.9]]},
+    {"name": "chart frame top", "colour": "frame", "decoration": true, "batch": "output chart", "box": [[11.93, 4.42, 2.9], [11.995, 7.18, 2.98]]},
+    {"name": "chart frame bottom", "colour": "frame", "decoration": true, "batch": "output chart", "box": [[11.93, 4.42, 1.02], [11.995, 7.18, 1.1]]},
+    {"name": "chart frame south", "colour": "frame", "decoration": true, "batch": "output chart", "box": [[11.93, 4.42, 1.1], [11.995, 4.5, 2.9]]},
+    {"name": "chart frame north", "colour": "frame", "decoration": true, "batch": "output chart", "box": [[11.93, 7.1, 1.1], [11.995, 7.18, 2.9]]},
+    {"name": "chart bar 1", "colour": "bar", "decoration": true, "batch": "output chart", "box": [[11.91, 4.74, 1.18], [11.95, 5.1, 1.5]]},
+    {"name": "chart bar 2", "colour": "bar", "decoration": true, "batch": "output chart", "box": [[11.91, 5.22, 1.18], [11.95, 5.58, 1.78]]},
+    {"name": "chart bar 3", "colour": "bar", "decoration": true, "batch": "output chart", "box": [[11.91, 5.7, 1.18], [11.95, 6.06, 2.1]]},
+    {"name": "chart bar 4", "colour": "bar", "decoration": true, "batch": "output chart", "box": [[11.91, 6.18, 1.18], [11.95, 6.54, 2.42]]},
+    {"name": "chart bar 5", "colour": "crimson", "decoration": true, "batch": "output chart", "box": [[11.91, 6.66, 1.18], [11.95, 7.02, 2.74]]},
+
+    {"name": "bench seat", "colour": "cabinet", "box": [[9.0, 0.0, 0.0], [11.4, 0.6, 0.45]]},
+    {"name": "bench back", "colour": "cabinet", "box": [[9.0, 0.0, 0.45], [11.4, 0.14, 1.1]]},
+    {"name": "bench cushion", "colour": "crimson", "decoration": true, "box": [[9.06, 0.16, 0.45], [11.34, 0.58, 0.52]]},
+    {"name": "waiting table", "colour": "cabinet", "box": [[8.1, 0.0, 0.0], [8.7, 0.6, 0.55]]},
+    {"name": "typist stool", "colour": "crimson", "surface": "cloth", "tag": "grabbable", "material": "wood", "mass": 4.5, "box": [[2.55, 2.62, 0.0], [2.95, 2.98, 0.46]]},
+    {"name": "visitor ledger", "colour": "desk", "tag": "grabbable", "material": "paper", "mass": 0.6, "box": [[2.2, 2.1, 0.98], [2.52, 2.34, 1.015]]},
+    {"name": "date stamp", "colour": "brass", "tag": "grabbable", "material": "metal", "mass": 0.4, "box": [[3.0, 2.2, 0.98], [3.08, 2.28, 1.07]]},
+
+    {"name": "beam south", "colour": "skirting", "decoration": true, "batch": "ceiling beams", "box": [[0.0, 4.8, 4.15], [12.0, 5.1, 4.4]]},
+    {"name": "beam north", "colour": "skirting", "decoration": true, "batch": "ceiling beams", "box": [[0.0, 7.4, 4.15], [12.0, 7.7, 4.4]]}
+  ],
+  "cupboards": [
+    {"name": "reception desk", "box": [[1.6, 1.95, 0.0], [3.6, 2.6, 0.98]], "face": "south", "doors": 2, "drawers": 1, "shelves": 1, "swing": 90},
+    {"name": "desk pedestal west", "box": [[4.5, 7.3, 0.0], [5.5, 8.0, 0.76]], "face": "north", "drawers": 2},
+    {"name": "desk pedestal east", "box": [[6.5, 7.3, 0.0], [7.5, 8.0, 0.76]], "face": "north", "drawers": 2},
+    {"name": "credenza west", "box": [[1.95, 9.4, 0.0], [2.95, 10.0, 0.82]], "face": "south", "doors": 2, "drawers": 1, "shelves": 1, "swing": 90},
+    {"name": "credenza east", "box": [[9.05, 9.4, 0.0], [10.05, 10.0, 0.82]], "face": "south", "doors": 2, "drawers": 1, "shelves": 1, "swing": 90},
+    {"name": "records chest south", "box": [[0.0, 4.2, 0.0], [0.6, 4.95, 1.32]], "face": "east", "drawers": 4},
+    {"name": "records chest middle", "box": [[0.0, 5.05, 0.0], [0.6, 5.8, 1.32]], "face": "east", "drawers": 4},
+    {"name": "records chest north", "box": [[0.0, 5.9, 0.0], [0.6, 6.65, 1.32]], "face": "east", "drawers": 4}
+  ],
+  "cameras": [
+    {"name": "1-street-up-the-runner", "eye": [6.0, 0.5, 1.65], "look": [6.0, 8.0, 1.4]},
+    {"name": "2-managers-view", "eye": [6.0, 8.9, 1.7], "look": [6.0, 0.2, 1.2]},
+    {"name": "3-anteroom-east", "eye": [4.2, 0.6, 1.6], "look": [10.8, 1.6, 0.9]},
+    {"name": "4-reception-desk", "eye": [4.4, 1.0, 1.5], "look": [2.2, 2.4, 1.0]},
+    {"name": "5-records-wall", "eye": [5.0, 6.3, 1.6], "look": [0.2, 5.4, 1.1]},
+    {"name": "6-over-the-desk", "eye": [6.9, 6.8, 1.4], "look": [5.3, 8.1, 0.9]}
+  ],
+  "checks": {
+    "ceiling": [4.35, 4.45],
+    "sizes": {
+      "floor lamp": {"z": [1.5, 1.7]},
+      "valley print": {"x": [0.8, 0.88]},
+      "office plant": {"z": [0.35, 0.42]}
+    },
+    "tops": {
+      "desk leather": [0.82, 0.86],
+      "reception desk": [0.96, 1.0],
+      "records chest middle": [1.3, 1.34],
+      "credenza west": [0.8, 0.84],
+      "waiting table": [0.53, 0.57]
+    }
+  }
+}
