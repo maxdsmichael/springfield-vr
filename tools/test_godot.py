@@ -109,7 +109,7 @@ def runnable_slices(built: set[str], requested: str = '') -> tuple[list[str], li
 # The tests run on the game's clock, 72 pictures a second, as fast as this computer can: nobody waits for a door to
 # swing. These wait for a recording to end, and a recording always takes its own time.
 FAST = ('--fixed-fps', '72')
-REAL_CLOCK = {'bathroom', 'core', 'flood', 'lisas-room', 'parents-bathroom'}
+REAL_CLOCK = {'bathroom', 'core', 'flood', 'lisas-room', 'parents-bathroom', 'perf-media'}
 
 
 def run_house_slices(slices: list[str], jobs: int = 1, pc_detail: bool = False,
