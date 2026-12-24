@@ -20,7 +20,7 @@ const AGAIN := 0.08                  # seconds: one strike rings a bar once, tho
 var bars: Array[MeshInstance3D] = []
 var played := 0                      # notes played: for the room's test
 var last_bar := -1                   # the last bar played, from 0 (the lowest), or -1
-var _rang := {}                      # bar -> when it last rang, in seconds
+var _rang := {}                      # bar -> the physics step when it last rang
 
 
 func setup(prop: Node3D, _main: Node) -> void:
@@ -36,8 +36,8 @@ func setup(prop: Node3D, _main: Node) -> void:
 
 # Bar `i` rings, `loud` decibels from a firm tap.
 func ring(i: int, loud: float) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if now - _rang.get(i, -1.0) < AGAIN:
+	var now := Engine.get_physics_frames()
+	if now - _rang.get(i, -1000) < AGAIN * Engine.physics_ticks_per_second:
 		return
 	_rang[i] = now
 	last_bar = i

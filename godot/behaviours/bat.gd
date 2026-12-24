@@ -18,7 +18,7 @@ var _mid_local := Vector3(-0.06, 0.34, 0.04)
 var _last_tip := Vector3.ZERO
 var _last_mid := Vector3.ZERO
 var _tip_vel := Vector3.ZERO
-var _last_hit_ms := -999
+var _last_hit := -1000   # physics step
 var _sweep_query: PhysicsShapeQueryParameters3D
 var _sweep_sphere: SphereShape3D
 
@@ -90,10 +90,10 @@ func _on_body_entered(other: Node) -> void:
 	var speed := maxf(_tip_vel.length(), carried.moving().length())
 	if speed < MIN_SWING_SPEED:
 		return
-	var now_ms := Time.get_ticks_msec()
-	if now_ms - _last_hit_ms < int(COOLDOWN * 1000.0):
+	var now := Engine.get_physics_frames()
+	if now - _last_hit < COOLDOWN * Engine.physics_ticks_per_second:
 		return
-	_last_hit_ms = now_ms
+	_last_hit = now
 
 	var tc := target as Carried
 	var swing_dir := _tip_vel.normalized() if _tip_vel.length() > 0.25 else (tc.body.global_position - carried.body.global_position).normalized()

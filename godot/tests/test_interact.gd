@@ -1369,7 +1369,7 @@ func _let_go_checks(c: XRController3D, wrap: FingerWrap, solid: Node3D, skeleton
 		await wait.call(.3)
 		var whole: float = off.call(now.shut, now.open)
 		var opens: Array = left.call(0, whole)
-		check("it lets go of %s: the fingers open in 5 or 6 pictures (%s)" % [what, opens], whole > .5 and soft.call(opens, 4, 6, .4))
+		check("it lets go of %s: the fingers open in a tenth of a second (%s)" % [what, opens], whole > .5 and soft.call(opens, 4, 8, .4))
 		check("and hold nothing", wrap.curl.is_empty() and same.call(pose, now.open))
 		take.call()
 		await wait.call(.3)

@@ -7,7 +7,7 @@ extends Node3D
 const QUIET := 0.4    # seconds after a thrown thing works it, before another can: one throw is one pull
 const PULLED := 0.3   # seconds a chain stays down when a thrown thing pulls it
 const SWING_HIT_SPEED := 1.25
-const SWING_COOLDOWN_MS := 140
+const SWING_COOLDOWN := 0.14
 const LAMPLIGHT := Color(1.0, 0.93, 0.62)   # an ordinary bulb's warm light
 const BULB_SHOWS := 0.2                     # how much of the bulb's own light comes through the weave unchanged
 # A soft glow round a lit bulb, always facing you. It is the same for every lamp, so every halo shares
@@ -43,7 +43,7 @@ var _glow_mats: Array[Array] = []   # per-glow-mesh array of ShaderMaterial/null
 var _off_mats: Array[Array] = []    # per-glow-mesh array of original override Material
 var _halos: Array[MeshInstance3D] = []
 var _starts_on := false
-var _quiet_until := 0.0
+var _quiet_until := 0   # physics step
 var _power_cord: PowerCord
 var _carried: Carried
 var _arms: Array[Hinge] = []
@@ -51,7 +51,7 @@ var _tip_host: Node3D
 var _tip_local := Vector3.ZERO
 var _last_tip := Vector3.ZERO
 var _tip_vel := Vector3.ZERO
-var _last_hit_ms := -999
+var _last_hit := -1000   # physics step
 var _sweep_query: PhysicsShapeQueryParameters3D
 
 
@@ -429,8 +429,8 @@ func _physics_process(dt: float) -> void:
 		_last_tip = tip_now
 		var speed := _tip_vel.length()
 		if speed >= SWING_HIT_SPEED:
-			var now_ms := Time.get_ticks_msec()
-			if now_ms - _last_hit_ms >= SWING_COOLDOWN_MS:
+			var now := Engine.get_physics_frames()
+			if now - _last_hit >= SWING_COOLDOWN * Engine.physics_ticks_per_second:
 				_sweep_query.transform = Transform3D(Basis.IDENTITY, tip_now)
 				for hit_info: Dictionary in get_world_3d().direct_space_state.intersect_shape(_sweep_query, 4):
 					var col := hit_info.get("collider", null) as Node
@@ -438,7 +438,7 @@ func _physics_process(dt: float) -> void:
 						continue
 					var target := Holdable.of(col) as Carried
 					if target != null and target != _carried and target.holder == null and not target.broken:
-						_last_hit_ms = now_ms
+						_last_hit = now
 						var hit_pt: Vector3 = (col as Node3D).global_transform * target.box.get_center() if col is Node3D else tip_now
 						_carried.sound_impact(col, hit_pt, speed)
 						Holdable.strike(col, _carried.body, hit_pt, speed * 1.3)
@@ -448,13 +448,13 @@ func _physics_process(dt: float) -> void:
 
 # Something thrown struck the lamp. On a button or its chain, it works it; on the shade, nothing.
 func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Engine.get_physics_frames()
 	if now < _quiet_until:
 		return
 	for button in switches:
 		if button.down or not _near(button.part, at):   # down: pulled already
 			continue
-		_quiet_until = now + QUIET
+		_quiet_until = now + ceili(QUIET * Engine.physics_ticks_per_second)
 		button.stays = true   # the chain is seen to go down, and comes back up
 		button.press()
 		await get_tree().create_timer(PULLED).timeout

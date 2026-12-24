@@ -19,7 +19,7 @@ const EVERY := 0.3   # seconds: the rattle plays at most this often while the ri
 var prop: Node3D
 var curtains: Array[Cloth] = []
 var rattles := 0             # how many times it has rattled: for the room's test
-var _last := -1000.0         # when it last rattled, seconds since the app started
+var _last := -1000           # physics step: when it last rattled
 
 
 func setup(the_prop: Node3D, _main: Node) -> void:
@@ -34,8 +34,8 @@ func setup(the_prop: Node3D, _main: Node) -> void:
 
 
 func _rattle(cloth: Cloth) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if now - _last < EVERY:
+	var now := Engine.get_physics_frames()
+	if now - _last < EVERY * Engine.physics_ticks_per_second:
 		return
 	_last = now
 	rattles += 1
