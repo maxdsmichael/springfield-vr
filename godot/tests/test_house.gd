@@ -59,7 +59,9 @@ func _ready() -> void:
 		(p as AudioStreamPlayer).stop()
 	for p in app.find_children("*", "VideoStreamPlayer", true, false):
 		(p as VideoStreamPlayer).stop()
-	await get_tree().create_timer(0.06).timeout
+	var end := Time.get_ticks_msec() + 100   # real time: the audio thread lets go of them, and it does not know the test's fast clock
+	while Time.get_ticks_msec() < end:
+		await get_tree().process_frame
 	if FileAccess.file_exists(Settings.file):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
 	get_tree().quit(1 if failed else 0)
