@@ -504,6 +504,13 @@ class PartialBuild(unittest.TestCase):
             next(p for p in spec['props'] if p['name'] == 'boys tap poster')['at']['y'] = 8.122
         self.assertTrue(any('the wall hides it' in p for p in self.altered('school-commons', sink)))
 
+        def push(y):   # the hall's picture, 5 cm into the west wall
+            def change(spec):
+                next(p for p in spec['props'] if p['name'] == 'valley picture')['at'].update(x=-0.05, y=y)
+            return change
+        self.assertTrue(any('inside the west wall' in p for p in self.altered('front-hall', push(3.632))))
+        self.assertFalse(any('hides it' in p for p in self.altered('front-hall', push(2.1))))   # in the archway it is seen
+
     def test_cupboard_colours_are_checked(self):
         # Bart's desk repaints its cupboard in the room's desk colours; a part or a colour the room hasn't is reported.
         models = validate.load_models()

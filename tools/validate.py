@@ -771,6 +771,8 @@ def check_room(name: str, models: dict) -> Problems:
                     lo, hi = b['box']
                     p.need(not (all(lo[i] < middle[i] < hi[i] for i in (0, 1)) and lo[2] <= middle[2] < hi[2]), where,
                            f'"{prop.get("name")}" stands with its middle inside "{b.get("name")}": the wall hides it')
+            wall = outer_wall_at(spec, at['x'], at['y'])
+            p.need(wall is None, where, f'"{prop.get("name")}" stands with its middle inside the {wall} wall of the room: the wall hides it')
     for cam in spec.get('cameras', []):
         p.need(safe_name(cam.get('name')), where, 'a camera name must be a portable filename')
         p.need(set(cam) == {'name', 'eye', 'look'} and is_point(cam['eye']) and is_point(cam['look']),
@@ -781,6 +783,18 @@ def check_room(name: str, models: dict) -> Problems:
             p.need(prop_name in names, where, f'checks.{key} names "{prop_name}", which is not a prop')
     check_clips_file(p, ROOMS / name / 'clips.json', f'rooms/{name}/clips.json')
     return p
+
+
+def outer_wall_at(spec: dict, x: float, y: float) -> str | None:
+    """The wall of an indoor room that this place is inside. A doorway or a window in it is free."""
+    if 'outdoors' in spec:   # a yard has only some walls
+        return None
+    width, depth = spec['size']
+    for wall, past, along, length in (('west', -x, y, depth), ('east', x - width, y, depth), ('south', -y, x, width), ('north', y - depth, x, width)):
+        if 0 < past < spec['wall_thickness'] and 0 <= along <= length and not any(
+                o.get('wall') == wall and o['from'] <= along <= o['from'] + o['width'] for o in spec.get('openings', [])):
+            return wall
+    return None
 
 
 def check_drawer_rows(p: Problems, cupboard: dict, where: str) -> None:
