@@ -2,6 +2,8 @@
 # Supports per-surface transmitted-light glow (preserving dark brass/outer rims), subtle warm halos,
 # reactive room glow (House.set_glow) so turning a lamp on in a dark/night room illuminates the room,
 # detachable PowerCord plugs to wall outlets, and mounted swing-arm melee swings on grabbable lamps.
+# On the PC a cloth shade sits loose on its top fitting: it lags when the lamp or its arm moves, wobbles
+# when it is knocked or its chain is pulled, and stops working once it hangs still.
 extends Node3D
 
 const QUIET := 0.4    # seconds after a thrown thing works it, before another can: one throw is one pull
@@ -25,6 +27,11 @@ void fragment() {
 	ALPHA = a;
 }
 """
+
+const SHADE_MOST := 0.13                    # radians: the bulb's frame stops a shade tipping further
+const SHADE_LAGS := 0.42                    # radians a second of tip for each metre a second its fitting changes by
+const SHADE_SPRING := 420.0                 # per second squared, back to hanging straight
+const SHADE_CALMS := 5.5                    # per second
 
 static var _halo_paint: ShaderMaterial
 
@@ -52,6 +59,13 @@ var _last_tip := Vector3.ZERO
 var _tip_vel := Vector3.ZERO
 var _last_hit_ms := -999
 var _sweep_query: PhysicsShapeQueryParameters3D
+var _shade: MeshInstance3D
+var _shade_home: Transform3D
+var _fitting := Vector3.ZERO    # the middle of the shade's top, in its own frame
+var _tip := Vector3.ZERO        # how far its foot has swung, as a level direction in the world
+var _tip_speed := Vector3.ZERO
+var _fitting_at := Vector3.ZERO
+var _fitting_speed := Vector3.ZERO
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -146,6 +160,15 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		_carried.released.connect(func(_c: XRController3D):
 			_tip_vel = Vector3.ZERO)
 
+	if Settings.pc_detail and not lights_room:
+		for mi in glows:
+			if mi != prop and "lamp shade" in String(mi.name) and mi.mesh != null:
+				var box := mi.mesh.get_aabb()
+				_shade = mi
+				_shade_home = mi.transform
+				_fitting = box.get_center() + Vector3.UP * box.size.y * 0.5
+				_fitting_at = mi.to_global(_fitting)
+				break
 	# Attach detachable power cord for freestanding / tabletop lamps when a wall outlet is within reach:
 	if not lights_room and not bool(info.get("swings", false)) and "ceiling" not in prop_low:
 		var base_box := (prop as MeshInstance3D).mesh.get_aabb() if prop is MeshInstance3D and (prop as MeshInstance3D).mesh != null else AABB(Vector3(-0.15, 0, -0.15), Vector3(0.3, 0.4, 0.3))
@@ -181,6 +204,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			thing.taken.connect(_stir.unbind(1))
 			thing.hit.connect(_stir.unbind(3))
 			thing.body.sleeping_state_changed.connect(_stir)
+	if _shade != null:
+		for arm in _arms:   # pushed or pulled while the lamp itself stands still
+			arm.taken.connect(_stir.unbind(1))
+			arm.body.sleeping_state_changed.connect(_stir)
 	set_physics_process(_power_cord != null or not _arms.is_empty())
 	if _carried == null:   # it stays in its room, and its cord's plug can't go far from it
 		app.house.finished_loading.connect(_rest_with_room, CONNECT_ONE_SHOT)
@@ -364,6 +391,8 @@ func _show(lit: bool, refresh_room := true) -> void:
 func switch() -> void:
 	Sounds.play("lamp_off" if on else "lamp_click", switches[0].part.global_position if not switches.is_empty() else prop.global_position, -11.0)
 	set_lights(not on)
+	if _shade != null:   # a tug on the chain is felt at the top
+		_knock_shade(((switches[0].part.global_position - _shade.to_global(_fitting)) * Vector3(1, 0, 1)).limit_length(1.0) + _shade.global_basis.x * 0.9)
 
 
 # The lamp off or on. switch() clicks first; "Lights: all off / all on" in the settings (main.gd) comes
@@ -383,7 +412,14 @@ func _physics_process(dt: float) -> void:
 		plugged = _power_cord.plugged
 	for arm in _arms:
 		arm.sync_mount()
-	if _carried != null and _carried.lies_still() and (_power_cord == null or _power_cord.plug.lies_still()):
+	var calm := _shade == null or _swing_shade(dt)
+	if _shade != null:   # a held arm can move at any moment, though the lamp under it lies still
+		for arm in _arms:
+			calm = calm and arm.holder == null and (arm.body.freeze or arm.body.sleeping)
+	if _carried == null and _power_cord == null and _arms.is_empty():   # nothing else to follow
+		set_physics_process(not calm)
+		return
+	if calm and _carried != null and _carried.lies_still() and (_power_cord == null or _power_cord.plug.lies_still()):
 		set_physics_process(false)   # at rest: nothing to follow until a hand, a knock or a push wakes it (_stir)
 		return
 	if _carried != null and _carried.holder != null and _tip_host != null and _sweep_query != null:
@@ -410,8 +446,53 @@ func _physics_process(dt: float) -> void:
 						break
 
 
-# Something thrown struck the lamp. On a button or its chain, it works it; on the shade, nothing.
-func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
+# The shade hangs from its fitting: whatever moves that leaves the rest of it behind for a moment.
+# True once it hangs still over a still lamp.
+func _swing_shade(dt: float) -> bool:
+	var at := _shade.get_parent_node_3d().to_global(_shade_home * _fitting)
+	var speed := (at - _fitting_at) / maxf(dt, 0.0001)
+	if speed.length() > 12.0:   # put somewhere else, not moved there
+		speed = Vector3.ZERO
+	var jerk := speed - _fitting_speed
+	_fitting_at = at
+	_fitting_speed = speed
+	_tip_speed -= Vector3(jerk.x, 0.0, jerk.z) * (SHADE_LAGS / maxf(_shade.mesh.get_aabb().size.y, 0.1))
+	_tip_speed -= (_tip * SHADE_SPRING + _tip_speed * SHADE_CALMS) * dt
+	_tip = (_tip + _tip_speed * dt).limit_length(SHADE_MOST)
+	if _tip.length() < 0.0015 and _tip_speed.length() < 0.03 and speed.length() < 0.002:
+		_tip_speed = Vector3.ZERO
+		if _tip != Vector3.ZERO:
+			_tip = Vector3.ZERO
+			tip_shade(_tip)
+		return true
+	tip_shade(_tip)
+	return false
+
+
+# Tip the shade about its fitting, its foot going `way` (level, in the world; its length in radians).
+# The film poses it from the clock with this (town/opening/parlour.gd).
+func tip_shade(way: Vector3) -> void:
+	if _shade == null:
+		return
+	if way.is_zero_approx():
+		_shade.transform = _shade_home
+		return
+	var axis := (_shade.get_parent_node_3d().global_basis.inverse() * way.cross(Vector3.UP)).normalized()
+	var fitting := _shade_home * _fitting
+	_shade.transform = Transform3D(Basis(axis, -way.length()), fitting) * Transform3D(Basis.IDENTITY, -fitting) * _shade_home
+
+
+func _knock_shade(way: Vector3) -> void:
+	if _shade != null:
+		_tip_speed += way
+		set_physics_process(true)
+
+
+# Something thrown struck the lamp. On a button or its chain, it works it; on the shade, it sets it swinging.
+func hit(by: Node3D, at: Vector3, speed: float) -> void:
+	if _shade != null:
+		var from := (_shade.to_global(_fitting) - at) * Vector3(1, 0, 1)
+		_knock_shade((from if from.length() > 0.01 else at - by.global_position).normalized() * Vector3(1, 0, 1) * clampf(speed, 0.5, 3.0))
 	var now := Time.get_ticks_msec() / 1000.0
 	if now < _quiet_until:
 		return
@@ -445,6 +526,11 @@ func tidy() -> void:
 		button.stays = false
 	for pull in _pulls:
 		pull.reset()
+	if _shade != null:
+		_tip = Vector3.ZERO
+		_tip_speed = Vector3.ZERO
+		_fitting_speed = Vector3.ZERO
+		tip_shade(Vector3.ZERO)
 	if _carried != null:   # its body was put back where it started: its arms and cord go with it
 		_carried.looks.global_transform = _carried.body.global_transform   # now, not when the body's follower catches up: the cord measures from it
 		_stir()

@@ -1,6 +1,7 @@
 // Pile, braid and upholstery. The fibres stay attached to the object in both
 // eyes. Fade out detail below a pixel to avoid crawling when the head moves.
 shader_type spatial;
+#include "res://shaders/soft_dent.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.0);
 uniform int style = 0;
 varying vec3 local;
@@ -9,6 +10,7 @@ varying vec3 direction;
 void vertex() {
 	local = VERTEX;
 	direction = NORMAL;
+	dent(VERTEX, NORMAL);
 }
 
 float fibre(vec2 p) {

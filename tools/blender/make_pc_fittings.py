@@ -512,7 +512,8 @@ def beds():
             bed.band((x, head, 0), 58, high-148, 4, BRASS, n=40)
             bed.ball((x, head, high-67), 67, '#AE66BB' if name == 'double' else wood, .46, 40)
         bed.box((0, -33, 105), (wide-92, long-146, 167), 34, wood)
-        bed.cushion((0, -36, (z+117)/2), (wide-82, long-149, z-117), (55, 48, 40), fold)
+        bed.cushion((0, -36, (z+117)/2), (wide-82, long-149, z-117), (55, 48, 40), fold,
+                    steps=(38, 48, 12))   # as fine as the quilt over it: both must dent alike
         bed.seam((0, -36, z-33), (wide-84, long-151), 52, linen)
 
         def drape(p, n):
@@ -532,12 +533,33 @@ def beds():
             p.y += n.y * (29*(1-t) - t*13*exp(-((abs(p.z)-55)/19)**2))
             p.z += 7*cos(p.x*.022)*n.z
 
-        for x in ([-323, 323] if name == 'double' else [0]):
-            turn = Matrix.Rotation(-.3, 3, 'X')
-            bed.cushion((x, h-224, z+170), (563, 202, 376), (89, 94, 102),
+        turn = Matrix.Rotation(-.3, 3, 'X')
+        if name == 'oak':
+            bed.cushion((0, h-224, z+170), (563, 202, 376), (89, 94, 102),
                         linen, tuck, turn, (36, 16, 30))
-            bed.seam((x, h-224, z+170), (560, 374), 91, linen, turn @ FRONT)
+            bed.seam((0, h-224, z+170), (560, 374), 91, linen, turn @ FRONT)
+            bed.save()
+            continue
+        # The sheet shows once a pillow has been carried off.
+        bed.cushion((0, h-236, z-3), (wide-88, 246, 26), (30, 24, 11), linen, steps=(30, 12, 6))
         bed.save()
+        # Loose, about its own middle, leaning on the headboard as the room lays it.
+        pillow = Part('pillow-' + name)
+        pillow.frame(rotation=Matrix.Rotation(angle*pi/180, 3, 'Z'))
+        pillow.cushion((0, 0, 0), (563, 202, 350), (89, 94, 102), linen, tuck, turn, (36, 16, 30))
+        # The piping follows the wave tuck() puts in the hem: held up, all of it shows.
+        corners = [Vector((91*cos(t) + copysign(189, cos(t)), 91*sin(t) + copysign(83, sin(t)), 0))
+                   for t in (i*tau/96 for i in range(96))]
+        path = []
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            parts = max(1, round((b - a).length / 15))
+            path += [a.lerp(b, i/parts) for i in range(parts)]
+        for p in path:
+            p.y += 7*cos(p.x*.022)*max(-1, min(1, p.y/174))
+        bm = bmesh.new()
+        piping(bm, path, (0, 0, 1))
+        pillow.add(bm, (0, 0, 0), linen, .23, turn @ FRONT)
+        pillow.save()
 
 
 def reading_chairs():

@@ -13,6 +13,7 @@
   },
   "pc_meshes": {
     "bed": "single",
+    "pillow": "pillow-single",
     "moving pull chain": "pull",
     "moving pull chain cord": "chain",
     "lamp bulb": "bulb",
@@ -59,9 +60,10 @@
              {"name": "moving pull chain", "surface": "metal", "shape": "ball", "box": [[1.9875, 3.6155, 0.69], [2.0125, 3.6405, 0.715]], "colour": "#C9A43A", "button": {"push": [0, 0, -1], "travel": 0.04}},
              {"name": "moving pull chain cord", "surface": "metal", "shape": "box", "box": [[1.9985, 3.6265, 0.715], [2.0015, 3.6295, 0.812]], "colour": "#C9A43A"}]},
 
-    {"name": "bed", "material": "cloth", "tag": "fixed", "cap": "#2663DE",
+    {"name": "bed", "material": "cloth", "tag": "fixed", "behaviour": "couch", "cap": "#2663DE", "note": "Sit on the side away from the wall. The pillow lifts off.",
      "source": {"game": [[[-0.8, 7.9, 3.86], [2.33, 10.6, 5.8]]]},
-     "fit": {"x": 2.05, "y": 1.05}, "rot": 90, "at": {"y": 2.955, "flush": "east"}},
+     "fit": {"x": 2.05, "y": 1.05}, "rot": 90, "at": {"y": 2.955, "flush": "east"},
+     "split": [{"name": "pillow", "pieces": true, "loose": true, "material": "cloth", "mass": 0.7, "box": [[2.7, 3.71, 0.59], [2.81, 3.82, 0.69]]}]},
 
     {"name": "desk stool", "tag": "grabbable", "material": "wood", "mass": 5.5, "cap": "#6D3FA2",
      "source": {"game": [[[-3.99, 11.4, 4.0], [-3.03, 12.45, 4.9]]]},

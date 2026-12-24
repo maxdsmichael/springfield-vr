@@ -5,6 +5,7 @@ extends Node
 const FOLDER := "res://generated/pc_detail/"
 const ROOF := preload("res://shaders/pc_roof.gdshader")
 const LAMP := preload("res://behaviours/lamp.gd")
+const Couch := preload("res://behaviours/couch.gd")
 const TV := preload("res://behaviours/tv.gd")
 const FRIDGE := preload("res://behaviours/fridge.gd")
 const CLOTH := preload("res://shaders/pc_cloth.gdshader")
@@ -498,6 +499,8 @@ func _furnish(rooms: Dictionary) -> int:
 					_meshes[fit] = _placed_mesh(model, part.get_aabb(), 0)
 				model = _meshes[fit]
 			_redraw(part, model, finish)
+			if drawing.begins_with("pillow"):
+				preload("res://lib/pillow.gd").new().fit(part)
 			if drawing == "toaster" and library.has_all(["toast-lift", "toast-dial"]):
 				var toaster: Node = part.get_meta("behaviour", null)
 				if toaster:
@@ -550,6 +553,9 @@ func _redraw(part: MeshInstance3D, model: Mesh, finish: Material) -> void:
 		part.set_surface_override_material(i, null)
 	part.mesh = model
 	part.set_surface_override_material(0, finish)
+	var seat: Node = part.get_meta("behaviour") if part.has_meta("behaviour") else null
+	if seat is Couch:
+		seat.measure_top()
 	# With ink enabled, the smooth model supplies its own silhouette. The old
 	# polygon creases would draw a wire cage around a round handle.
 	for child in part.get_children():
