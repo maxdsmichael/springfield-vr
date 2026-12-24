@@ -265,8 +265,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
 | `car_wiper_dry_back.ogg` | Heard: harsh, and right for dry glass only. The blades rub back and turn with a thump. Which way is which is a guess. CC0. |
 | `car_wiper_dry_out.ogg` | Heard: harsh, and right for dry glass only. CC0. |
-| `car_wiper_wet_back.ogg` | Not heard yet. Another stroke of the same blade, the same way as `car_wiper_wet_out`. Listen whether out and back sound like one wiper that goes to and fro. CC0. |
-| `car_wiper_wet_out.ogg` | Not heard yet. A small car's wiper in the rain, from inside. The hiss above 1.5 kHz is the blade. What is left below it is the car and the motor. Listen with the engine on whether the hiss is loud enough, and whether one stroke goes over into the next. CC0. |
+| `car_wiper_wet_back.ogg` | Heard: good for wet glass. The same blades as the dry pair without their treble, and a softer turn. CC0. |
+| `car_wiper_wet_out.ogg` | Heard: good for wet glass. The same, the other way. CC0. |
 | `chandelier_knock_1.ogg` | Not heard yet. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
 | `chandelier_knock_2.ogg` | Not heard yet. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
 | `chandelier_knock_3.ogg` | Not heard yet. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
