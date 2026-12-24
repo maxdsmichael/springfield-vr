@@ -139,7 +139,7 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 | Drop the grill or its lid | Sheet metal rings, so the grill and its lid play their own recorded clang when they land on the patio or anything hard, not the surface's knock. | The 14 kg grill and the 2.7 kg lid both clang. On the grass, a rug or a bed the soft landing wins. |
 | Use the microwave | Each successful door release and closure plays its own recording at the latch. The keypad, fan and completion signal have separate takes. | Pull the handle, then try the bar. Check for one release and a lower closing clunk. Repeat during a blackout. The keypad should stay silent. A powered fault uses its appliance beep alone. |
 
-The chandelier knocks where it is struck, and rattles softly 0.3 s later if that set it swinging. Bat it gently and hard. The glass-front hutch and the bathroom cabinet now play recordings of such things. Nobody has listened to these two yet. The toilet seat closes with plastic against ceramic.
+The chandelier knocks where it is struck, louder the faster the hand or the thing goes. While it swings widely it rattles each time it swings back, two to four times after a hard blow, each softer. Brush it, tap it and bat it hard, then swing it by hand and let go. The glass-front hutch and the bathroom cabinet now play recordings of such things. Nobody has listened to these three yet. The toilet seat closes with plastic against ceramic.
 
 A hand, a held prop and a thrown prop use the surface at the contact point. Rap a wall with a wood block, move to the oven, then try the couch with the same block. The wall uses the front-door recordings, the oven uses metal taps, and the couch absorbs the strike. Soft objects also damp the surface they hit. A glass object can still shatter after a hard impact.
 
@@ -274,9 +274,9 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `chandelier_knock_2.ogg` | Not heard by itself. Made like `chandelier_knock_1`, which is good. CC0. |
 | `chandelier_knock_3.ogg` | Not heard by itself. Made like `chandelier_knock_1`, which is good. CC0. |
 | `chandelier_knock_4.ogg` | Heard: good. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
-| `chandelier_sway_1.ogg` | Heard: good. The short rattle of a lamp, 0.3 s after the knock. CC0. |
+| `chandelier_sway_1.ogg` | The short rattle of a lamp, each time the chandelier swings back. CC0. |
 | `chandelier_sway_2.ogg` | Not heard by itself. Another piece of the same rattle as `chandelier_sway_1`, which is good. CC0. |
-| `chandelier_sway_3.ogg` | Heard: good. The short rattle of a lamp, 0.3 s after the knock. CC0. |
+| `chandelier_sway_3.ogg` | The short rattle of a lamp, each time the chandelier swings back. CC0. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
 | `curtain_ring_clink_1.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
