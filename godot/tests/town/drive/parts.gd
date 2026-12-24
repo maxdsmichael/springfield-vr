@@ -41,7 +41,8 @@ func run(the_app: Node) -> void:
 		_paints(car)
 	print("LOAD both cars %.1f ms" % (spent / 1000.0))
 	if OS.get_name() == "macOS":        # where such numbers are measured. A busy PC takes twice as long
-		_check(spent <= 60000, "both cars take %.1f ms more to load, at most 60" % (spent / 1000.0))
+		var most := 200 if Stuff.on() else 60      # the bodies drawn for the PC are 60,000 triangles each. Once, at the start
+		_check(spent <= most * 1000, "both cars take %.1f ms more to load, at most %d" % [spent / 1000.0, most])
 	await _trackers()
 	await _light()
 	for car: Node3D in app.family:

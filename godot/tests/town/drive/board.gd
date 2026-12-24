@@ -480,17 +480,17 @@ func _key() -> void:
 			await _press_e()
 			await _tick(72)
 		_check(not ride.riding and not app.car.driving, "and E ends it")
-	# Beside its nose the car is nearer, and lets nobody in there.
+	# Beside its nose the car is nearer, but it lets nobody in there, so it does not count.
 	for spot: Array in [[Vector3(-1.5, 0, -2.0), -1.0], [Vector3(1.5, 0, 2.0), 1.0]]:
 		var me: Vector3 = red * spot[0]
 		var lies: Vector3 = me + red.basis.x * spot[1]
 		await _stand(_on_land(me.x, me.z), 0.0)
 		_lay(_on_land(lies.x, lies.z), 0.0)
 		await _tick(40)
-		var nearer := ride._car_nearer()
+		var asked := ride._car_nearer()
 		await _press_e()
 		await _tick(72)
-		_check(nearer and ride.riding and not app.car.driving, "beside its %s the car is nearer but has no way in: E takes you onto the board" % ("nose" if spot[1] < 0 else "tail"))
+		_check(not asked and ride.riding and not app.car.driving, "beside its %s the car is nearer but has no way in: E takes you onto the board" % ("nose" if spot[1] < 0 else "tail"))
 		ride.step_off(false)
 	for c: XRController3D in trackers:
 		XRServer.add_tracker(trackers[c])
@@ -2386,16 +2386,17 @@ func _ways_off() -> void:
 		board.tidy()
 		await _off_by("the board tidied away", false, 0.0)
 		_check(body.global_position.distance_to(from) > 5.0 and body.linear_velocity.length() < .05, "and it lies in its room")
-	# Getting into the red car.
-	if await _mount(from, -PI / 2):
-		app.car.driving = true
-		Player.carrier = app.car
-		app.set_meta("town_driving", true)
-		player.placed.emit()
-		_check(not ride.riding and app.get_meta("town_driving", false), "a car that takes you ends the ride and keeps its word")
-		app.car.driving = false
-		Player.carrier = null
-		app.set_meta("town_driving", false)
+	# Getting into a car from the board, the red one and the pink one, and out again.
+	var driver: Node = app.get_meta("town_driver")
+	for car: Node3D in [app.car, driver._pink]:
+		var door: Vector3 = car.global_transform * (Vector3(-1.6, 0, 0) if car == app.car else car.DOOR + Vector3(-.5, 0, 0))
+		if await _mount(_on_land(door.x, door.z), PI):
+			driver.request(&"door")
+			await _tick(72)
+			_check(not ride.riding and Player.carrier == car and app.get_meta("town_driving", false), "%s takes you off the board and keeps its word" % car.name)
+			driver.request(&"door")
+			await _tick(144)
+			_check(not ride.riding and Player.carrier == null and not app.get_meta("town_driving", false), "and out of it nobody drives")
 	ride.step_off(false)
 
 
