@@ -86,7 +86,10 @@ func setup(home: House, app: Node) -> void:
 			# Measure in metres, as some imports use a scaled local frame.
 			# Keep the silhouette of the door, the shade and larger props.
 			var size := (mesh.global_transform * mesh.get_aabb()).size
-			if size.length_squared() < .15 * .15 or (size.length_squared() < .38 * .38 and size[size.min_axis_index()] < .012):
+			# A pendulum never rests, and what moves makes the engine draw the maps of all lamps near it again in
+			# each frame. Its shadow would only fall inside its own clock.
+			if size.length_squared() < .15 * .15 or (size.length_squared() < .38 * .38 and size[size.min_axis_index()] < .012) \
+					or "pendulum" in mesh.name:
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if paint is ShaderMaterial and paint.shader == house.window_glass_shader:
 			paint.set_shader_parameter("smoked_glass", true)

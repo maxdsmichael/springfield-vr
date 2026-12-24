@@ -16,6 +16,19 @@ func run(t: Node) -> void:
 	t.check("a lamp keeps the size of its shadow map when you look away %s" % [sizes], sizes.min() == sizes.max())
 	await _stays_in(t)
 	_steps(t)
+	await _rests(t)
+
+
+# What moves has the shadow maps of the lamps near it drawn again. In a house at rest nothing may do that all the time.
+func _rests(t: Node) -> void:
+	var were := {}
+	for part: MeshInstance3D in t.app.house.find_children("*", "MeshInstance3D", true, false):
+		if part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and not part is SoftBody3D and part.is_visible_in_tree():
+			were[part] = part.global_transform
+	await t._frames(20)
+	var moved: Array = were.keys().filter(func(part: Variant) -> bool: return is_instance_valid(part) and not part.global_transform.is_equal_approx(were[part]))
+	t.check("nothing that throws a shadow moves all the time %s" % [moved.map(func(part: Node) -> String: return String(t.app.house.get_path_to(part)))],
+			not were.is_empty() and moved.is_empty())
 
 
 # A shade, a glass or a candle that hangs lower than the light stands in it, and the table stays dark.
