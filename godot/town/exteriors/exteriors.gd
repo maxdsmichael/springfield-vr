@@ -46,6 +46,8 @@ const PITCH := {"flanders": 32.0, "milhouse": 30.0}
 
 var paint := StandardMaterial3D.new()
 var lights := preload("res://town/lights/windows.gd").new()
+var chimneys: Array[Vector3] = []     # the top of each stack
+var ridges: Array[Vector3] = []       # the far end of each roof ridge
 var _cuts := {}
 var _holes: Array[Rect2] = []
 var _shell: Batch
@@ -88,6 +90,10 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 		for lot: Dictionary in blocks[block]:
 			lights.lot(lot)
 			_build(lot)
+		if app.get("terrain"):
+			_shell.frame = Transform3D.IDENTITY
+			_shell.eave = INF
+			app.terrain.foundations(_shell, blocks[block])
 		_shell.bake(self, "Buildings " + str(block), finish, 0)
 		_detail.bake(self, "Trim " + str(block), finish, 128)
 	_shell = null
@@ -766,6 +772,9 @@ func _pitched(w: float, h: float, d: float, inset: float) -> void:
 	var chimney := Vector3(ridge * 0.62, top + .78, -0.52)
 	_shell.box(chimney - Vector3.UP * 0.95, Vector3(0.86, 1.9, 0.74), stack)
 	_shell.box(chimney, Vector3(1, 0.18, 0.91), stack.darkened(.3) if home else INK)
+	chimneys.append(_shell.frame * (chimney + Vector3.UP * .09))
+	if home:
+		ridges.append(_shell.frame * Vector3(-ridge * .8, top + (.08 if hip else 0.0), 0))
 
 
 # The ridge runs along the street, as it does on number 742, with a vent high in each gable.
@@ -920,13 +929,29 @@ func _drain(outlet: Vector3, h: float) -> void:
 	if home:
 		# An elbow brings the water back under the eave to the downspout.
 		_bar(outlet + Vector3.UP * (tall - .02), outlet + out + Vector3.UP * (h - .07), .058, pipe)
-	_shell.box(outlet + Vector3.UP * (tall / 2 + .025), Vector3(.123, tall - .05, .123), pipe)
-	_shell.box(outlet + toward*.081 + Vector3.UP*.114,Vector3(.133,.13,.164),pipe)
-	_detail.box(outlet + toward*.16 + Vector3.UP*.114,Vector3(.151,.151,.029),pipe.lightened(.18))
-	_detail.box(outlet + toward*.175 + Vector3.UP*.114,Vector3(.118,.114,.004),_line)
+	_shell.box(outlet + Vector3.UP * (tall / 2 + .06), Vector3(.123, tall - .12, .123), pipe)
+	_detail.box(outlet + Vector3.UP * .135, Vector3(.151, .05, .151), pipe.lightened(.18))
+	_collar(outlet)
 	for y in [0.26, h * 0.49, tall - (.12 if home else .35)]:
 		_detail.box(outlet + Vector3.UP * y, Vector3(0.162, 0.087, 0.164), pipe.darkened(.2) if home else INK)
 		_detail.box(outlet + Vector3(0, y, -signf(outlet.z) * 0.14), Vector3(0.09, 0.06, 0.26), pipe)
+
+
+# The downpipe stops just above a round iron collar in a splash ring, and the roof water goes on to the
+# street underground. It comes out of the kerb (runoff/ironwork.gd).
+func _collar(at: Vector3) -> void:
+	const RINGS := [[.225, .004], [.205, .03], [.15, .03], [.135, .046], [.095, .046]]
+	var tints: Array[Color] = [Color("#a49fa8"), Color("#c2bdc4"), INK, Color("#5d6073")]
+	for i in 12:
+		var p := Vector3.BACK.rotated(Vector3.UP, TAU * i / 12)
+		var q := Vector3.BACK.rotated(Vector3.UP, TAU * (i + 1) / 12)
+		for k in 4:
+			var low: Vector3 = Vector3.UP * RINGS[k][1]
+			var high: Vector3 = Vector3.UP * RINGS[k + 1][1]
+			_detail.face(at + low + p * RINGS[k][0], at + low + q * RINGS[k][0], at + high + q * RINGS[k + 1][0],
+					tints[k], at + high + p * RINGS[k + 1][0])
+		# The hole is only a dark dish. Any deeper and the lawn would show inside it.
+		_detail.face(at + Vector3.UP * .046 + p * .095, at + Vector3.UP * .046 + q * .095, at + Vector3.UP * .01, Color("#17141f"))
 
 
 func _tower(center: Vector3) -> void:

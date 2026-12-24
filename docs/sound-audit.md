@@ -11,6 +11,19 @@ The sky bursts are silent. A distant outdoor fireworks recording with a
 clear licence is still needed. Listen from the square and behind closed
 windows once one is available.
 
+## The parks
+
+The fountain, the drinking fountains, the ducks and the playground are
+silent. Wanted, with a clear licence: a tiered stone fountain close up, a
+thin spout into a basin, a few quiet ducks on a pond, a swing's chain in
+light wind, and steps on a wooden boardwalk.
+
+## Signs of life in town
+
+The pigeons take off, the lawn sprinklers turn and the ducks paddle in silence.
+We still need recordings of pigeon wings clapping as they take off, an
+oscillating lawn sprinkler on grass, a mallard and washing flapping on a line.
+
 ## School and church signs
 
 The glass hinge, catch and press-in letters are silent. We still need
@@ -148,8 +161,10 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Water and spills | The opening and impact have separate recordings. The eight new loops use mono 24 kHz cuts with a 70 ms crossfade. Check transitions, balance and muffling on Quest. Deep water, washing up, the shower and the last sink gurgle still need dedicated takes. For a stream deflected by skin, plastic, rubber or paper, the first impact stays silent until we have those recordings. |
 | PC bathrooms | Listen for a steady impact at the middle of the spray. The little bath uses the recorded drain lever click and bath gurgle. The spray hiss, wet cloth twist and towel landing in water still need recordings. Leave these layers silent until recorded. |
 | PC impacts | A firm pat on a saturated towel uses a quiet recorded squelch over the cloth. Listen for one squeeze. A close recording of a wet towel pat would be better. Listen for a light metal tap when setting the saucepan down and a fuller clang when dropping it on tile. The three lid takes stand in for the pan. Mug taps use the ceramic takes at different pitches. The slosh inside the cup and loose ice rattling against its walls still need recordings. Those layers are silent. |
+| PC street gutters | A grate borrows the recorded pit inflow of the laundry sump, and a kerb spout borrows the rain gutter. Listen for both to swell and fade as you walk past in a storm. The stream along the kerb itself is silent. Wanted: a shallow stream running along a concrete kerb, that stream falling through a street grate, and a thin spout of roof water landing in it. Each should loop. |
 | PC laundry sump | Cut the power while pumping. The motor stops and the rising water burbles. Sweep a hand through the overflow to hear a separate splash. Restore power and listen as the well empties. The motor winds down and the last water gurgles away under the grate. A power cut mid-cycle should have no empty-pipe sound. The motor still uses a lower-pitched dishwasher pump recording and needs a dedicated take. |
 | School commons | A ball on the hoop’s ring, a ball through its cord net and the desk globe turning on its stand still need recordings. Leave them silent until then. |
+| PC river | The storm outfalls in the bank share the recorded drain, and only while it rains. A slow river, water round a pier, reeds in the wind and river ice still need recordings. Those layers are silent. |
 | PC windshield wash | Listen for a short recorded spray on a wet pass and silence from the jets on an empty pass. The washer cap shares the recorded knob click. The filler uses the cup recording. Dedicated cap, filler and jet recordings would be closer. The pump, blades on wet and dry glass and drips pattering on a paper towel still need recordings. Those layers are silent. |
 | PC toilets and washbasins | Close the blue valve and flush. Listen for the flush without the refill. Reopen it and lift the float to cut the hiss short. A blocked bowl gurgles when cleared. The stopper shares the bath lever and gurgle recordings. Separate takes for the pop-up cap, dry flush handle, long slow refill and overflow trickle are still wanted. |
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |

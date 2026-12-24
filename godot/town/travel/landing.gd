@@ -4,6 +4,7 @@ extends RefCounted
 const BLOCKERS := Layers.WORLD | Layers.DOORS | Layers.FURNITURE | Layers.STEPS
 const EDGES := [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
 const RADIUS := 0.16
+const LEVEL := 0.92    # a street, a kerb ramp or a lawn you can stand on, up to about 23 degrees
 
 var _ray := PhysicsRayQueryParameters3D.new()
 var _clearance := PhysicsShapeQueryParameters3D.new()
@@ -31,12 +32,14 @@ func check(space: PhysicsDirectSpaceState3D, target: Vector3, height: float, eye
 	if not _floor(support):
 		return Vector3.INF
 	var feet: Vector3 = support.position
+	# On a slope one side of your feet is this much higher than the middle.
+	var rise := RADIUS * sqrt(maxf(0.0, 1.0 / (support.normal.y * support.normal.y) - 1.0))
 	for direction: Vector3 in EDGES:
 		var p := feet + direction * RADIUS
-		if not _floor(cast(space, p + Vector3.UP * 0.045, p + Vector3.DOWN * 0.045)):
+		if not _floor(cast(space, p + Vector3.UP * (0.045 + rise), p + Vector3.DOWN * (0.045 + rise))):
 			return Vector3.INF
 	_column.height = maxf(1.8, height + 0.15)
-	_clearance.transform.origin = feet + Vector3.UP * (_column.height * 0.5 + 0.025)
+	_clearance.transform.origin = feet + Vector3.UP * (_column.height * 0.5 + 0.025 + rise)
 	if not space.intersect_shape(_clearance, 1).is_empty():
 		return Vector3.INF
 	if eye.is_finite():
@@ -48,4 +51,5 @@ func check(space: PhysicsDirectSpaceState3D, target: Vector3, height: float, eye
 
 
 func _floor(hit: Dictionary) -> bool:
-	return not hit.is_empty() and hit.normal.y > 0.97 and (hit.collider.collision_layer & Layers.WORLD) != 0
+	return not hit.is_empty() and hit.normal.y > LEVEL and \
+			((hit.collider.collision_layer & Layers.WORLD) != 0 or hit.collider.has_meta(&"safety_ground"))    # or the slope at a kerb

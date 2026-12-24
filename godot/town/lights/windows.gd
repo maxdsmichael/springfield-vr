@@ -16,7 +16,7 @@ var _blocks := {}
 var _lining: Batch
 var _inside: Batch
 var _glass: Batch
-var _paint := StandardMaterial3D.new()
+var _paint := ShaderMaterial.new()
 var _batches := {}
 var _parts := {}
 var _power := {}
@@ -24,15 +24,16 @@ var _batch: Batch
 var _kind := ""
 var _seed := 0
 var _night := false
+var sconces := []     # [where, lot id]: a lamp beside a front door. fixtures.gd lights them
+var spills := []      # [where, lot id, width]: a lit shop window at street level
+var _id := ""
 
 
 func setup() -> void:
 	_panes.name = "Windows"
 	get_parent().add_child(_panes)
 	glazing.shader = preload("res://town/lights/glazing.gdshader")
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
-	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_paint.shader = preload("res://town/lights/night.gdshader")
 	visible = _night
 
 
@@ -50,6 +51,7 @@ func lot(site: Dictionary) -> void:
 	_batch = _batches[block]
 	_kind = site.kind
 	_seed = hash(site.id)
+	_id = site.id
 
 
 func finish(paint: Material) -> void:
@@ -80,14 +82,22 @@ func set_night(on: bool) -> void:
 	visible = on
 
 
+# Lamps come on through the evening, one window at a time (night.gdshader).
+func set_hour(hour: float) -> void:
+	visible = hour < 7.0 or hour >= 17.2
+	_paint.set_shader_parameter("hour", hour)
+
+
 func set_power(block: String, on: bool) -> void:
 	_power[block] = on
 	if _parts.has(block):
 		_parts[block].visible = on
 
 
-func set_daylight(amount: float) -> void:
+func set_daylight(amount: float, low: Color, high: Color) -> void:
 	glazing.set_shader_parameter("daylight", amount)
+	glazing.set_shader_parameter("sky_low", Vector3(low.r, low.g, low.b))
+	glazing.set_shader_parameter("sky_high", Vector3(high.r, high.g, high.b))
 
 
 # Fixed glass lives next to the light switch, never under it. The back
@@ -101,6 +111,11 @@ func facet(frame: Transform3D, a: Vector3, b: Vector3, c: Vector3, tint: Color,
 		d := Vector3.INF) -> void:
 	_glass.frame = frame
 	_glass.face(a, b, c, tint, d)
+
+
+# A number for one lamp, in the spare alpha byte. A sign keeps its one and never goes out.
+static func _own(tint: Color, key: int) -> Color:
+	return Color(tint, posmod(hash(key), 250) / 255.0)
 
 
 # Real, shallow spaces for the buildings that have no walkable floor plan.
@@ -117,7 +132,7 @@ func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float
 	var home := _kind in ["house", "apartment", "milhouse", "mansion", "flanders"]
 	var palette := WARM if home or shop else COOL
 	var tint: Color = palette[(key >> 9) & 3]
-	var lit := shop or (key % 100 < (62 if home else 29))
+	var lit := shop or (key % 100 < (76 if home else 34))
 	var wall := Color("67506a").lerp(tint, .13 + .08 * (key % 4))
 	if showcase:
 		wall = Color("f5c688")
@@ -138,8 +153,14 @@ func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float
 	if showcase:
 		_showcase(w, h, depth, key, bakery)
 		return
+	if shop and w > 1.1:
+		# One light does for two windows side by side.
+		var before: Vector3 = spills[-1][0] if spills and spills[-1][1] == _id else Vector3.INF
+		var here := placement * Vector3(0, -.2, 1.3)
+		if before.distance_to(here) > 3.4:
+			spills.append([here, _id, w])
 	if lit:
-		_batch.panel(0, 0, -depth + .025, w + 2 * flare, h + 2 * flare, tint)
+		_batch.panel(0, 0, -depth + .025, w + 2 * flare, h + 2 * flare, tint if shop else _own(tint, key))
 	if w < .54 or h < .6 or depth < .38:
 		return
 	if home and key & 4:
@@ -232,8 +253,9 @@ func entry(frame: Transform3D, x: float, opening: bool) -> void:
 		return
 	_batch.frame = frame
 	var half := 1.0 if opening else 0.57
+	sconces.append([frame * Vector3(x - half - .32, 2.0, .75), _id])
 	# The sconce's front face is at .125 + .085. Leave its rim showing.
-	_batch.panel(x - half - 0.32, 1.98, 0.212, 0.164, 0.195, Color("fff2b4"))
+	_batch.panel(x - half - 0.32, 1.98, 0.212, 0.164, 0.195, Color(Color("fff2b4"), (251 + posmod(hash(frame.origin), 4)) / 255.0))
 
 
 func signboard(frame: Transform3D, words: String, x: float, y: float, width: float,

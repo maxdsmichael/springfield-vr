@@ -59,7 +59,7 @@ static var moved_at := -100   # the physics step you were last moved by the hous
 var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
 var seat_eye := Vector3.INF   # where your eyes went when you sat
 var _seat_stand: Vector3      # where you stand up to
-var _stand_height := 0.0      # the height you were at, standing, before you sat
+var _stand_height := 0.0      # how far you were above the floor under your feet, standing, before you sat
 var _changing := false        # fading to sit or stand
 var _fade := 0.0              # how dark the view is, 0 to 1
 var _fading: Tween
@@ -236,7 +236,7 @@ func sit(eye: Vector3, yaw: float, stand_at: Vector3) -> void:
 	if _changing or eye.is_equal_approx(seat_eye):
 		return
 	if not seated:
-		_stand_height = global_position.y   # standing, the body keeps this at the floor plus the height setting
+		_stand_height = global_position.y - body.global_position.y   # the height setting, and how you were tracked
 	_changing = true
 	var mine := _turn
 	await _fade_to(1.0)
@@ -272,7 +272,7 @@ func stand() -> void:
 	seat_eye = Vector3.INF
 	var head_at := global_transform * head.position
 	global_position += Vector3(_seat_stand.x - head_at.x, 0.0, _seat_stand.z - head_at.z)
-	global_position.y = _stand_height
+	global_position.y = _floor_under(_seat_stand) + _stand_height   # the ground may not be level with where you sat down
 	moved_at = Engine.get_physics_frames()
 	body.velocity = Vector3.ZERO
 	body.enabled = true
@@ -281,6 +281,11 @@ func stand() -> void:
 		return
 	_changing = false
 	Media.detail("STAND at %s" % global_position)
+
+
+func _floor_under(at: Vector3) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.4, at + Vector3.DOWN, Layers.WORLD | Layers.STEPS)
+	return get_world_3d().direct_space_state.intersect_ray(ray).get("position", at).y
 
 
 func _fade_to(level: float) -> void:

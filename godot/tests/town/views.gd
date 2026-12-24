@@ -26,17 +26,30 @@ func run(app: Node) -> void:
 			app.seasons.choose("clear")
 			app.house.set_time_of_day(shot.get("time","day"))
 			app.weather.configure(shot.get("weather","clear"),shot.get("season","summer"))
+		# Heights count from the street outside 742. "land" counts them from the ground under each point.
 		var eye := _v(shot.eye)
+		var look := _v(shot.look)
+		var land: float = app.terrain.height(eye.x, eye.z)
+		if shot.get("land", false):
+			eye.y += land
+			look.y += app.terrain.height(look.x, look.z)
 		# A low inspection lens is independent of the player's standing eye
 		# height. Keep the actual body on the street for culling and weather.
-		app.player.spawn(Vector3(eye.x, shot.get("floor", app.roads.floor), eye.z), 0.0)
+		app.player.spawn(Vector3(eye.x, shot.get("floor", app.roads.floor + land), eye.z), 0.0)
 		camera.position = eye
-		camera.look_at(_v(shot.look))
+		camera.look_at(look)
 		camera.fov = float(shot.get("fov",65))
 		app.house.view.look(camera)
 		app.house.view.settle()
 		for frame in int(shot.get("frames",12)):
 			await get_tree().process_frame
+		if shot.has("strike"):
+			# Lightning ahead of the lens, this many seconds old.
+			app.weather.strike(1500.0)
+			app.weather._bearing = Vector2(look.x - eye.x, look.z - eye.z).normalized()
+			for sky in app.house.sky_materials:
+				sky.set_shader_parameter("strike_dir", app.weather._bearing)
+			await get_tree().create_timer(shot.strike).timeout
 		await RenderingServer.frame_post_draw
 		if shot.has("weather"):
 			var site: int = app.nearest_site(eye)
@@ -64,7 +77,7 @@ func run(app: Node) -> void:
 				var at := eye.lerp(_v(shot.end_eye), blend)
 				camera.position = at
 				camera.look_at(_v(shot.look).lerp(_v(shot.end_look), blend))
-				app.player.spawn(Vector3(at.x, app.roads.floor, at.z), camera.rotation.y)
+				app.player.spawn(Vector3(at.x, app.roads.floor + app.terrain.ground(at.x, at.z), at.z), camera.rotation.y)
 				app.house.view.look(camera)
 				await get_tree().process_frame
 				await RenderingServer.frame_post_draw

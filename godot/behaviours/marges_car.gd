@@ -458,7 +458,8 @@ func _process(dt: float) -> void:
 			mode = args[i+1]
 	# Only the tail of the wagon catches windblown rain under the raised shutter.
 	var exposure := 1.0 if sedan else (float(_opener.opening) if _opener else 0.0)
-	wash.weather(mode, exposure)
+	# In the town every car carries the same snow, and gets it from town/seasons/landscape.gd.
+	wash.weather("" if app.has_meta("town") and mode in Settings.SNOW_LEVELS else mode, exposure)
 	radio.set_storm(mode == "storm" or mode == "hurricane")
 	if _yard:
 		_yard.set_snow(mode in Settings.SNOW_LEVELS, exposure)

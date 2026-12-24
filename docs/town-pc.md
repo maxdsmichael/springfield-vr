@@ -91,6 +91,7 @@ Try these trips.
 - Take the sedan down a tree-lined street in **Fall**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
 - Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
 - Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Holidays** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
+- Look for signs of life. In spring and summer butterflies and bees visit the flowers, and on summer nights fireflies light up over the lawns. Sparrows sit on the wires, dark flocks wheel over the roofs and pigeons peck on the square. Walk up to a squirrel and it winds its way up the nearest oak. Chimneys smoke on cold mornings, leaves gather at the kerbs in autumn and the washing comes in before it gets wet. In the evening the porch lamps and the windows light up one by one.
 - Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. The holiday selection lasts for the session.
 
 ## Play Intro
@@ -145,6 +146,48 @@ At home, watch the gauge above the laundry sink as a shower ends. The blue needl
 
 Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
+## Number 742 in the town
+
+The trees and hedges at 742 are the same plants as next door. The treehouse oak and the two hammock trees keep their own trunks, because things hang from them. In winter they are bare. Hit one with a snowball and its snow comes down.
+
+Rain and snow lie on the roofs, the doors, the letter box, the treehouse and the car in the drive as they do all over the town. When you are snowed in, the walk and the drive look like the ones next door until you shovel them.
+
+The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders.
+
+## The hills
+
+The town rises and falls by up to about five metres. No street is steeper than nine in a hundred. Evergreen Terrace, the school, the square, the shops on Walnut Street, the plant and the manor stay level, because the intro is filmed there and because their doors, yards and cars were measured on the flat.
+
+Each park has a script of its own in `godot/town/parks/`: `village.gd` for Market Square, `roses.gd` for the Rose Gardens and `foundry.gd` for Foundry Park. They are laid out with the walks, borders, seats and lamps in `garden.gd`. Fountains, ponds, swings, butterflies and lamp glass are one mesh for each park and move in `lively.gdshader`, so they cost no script time. The rain garden in Foundry Park fills in a long storm. Ponds and fountains freeze in snow. Park lamps come on at dusk and go out with their district’s power.
+
+Each building stands on a level pad, a step above its own walk. Between pads the lawn slopes. Where two pads are too close for a lawn you could mow, there is a low stone wall with a pale coping. It turns a corner where two yards meet, ends in a square pier, and never crosses a front walk. Each front walk is one even ramp from the doorstep to the pavement.
+
+Walk, teleport and drive anywhere the ground is not too steep. The sedan leans with the road and bumps gently over a kerb. In the headset your view stays upright while the cabin leans. A drop or a wall stops the car. Something small that slips through the lawn is laid back on top.
+
+The streets carry the rain away. The roadway sinks a little between its kerbs and drops a little more at the edge, and that edge is the gutter. Roof water reaches it at the foot of the building's own plot and never runs uphill to get there. From the gutter it goes down the grate.
+
+Kerbs turn every corner on a curve. Each corner has two ramps with a dimpled panel, one for each crossing, and the kerb stands between them. The water, the snow banks and the tyre tracks follow the same curve. What you drop in the street rolls down into the gutter and stays there. Your feet and the car's wheels ride a short slope over the kerb instead.
+
+## The river valley
+
+The street names tell you what lies outside the town. A river comes down from the hills in the north-east. It runs beside the Eastern Bypass, under the bridge and along Riverfront Drive. Then it fills the reservoir beside Reservoir Drive. North of Summit Drive are meadows, farms and mountains.
+
+You cannot walk out there. A low rail follows the edge of the town. The streets end at a guard rail with a flower bed, at a field gate or at an overlook with a bench and a telescope. A lamp stands at every rail and overlook. The bridge is closed, because its painters are half way across.
+
+The water shows the sky of the hour. In a storm it rises, turns brown and hurries, and the clouds come down over the mountains. The pipes in the bank are where the street drains let out, so they pour while it rains. In snow the clouds come down as well, the edges freeze and loose ice drifts by.
+
+The land is worked out in `godot/town/valley/shape.gd`. The course of the river is one list of points there. Move a point and the banks, the reeds, the stones and the water follow. The lawns stop on the edge of the town, and the bank is tucked under them. Nothing in the valley runs every frame.
+
+## The light
+
+The light follows the hour. Dawn is pink and hazy, noon is clear, the late sun is low and gold, and the night is blue with moonlight from one side. The colours of each hour are the `HOURS` table in `godot/town/sky/daylight.gd`. A line in it gives the light from above, from the side and from below, the sun or moon, and the colour and thickness of the air far off. The town blends between two lines.
+
+Rooms do not take this light. A flat box of room light stands in each one, so an hour can change outdoors without changing the kitchen. A new building you can walk into needs a box too. Rooms in the house plan get one by themselves. Others are listed in `daylight.gd`.
+
+After dark every lamp post, park lantern, front door and shop window throws a pool of light. It goes out with its district. At 742 the pools follow the porch, living room and dining room switches.
+
+Under rain cloud and at night there is no shadow map at all. That saves about a millisecond a frame. The moon brightens its own side of the sky instead.
+
 ## Local checks
 
 Use the normal validation and unit tests. For a town check run the desktop Godot executable from the repository root with these arguments, replacing the last script and option for each row.
@@ -156,6 +199,11 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | Script under `res://tests/town/` | Option | Check |
 | --- | --- | --- |
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
+| `terrain.gd` | | Steepest street, level places, roof water running downhill, and flat meshes laid over the hills without gaps |
+| `standing.gd` | | Every drawn piece and every solid in town: nothing floats, the far bank and its farms included, no step or front walk is too steep, no lawn is a cliff, and no garden wall stops beside a drop. Add `--grades` to skip the slow search for floating pieces |
+| `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night, and nothing running every frame |
+| `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps follow night and power, and the water freezes |
+| `hills.gd` | | Landing, standing, sitting, driving and dropping things on slopes |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
@@ -163,7 +211,9 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `recital.gd` | | MIDI timing, damaged files and a quiet startup. Add `--organ-play --media "<private folder>"` with a score in `organ/recital.mid` to test both pages, playing along, the pews and the final release. |
 | `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |
+| `life.gd` | | Which creatures are out in each season, hour and weather, how many, none inside a building, and nothing running when they have gone |
 | `festivals.gd` | | Decorations, mounting points, lights and power |
+| `daylight.gd` | | The sun and moon never jump while they shine, no hour or weather is black, every room keeps its own light, and lightning gives the light back |
 | `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |

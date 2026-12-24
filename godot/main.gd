@@ -140,6 +140,10 @@ func _dev_shot() -> void:
 		var runner: Node = load(args[args.find("--run-shot-script") + 1]).new()
 		add_child(runner)
 		await runner.run(self)
+		# A test that failed has already asked to quit with its own code. Quitting again in the same
+		# frame would report success, so only a test that did not ask gets as far as this.
+		await get_tree().process_frame
+		await get_tree().process_frame
 		get_tree().quit()
 		return
 	if not "--shot" in args:

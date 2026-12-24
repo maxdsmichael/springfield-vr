@@ -54,6 +54,12 @@ How this works is in [interactions.md](interactions.md).
 - T2. **A landmark gets a corner of its own.** The church stands well clear of the school, so it does not fill the classroom windows. Check what a new landmark blocks from inside the buildings near it, not only from the street. (2026-12-21)
 - T3. **Trees and fences end a view.** Look down a street or across a garden and something stands there: a group of trees, a gate or a landmark. That makes the town feel larger than an open lawn does. Planting never hides a sign, a front door or a crossing, and keeps 1.3 m clear on each side of a front walk. (2026-12-21)
 - T4. **The town has one night.** Yards from the standalone house take the town's light and do not darken a second time. (2026-12-21)
+- T5. **The town has hills, and the filmed places are level.** Streets climb at most nine in a hundred. The intro's streets and landmarks stay at the old height, so its cameras and cars need no changes. A building stands on a level pad. A big drop between two pads gets a stone wall with a coping, not a steep bank. (2026-12-21)
+- T6. **Rain leaves by the street gutters.** Water does not cross a lawn or a walk in a channel of its own. It runs along the kerb, downhill, to a grate. (2026-12-21)
+- T7. **The driver's view stays upright.** The car pitches and rolls with the road, and the cabin moves around you. A tilted horizon makes people ill. (2026-12-21)
+- T8. **The land round the town follows the street names.** The river runs along the Eastern Bypass and Riverfront Drive and fills the reservoir beside Reservoir Drive. The hills are north of Summit Drive. Nobody can walk there, so it is drawn cheaply and is not solid. (2026-12-22)
+- T9. **Shade has a colour.** The town takes its fill light from the sky, by hour: blue from above, the horizon's colour from the side, a little off the ground from below. No shade is grey or black, and a night is blue and readable. Rooms keep the light they had. Change the light in `godot/town/sky/daylight.gd`, never a paint, to make an hour brighter. (2026-12-22)
+- T10. **Lightning is drawn, and gentle.** The clouds stay, lit along their edges, with an inked bolt. The sky never goes white. One pulse to a strike, seconds apart: never more than three flashes in a second. (2026-12-22)
 
 ## Media and rights
 

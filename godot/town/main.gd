@@ -5,7 +5,9 @@ const Grammar := preload("res://town/exteriors/grammar.gd")
 var lots: Array = []
 var index := {}
 var roads := {}
+var terrain := preload("res://town/terrain/terrain.gd").new()
 var destinations := {}
+var green := preload("res://town/flora/planter.gd").new()    # everything planted joins this. streetscape.gd finishes it
 var grid: Node
 var channels: Node3D
 var streets: Node3D
@@ -22,6 +24,7 @@ var landscape := preload("res://town/seasons/landscape.gd").new()
 var festivals := preload("res://town/seasons/festivals.gd").new()
 var squalls := preload("res://town/seasons/squalls.gd").new()
 var seasons := preload("res://town/seasons/calendar.gd").new()
+var light := preload("res://town/sky/daylight.gd").new()
 var _weather_step := Timer.new()
 var _night := false
 
@@ -56,6 +59,17 @@ func load_plan(plan: Dictionary) -> void:
 		for key in ["entry", "outlet", "grate"]:
 			var a: Array = lot[key]
 			lot[key] = Vector3(a[0], a[1], a[2])
+	var now := Time.get_ticks_msec()
+	terrain.build(roads, lots)
+	terrain.publish()
+	print("TERRAIN READY | ", Time.get_ticks_msec() - now, " ms")
+	landscape.understory.land = terrain
+	for lot: Dictionary in lots:
+		# The house stands on its own slab. Every other building goes up with its pad.
+		lot.floor += lot.pad
+		lot.entry.y += lot.pad
+		lot.outlet.y += lot.pad
+		lot.grate.y = terrain.G + terrain.ground(lot.grate.x, lot.grate.z)
 		if lot.kind in Grammar.HOMES:
 			facades.append_array(Grammar.shelters(lot))
 		if not lot.special:
@@ -67,7 +81,7 @@ func load_plan(plan: Dictionary) -> void:
 				facades.append({"rect": Rect2(lot.entry.x - 1.6, z, 3.2, .92), "floor": lot.floor, "height": 2.88})
 		if lot.id in ["plant-office", "school-commons"]:
 			continue   # part of the stop next door
-		var at: Vector3 = lot.entry + Vector3.BACK * 3.5
+		var at := _on_ground(lot.entry + Vector3.BACK * 3.5)
 		if lot.id == "home":
 			at = Vector3(6, -.34, 11)
 		destinations[lot.id] = at
@@ -77,8 +91,13 @@ func load_plan(plan: Dictionary) -> void:
 	destinations.square = Vector3(-55, -.34, 82.4)
 	destinations.music = preload("res://town/opening/music.gd").ROOM * Vector3(.25,0,-2.2)
 	for id: String in ["row-03", "E3-s2"]:
-		destinations[id] = lots[index[id]].entry + Vector3.BACK * 3.6
+		destinations[id] = _on_ground(lots[index[id]].entry + Vector3.BACK * 3.6)
 	plan.layout.facades = facades
+	plan.layout.erase("paving")   # the town's own paint gets wet. A second film would end at the lot line
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, terrain.G + terrain.ground(at.x, at.z), at.z)
 
 
 func _mark(group: Node3D, place: String, point: Vector3) -> void:
@@ -135,6 +154,9 @@ func _build_city() -> void:
 	streets = preload("res://town/streetscape/streetscape.gd").new()
 	_attach(streets, "Street furniture")
 	streets.setup(self, roads, lots)
+	var valley := preload("res://town/valley/valley.gd").new()
+	_attach(valley, "Valley")
+	valley.setup(self)
 	grid = preload("res://town/utilities/grid.gd").new()
 	_attach(grid, "Public services")
 	grid.setup(self, lots)
@@ -180,6 +202,9 @@ func _build_city() -> void:
 	_weather_step.timeout.connect(_rain)
 	_attach(travel, "Travel")
 	travel.setup(self, destinations)
+	var net := preload("res://town/terrain/net.gd").new()
+	_attach(net, "Safety net")
+	net.setup(self, destinations)
 	_attach(car, "Family sedan")
 	car.setup(self, Vector3(7,-.34,15))
 	if not get_viewport().use_xr:
@@ -190,6 +215,11 @@ func _build_city() -> void:
 	opening.setup(self)
 	_attach(landscape, "Seasonal landscape")
 	landscape.setup(self)
+	var life := preload("res://town/life/life.gd").new()
+	_attach(life, "Signs of life")
+	life.setup(self)
+	preload("res://town/home/home.gd").snow(self, weather.fall.drive)
+	preload("res://town/home/home.gd").sump(weather.runoff)
 	_attach(festivals, "Holiday lights and decorations")
 	festivals.setup(self)
 	_attach(squalls, "Town weather")
@@ -198,10 +228,14 @@ func _build_city() -> void:
 	seasons.setup(self)
 	_attach(organ, "Pipe organ")
 	organ.setup(self)
+	light.setup(self)
 	house.daylight_changed.connect(_daylight)
+	# The house app moves the sun for its own rooms when cloud or lightning passes. These come after it.
+	weather.cloud_cover_changed.connect(func() -> void: light.set_hour(house.solar_hour))
+	weather.lightning_changed.connect(light.flash)
 	weather.climate_changed.connect(_climate)
 	_climate()
-	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms")
+	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms, hills ",terrain.spent," ms")
 
 
 # Recentring the headset during the film moves the screen. You are put back where you stood afterwards.
@@ -232,8 +266,8 @@ func _horizon() -> void:
 
 
 # A single near map covering 14 m left visible steps under thin projections.
-# Concentrate the first three maps on doorways, storefronts and the opposite
-# sidewalk. Blend into the fourth for the skyline without shortening the range.
+# Concentrate the first two maps on doorways, storefronts and the opposite
+# sidewalk. The last reaches a whole block, or the end of a street looks unlit.
 func _sun_shadows() -> void:
 	sun.directional_shadow_max_distance = 62.0
 	if not Settings.pc_detail or RenderingServer.get_current_rendering_method() != "forward_plus":
@@ -242,48 +276,36 @@ func _sun_shadows() -> void:
 		sun.shadow_normal_bias = .52
 		return
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_split_1 = .085
-	sun.directional_shadow_split_2 = .215
-	sun.directional_shadow_split_3 = .49
+	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_split_1 = .05
+	sun.directional_shadow_split_2 = .135
+	sun.directional_shadow_split_3 = .36
 	sun.directional_shadow_blend_splits = true
 	# Keep the shadow attached to the sill even in the coarser street view.
 	sun.shadow_bias = .05
 	sun.shadow_normal_bias = .4
 	sun.shadow_blur = 1.0
 	# These affect every viewport. Select once at town startup, including the
-	# cinema. Both eyes share the same detail, with fewer filter taps in VR.
+	# cinema. Both eyes share the same detail.
 	var device := RenderingServer.get_rendering_device()
 	if device and device.limit_get(RenderingDevice.LIMIT_MAX_TEXTURE_SIZE_2D) >= 8192:
 		RenderingServer.directional_shadow_atlas_set_size(8192, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-		RenderingServer.SHADOW_QUALITY_SOFT_HIGH if get_viewport().use_xr else RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	# One step above this looks the same and costs up to 0.7 ms more.
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 
 
 func _daylight(hour: float) -> void:
 	_night = hour < 6.1 or hour >= 18.0
-	shells.lights.set_night(_night)
+	shells.lights.set_hour(hour)
 	accents.set_night(_night)
 	if streets:
 		streets.set_night(_night)
 	var day := smoothstep(5.8,7.4,hour) * (1.0-smoothstep(17.3,19.4,hour))
-	shells.lights.set_daylight(day * (1.0 - house.overcast * .48))
-	_env.ambient_light_energy = lerpf(.24,.36,day) - house.overcast * .05
-	_env.ambient_light_color = Color("adb6ed").lerp(Color("d3dfff"),day)
-	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = .87
-	_env.tonemap_white = 4.0
-	_env.glow_bloom = .01
-	_env.glow_intensity = .22
-	_env.fog_enabled = true
-	_env.fog_light_color = Color("485078").lerp(Color("a0b7d8"),day)
-	_env.fog_light_energy = lerpf(.24,.70,day)
-	_env.fog_density = .0012 + house.overcast * .0016
-	_env.fog_sky_affect = .23
-	_env.adjustment_enabled = true
-	_env.adjustment_saturation = 1.05
+	light.set_hour(hour)
 	festivals.set_hour(hour)
 	seasons.motoring.set_night(_night)
 	squalls.set_hour(hour)
+	shells.lights.set_daylight(day * (1.0 - house.overcast * .48), landscape._low, landscape._high)
 
 
 func _climate() -> void:

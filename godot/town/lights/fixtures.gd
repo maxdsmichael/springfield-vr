@@ -5,11 +5,13 @@ extends Node3D
 const Batch := preload("res://town/exteriors/batch.gd")
 const WARM := Color("ffcb8b")
 const COOL := Color("cdefff")
+const SODIUM := Color("ffbd6e")
 var _groups := {}
 var _grid: Node
 var _lots: Array
 var _site := 0
 var _night := false
+var _beams := {}      # light from the front of 742 -> the room it comes from
 var _trim := Batch.new()
 var _tubes := Batch.new()
 
@@ -94,9 +96,73 @@ func setup(app: Node, lots: Array) -> void:
 	for id: String in ["flanders","milhouse"]:
 		_site = app.index[id]
 		_light(lots[_site].entry + Vector3(-1.18,1.98,.65),WARM,3.8,1.55,true)
+	_after_dark(app)
 	_grid.power_changed.connect(_change)
 	_trim = null
 	_tubes = null
+
+
+# What makes a street livable at night: a pool under every lamp post, a small one at every front door
+# and a warm patch in front of every lit shop window. None has a shadow, so each is only a few more
+# lights for the pixels it falls on, and it fades out before the next street. The parks light their own.
+func _after_dark(app: Node) -> void:
+	for globe: Vector3 in app.streets.lamp_globes:
+		_site = app.nearest_site(globe)
+		var pool := SpotLight3D.new()
+		pool.rotation.x = -PI / 2
+		pool.position = globe + Vector3.UP * .1
+		pool.light_color = SODIUM
+		# A lamp on a low post is nearer to what it lights.
+		pool.light_energy = 4.0 if globe.y - app.terrain.G - app.terrain.height(globe.x, globe.z) > 3.7 else 2.9
+		pool.light_specular = .25
+		pool.spot_range = 10.5
+		pool.spot_angle = 64
+		pool.spot_angle_attenuation = .55
+		pool.spot_attenuation = .9
+		pool.distance_fade_enabled = true
+		pool.distance_fade_begin = 80
+		pool.distance_fade_length = 40
+		add_child(pool)
+		_register(pool, true)
+	for door: Array in app.shells.lights.sconces:
+		_site = app.index[door[1]]
+		_light(door[0], WARM, 4.2, 1.0, true)
+	for pane: Array in app.shells.lights.spills:
+		_site = app.index[pane[1]]
+		_light(pane[0], WARM, 3.2 + .5 * minf(pane[2], 4.0), 1.2, true)
+	_home(app.house, app.index.home)
+
+
+# The front windows and the porch lamp of 742 follow their own switches. These lights look out and down
+# from the wall, so none of it comes back into the rooms.
+func _home(house: Node3D, site: int) -> void:
+	_site = site
+	for spill: Array in [["living-room", Vector3(2.1, 1.75, 5.62), 50.0, 5.5, 1.5],
+			["dining-room", Vector3(8.68, 1.75, 5.62), 50.0, 5.0, 1.3], ["front-porch", Vector3(5.05, 2.25, 5.72), 8.0, 4.4, 2.0]]:
+		var room: Node3D = house.get_node(spill[0])
+		var face := Node3D.new()
+		add_child(face)
+		_register(face, true)
+		var beam := SpotLight3D.new()
+		beam.position = spill[1]
+		beam.rotation = Vector3(deg_to_rad(spill[2] - 90.0), PI, 0)
+		beam.light_color = WARM
+		beam.light_energy = spill[4]
+		beam.light_specular = .1
+		beam.spot_range = spill[3]
+		beam.spot_angle = 70
+		beam.spot_angle_attenuation = .6
+		beam.distance_fade_enabled = true
+		beam.distance_fade_begin = 40
+		beam.distance_fade_length = 12
+		face.add_child(beam)
+		_beams[beam] = room
+	var follow := func() -> void:
+		for beam: SpotLight3D in _beams:
+			beam.visible = house._lamp_level(_beams[beam]) > 0.0
+	house.lit.connect(follow.unbind(2))
+	house.mains_changed.connect(follow.unbind(1))
+	follow.call()
 
 
 func _grocery(lot: Dictionary, lit: Material) -> void:

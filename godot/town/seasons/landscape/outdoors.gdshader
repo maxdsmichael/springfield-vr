@@ -2,16 +2,24 @@
 // so a painted green gate never turns red with the trees.
 shader_type spatial;
 #include "res://shaders/film_clock.gdshaderinc"
+#include "res://shaders/rain_cover.gdshaderinc"
+#include "res://town/terrain/ground.gdshaderinc"
+#include "res://town/weather/weathering.gdshaderinc"
 
 uniform bool roof_only = false;
 uniform int season = 0; // summer, spring, autumn, winter
-uniform float snow = 0.0;
-uniform float rain = 0.0;
 uniform vec2 wind = vec2(0.0);
-uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
+// For props that brought a plain material of their own (landscape.gd).
+uniform bool linear_paint = false;
+uniform float finish = 1.0;
+uniform vec2 streets[16];
+uniform int street_count = 0;
 
 varying vec3 world;
+varying vec3 facing;
 varying float exposed;
+varying float tall;    // metres above the lawn or street below, whatever the hill
+varying flat vec2 crossing;
 
 vec3 autumn(float swatch) {
 	vec3 red = vec3(.79, .19, .14);
@@ -23,14 +31,18 @@ vec3 autumn(float swatch) {
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float up = (MODEL_NORMAL_MATRIX * NORMAL).y;
+	tall = world.y - ground_under(world.xz);
+	facing = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	float up = facing.y;
 	float tag = COLOR.a;
 	exposed = smoothstep(.1, .63, up);
-	if (roof_only) {
-		// Only the builders know the eaves. Leave indoor counters,
-		// floors and seats alone even when they share the roof batch.
-		exposed *= 1.0 - step(.97, tag);
-	} else if (tag < .84) {
+	crossing = vec2(10000.);
+	if ((snow > 0. || wet > 0.) && !roof_only) {
+		for (int i = 0; i < street_count; i++) {
+			crossing = mix(crossing, streets[i], step(abs(world.xz - streets[i]), abs(world.xz - crossing)));
+		}
+	}
+	if (!roof_only && tag < .84) {
 		float swatch = fract(tag * 4.0);
 		if (season == 1 && tag < .75) {
 			vec3 fresh = mix(vec3(.52, .82, .21), vec3(.72, .91, .36), swatch);
@@ -47,15 +59,15 @@ void vertex() {
 		// forked wood. Each complete lobe shares the same tag.
 		if (season == 3 && tag > .25 && tag < .50) {
 			VERTEX = vec3(0.);
-		} else if (dot(wind, wind) > .04 && world.y > .25) {
+		} else if (dot(wind, wind) > .04 && tall > .25) {
 			float phase = film_seconds() * 2.7 - world.y * .63 + world.x * .42 + world.z * .35;
-			float bend = smoothstep(.25, 6.0, world.y);
+			float bend = smoothstep(.25, 6.0, tall);
 			vec2 sway = wind * (.020 + .009 * sin(phase) + .003 * sin(2.7 * phase));
 			sway += vec2(-wind.y, wind.x) * (.004 * sin(phase * 1.57));
 			VERTEX.xz += bend * sway;
 			VERTEX.y -= bend * dot(sway, sway) * .36;
 		}
-	} else if (tag < .9) {
+	} else if (!roof_only && tag < .9) {
 		if (season == 1) {
 			COLOR.rgb = mix(COLOR.rgb, vec3(.56, .81, .25), .5);
 		} else if (season == 2) {
@@ -64,36 +76,158 @@ void vertex() {
 			COLOR.rgb = mix(COLOR.rgb, vec3(.62, .64, .56), .83);
 		}
 	}
-	if (!OUTPUT_IS_SRGB) {
+	if (!OUTPUT_IS_SRGB && !linear_paint) {
 		COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + .055) / 1.055, vec3(2.4)), step(.04045, COLOR.rgb));
 	}
 }
 
+// The roof map says what stands over a point. Under a porch, an awning or a whole building it is dry,
+// and no snow settles. It knows a building by its walls, so a sill or a sign that reaches past them is
+// tested at its own edges: snow lies along the outer hand's breadth and stops at the wall.
+float open_sky(vec3 p, bool ledge) {
+	if (!under_roof(p)) { return 1.0; }
+	if (!ledge) { return 0.0; }
+	return under_roof(p + vec3(.17, 0., 0.)) && under_roof(p - vec3(.17, 0., 0.))
+			&& under_roof(p + vec3(0., 0., .17)) && under_roof(p - vec3(0., 0., .17)) ? 0.0 : 1.0;
+}
+
 void fragment() {
 	vec3 paint = COLOR.rgb;
+	vec3 light = vec3(0.);
+	float tag = COLOR.a;
+	bool plant = !roof_only && tag < .84;
+	bool lawn = !roof_only && tag > .84 && tag < .9;
 	float sheen = 0.;
-	if (season == 2 && COLOR.a > .84 && COLOR.a < .9) {
+	if (season == 2 && lawn) {
 		float dry = texture(drifts, world.xz * vec2(.037, .029)).r;
 		paint *= mix(vec3(.78, .98, .88), vec3(1.18, .94, .81), dry);
 	}
-	if (rain > 0. || snow > 0.) {
+	if (lawn) {
+		paint *= 1. + .20 * gust_crest(world.xz);
+	}
+	if (wet > 0. || snow > 0.) {
+		vec3 up = normalize(facing);
+		float over = tall + .34;       // above the common grade: walks and lawns are at zero
+		float dist = distance(CAMERA_POSITION_WORLD, world);
+		float px = max(length(fwidth(world)) * .7, .0005);
+		bool ground = up.y > .9 && over < .09;
+		// A wall under the eaves gets wet all the same. Under a porch it stays dry.
+		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
+				: open_sky(world + up * mix(.60, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
 		float drift = texture(drifts, world.xz * vec2(.057, .081)).r;
 		float detail = texture(drifts, world.xz * vec2(.25, .48)).r;
-		float field = drift * .78 + detail * .22;
-		if (snow > 0.) {
-			float depth = snow + .84 * (field - .5);
-			// Walks are swept. Grass and roofs keep the full layer.
-			bool path = !roof_only && COLOR.a > .97 && world.y < -.26;
-			float cover = smoothstep(.08, .72, depth) * exposed;
-			cover *= path ? .62 : .96;
-			vec3 snow_paint = mix(vec3(.65, .77, .89), vec3(.96, .98, 1.), field);
-			paint = mix(paint, snow_paint, cover);
-		} else {
-			sheen = exposed * rain * (.36 + .63 * smoothstep(.29, .72, field));
-			paint *= 1. - sheen * .32;
+		// Far hills get patches the size of a field. Small ones would only shimmer there.
+		float grain = mix(drift * .78 + detail * .22, texture(blobs, world.xz * .0045).r, smoothstep(90., 170., dist));
+		float slope = length(up.xz) / max(up.y, .1);
+		float water = 0.;
+		// How far this wall turns towards the weather side.
+		float windward = smoothstep(.1, .6, dot(up.xz, WEATHER_SIDE));
+		float wall = (plant ? 0. : 1.) * (1. - smoothstep(.2, .45, abs(up.y))) * open;
+		float along = world.x + world.z;      // unbroken round a corner, and round the sides of a post
+		// How far this spot is from the middle of its street. Kerbs turn a corner on a curve about a point
+		// 6.2 m from both centre lines (terrain.gd), and so do the puddles and the trodden path.
+		vec2 offset = abs(world.xz - crossing);
+		float across = 6.2 - length(max(6.2 - offset, 0.));
+		if (wet > 0. && open > 0.) {
+			if (ground) {
+				float damp = lawn ? wet : damp_at(world.xz, slope);
+				vec3 to_eye = normalize(CAMERA_POSITION_WORLD - world);
+				// Turf drinks the rain. Only the hollows of a lawn stay under water.
+				float hollow = smoothstep(.02, .10, hollow_at(world.xz));
+				float depth = puddle_at(world.xz, slope, lawn ? .30 - .24 * hollow : .06);
+				// The kerb is a step. Water on the walk stops short of it and never bridges to the road.
+				// A corner drains down its two ramps, so nothing stands there at all.
+				float corner = 1. - smoothstep(6.2, 8.2, max(offset.x, offset.y));
+				depth -= max(.60 * corner, .30 - .30 * smoothstep(3.55, 4.15, across));
+				vec4 pond = water_on(world, to_eye, depth, px, dist);
+				water = pond.a * step(.02, damp);
+				float shore = smoothstep(-.034, -.028, depth);
+				paint *= 1. - damp * (lawn ? .13 : .30) - .20 * damp * shore * (1. - water);
+				float graze = pow(1. - clamp(to_eye.y, 0., 1.), 6.);
+				if (!lawn) {
+					light += sky_low * graze * damp * .22;
+					light += lamps_in(world, to_eye, water, 1.) * damp * .8;
+				}
+				light = mix(light, pond.rgb, water);
+				paint *= 1. - water;
+				sheen = lawn ? 0. : damp * .4;
+			} else {
+				// Roofs, car bonnets and benches: darker, with bright runs down the slope.
+				float top = exposed * (plant ? .55 : 1.);
+				paint *= 1. - wet * top * .20;
+				sheen = plant ? 0. : top * wet * .7;
+				if (roof_only && slope > .15 && slope < 6. && dist < 90.) {
+					vec2 down = normalize(up.xz);
+					float across = dot(world.xz, vec2(-down.y, down.x));
+					float run = texture(blobs, vec2(across * .47, dot(world.xz, down) * .043 - film_seconds() * 72. / 3600.)).r;
+					light += sky_low * .13 * rain * smoothstep(.60, .60 + .02 + px * .4, run) * (1. - smoothstep(40., 90., dist));
+				}
+			}
+			if (wall > 0.) {
+				// Splashes soak the foot of a wall. Tongues of wet hang from the top of it, each its own
+				// length, and the weather side takes most of them. The roof map says where the top is.
+				float edge = texture(blobs, vec2(along * .13, .31)).r;
+				float foot = 1. - smoothstep(0., .02 + px, over - (.10 + .46 * edge) * wet);
+				float below = textureLod(heights, (world.xz - up.xz * .25 - field.xy) * field.z, 0.).r - world.y;
+				float run = texture(blobs, vec2(along * .17, .11)).r * .65 + texture(blobs, vec2(along * .71, .43)).r * .35;
+				float reach = (run - .46 + .08 * windward) * (7. + 6. * windward) * wet;
+				float stain = smoothstep(0., .03 + px * 2., reach - below) * step(-.15, below);
+				float soaked = max(foot, stain) * wall;
+				paint *= 1. - .21 * soaked - .06 * wet * wall;
+				sheen = max(sheen, soaked * .35);
+			}
+		}
+		if (snow > 0. && open > 0.) {
+			float cover = smoothstep(0., .045 + px * .05, snow * 1.32 - .10 - grain * .84);
+			// Caps end in one drawn edge, lower down as the snow gets deeper.
+			float brim = up.y + (texture(blobs, world.xz * .43 + world.y * .19).r - .5) * .45 - mix(.62, .22, snow);
+			cover *= ground || slope < .05 ? exposed : smoothstep(0., .03 + px * .2, brim);
+			float trodden = 0.;
+			if (ground && !lawn && tag > .97) {
+				// People keep one wavy path open along the middle of a walk. Beside a street that is
+				// 1.2 m in from the kerb. Elsewhere only trails of footprints cross the paving.
+				bool east = offset.y < offset.x;
+				float straight = smoothstep(6.2, 9., max(offset.x, offset.y));     // round a corner nobody weaves
+				float way = east ? world.x : world.z;
+				bool walk = across > 3.4 && across < 6.2;
+				float centre = 4.75 + straight * (.16 * sin(way * .41) + .07 * sin(way * 1.13));
+				float lane = walk ? 1. - smoothstep(.30, .36 + px, abs(across - centre) + .16 * (grain - .5)) : 0.;
+				// Two rows of prints, left and right in turn, at a walking pace.
+				vec2 step_at = walk ? vec2(across - centre, way) : world.xz;
+				float n = floor(step_at.y / .36);
+				float side = mod(n, 2.) * 2. - 1.;
+				float busy = step(.01, straight);
+				if (!walk) {
+					// A few wandering trails, not a carpet of them.
+					step_at.x += .7 * sin(way * .23) + .3 * sin(way * .61 + 1.7);
+					busy = step(hash_cell(vec2(floor(step_at.x / 1.4), 7.)), .22);
+					step_at.x = mod(step_at.x, 1.4) - .7;
+				}
+				vec2 print = vec2(step_at.x - side * .12, mod(step_at.y, .36) - .18);
+				float boot = 1. - smoothstep(.9, 1.05, length(print / vec2(.055, .13)));
+				boot *= busy * (1. - smoothstep(.02, .06, px));
+				trodden = max(lane * .72, boot * (walk ? .9 : .6)) * (1. - smoothstep(.90, 1., snow) * .8);
+			}
+			vec3 powder = mix(vec3(.62, .74, .90), vec3(.96, .98, 1.), smoothstep(.40, .43 + px * .1, grain));
+			powder = mix(powder, vec3(.55, .60, .72), .55 * trodden);
+			powder = mix(powder, vec3(.45, .47, .55), slush * (ground ? .55 : .12));
+			cover *= 1. - .5 * trodden;
+			if (wall > 0.) {
+				// Snow banks up against the foot of a wall, deepest on the weather side.
+				float edge = texture(blobs, vec2(along * .061, .57)).r;
+				float bank = snow * (.05 + (.16 + .24 * windward) * edge) * smoothstep(.2, .5, snow);
+				float banked = 1. - smoothstep(0., .015 + px, over - bank);
+				cover = max(cover, banked * wall);
+				powder = mix(powder, vec3(.80, .87, .97), banked);
+			}
+			cover *= 1. - water * .9;
+			paint = mix(paint, powder, cover);
+			light *= 1. - cover;
+			sheen *= 1. - cover;
 		}
 	}
-	ALBEDO = paint;
-	ROUGHNESS = 1. - .77 * sheen;
+	ALBEDO = paint * cloud_light(world.xz);
+	EMISSION = light;
+	ROUGHNESS = finish - .62 * sheen;
 	SPECULAR = .32 + .3 * sheen;
 }

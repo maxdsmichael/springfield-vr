@@ -19,7 +19,7 @@ func run(app: Node) -> bool:
 	var stick := Stick.new()
 	player.body._movement_providers.append(stick)
 	player.stick = func() -> Vector2: return stick.push.normalized()
-	player.spawn(Vector3(5.64, -0.33, 9.5), 0)
+	player.spawn(Vector3(4.0, -0.33, 9.5), 0)   # west of the parked sedan
 	for frame in 30:
 		await app.get_tree().physics_frame
 	var ok := true

@@ -1,0 +1,123 @@
+extends Node
+## The ground lags the sky (godot/town/weather). A hand-made change eases, a chosen scene is there at
+## once, the clock stops when nothing changes, and the rain is heard far from number 742.
+
+var checks := 0
+var failures := 0
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+# The deepest puddle on a strip of the street in front of number 742.
+func _deepest(town: Node, from: float, to: float) -> float:
+	var most := 0.0
+	for x in range(-30, 60):     # clear of the crossing at x = -22
+		var z := from
+		while z <= to:
+			var at := Vector3(x * .5, 0, z)
+			at.y = town.terrain.G + town.terrain.ground(at.x, z)
+			most = maxf(most, town.landscape.puddle_at(at))
+			z += .2
+	return most
+
+
+func run(town: Node) -> void:
+	var land: Node = town.landscape
+	var ground: RefCounted = land.ground
+	town.house.set_time_of_day("day")
+	town.seasons.choose("clear")
+	_check(ground.settled() and ground.wet == 0.0, "a chosen clear day is dry at once")
+	_check(_deepest(town, 14.2, 19.7) == 0.0, "no puddle on a dry day")
+	# A paint from another builder, appended long after the start.
+	var late := ShaderMaterial.new()
+	late.shader = land.OUTDOORS
+	land.painted.append(late)
+
+	town.seasons.forecast("summer", "storm")
+	_check(ground.wet < .2 and ground.pool < .2, "a storm by hand starts on dry streets")
+	land.pass_time(6.0)
+	var early: float = ground.pool
+	_check(ground.wet > .1 and ground.wet < .9, "the street is part wet after six seconds")
+	for i in 90:
+		land.pass_time(1.0)
+	_check(ground.settled() and ground.wet == 1.0 and ground.pool > early, "the storm settles soaked")
+	_check(land.asphalt.get_shader_parameter("wet") == 1.0, "the street paint follows")
+	for key: String in ["rain", "wet", "pool", "snow", "slush", "blobs", "basins", "sky_low", "shade", "lamps", "field"]:
+		_check(late.get_shader_parameter(key) != null and late.get_shader_parameter(key) == land.asphalt.get_shader_parameter(key),
+				"a painted paint follows too: " + key)
+	_check(_deepest(town, 14.2, 19.7) > .3, "puddles on Evergreen Terrace")
+	_check(_deepest(town, 13.5, 13.9) == 0.0 and _deepest(town, 20.05, 20.45) == 0.0, "none on the gutter pans")
+	var corners := 0.0
+	for x: float in town.terrain.xs:
+		for z: float in town.terrain.zs:
+			for off: Vector2 in [Vector2(4.4, 4.4), Vector2(-5, 5), Vector2(5.6, -4.6), Vector2(-4.8, -5.6)]:
+				var at := Vector3(x + off.x, 0, z + off.y)
+				at.y = town.terrain.G + town.terrain.ground(at.x, at.z)
+				corners = maxf(corners, land.puddle_at(at))
+	_check(corners == 0.0, "a corner drains down its ramps")
+	_check(land.puddle_at(Vector3(5, 2.0, 17)) == 0.0, "and none in the air")
+	_check(is_equal_approx(town.house.overcast, 1.0), "the sky has closed in")
+
+	town.seasons.forecast("summer", "clear")
+	for i in 60:
+		land.pass_time(1.0)
+	_check(ground.rain == 0.0 and ground.wet > .4 and ground.pool > .4, "a minute after the rain puddles stand")
+	for i in 400:
+		land.pass_time(1.0)
+	_check(ground.settled() and ground.pool == 0.0, "the town dries out")
+	await get_tree().create_timer(.4).timeout
+	_check(land._clock.is_stopped(), "the clock stops when nothing changes")
+	_check(land._glazing.next_pass == null, "no beads on dry windows")
+
+	town.seasons.forecast("winter", "snow")
+	land.pass_time(10.0)
+	_check(ground.snow > .1 and ground.snow < .5, "snow gathers")
+	town.seasons.forecast("winter", "clear")
+	land.pass_time(5.0)
+	_check(ground.slush > 0.0 and ground.wet > 0.0, "thawing snow is slush on wet ground")
+
+	# The sky is told of the new weather before the ground reports to it.
+	var sky: ShaderMaterial = town.squalls._sky
+	town.seasons.choose("winter")
+	_check(sky.get_shader_parameter("snow_air") > .3 and sky.get_shader_parameter("closed") > .5, "a snowy sky is pale at once")
+	town.seasons.choose("clear")
+	_check(sky.get_shader_parameter("snow_air") == 0.0 and sky.get_shader_parameter("closed") == 0.0, "a clear sky is blue at once")
+
+	# A film that starts on a half-dry street gives it back, and it goes on drying.
+	town.seasons.forecast("summer", "rain")
+	land.pass_time(5.0)
+	var left: Array = ground.keep()
+	land.hold(true)
+	_check(ground.settled(), "the film shows finished weather")
+	land._clock.stop()
+	land.hold(false)
+	_check(ground.keep() == left and not land._clock.is_stopped(), "the street goes on from where it was")
+
+	# The town's light can be set again in the middle of a flash without staying dark after it.
+	town.seasons.choose("clear")
+	town.weather._set_light(0.0)
+	var lit: float = town._env.ambient_light_energy
+	town.weather._set_light(1.0)
+	town._daylight(town.house.solar_hour)
+	town.weather._set_light(0.0)
+	_check(is_equal_approx(town._env.ambient_light_energy, lit), "a flash leaves the light as it was")
+
+	# The bed of rain has to reach every street, not only the yard it was recorded for.
+	for spot: Vector2 in [Vector2(-34, 92), Vector2(-160, 176), Vector2(150, 60)]:
+		town.seasons.choose("clear")
+		town.weather.configure("storm", "summer")
+		town.player.spawn(Vector3(spot.x, town.roads.floor + town.terrain.height(spot.x, spot.y), spot.y), 0.0)
+		for i in 90:
+			await get_tree().process_frame
+		var walls: Node = town.house.walls
+		var bus: int = AudioServer.get_bus_index(walls.yard_bus)
+		_check(walls.outside(), "open air at %s" % spot)
+		_check(AudioServer.get_bus_volume_db(bus) > -6.0, "rain is heard at %s: %.1f dB" % [spot, AudioServer.get_bus_volume_db(bus)])
+	town.seasons.choose("clear")
+	print("WETNESS CHECKS ", checks, " failures ", failures)
+	get_tree().quit(1 if failures else 0)

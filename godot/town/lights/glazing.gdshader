@@ -3,6 +3,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
 uniform float daylight = 1.0;
+uniform vec3 sky_low = vec3(0.30, 0.58, 0.90);    // the sky of the hour, as the puddles have it
+uniform vec3 sky_high = vec3(0.05, 0.24, 0.62);
 uniform bool camera_pass = false;
 
 void fragment() {
@@ -10,8 +12,8 @@ void fragment() {
 	float grazing = pow(1.0 - c, 5.0);
 	vec3 bounce = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	float sky = smoothstep(-0.21, 0.32, bounce.y);
-	vec3 horizon = mix(vec3(0.14, 0.20, 0.24), vec3(0.43, 0.74, 0.95), sky);
-	vec3 reflection = mix(vec3(0.023, 0.038, 0.089), horizon, daylight);
+	// Under the horizon the glass sees the street. Its shade is the sky's, darker.
+	vec3 reflection = mix(sky_low * 0.36, mix(sky_low * 1.15, sky_high, smoothstep(0.25, 0.95, bounce.y)), sky);
 	float stained = smoothstep(0.18, 0.30, COLOR.a);
 	vec3 pigment = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	ALBEDO = mix(reflection, pigment * mix(0.53, 1.0, daylight), stained * (1.0 - grazing));

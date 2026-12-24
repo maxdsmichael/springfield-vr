@@ -2,6 +2,7 @@
 extends Node3D
 
 const Batch := preload("res://town/exteriors/batch.gd")
+const Flora := preload("res://town/flora/flora.gd")
 const IRON := Color("313744")
 const GOLD := Color("efb34f")
 const STONE := Color("e4bf89")
@@ -18,6 +19,7 @@ const ORANGE := Color("ed8d36")
 var _mesh: Batch
 var _glass: Batch
 var _solid: StaticBody3D
+var _green := Flora.Planter.new()
 
 
 func setup(app: Node, lots: Array) -> void:
@@ -37,6 +39,8 @@ func setup(app: Node, lots: Array) -> void:
 			"mansion": _estate(lot.outlet.x)
 		_mesh.bake(_solid, "Grounds", app.landscape.outdoors, 150)
 		_glass.bake(_solid, "Booth glass", app.shells.lights.glazing, 150)
+	_green.finish(self, "Formal planting", 0.0)
+	_green = null
 	_mesh = null
 	_glass = null
 
@@ -153,7 +157,7 @@ func _rear_garden() -> void:
 			_post(pot.x, pot.z, 0, .59, .71, STONE, 1.32)
 			_post(pot.x, pot.z, .53, .15, 1.08, TRIM)
 			_post(pot.x, pot.z, .62, .74, .18, Color("704831"))
-			_crown(pot + Vector3.UP * 1.61, .77, .79, Color("408356"), 10)
+			_plant(&"topiary", pot + Vector3.UP * .64, 1.15, 0)
 			_block(pot + Vector3.UP * 1.04, Vector3(.73, 2.08, .73))
 			_cypress(-125 + side * 12.17, -111 + sign_z * 4.63, 5.3)
 		_cypress(-125 + side * 4.94, -116.81, 6.85)
@@ -219,41 +223,43 @@ func _parterre(center: Vector3, sx: float, sz: float) -> void:
 	# The collision follows the planted area, leaving the diagonal corner free.
 	_block(center + Vector3(5.265, .185, 3.305) * mirror, Vector3(5.21, .37, 3.97))
 	_block(center + Vector3(1.99, .185, 3.975) * mirror, Vector3(1.34, .37, 2.63))
-	var petals := Color("ee5773") if sz > 0 else Color("ad79de")
-	for i in 9:
-		var angle := TAU * i / 9
-		var x := middle.x + sx * 2.15 * cos(angle)
-		var z := middle.z + sz * 1.08 * sin(angle)
-		_crown(Vector3(x, .49, z), .46, .24, petals if i % 3 else Color("ffad45"), 6)
-		_crown(Vector3(x + sx*.09, .69, z - .04), .17, .095, CREAM, 5)
+	for i in 14:
+		var angle := TAU * i / 14
+		_plant(&"tulip" if i % 3 else &"daisy", Vector3(middle.x + sx * 2.5 * cos(angle), .33, middle.z + sz * 1.2 * sin(angle)),
+				1.25, 5 if sz > 0 else 4)
 	_post(middle.x, middle.z, .26, .39, .165, Color("74513d"))
-	_crown(middle + Vector3.UP * 1.02, .61, .54, hedge, 9)
-	_crown(middle + Vector3.UP * 1.67, .39, .36, leaf, 8)
+	_plant(&"topiary", middle + Vector3.UP * .38, .98, 0)
 
 
 func _cypress(x: float, z: float, height: float) -> void:
-	var base := Vector3(x, 0, z)
-	var radius := height * .147
-	_post(x, z, 0, 1.51, .35, Color("68463e"), .72)
-	_crown(base + Vector3.UP * height * .41, radius, height * .286, Color("215849c7"), 9)
-	_crown(base + Vector3.UP * height * .634, radius * .81, height * .244, Color("367651c7"), 9)
-	_crown(base + Vector3.UP * height * .81, radius * .55, height * .19, Color("539354c7"), 8)
-	_block(base + Vector3.UP * height * .28, Vector3(radius, height * .56, radius))
+	var seed := absi(hash(Vector2(x, z)))
+	var plant := Flora.tree(&"cypress", seed, 1.0)
+	_plant(&"cypress", Vector3(x, 0, z), height * 1.12 / plant.height, seed)
+	_block(Vector3(x, height * .28, z), Vector3(height * .147, height * .56, height * .147))
 
 
-# A faceted oval with a lighter upper shoulder and a dark, tucked underside.
+func _plant(kind: StringName, at: Vector3, size: float, seed: int) -> void:
+	_green.add(kind, at + Vector3.UP * _solid.position.y, float(seed % 63) * .1, size, seed)
+
+
+# A smooth oval with a lighter upper shoulder and a dark, tucked underside.
 func _crown(center: Vector3, radius: float, rise: float, color: Color, sides: int) -> void:
-	var up := Vector3.UP * rise
+	sides = maxi(sides, 12)
+	var tints := [color.darkened(.17), color.darkened(.17), color, color, color.lightened(.14), color.lightened(.14)]
 	for i in sides:
 		var a := Vector3.BACK.rotated(Vector3.UP, TAU * i / sides) * radius
 		var b := Vector3.BACK.rotated(Vector3.UP, TAU * (i+1) / sides) * radius
-		var p := center + a
-		var q := center + b
-		var u := center + (a + up) * .67
-		var v := center + (b + up) * .67
-		_mesh.face(center - up, q, p, color.darkened(.17))
-		_mesh.face(p, q, v, color, u)
-		_mesh.face(u, v, center + up, color.lightened(.14))
+		for j in 6:
+			var lo := (j - 3) * PI / 6
+			var hi := lo + PI / 6
+			var foot := center + Vector3.UP * rise * sin(lo)
+			var top := center + Vector3.UP * rise * sin(hi)
+			if j == 0:
+				_mesh.face(foot, top + b * cos(hi), top + a * cos(hi), tints[j])
+			elif j == 5:
+				_mesh.face(foot + a * cos(lo), foot + b * cos(lo), top, tints[j])
+			else:
+				_mesh.face(foot + a * cos(lo), foot + b * cos(lo), top + b * cos(hi), tints[j], top + a * cos(hi))
 
 
 func _armillary(base: Vector3) -> void:
@@ -317,8 +323,8 @@ func _topiary(x: float, z: float) -> void:
 	_post(x,z,0,.52,.64,STONE,1.43,true)
 	_post(x,z,.5,.13,1.0,TRIM)
 	_post(x,z,.63,.49,.15,Color("72533e"))
-	_post(x,z,.93,.88,1.24,Color("35604b"),.76,true)
-	_post(x,z,1.81,.62,.94,Color("578951"),.13)
+	_plant(&"topiary", Vector3(x, .60, z), 1.08, 0)
+	_block(Vector3(x, 1.5, z), Vector3(.9, 1.7, .9))
 
 
 func _rail(x: float, z: float, ex: float, ez: float) -> void:
@@ -509,7 +515,7 @@ func _works(drain: float) -> void:
 	_wire(185.87,164.22,196.43,164.22)
 	_wire(206.32,164.22,209.48,164.22)
 	_booth(184,162.60,BLUE,STEEL,"SECURITY   /   7G")
-	_sign("EMPLOYEES ONLY",168.14,1.69,164.45,4.83,.82,IRON,GOLD)
+	_sign("EMPLOYEES ONLY",168.14,1.69,164.33,4.83,.82,IRON,GOLD)
 	for x: float in [173.36,180.64]:
 		_box(x,1.46,164.22,.52,2.92,.54,IRON,true)
 		for i in 7:

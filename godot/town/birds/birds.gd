@@ -17,6 +17,8 @@ const DELAY := 0.079
 
 var _eye: Node3D
 var _near := false
+var _here := true         # false at night and in hard weather: they are at roost
+var _gone := 0.0          # 1 when they have flown off over the roofs
 var _clock := 0.0
 var _flight := -1.0
 var _last_frame := 0
@@ -34,7 +36,7 @@ var _shade: MultiMesh
 func setup(app: Node, _lots: Array) -> void:
 	set_process(false)
 	_eye = app.head
-	position = Vector3(0, app.roads.floor + 0.018, 56)
+	position = Vector3(0, app.roads.floor + app.terrain.height(0, 56) + 0.018, 56)
 	var paint: Material = app.shells.paint
 	_body = _part("Breasts and tails", _breast(), paint)
 	_head = _part("Heads", _neck(), paint)
@@ -62,6 +64,30 @@ func setup(app: Node, _lots: Array) -> void:
 		_pose(i)
 
 
+# To the square in the morning, or off to roost. Nobody near means nobody has to see them fly.
+func come(on: bool, at_once := false) -> void:
+	if on == _here:
+		return
+	_here = on
+	if at_once or not _near:
+		_settle()
+		return
+	show()
+	_screen.aabb = AABB(Vector3(-30, 0, -30), Vector3(60, 24, 60))
+	set_process(true)
+
+
+func _settle() -> void:
+	_gone = 0.0 if _here else 1.0
+	visible = _here
+	_flight = -1.0
+	_rest_bounds()
+	for i in COUNT:
+		_pose(i)
+	if not _here:
+		set_process(false)
+
+
 func _rest_bounds() -> void:
 	_screen.aabb = AABB(Vector3(_side * 6 - 1.3, 0, -1.15), Vector3(2.6, 0.5, 2.3))
 
@@ -75,7 +101,7 @@ func _proximity(_area: Area3D, near: bool) -> void:
 
 
 func _wake() -> void:
-	if not _near:
+	if not _near or not visible:
 		return
 	# Finish an interrupted crossing on re-entry, without a background timer.
 	if _flight >= 0 and not is_processing():
@@ -85,12 +111,20 @@ func _wake() -> void:
 
 func _sleep() -> void:
 	set_process(false)
+	if _gone != (0.0 if _here else 1.0):
+		_settle()
 
 
 func _process(delta: float) -> void:
 	_last_frame = Time.get_ticks_msec()
 	_clock += delta
-	if _flight < 0:
+	var going := 0.0 if _here else 1.0
+	if _gone != going:
+		_gone = move_toward(_gone, going, delta / 4.0)
+		if _gone == going:
+			_settle()
+			return
+	elif _flight < 0:
 		var eye := to_local(_eye.global_position)
 		var dx := eye.x - _side * 6
 		if dx * dx + eye.z * eye.z < 3.45 * 3.45 and eye.y < 3.4:
@@ -120,12 +154,19 @@ func _pose(i: int) -> void:
 	at.x += _side * 6 * cos(PI * u)
 	at.y = maxf(0, arc * (2.84 + i * 0.17))
 	at.z += arc * _curve
-	var yaw := lerp_angle(FACING[i], -_side * PI / 2, air)
+	# Going to roost: up and away to the east, one after another.
+	var off := clampf(_gone * 1.3 - i * 0.1, 0, 1)
+	var wing := smoothstep(0.0, 0.08, off)
+	var away := Vector3(0.80, 0.52, -0.62 + 0.25 * i)
+	at += away * off * off * 34.0
+	air = maxf(air, wing)
+	var yaw := lerp_angle(FACING[i], -_side * PI / 2, launch - landing)
+	yaw = lerp_angle(yaw, atan2(away.x, away.z) + (0.0 if not _here else PI), wing)
 	var aim := Basis(Vector3.UP, yaw)
 	var size := 0.94 + 0.046 * i
 	var root := Transform3D(aim.scaled(Vector3.ONE * size), at)
 	var crouch := launch * (1.0 - smoothstep(0, 0.06, u))
-	var beat := TAU * (u * 13.0 + 0.12 * sin(u * TAU))
+	var beat := TAU * (u * 13.0 + 0.12 * sin(u * TAU) + _clock * 4.6 * wing)
 	var chest := root.translated_local(Vector3.UP * (0.147 - 0.026 * crouch + 0.013 * arc * sin(beat)))
 	chest.basis = chest.basis * Basis(Vector3.RIGHT, -0.27 * air * cos(TAU * u))
 	_body.set_instance_transform(i, chest)
@@ -138,15 +179,15 @@ func _pose(i: int) -> void:
 	var neck := chest.translated_local(Vector3(0, 0, 0.062))
 	neck.basis = neck.basis * Basis(Vector3.UP, look) * Basis(Vector3.RIGHT, 1.905 * dip + 0.10 * sin(phase * 4) * (1.0 - dip))
 	_head.set_instance_transform(i, neck)
-	var spread := smoothstep(0.08, TURN, t) - smoothstep(0.91, 1.0, u)
+	var spread := maxf(smoothstep(0.08, TURN, t) - smoothstep(0.91, 1.0, u), wing)
 	var flap := cos(beat) * 0.89 * spread
 	_left.set_instance_transform(i, _shoulder(chest, -1, spread, flap))
 	_right.set_instance_transform(i, _shoulder(chest, 1, spread, flap))
 	var legs := root.translated_local(Vector3(0, 0.071, 0))
-	legs.basis = legs.basis * Basis(Vector3.RIGHT, 1.23 * spread * smoothstep(0.0, 0.09, u))
+	legs.basis = legs.basis * Basis(Vector3.RIGHT, 1.23 * spread * maxf(wing, smoothstep(0.0, 0.09, u)))
 	_feet.set_instance_transform(i, legs)
 	at.y = 0.005
-	var radius := size * maxf(0.001, 1.0 - smoothstep(0.0, 0.30, arc))
+	var radius := size * maxf(0.001, 1.0 - smoothstep(0.0, 0.30, arc) - wing)
 	_shade.set_instance_transform(i, Transform3D(aim.scaled(Vector3.ONE * radius), at))
 
 
