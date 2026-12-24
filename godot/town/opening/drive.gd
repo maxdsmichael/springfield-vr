@@ -972,6 +972,7 @@ func setup(app: Node) -> void:
 	_wagon.assemble(self, true)
 	for car in [_saloon, _wagon]:
 		app.landscape.painted.append_array(car.finishes())
+		preload("res://lib/car_shade.gd").under(car.body)
 	for item: Node in app.house.behaviours:
 		if item.get_script() in [preload("res://behaviours/homers_car.gd"), preload("res://behaviours/marges_car.gd")]:
 			_parked.append(item.prop)
