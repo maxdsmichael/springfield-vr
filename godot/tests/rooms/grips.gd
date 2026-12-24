@@ -24,6 +24,9 @@ const TURN := 95.0         # degrees: as it takes something fixed, the hand you 
 const STRAY := 2.0         # millimetres: let go, what you see of the hand is never further than this from its way back
 # Shut doors, and what a hand holds on them. Let go of one, a hand that goes on into the door must not come out behind it.
 const SHUT := ["front lock", "front knocker ring", "kitchen hallway lock"]
+# Low pulls. A hand reaches down to them, palm down, and slants so many degrees.
+const LOW := ["base east door 1", "buffet drawer 1", "changing chest drawer 1"]
+const SLANTS := [30, 40, 50]
 
 var t: Node
 var app: Node
@@ -79,6 +82,12 @@ func run(tt: Node) -> void:
 			for way: Dictionary in ways(thing):
 				await _fling(thing, way, t.right)
 				await _fling(thing, way, t.left)
+		only = PackedStringArray(LOW)
+		var low := every()
+		t.check("premise: there are the low pulls (%d)" % low.size(), low.size() == LOW.size())
+		for thing: Holdable in low:
+			for slant: int in SLANTS:
+				await _reach_down(thing, ways(thing)[1], slant, t.right if slant != 40 else t.left)
 	for c in rulers:
 		rulers[c].done()
 	_print_worst()
@@ -420,6 +429,27 @@ func _fling(thing: Holdable, way: Dictionary, c: XRController3D) -> void:
 	await t._frames(30)
 	thing.tidy()
 	await t._frames(3)
+
+
+# Reached for from above, a low pull is still what the hand holds, and not the edge of the drawer or the door over it.
+func _reach_down(thing: Holdable, way: Dictionary, slant: int, c: XRController3D) -> void:
+	var pull: AABB = _pull(seen_of(thing) as MeshInstance3D, -way.fingers)
+	var fingers := (way.fingers as Vector3).rotated((way.fingers as Vector3).cross(Vector3.UP).normalized(), deg_to_rad(-slant))
+	await _come({"at": way.at, "fingers": fingers, "palm": way.palm}, fingers * .14, c)
+	t.squeezing[c] = true
+	app.grabber.take(c, thing)
+	await t._frames(16)
+	rulers[c].read()
+	var off := {}              # millimetres from the pull to the skin of each finger
+	for finger: String in Ruler.DIGITS:
+		off[finger] = Array(rulers[c].points[finger]).reduce(func(least: float, p: Vector3) -> float: return minf(least, p.distance_to(p.clamp(pull.position, pull.end))), INF) * 1000
+	var name := "%s, %s, hand %d degrees down" % [seen_of(thing).name, way.name, slant]
+	t.check("%s: the thumb and a finger are at the pull (%.0f and %.0f mm off)" % [name, off["Thumb"], minf(off["Index"], off["Middle"])], thing.holder == c and off["Thumb"] < 12.0 and minf(off["Index"], off["Middle"]) < 12.0)
+	t.squeezing[c] = false
+	app.grabber.release(c)
+	c.global_position -= way.fingers * .3
+	await t._frames(6)
+	thing.tidy()
 
 
 func _apart(a: Node3D, b: Node3D) -> float:       # in degrees
