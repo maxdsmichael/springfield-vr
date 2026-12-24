@@ -45,7 +45,7 @@
     {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "shelves": 0, "swing": 95, "closet": true}
   ],
   "railings": [
-    {"name": "banister", "from": [1.215, 1.08, 0], "to": [1.215, 3.91, 2.74], "height": 0.90, "meets_above": true}
+    {"name": "banister", "from": [1.218, 1.08, 0], "to": [1.218, 3.91, 2.74], "height": 0.90, "meets_above": true}
   ],
   "props": [
     {"name": "mitten rail", "tag": "fixed", "material": "wood", "behaviour": "mittens",

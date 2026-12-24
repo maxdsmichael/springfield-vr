@@ -621,6 +621,13 @@ def check_room(name: str, models: dict) -> Problems:
         check_keys(p, rw, r, {'name', 'from', 'to'}, {'height', 'meets_above'})
         p.need(is_point(r.get('from'), 3) and is_point(r.get('to'), 3), rw, '"from" and "to" are the two ends of its foot: [x, y, z] in metres')
         p.need('railing' in colours, rw, 'colours needs "railing"')
+        for s in spec.get('stairs', []):   # the foot of each bar goes down into the steps
+            if not (is_point(r.get('from'), 3) and is_point(r.get('to'), 3) and all(is_point(c, 2) for c in s.get('box', [0]))):
+                continue
+            for across, end, way in ((0, 0, -1), (0, 1, 1), (1, 0, -1), (1, 1, 1)):
+                face = r['from'][across] + way * 0.015   # a bar is 3 cm square
+                p.need(r['from'][across] != r['to'][across] or abs(face - s['box'][end][across]) >= 0.002, rw,
+                       f'its bars end in the plane of the side of "{s.get("name")}" and flicker there: move it 3 mm in')
     for b in spec.get('boxes', []):
         check_surface(p, f'{where} box "{b.get("name")}"', b.get('surface', 'wood'))
         if 'slope' in b:

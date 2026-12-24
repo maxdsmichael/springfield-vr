@@ -482,6 +482,23 @@ class PartialBuild(unittest.TestCase):
             (Path(rooms) / 'front-hall' / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
             self.assertTrue(any('too steep' in p for p in validate.check_room('front-hall', models)))
 
+    @staticmethod
+    def altered(room: str, change) -> list:
+        """What validate says of a room after `change` has altered its spec."""
+        spec = json.loads((validate.ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
+        change(spec)
+        with tempfile.TemporaryDirectory() as rooms:
+            shutil.copytree(validate.ROOMS / room, Path(rooms) / room)
+            (Path(rooms) / room / 'spec.json').write_text(json.dumps(spec), encoding='utf-8')
+            with mock.patch.object(validate, 'ROOMS', Path(rooms)):
+                return list(validate.check_room(room, validate.load_models()))
+
+    def test_banister_bars_stand_clear_of_the_side_of_the_stairs(self):
+        def move(spec):
+            rail = next(r for r in spec['railings'] if r['name'] == 'banister')
+            rail['from'][0] = rail['to'][0] = spec['stairs'][0]['box'][0][0] + 0.015
+        self.assertTrue(any('flicker' in p for p in self.altered('front-hall', move)))
+
     def test_cupboard_colours_are_checked(self):
         # Bart's desk repaints its cupboard in the room's desk colours; a part or a colour the room hasn't is reported.
         models = validate.load_models()
