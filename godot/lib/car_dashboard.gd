@@ -19,7 +19,7 @@ const REMOTE := Transform3D(Basis(Vector3.RIGHT, PI / 2 - .3), Vector3(.105, -.0
 const MAP := Vector2(338, 138)         # the card behind the passenger's visor,
 const MAP_SCALE := .46                 # its millimetres for a metre of the town,
 const MAP_MIDDLE := Vector2(30, 35)    # what lies in its middle,
-const MAP_NAMES := {"home": ["Home", Vector3(0,11,0)], "school": ["School", Vector3(-4,11,0)], "kwik": ["", Vector3(44,11,0)], "moes": ["", Vector3(53,0,0)],
+const MAP_NAMES := {"home": ["Home", Vector3(0,-11,0)], "school": ["School", Vector3(-4,11,0)], "kwik": ["", Vector3(44,11,0)], "moes": ["", Vector3(53,0,0)],
 		"plant": ["Power plant", Vector3(-6,11,0)]}      # and the five places on it. Where nothing else is said, the name is that of the lot
 # The four indicators, in the bumpers: their middle, how wide and high they are, and whether the car has them already.
 const SIGNALS := {true: [[Vector3(430,342,-2362), Vector2(118,34), false], [Vector3(430,342,2362), Vector2(118,34), false]],
@@ -322,7 +322,8 @@ func signals(frame: Node3D) -> Array[MeshInstance3D]:
 # One draw for all that is not a name.
 func town_map(on: Node3D, roads: Dictionary, lots: Array) -> MeshInstance3D:
 	panel(Vector3.ZERO, MAP.x, MAP.y, 24, 1, CREAM, .6)
-	panel(Vector3.BACK * .2, MAP.x - 8, MAP.y - 8, 20, 0, Color("#A9CB8C"), 0)
+	var grass := Color("#A9CB8C")
+	panel(Vector3.BACK * .2, MAP.x - 8, MAP.y - 8, 20, 0, grass, 0)
 	var edge := (MAP - Vector2(8, 8)) * .5
 	for street: Array in [[5.4, Color("#7C8F78"), .4], [3.8, CREAM, .6]]:      # a dark one, and a pale one on it
 		for x: float in roads.xs:
@@ -338,7 +339,10 @@ func town_map(on: Node3D, roads: Dictionary, lots: Array) -> MeshInstance3D:
 			var at := _on_map(lot.entry.x, lot.entry.z)
 			disc(Vector3(at.x, at.y, 1.0), 4.8, .3, INK)
 			disc(Vector3(at.x, at.y, 1.3), 3.5, .3, RED if lot.id != "home" else Color("#3E86C8"))
-			names[MAP_NAMES[lot.id][0] if MAP_NAMES[lot.id][0] else lot.label] = Vector3(at.x, at.y, 1.6) + MAP_NAMES[lot.id][1]
+			var title: String = MAP_NAMES[lot.id][0] if MAP_NAMES[lot.id][0] else lot.label
+			names[title] = Vector3(at.x, at.y, 1.6) + MAP_NAMES[lot.id][1]
+			# No street runs through a name.
+			panel(names[title] + Vector3.FORWARD * .8, Menu.font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x * 12.5 / 30 + 5, 13, 2, 0, grass, 0)
 	var part := finish(on, "town map")
 	part.transform = Transform3D(VISOR.basis) * Transform3D(Basis(Vector3.RIGHT, -PI/2), Vector3(0,.0006,.079))
 	for title: String in names:
@@ -351,7 +355,6 @@ func _on_map(x: float, z: float) -> Vector2:
 
 
 # The lamp of the remote: green while the garage door moves, else red.
-
 func door_moves(on: bool) -> void:
 	_door_lamps[0].visible = not on
 	_door_lamps[1].visible = on

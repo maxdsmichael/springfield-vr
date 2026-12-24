@@ -40,6 +40,7 @@ var low := -INF                 # radians
 var high := INF
 var stops := PackedFloat32Array()   # a lever's teeth, radians. Empty: it stays where it is let go
 var ring := 0.0                 # metres: the radius of a rim. 0: a lever, taken by the box round it
+var knob := AABB()              # what of a lever the hand you see lies on, in the part's own frame. Empty: anywhere on it
 var middle_tick := false        # a light tick as it passes straight ahead
 var others: Array[Node3D] = []  # the cabin's other handles and buttons, where a resting hand may be going
 var angle := 0.0
@@ -160,11 +161,24 @@ func touches(point: Vector3, near: float) -> bool:
 	return reach(point) < near + (TUBE if ring > 0.0 else 0.0)
 
 
-# The hand you see goes onto the rim, by the nearest way.
+# The hand you see goes onto the rim, or onto the outside of a lever, by the nearest way. A cabin is full of things that may
+# have stopped it a hand's breadth short.
 func grip_at(hand: Transform3D) -> Transform3D:
-	if ring == 0.0:
-		return hand
 	var palm := hand * Hands.GRIP
+	if ring == 0.0:
+		var box := knob if knob.has_volume() else _reach_box()
+		var at := part.global_transform.affine_inverse() * palm
+		var on := at.clamp(box.position, box.end)
+		if on == at:                     # the palm is in it: out by the nearest side
+			var ways := [box.position - at, box.end - at]
+			var least := INF
+			for i in 6:
+				var way := Vector3.ZERO
+				way[i % 3] = ways[i / 3][i % 3]
+				if way.length() < least:
+					least = way.length()
+					on = at + way
+		return hand.translated(part.global_transform * on - palm)
 	var p := _place(palm)
 	var on := Vector2(p.x, p.y).normalized() * ring
 	return hand.translated(_straight() * Vector3(on.x, on.y, 0) - palm)

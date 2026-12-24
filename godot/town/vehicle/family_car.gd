@@ -347,6 +347,8 @@ func _make_lever() -> void:
 	_lever.low = 0.0
 	_lever.high = TOOTH * 2
 	_lever.stops = [0.0, TOOTH, TOOTH * 2]
+	if not _one.sedan:
+		_lever.knob = AABB(Vector3(-.047, .133, -.052), Vector3(.087, .05, .05))
 	prop.get_node("gear lever").add_child(_lever)
 	_lever.taken.connect(func(_c: XRController3D) -> void:
 		_called = false

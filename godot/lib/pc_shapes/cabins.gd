@@ -740,7 +740,6 @@ static func _crank(d: Drawn) -> void:
 	d.sweep(path, [CHROME, Vector2(.0060, 0), Vector2(.0100, .010), Vector2(.0095, run - .012), Vector2(.0062, run - .0025), Vector2(0, run)], 8,
 			Vector2(1, .45), Vector3.UP)
 	d.turn(Vector3(-.097, 0, .0430), Vector3.BACK, [KNOB, Vector2(.0080, 0), Vector2(.0178, .0062), Vector2(.0195, .0145), Vector2(.0174, .0236), Vector2(.0088, .0305),
-
 			CHROME, Vector2(0, .0322)], 14)
 
 

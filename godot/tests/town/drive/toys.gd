@@ -16,7 +16,7 @@ func run(the_app: Node) -> void:
 		toys = car.toys
 		await _beside(car)
 		await _in(car)
-		for part: String in OS.get_environment("PART").split(",") if OS.get_environment("PART") else ["_visors", "_indicators", "_windows", "_wipers", "_lamp", "_card"]:
+		for part: String in OS.get_environment("PART").split(",") if OS.get_environment("PART") else ["_visors", "_indicators", "_gears", "_windows", "_wipers", "_lamp", "_card"]:
 			await call(part, car)
 		await _hold_in(car._one.washer_button)
 		_check(car._one._stay_on, "%s: the wipers are left on," % _title(car))
@@ -39,6 +39,7 @@ func _take(c: XRController3D, grip: Turner, at: Vector3) -> void:
 	await _go(c, grip.part.to_global(at))
 	await _grip(c, true)
 	_check(app.grabber.held(c) == grip, "a hand has the %s (%s)" % [grip.part.name, app.grabber.held(c)])
+	_check(grip.box_reach(app.grabber.anchor_of(c).global_transform * Hands.GRIP) < .001, "and you see it on that, not beside it")
 
 
 func _visors(car: Node3D) -> void:
@@ -96,6 +97,15 @@ func _indicators(car: Node3D) -> void:
 		_check(bent * way > .3 and toys.blinks == 0 and not toys.lit and absf(stalk.angle) < .001, "straight again (%.2f), the stalk is back" % car._steer)
 
 
+# No toy, but the hand lies on it in the same way.
+func _gears(car: Node3D) -> void:
+	await _take(right, car._lever, Vector3(.17, .001, 0) if car == sedan else Vector3(0, .16, -.03))
+	await _grip(right, false)
+	right.position = Vector3(.29, .94, -.1)
+	await _frames(20)
+	_check(car.gear == 0, "%s: let go, the lever stays at P" % _title(car))
+
+
 func _windows(car: Node3D) -> void:
 	var title := _title(car)
 	for i in 2:
@@ -117,7 +127,7 @@ func _windows(car: Node3D) -> void:
 			tips = maxf(tips, seen.global_basis.y.angle_to(up))
 			slips = maxf(slips, absf((seen.global_transform * Hands.GRIP - crank.part.global_transform * Vector3(-side * .062, 0, .097)).length() - palm.length()))
 		_check(toys.open[i] > .999, "%s: one round and a half, and it is open (%.3f)" % [title, toys.open[i]])
-		_check(rad_to_deg(tips) < 2.0 and slips < .005, "the hand stays on the knob (%.4f m) and upright (%.1f degrees)" % [slips, rad_to_deg(tips)])
+		_check(rad_to_deg(tips) < 2.0 and slips < .005 and palm.length() < .035, "the hand stays on the knob (%.3f m from its middle, %.4f m to and fro) and upright (%.1f degrees)" % [palm.length(), slips, rad_to_deg(tips)])
 		await _grip(c, false)
 		var pane: MeshInstance3D = toys._panes[i]
 		var least := INF

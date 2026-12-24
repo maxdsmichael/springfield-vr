@@ -200,6 +200,7 @@ func _cut_window(i: int) -> void:
 
 	cranks.append(_turner(part.get_node("window crank"), Vector3.LEFT if i else Vector3.RIGHT, 0.0, ROUNDS))
 	cranks[i].within = .05
+	cranks[i].knob = AABB(Vector3(-.075 if i else .043, -.0195, .0775), Vector3(.032, .039, .039))
 	cranks[i].moved.connect(_wind.bind(i))
 	_car.wheel.others.append(cranks[i].part)
 
