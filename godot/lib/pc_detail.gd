@@ -95,7 +95,7 @@ func setup(home: House, app: Node) -> void:
 		_window(bay.room, bay.center)
 	var fridge: Node
 	for behaviour in house.behaviours:
-		if behaviour.get_script() == LAMP:
+		if behaviour is LAMP:   # the chandelier is one too
 			_lamp(behaviour)
 		elif behaviour.get_script() == TV:
 			_screen(behaviour)
@@ -466,7 +466,13 @@ func _lamp(lamp: Node3D) -> void:
 		for part: Node in [lamp.prop] + lamp.prop.find_children("*", "MeshInstance3D", true, false):
 			if part is MeshInstance3D and part.mesh and not part.has_meta("no_ink") and not String(part.name).begins_with("moving"):
 				low = minf(low, (part.global_transform * part.get_aabb()).position.y)
-		light.global_position.y = low - 0.045
+		# The candles of a chandelier share one light, under the middle of them all.
+		var middle := halo.global_position
+		var candles: Array = lamp.glows.map(func(glow: MeshInstance3D) -> Vector3: return glow.global_transform * glow.get_aabb().get_center() - halo.global_position) \
+				.filter(func(off: Vector3) -> bool: return off.length() < 0.6)
+		for off: Vector3 in candles:
+			middle += off / candles.size()
+		light.global_position = Vector3(middle.x, low - 0.045, middle.z)
 		light.global_rotation = Vector3(-PI / 2.0, 0, 0)
 		if not _ceiling.has(lamp.room):
 			_ceiling[lamp.room] = {}
@@ -688,7 +694,7 @@ func _furnish(rooms: Dictionary) -> int:
 				shells[part] = body
 	var lamps := {}
 	for lamp in house.behaviours:
-		if lamp.get_script() == LAMP:
+		if lamp is LAMP:
 			for glow in lamp.glows:
 				lamps[glow] = lamp
 	var count := 0
