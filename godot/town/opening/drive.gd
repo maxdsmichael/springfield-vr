@@ -942,6 +942,7 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 		for axle in wheels:
 			var steer := turn*.18 if axle.position.z < 0 else 0.0
 			axle.basis = Basis(Vector3.UP,steer)*Basis(Vector3.RIGHT,-distance/.322)
+			axle.position.y = .322
 
 	func travelling(marks: Node, seconds: float, slip: float) -> void:
 		var dt := seconds-_when
@@ -953,6 +954,7 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 const DRIVEWAY_EYE := Vector3(7.786,3.166,20.47)
 const DRIVEWAY_AIM := Vector3(9.681,1.927,3.451)
 const DRIVEWAY_FOV := 47.0
+const STREET := -.333        # where the asphalt is drawn (town/roads.gd), not the land under it
 var _saloon := PictureCar.new()
 var _wagon := PictureCar.new()
 var _parked: Array[Node3D] = []
@@ -1046,7 +1048,7 @@ func pose(camera: Camera3D, seconds: float) -> void:
 func _sedan(camera: Camera3D, t: float) -> void:
 	var travel := (t-43.585)*12.5
 	var swerve := smoothstep(46.41,47.29,t)
-	var at := Vector3(-74+travel,-.337,18.31+1.16*swerve)
+	var at := Vector3(-74+travel,STREET,18.31+1.16*swerve)
 	var yaw := -PI/2 - .204*sin(PI*swerve)
 	_saloon.run(at,yaw,travel,-1.2*sin(PI*swerve)+.08*sin(travel*.56))
 	if t < 46.504782:
@@ -1077,7 +1079,7 @@ func _steering(camera: Camera3D, t: float) -> void:
 	var skid := smoothstep(56.01,56.48,t)-smoothstep(56.63,57.09,t)
 	var turn := 1.21*(left-right+skid)+.21*sin((t-54.1)*5.46)
 	var distance := (t-54.095698)*16.5
-	var at := Vector3(128.0-distance,-.337,15.17+.33*sin(distance*.2))
+	var at := Vector3(128.0-distance,STREET,15.17+.33*sin(distance*.2))
 	_wagon.run(at,PI/2+.16*turn,distance,turn)
 	# The two short honks have separate attacks. Depress the toy hub
 	# and let the wheel spring back between them.
@@ -1098,11 +1100,18 @@ func _steering(camera: Camera3D, t: float) -> void:
 		camera.rotate_object_local(Vector3.FORWARD,.058*turn+.032*beep)
 
 
+# How high our drive is drawn, from the garage at the level of the house down to the walk and the street (town/home/home.gd,
+# _drive: four flat rows, and the last one, from 9.305, is a little steeper). A tyre goes over the gutter at its foot
+# without dipping in.
+func _height(z: float) -> float:
+	return maxf(-.33*maxf(z-3.98,0)/7.5-.0156*clampf((z-9.305)/1.775,0,1),-.328)-.005*clampf((z-13.45)/.52,0,1)
+
+
+# Both axles stand on it, and the car lies between them.
 func _drive(car: PictureCar, x: float, z: float, turn: float) -> void:
-	# The garage is at house floor level, .34 m above the street.
-	var rise := clampf((11.48-z)/7.5,0,1)
-	var pitch := .044*smoothstep(2.59,5.37,z)*(1-smoothstep(10.09,12.87,z))
-	car.run(Vector3(x, -.33+.33*rise, z),0,16-z,turn,pitch)
+	var front := _height(z-1.39)
+	var back := _height(z+1.39)
+	car.run(Vector3(x,(front+back)*.5,z),0,16-z,turn,asin((front-back)/2.78))
 
 
 func _home(camera: Camera3D, t: float) -> void:
@@ -1112,25 +1121,27 @@ func _home(camera: Camera3D, t: float) -> void:
 		# In from the street, as the wagon does below. A wide picture shows it.
 		var back := 13.88*(60.975-t)
 		var bend := minf(back/2.6,PI/2)
-		_saloon.run(Vector3(15.085+2.6*(1-cos(bend))+maxf(0,back-2.6*PI/2),-.33,17.272+2.6*sin(bend)),
+		_saloon.run(Vector3(15.085+2.6*(1-cos(bend))+maxf(0,back-2.6*PI/2),STREET,17.272+2.6*sin(bend)),
 				bend,-1.272-back,.12-1.1*sin(2*bend))
 	else:
 		_drive(_saloon,15.085,z,.12*(1-brake))
 	_lift(smoothstep(61.718,62.595,t))
 	_saloon.door.rotation.y = -.87*(smoothstep(62.91,63.15,t)-smoothstep(64.18,64.40,t))
 	# Let the impacts read through the suspension, with no impulses
-	# applied to the player's parked car.
+	# applied to the player's parked car. The wheels stay on the drive.
 	var roof := sin(PI*clampf((t-62.56)/.27,0,1))
 	var jolt := sin(PI*clampf((t-64.25)/.35,0,1))
 	_saloon.body.position.y -= .058*roof
 	_saloon.body.rotate_object_local(Vector3.BACK,.046*jolt)
+	for axle in _saloon.wheels:
+		axle.position.y = .322+.058*roof-axle.position.x*tan(.046*jolt)
 	_wagon.toy.scale = Vector3.ONE
 	_wagon.toy.position.z = -.299
 	if t < 65.37:
 		# Along the street and round into the drive. From the side you see it come.
 		var back := 11.4*(65.37-t)
 		var bend := minf(back/2.6,PI/2)
-		_wagon.run(Vector3(12.748+2.6*(1-cos(bend))+maxf(0,back-2.6*PI/2),-.33,16.692+2.6*sin(bend)),
+		_wagon.run(Vector3(12.748+2.6*(1-cos(bend))+maxf(0,back-2.6*PI/2),STREET,16.692+2.6*sin(bend)),
 				bend,-.692-back,-1.1*sin(2*bend))
 	else:
 		var u := clampf((t-65.37)/1.96,0,1)

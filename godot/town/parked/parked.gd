@@ -59,8 +59,8 @@ func setup(app: Node, _roads: Dictionary, lots: Array) -> void:
 		_ground = Batch.new()
 		match lot.id:
 			"kwik":
-				# The tiled forecourt sits just above the painted parking slab.
-				_car(Vector3(4.98, 0.0137, 4.32), 0, SEDAN, Color("#cc2a38"))
+				# The tiled forecourt sits just above the painted parking slab, and falls 2 mm from one axle to the other.
+				_car(Vector3(4.98, 0.0122, 4.32), 0, SEDAN, Color("#cc2a38"), 0.00077)
 			"plant":
 				_car(Vector3(-13.415, 0.008, 4.42), PI, WAGON, Color("#277e83"))
 				_car(Vector3(-8.395, 0.008, 4.46), 0, VAN, Color("#f6aa36"))
@@ -118,11 +118,11 @@ func _pad(x: float, z: float, width: float, depth: float, parallel: bool) -> voi
 					Vector3(0.21, 0.005, 0.07), LAMP)
 
 
-func _car(at: Vector3, yaw: float, model: int, tint: Color) -> void:
+func _car(at: Vector3, yaw: float, model: int, tint: Color, slope := 0.0) -> void:
 	_type = model
 	_color = tint
 	_belt = 1.052 if model == VAN else 0.923
-	_place = Transform3D(Basis(Vector3.UP, yaw), at)
+	_place = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, slope), at)
 	_ground.frame = _place
 	for b: Coachwork.Hull in [_shell, _detail, _far]:
 		_measure(b)
