@@ -1534,7 +1534,17 @@ func _clear_way() -> void:
 		var thing := Holdable.of(found.collider) as Carried
 		if thing == null or thing.holder or thing.seat or thing.secured or thing.body.collision_layer & Layers.FURNITURE:
 			continue                     # a tall one stops the car
-		var at := thing.body.global_transform * thing.box.get_center() - from
+		var middle := thing.body.global_transform * thing.box.get_center()
+		if not thing.lies_still() and not HOME.has_point(Vector2(middle.x, middle.z)):
+			# The solid street is a skin. Now and then the physics presses a can or a mug through it, and that would fall as far
+			# as the net under the town (house.gd). One step later it lies on the street again and rolls on.
+			var sunk := _ground(middle.x, middle.z) - middle.y
+			if sunk > 0.0:
+				sunk += _half(thing, Vector3.UP) + Roads.ROAD_RISE
+				thing.body.global_position.y += sunk
+				thing.body.linear_velocity.y = maxf(thing.body.linear_velocity.y, 0.0)
+				middle.y += sunk
+		var at := middle - from
 		var gap := at.dot(goes) - _half(thing, goes)
 		if gap > ahead:
 			continue
