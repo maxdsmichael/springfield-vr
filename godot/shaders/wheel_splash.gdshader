@@ -92,7 +92,8 @@ void fragment() {
 	float finger = smoothstep(-0.12, 0.85, texture(waves, vec2(web.x / own.y * 1.5, 9.0 + over.z * 0.7) * 0.0625 + own.x).r);
 	float open = mix(-0.30, 1.10, smoothstep(0.25, 1.05, torn * 0.85 + web.y * web.y * 0.22 + (thread - 0.4) * 0.25));
 	float late = smoothstep(0.0, 0.55, torn);
-	float top = (1.0 - (0.16 + 0.42 * late) * finger - (0.05 + 0.20 * late) * thread * thread - web.y) * max(reach, 0.02);   // long fingers with round scallops
+	float tall = (1.0 - (0.16 + 0.42 * late) * finger - web.y) * max(reach, 0.02);   // long fingers
+	float top = tall - (0.05 + 0.20 * late) * thread * thread * max(reach, 0.02);    // with round scallops
 	float foot = over.x + 0.03 - 0.16 * fine * smoothstep(0.05, 0.30, over.z);   // it lets go of the ground in arches
 	float pixel = -VERTEX.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float band = 0.003 + 0.030 * own.y * (1.3 - thread);
@@ -112,7 +113,7 @@ void fragment() {
 	float froth = 1.0 - smoothstep(tongue * 0.3, tongue + 0.05, climb);
 	float streak = 0.55 * (1.0 - smoothstep(0.10, 0.34, thread)) * (1.0 - smoothstep(0.3, 1.0, web.y));
 	// A bright shape or two that runs along under the rim.
-	float glint = smoothstep(0.0, pixel * 1.5, 0.07 * own.y * smoothstep(0.2, 0.7, top / own.y) * smoothstep(0.30, 0.90, sin(web.x * 3.1 + own.x * 40.0)) - abs((1.0 - 0.25 * torn - web.y) * reach - 0.75 * own.y));
+	float glint = smoothstep(0.0, pixel * 1.5, 0.07 * own.y * smoothstep(0.35, 1.0, tall / own.y) * smoothstep(0.30, 0.90, sin(web.x * 3.1 + own.x * 40.0)) - abs((1.0 - 0.25 * torn - web.y) * reach - 0.75 * own.y));
 
 	// It has the sky in it, as the puddle has, and its white is a little brighter than that.
 	float pale = clamp((facing > 0.0 ? 0.70 : 0.25) + 0.5 * (0.4 - thread), 0.0, 1.0);

@@ -166,7 +166,7 @@ void fragment() {
 		// A drop has a round head, and a tail behind it that is as long as it is fast.
 		float body = length(vec2(p.x < 0.25 ? (p.x - 0.25) / 1.25 : (p.x - 0.25) / 0.70, p.y / (0.72 * mix(0.35, 1.0, smoothstep(-1.0, 0.3, p.x)))));
 		float shine = 1.0 - smoothstep(0.26, 0.34, length(p - vec2(0.36, 0.26)));
-		paint = mix(vec3(0.42, 0.66, 0.92), vec3(0.76, 0.89, 0.98), smoothstep(0.45, 0.75, body));
+		paint = mix(vec3(0.58, 0.79, 0.96), vec3(0.80, 0.92, 0.99), smoothstep(0.45, 0.75, body));
 		paint = mix(paint, vec3(1.0), shine);
 		ALPHA = (1.0 - smoothstep(0.88, 1.0, body)) * look.w;
 	} else if (look.x < 1.5) {

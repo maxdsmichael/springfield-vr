@@ -119,7 +119,7 @@ func _draws() -> void:
 	_batch(_tracks, _track_paint, 3000 if _film else 1600, Vector2(2, 1))
 	_blank.resize(_tracks.multimesh.instance_count * 12)
 	_batch(_spray, _spray_paint, 9000 if _film else 1200, Vector2(2, 2))
-	_batch(_wings, _wing_paint, 600 if _film else 64, Vector2(2, 2))
+	_batch(_wings, _wing_paint, 160 if _film else 64, Vector2(2, 2))
 	_wings.multimesh.mesh.subdivide_width = 39 if Settings.pc_detail else 11
 	_wings.multimesh.mesh.subdivide_depth = 13 if Settings.pc_detail else 5
 	# Written once, or the first mark in play would read them all back from the graphics card.
