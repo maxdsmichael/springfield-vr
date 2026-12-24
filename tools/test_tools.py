@@ -10,6 +10,7 @@ import re
 import shutil
 import tempfile
 import unittest
+import wave
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -238,6 +239,12 @@ class RecordedSounds(unittest.TestCase):
         self.assertLess(above(mended), 1.5 * above(tone), 'the click is still there')
         self.assertLess(np.abs(car.below(mended - hurt, 1500)).max(), .01, 'the tone itself was changed')
         self.assertGreater((np.abs(mended - hurt) < 1e-9).mean(), .99, 'more was changed than the click')
+
+    def test_the_horns_loop_leaves_no_sample_out(self):
+        # Sounds.looping() ends a loop one sample before the file does, so the file ends with its first sample once more
+        with wave.open(str(self.sounds / 'car_horn_hold.wav')) as file:
+            data = file.readframes(file.getnframes())
+        self.assertEqual(data[:2], data[-2:])
 
 
 class RoomSounds(unittest.TestCase):

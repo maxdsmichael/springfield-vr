@@ -179,9 +179,15 @@ def horn(source, output):
     n = round(HORN_OVER * RATE)
     for i in range(n):
         attack[i - n] += (lead[i] - attack[i - n]) * i / n
+    # The loop is closed here. Then its first sample comes once more at the end, for Sounds.looping() ends a loop one sample
+    # before the file does. Without it each round leaves out a sample, and that ticks. save()'s own join falls on two
+    # identical pieces and changes nothing, as in joined().
+    hold, seam = pcm[round(first * RATE):round(last * RATE)], round(overlap * RATE)
+    hold = hold[seam:-seam] + array.array('f', (hold[i - seam] * (1 - i / seam) + hold[i] * i / seam for i in range(seam)))
+    hold += hold[:1]
     pieces = (
         ('car_horn_start.wav', attack + lead[n:], dict(fade_out=0)),
-        ('car_horn_hold.wav', pcm[round(first * RATE):round(last * RATE)], dict(crossfade=overlap)),
+        ('car_horn_hold.wav', hold[-seam:] + hold, dict(crossfade=overlap)),
         ('car_horn_end.ogg', faded(pcm[round(HORN_END[0] * RATE):round(HORN_END[1] * RATE)], .15), dict(fade_out=0)))
     loudest = max(max(map(abs, piece)) for _, piece, _ in pieces)
     for name, piece, extra in pieces:
