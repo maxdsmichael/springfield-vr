@@ -274,7 +274,7 @@ func _process(_dt: float) -> void:
 
 
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)   # the game's own clock: the dong waits by it
 
 
 # A thrown thing that strikes the button rings the bell: the button is seen to go in, and comes back
