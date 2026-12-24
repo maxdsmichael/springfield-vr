@@ -423,7 +423,7 @@ func _process(dt: float) -> void:
 		if absf(extended - _last_tick_at) >= TICK_STEP:
 			_last_tick_at = extended
 			tick_count += 1
-			Sounds.play("tape_tick", prop.global_transform * MOUTH, -6.0, randf_range(0.95, 1.06))
+			Sounds.play("tape_tick", prop.global_transform * MOUTH, -14.0, randf_range(0.95, 1.06))
 			Haptics.tick(tang_grip.holder, 0.34, 195.0)
 			if carried and carried.holder:
 				Haptics.tick(carried.holder, 0.28, 165.0)

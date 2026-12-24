@@ -1014,7 +1014,15 @@ func _controls(parent: Node3D) -> void:
 	for way: Vector3 in [Vector3(-1,-.10,0).normalized(),Vector3(1,-.10,0).normalized(),Vector3.DOWN]:
 		b.sweep(Sheet.flow([way*.045+Vector3.BACK*.004,way*.105+Vector3.FORWARD*.004,way*.163],2), [ink,Vector2(.027,0),Vector2(.0175,.035),
 				Vector2(.0150,.080),Vector2(.0195,.120)], 10, Vector2(1,.42), way.cross(Vector3.BACK))
-	b.turn(Vector3.ZERO, Vector3.BACK, [ink,Vector2(.030,-.105),Vector2(.034,-.040),Vector2(.054,-.026),_tint(VINYL),
+	var stem := [ink,Vector2(.030,-.105),Vector2(.034,-.040)]
+	if parent == sprung:   # the column stands still while the wheel turns. The film's cars move their wheel, so there it stays on it
+		var still := Hull.new()
+		still.turn(Vector3.ZERO, Vector3.BACK, stem, 28)
+		var column := _finish(parent,"Column",_material,still)
+		column.position = Vector3(-.4,.87,-.35)
+		column.rotation.x = -.33
+		stem = [ink,Vector2(.034,-.040)]
+	b.turn(Vector3.ZERO, Vector3.BACK, stem + [Vector2(.054,-.026),_tint(VINYL),
 			Vector2(.0675,-.010),Vector2(.0675,.008),Vector2(.0600,.0220),Vector2(.0480,.0290),chrome,Vector2(.0425,.0345),
 			Vector2(.0385,.0370),Vector2(.0330,.0355),Vector2(0,.0385)], 28)
 	steering = _finish(parent,"Steering",_material,b)

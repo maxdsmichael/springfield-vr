@@ -138,7 +138,7 @@ func _update() -> void:
 	if powered != _power:
 		if _dashboard:
 			_dashboard.radio_paint.set_shader_parameter("powered", powered)
-		Sounds.play("knob_click", global_position, -8)
+		Sounds.play("knob_click", global_position, -16)
 	_power = powered
 	frequency = lerpf(88, 108, tuning.share())
 	needle.position.x = _on_scale(frequency)

@@ -6,7 +6,7 @@ extends Node3D
 
 const COAST := 1.4       # how quickly a lifted wheel runs down, each second
 const REST := .25        # radians a second: slower than this it has stopped
-const LIMIT := 60.0      # radians a second
+const LIMIT := 170.0     # radians a second: a skateboard's small wheels at 4.7 metres a second
 
 class Wheel:
 	var part: MeshInstance3D
@@ -20,6 +20,8 @@ class Wheel:
 	var spin := 0.0
 
 var wheels: Array[Wheel] = []
+var ridden := false      # a rider sets the prop's place (board_ride.gd), so it is frozen and still rolls,
+var level := Transform3D.IDENTITY   # and this takes the tilt of the deck out again: the wheels stay on the ground
 var _carried: Carried
 var _marks: Node
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -61,13 +63,20 @@ func _start(carried: Carried, marks: Node) -> void:
 	set_physics_process(false)
 
 
+func ride(on: bool) -> void:
+	ridden = on
+	level = Transform3D.IDENTITY
+	set_physics_process(true)
+
+
 func _physics_process(dt: float) -> void:
 	var body := _carried.body
+	var frame := body.global_transform * level
 	var turning := false
 	_ray.collision_mask = body.collision_mask
 	for wheel in wheels:
-		var hub: Vector3 = body.global_transform * wheel.rest.origin
-		var axle: Vector3 = (body.global_basis * wheel.axle).normalized()
+		var hub: Vector3 = frame * wheel.rest.origin
+		var axle: Vector3 = (frame.basis * wheel.axle).normalized()
 		var moved := hub - wheel.hub
 		wheel.hub = hub
 		var down := Vector3.DOWN - axle * Vector3.DOWN.dot(axle)
@@ -89,8 +98,8 @@ func _physics_process(dt: float) -> void:
 		if absf(wheel.spin) > REST:
 			turning = true
 			wheel.turned = fmod(wheel.turned + wheel.spin * dt, TAU)
-			wheel.part.transform = Transform3D(Basis(wheel.axle, wheel.turned) * wheel.rest.basis, wheel.rest.origin)
 		elif not on_ground:
 			wheel.spin = 0.0
-	if not turning and _carried.holder == null and (body.sleeping or body.freeze):
+		wheel.part.transform = level * Transform3D(Basis(wheel.axle, wheel.turned) * wheel.rest.basis, wheel.rest.origin)
+	if not turning and not ridden and _carried.holder == null and (body.sleeping or body.freeze):
 		set_physics_process(false)

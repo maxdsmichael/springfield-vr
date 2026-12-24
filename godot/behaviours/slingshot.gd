@@ -483,7 +483,7 @@ func _physics_process(dt: float) -> void:
 		var thumb_now: bool = app.grabber.pressing_thumb(carried.holder)
 		if thumb_now and not _thumb_was:
 			spawn_marble()
-			Sounds.play("knob_click", _pouch_node.global_position, -8.0, 1.25)
+			Sounds.play("knob_click", _pouch_node.global_position, -16.0, 1.25)
 		_thumb_was = thumb_now
 
 	var fork_l := prop.to_global(_fork_l_local)

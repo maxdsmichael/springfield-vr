@@ -50,6 +50,7 @@ var _grab := false
 var _use := false
 var _poke := false
 var _tap_pending := false
+var _pick := false       # a click while you drive: a button is pushed, anything else is taken (_desktop looks which)
 var _distance := 0.65
 var _wrist := 0.0
 var _tip := [Vector3.ZERO, Vector3.ZERO, null]
@@ -61,9 +62,10 @@ var _plant := Vector3.INF
 var _cue_yaw := 0.0
 var _draw := 0.0
 const GUIDE := "WASD   Walk      Esc   Cursor      /   Controls      H   Hide"
-const HELP := "WASD   Walk      Shift   Run      Space or right click   Aim\n1–0   Travel      [   Music room      ]   Grocery      Esc   Cursor\nLeft click   Grab      Wheel   Reach      F   Use      Q   Press      C   Pool bridge\nF9   Play Intro      F10   Seasons      /   Close controls      H   Hide"
+const HELP := "WASD   Walk      Shift   Run      Space or right click   Aim\n1–0   Travel      [   Music room      ]   Grocery      Esc   Cursor\nLeft click   Grab      Wheel   Reach      F   Use      Q   Press      C   Pool bridge\nF9   Play Intro      F10   Seasons      /   Close controls      H   Hide\nE   Get in or out of a car, step on or off the board      R   Car home"
 const BRIDGE_HELP := "Pool   Hold C on cloth behind the white. Hold left click for the back hand.\nMove sideways to aim, pull back, then stroke forward. Release both to reset."
 var _driving := false
+var _ride_hint := ""     # the keys of what you ride, in place of GUIDE
 
 
 func setup(app: Node, destinations: Dictionary) -> void:
@@ -198,7 +200,7 @@ func _fit_actions() -> void:
 
 func _fit_guide() -> void:
 	var view := _hud.get_viewport().get_visible_rect().size
-	_hint.text = BRIDGE_HELP if _bridge else (HELP if _help_open else GUIDE)
+	_hint.text = BRIDGE_HELP if _bridge else HELP if _help_open else _ride_hint if _ride_hint else GUIDE
 	_hint.reset_size()
 	_hint.scale = Vector2.ONE * clampf((view.x - 40.0) / maxf(1.0, _hint.size.x), .1, maxf(1.0, view.y / 1080.0))
 	_hint.position = Vector2(20, view.y - 20.0 - _hint.size.y * _hint.scale.y)
@@ -223,18 +225,37 @@ func _update_area() -> void:
 		_area.text = "G   Down to shop" if at.y > 3.1 else "G   Up to roof garden"
 
 
+# Neither a jump nor the mouse now.
+func _busy() -> bool:
+	return _player.pointer.enabled or _player._changing or _app.seasons.is_open() or _app.opening.active
+
+
+# No jump now. Driving, the mouse still looks, presses and takes.
 func _blocked() -> bool:
-	return _app.get_meta("town_driving", false) or _player.pointer.enabled or _player._changing or _app.seasons.is_open() or _app.opening.active
+	return _app.get_meta("town_driving", false) or _busy()
 
 
-func driving_changed(on: bool) -> void:
+# You drive or ride, or no longer. `hint`: its keys, shown where the walking keys were. Without one
+# everything is hidden.
+func driving_changed(on: bool, hint := "") -> void:
 	_driving = on
+	_ride_hint = hint if on else ""
 	_cancel()
 	if _flat:
-		_hud.visible = not on and not _hidden
+		if _ride_hint:
+			_help_open = false
+		_fit_guide()
+		for item: Control in [_area, _intro, _seasons]:   # no street name and no film while you drive
+			if item:
+				item.visible = not on
+		_show_hud()
 		if not on:
 			_last_pos = Vector3.INF
 			_update_area()
+
+
+func _show_hud() -> void:
+	_hud.visible = not _hidden and (not _driving or _ride_hint != "")
 
 
 func _pressed(button: String) -> void:
@@ -326,6 +347,7 @@ func _cancel() -> void:
 		_wrist = 0.0
 		_use = false
 		_poke = false
+		_pick = false
 		_tap_pending = false
 		_rest()
 	set_physics_process(false)
@@ -345,9 +367,9 @@ func _input(event: InputEvent) -> void:
 		_cancel()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
-	if _blocked():
+	if _busy():
 		return
-	if event is InputEventKey:
+	if event is InputEventKey:   # driving: jump_to, _begin and _set_bridge refuse
 		if event.echo:
 			return
 		var key: int = event.physical_keycode if event.physical_keycode else event.keycode
@@ -357,7 +379,7 @@ func _input(event: InputEvent) -> void:
 			return
 		if key == KEY_H and event.pressed:
 			_hidden = not _hidden
-			_hud.visible = not _hidden
+			_show_hud()
 		if key == KEY_G and event.pressed and _near_door():
 			jump_to(_passage())
 			return
@@ -383,7 +405,7 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if _hud.visible:
 				for button: Button in [_intro, _seasons]:
-					if button and (button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, button.size)).has_point(event.position):
+					if button and button.visible and (button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, button.size)).has_point(event.position):
 						return   # the button's own click
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		return
@@ -399,7 +421,10 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
-				_grab = event.pressed
+				_grab = event.pressed and not _driving
+				_pick = event.pressed and _driving
+				if _driving:
+					_poke = false
 				_wrist = 0.0
 				_draw = 0.0
 			MOUSE_BUTTON_RIGHT:
@@ -420,7 +445,7 @@ func _input(event: InputEvent) -> void:
 # Keep the front controller planted. The cue's own bridge, grip and stroke
 # logic measures the back controller, including its real displacement per tick.
 func _set_bridge(on: bool) -> void:
-	if on == _bridge or (on and (_grab or _poke or _use)):
+	if on == _bridge or (on and (_grab or _poke or _use or _blocked())):
 		return
 	_bridge = on
 	_grab = false
@@ -453,15 +478,19 @@ func _rest() -> void:
 	_player.left.transform = Transform3D(Basis.IDENTITY, Vector3(-0.29, 0.94, -0.1))
 
 
+func _has_button(body: Node) -> bool:
+	return body.has_meta("prop") and not (body.get_meta("prop") as Node).find_children("*", "PushButton", false, false).is_empty()
+
+
 func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 	var move := Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)),
 			int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S)))
-	_keyboard.push = move.normalized() * (4.8 if Input.is_key_pressed(KEY_SHIFT) else 2.1)
+	_keyboard.push = Vector2.ZERO if _driving else move.normalized() * (4.8 if Input.is_key_pressed(KEY_SHIFT) else 2.1)
 	_update_area()
 	if _bridge:
 		_two_hands(space)
 		return
-	if not _grab and not _poke and not _use:
+	if not _grab and not _poke and not _use and not _pick:
 		# Let the Grabber sample release here before the hand returns to rest.
 		if _reaching and _player.grabber.holding.is_empty():
 			_rest()
@@ -474,6 +503,10 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 	var hand := _player.right
 	if not _player.grabber.held(hand):
 		var hit := _landing.cast(space, eye.origin, eye.origin + ray * 1.1, REACH)
+		if _pick:
+			_pick = false
+			_poke = not hit.is_empty() and _has_button(hit.collider)
+			_grab = not _poke
 		if not hit.is_empty():
 			stop = hit.position
 			# A mouse press goes into the surface. Continuing along an oblique
@@ -554,7 +587,7 @@ func _arrive(space: PhysicsDirectSpaceState3D) -> void:
 func _physics_process(dt: float) -> void:
 	if _driving != bool(_app.get_meta("town_driving", false)):
 		driving_changed(not _driving)
-	if _blocked() or (_player.seated and (_bridge or _aiming or _fade > 0 or _jump >= 0)) or (not _flat and (_aiming or _choice >= 0) and (
+	if _busy() or ((_driving or _player.seated) and (_bridge or _aiming or _fade > 0 or _jump >= 0)) or (not _flat and (_aiming or _choice >= 0) and (
 			not _player.right.get_has_tracking_data() or _player.grabber.held(_player.right) != null)):
 		_cancel()
 		return
@@ -588,6 +621,6 @@ func _physics_process(dt: float) -> void:
 		elif _fade == 0.0:
 			_returning = false
 		return
-	if _choice < 0 and (not _flat or (_keyboard.push == Vector2.ZERO and not _grab and not _use and not _poke
+	if _choice < 0 and (not _flat or (_keyboard.push == Vector2.ZERO and not _grab and not _use and not _poke and not _pick
 			and not _bridge and _player.grabber.holding.is_empty())):
 		set_physics_process(false)

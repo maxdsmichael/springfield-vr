@@ -78,13 +78,13 @@ func unscrew(index: int, by_amount: float, tool_hand: XRController3D = null) -> 
 	_tick_accum += by_amount
 	if _tick_accum >= 0.20:
 		_tick_accum = 0.0
-		Sounds.play("knob_click", s.global_position, -6.0, 1.35)
+		Sounds.play("knob_click", s.global_position, -14.0, 1.35)
 		if tool_hand:
 			Haptics.tick(tool_hand, 0.42)
 	if screw_progress[index] >= 1.0:
 		screw_out[index] = true
 		s.visible = false
-		Sounds.play("land_metal", s.global_position, -8.0, 1.45)
+		Sounds.play("land_metal", s.global_position, -16.0, 1.45)
 		if tool_hand:
 			Haptics.clack(tool_hand, 0.65)
 		if screw_out[0] and screw_out[1]:

@@ -126,8 +126,8 @@ func _ready() -> void:
 	_crackle = AudioStreamPlayer3D.new()
 	_crackle.stream = Sounds.looping("fire_crackle")
 	_crackle.unit_size = 1.3
-	_crackle.max_distance = 9.0
-	_crackle.volume_db = -7.0
+	_crackle.max_distance = 6.0
+	_crackle.volume_db = -11.0
 	add_child(_crackle)
 
 	set_physics_process(false)
@@ -537,10 +537,10 @@ func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
 	_fire_light.visible = true
 
 	if _smoke_cd <= 0.0 and is_inside_tree():
-		_smoke_cd = 0.34
+		_smoke_cd = 0.17 if Settings.pc_detail else 0.34
 		var sample_idx := randi() % nodes.size()
 		if nodes[sample_idx].burning:
-			Fire.spawn_puff(self, (nodes[sample_idx].pos as Vector3) + Vector3(0.0, 0.18, 0.0), Color(0.30, 0.28, 0.31), 0.042, 0.42, 0.85, false)
+			Fire.spawn_puff(self, (nodes[sample_idx].pos as Vector3) + Vector3(0.0, 0.18, 0.0), Color(0.30, 0.28, 0.31), 0.055 if Settings.pc_detail else 0.042, 0.42, 1.4 if Settings.pc_detail else 0.85, false)
 
 	if _glow_cd <= 0.0 and house != null:
 		_glow_cd = 0.25

@@ -129,87 +129,146 @@ def bat(p: Prop):
 
 @draw('barts-room/skateboard')
 def skateboard(p: Prop):
-    """Layers of maple, pressed so that nose and tail turn up, and two cast trucks. A truck is a base plate and a hanger
-    that rocks between two rubber rings on a slanting bolt, so the board steers when you lean. skateboard.gd lays the grip
-    tape on it, 12.8 mm up: the top stays flat there, and only the stripe and the bolts look out of it."""
-    red, stripe = ('old', 1), ('old', 4)
-    maple, glue, steel = ('#E3BE84', 'maple'), ('#B58850', 'maple'), ('#C9CDD2', 'steel')
+    """Seven plies of maple, pressed in a mould: hollow across, so that the rails hold your feet, and bent up at both ends
+    just outside the bolts. Under it two cast trucks. A truck is a base plate and a hanger that rocks between two rubber
+    bushings on a slanting kingpin, so the board steers when you lean. Both ends are alike: the ride (board_ride.gd) reads
+    from this shape how far the deck tips until its tail is on the ground.
+    The grip tape is the top of the deck itself. It has the paint of the speck that the light model hides in its deck, and
+    skateboard.gd gives that paint its grit and the sprayed stripe."""
+    tape, red, stripe = ('old', 0), ('old', 1), ('old', 4)
+    maple, heart, dyed, glue = (('#E6C48C', 'maple'), ('#D3AC74', 'maple'), ('#B5483E', 'maple'), ('#9C7746', 'maple'))
+    steel, dark, filed = ('#B9BEC4', 'chrome'), ('#2E2D33', 'rubber'), ('#77727C', 'rubber')
 
-    # The deck: its outline once for each layer, a little smaller at the edges. The two ends rise.
+    # The mould. The bend is an arc between the two values of x, and beyond it the ends are straight.
+    begin, straight, steep = 254, 300, math.radians(18)
+    arc_r = (straight - begin) / sin(steep)
+
+    def pressed(x, y):
+        a = max(0, abs(x) - begin)
+        up = arc_r - math.sqrt(arc_r ** 2 - a * a) if a < straight - begin else arc_r * (1 - cos(steep)) + (a - straight + begin) * math.tan(steep)
+        far = min(1, a / (400 - begin))
+        return up + 8.5 * max(0, (abs(y) - 24) / 76) ** 1.8 * (1 - .5 * far * far * (3 - 2 * far))
+
+    def spot(x, y, high):
+        """A point of the deck, `high` over its underside, square to the plies."""
+        out = Vector((pressed(x - .5, y) - pressed(x + .5, y), pressed(x, y - .5) - pressed(x, y + .5), 1)).normalized()
+        return Vector((x, y, pressed(x, y) - 2.5)) + out * (high - 5.5)
+
+    # The deck is one skin: rings along its outline, from the middle of the underside round the rail to the middle of the top.
     end = [(300 + 100 * sin(pi / 44 * k) ** .9, 100 * cos(pi / 44 * k) ** .9) for k in range(1, 22)]
-    half = [(400, 0), *end[::-1], (300, 100), (270, 100), (-270, 100), (-300, 100), *((-x, y) for x, y in end), (-400, 0)]
-    m, n = len(half) - 1, 2 * len(half) - 2
+    side = [300 - 5.75 * k for k in range(9)] + [190, 95]
+    half = [(400, 0), *end[::-1], *((x, 100) for x in side), (0, 100), *((-x, 100) for x in side[::-1]), *((-x, y) for x, y in end), (-400, 0)]
     ring = half + [(x, -y) for x, y in half[-2:0:-1]]
-    layers = [(12, -3, red), (5, -3, red), (1.4, -2, red), (0, .2, red), (0, 2, maple), (0, 2.7, glue), (0, 4.5, maple), (0, 5.2, glue), (0, 7, maple),
-              (0, 7.7, glue), (0, 9.2, maple), (1.2, 11.6, red), (4.6, 12.5, red), (12, 12.5, red)]
-    bm, rows, paints = bmesh.new(), [], {}
-    for way, z, _ in layers:
-        rows.append([bm.verts.new((max(-300, min(x, 300)) * way / 100 + x * (1 - way / 100), y * (1 - way / 100),
-                                   z + 10.8 * (max(0, abs(x) - 300) / 100) ** 1.7)) for x, y in ring])
-    for low, high, (_, _, paint) in zip(rows, rows[1:], layers[1:]):
-        for j in range(n):
-            paints[bm.faces.new((low[j - 1], low[j], high[j], high[j - 1]))] = paint
-    for row in (rows[0], rows[-1]):                       # across, from one edge to the other
-        for j in range(m):
-            bm.faces.new(dict.fromkeys((row[j], row[j + 1], row[(n - j - 1) % n], row[-j])))
-    bm.normal_update()
 
-    def paint(f):
+    def rail(high):                                       # how far in the round edge is, at this height
+        return 3.6 * (1 - math.sqrt(max(0, 1 - ((high - 5.5) / 5.5) ** 2)))
+    inner = (100, 80, 60, 44, 30, 18, 9)
+    rows = [(way, 0, red) for way in inner] + [(rail(h), h, red) for h in (0, .12, .45, 1.0)]
+    plies = [maple, heart, maple, dyed, maple, heart, red]
+    for k, ply in enumerate(plies):
+        top = 11 / 7 * (k + 1)
+        if k < 6:                                         # the thin dark line is the glue
+            rows += [(rail(top - .11), top - .11, ply), (rail(top + .11), top + .11, glue)]
+    rows += [(rail(h), h, red) for h in (10, 10.4)]
+    rows += [(2.0, 11.2, filed), (3.0, 11.68, filed), (4.4, 11.8, tape)] + [(way, 11.8, tape) for way in inner[::-1]]
+    bm, seen, paints, before = bmesh.new(), {}, {}, None
+    for way, high, paint in rows:
+        now = []
+        for x, y in ring:
+            at = spot(max(-300, min(x, 300)) * way / 100 + x * (1 - way / 100), y * (1 - way / 100), high)
+            key = tuple(round(c, 3) + 0. for c in at)
+            seen[key] = seen.get(key) or bm.verts.new(at)
+            now.append(seen[key])
+        for j in range(len(ring) if before else 0):
+            corners = list(dict.fromkeys((before[j - 1], before[j], now[j], now[j - 1])))
+            if len(corners) > 2:
+                paints[bm.faces.new(corners)] = paint
+        before = now
+
+    def painted(f):
         x = f.calc_center_median().x
-        return paints.get(f, red) if paints.get(f, red) != red else ('old', 2) if x > 300 else ('old', 3) if x < -300 else red
-    p.add(bm, faces=paint)
-    p.slab((0, 0, 13), oblong(600, 30, 15), 2, .8, stripe)
-    zigzag = [(-150, 6), (-30, 34), (-18, 8), (62, 30), (150, -6), (30, -34), (18, -8), (-62, -30)]
-    p.slab((0, 0, -3.1), soft(zigzag, 3, 2, closed=True), .8, .2, stripe)
+        return paints[f] if paints[f] != red else ('old', 2) if x > 300 else ('old', 3) if x < -300 else red
+    p.add(bm, faces=painted)
 
+    # The print on the underside: a zigzag, and a thin line that follows it.
+    def print_(outline):
+        bm = bmesh.new()
+        verts = [bm.verts.new((x, y, 0)) for x, y in outline]
+        bmesh.ops.triangle_fill(bm, edges=[bm.edges.new((verts[i - 1], v)) for i, v in enumerate(verts)], use_dissolve=True, normal=(0, 0, -1))
+        for way, far, gap in ((0, 170, 12), (1, 80, 8)):
+            for k in range(-int(far / gap), int(far / gap) + 1):
+                line = Vector((0, 0, 0))
+                line[way] = k * gap + .1
+                bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=line, plane_no=Vector((way == 0, way == 1, 0)), dist=1e-4)
+        for v in bm.verts:
+            v.co = spot(v.co.x, v.co.y, -.12)
+        bm.normal_update()
+        if sum(f.normal.z for f in bm.faces) > 0:
+            bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+        p.add(bm, paint=stripe)
+    corners = [(-162, -30), (-108, 30), (-54, -30), (0, 30), (54, -30), (108, 30), (162, -30)]
+    for low, high in ((-15, 8), (14, 18.5)):
+        print_([(x, y + low) for x, y in corners] + [(x, y + high) for x, y in corners[::-1]])
+
+    cross = [(a * c - b * s, a * s + b * c) for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1)) for a, b in ((2.7, -.5), (2.7, .5), (.5, .5))]
     for way, grey in ((1, ('old', 5)), (-1, ('old', 6))):
         p.stand((220 * way, 0, 0), turned(z=0 if way > 0 else 180))           # x points to the near end of the board
-        bolts = [(x, y) for x in (-26.5, 26.5) for y in (-20.5, 20.5)]
-        for x, y in bolts:
-            p.screw((x, y, 12), 4.8, steel)
-            p.turn((x, y, -17), [(0, 0), (4.4, 0), (5.2, .8), (5.2, 5), (0, 5)], steel, n=6)
-        p.slab((0, 0, -5.5), oblong(80, 60, 10), 5, 1, stripe)              # a soft pad, so that the bolts do not rattle
-        p.stack((0, 0, 0), [(-14, 62, 42, 8), (-10.5, 74, 54, 8), (-8, 74, 54, 8)], grey, 1.2)
-        p.turn((25, 0, -22), [(0, 0), (6, 0), (7.6, 1.4), (10.5, 9), (0, 9)], grey)                # the cup that the hanger's nose sits in
+        for x, y in [(x, y) for x in (-26.5, 26.5) for y in (-20.5, 20.5)]:
+            # Sunk into the tape. One bolt has another colour, as skaters do it to tell the nose from the tail.
+            p.slab((x, y, 3.5), [(4.6 * cos(tau * k / 24), 4.6 * sin(tau * k / 24)) for k in range(24)], 1.1, .3, stripe if way > 0 and x > 0 > y else steel, holes=(cross,))
+            p.turn((x, y, 3), [(0, 0), (3.6, 0), (3.6, .1), (0, .1)], dark, n=10)
+            p.turn((x, y, -20.6), [(0, 0), (2.4, 0), (2.4, 1.2), (3.6, 1.2), (4.6, 1.5), (5.2, 2.2), (5.2, 6.2), (0, 6.2)], steel, n=6)
+        p.slab((0, 0, -9.1), oblong(84, 58, 9), 2.2, .7, stripe)            # a soft riser, so that the bolts do not rattle
+        p.stack((0, 0, 0), [(-14.6, 72, 49, 7), (-11.8, 77, 53, 8), (-10.2, 77, 53, 8)], grey, .9)
 
-        way = Vector((-.36, 0, -.93)).normalized()
-        lean, top = facing(way, (0, 1, 0)), Vector((-4, 0, -13))
+        pin, foot = Vector((-.5, 0, -.866)).normalized(), Vector((-4.5, 0, -14.6))
+        lean = facing(pin, (0, 1, 0))
+        p.turn(foot - pin * 4, [(0, 0), (13.6, 0), (12.6, 4.4), (11.6, 5.4), (0, 5.4)], grey, lean, 28)                # the seat of the kingpin
+        p.turn((29, 0, -22), [(0, 0), (6.2, 0), (7.4, 1), (10.6, 8), (0, 8)], grey, n=24)                             # and of the pivot, with its cup
+        p.turn((29, 0, -23), [(3, 0), (5.6, 0), (6, .5), (6, 1.4), (3, 1.4), (3, 0)], dark, n=20)
 
         def hanger(q):
-            q.tube([(0, -61, -40), (0, 61, -40)], 7.6, grey, 24)
-            q.turn(top + way * 9.6, [(0, 0), (12, 0), (13, 3), (12, 6.4), (0, 6.4)], grey, lean)
+            q.tube([(0, y, -40) for y in (-61, -40, 0, 40, 61)], [6.6, 7.2, 8.4, 7.2, 6.6], grey, 24)
+            q.turn(foot + pin * 10.4, [(0, 0), (12.4, 0), (13.4, 1), (13.4, 4.6), (12.4, 5.6), (0, 5.6)], grey, lean, 28)
             for y in (-1, 1):
-                q.tube([(0, y * 46, -39.6), (-7, y * 5, -26)], [5.6, 8], grey, 20)
-            q.tube([(-4, 0, -36), (8, 0, -31), (25, 0, -17)], [9, 8.4, 5], grey, 20)
-        p.melt(hanger, grey, 2.4, 3, 3000)
-        for t in (1, 16.4):
-            p.turn(top + way * t, soft([(0, 0), (9, 0), (10.6, 4.3), (9, 8.6), (0, 8.6)], 2, 2), stripe, lean)
-        p.turn(top + way * 25, [(0, 0), (10, 0), (10, 1.4), (6.4, 1.5), (6.4, 5.6), (3.6, 5.7), (3.6, 7.4), (2.6, 8.2), (0, 8.2)], steel, lean, 18)
+                q.tube([(0, y * 47, -39.6), (-5, y * 25, -35.5), (-11, y * 6, -28)], [5, 6.6, 7.4], grey, 20)
+            q.tube([(-8, 0, -30), (6, 0, -34), (18, 0, -28), (29, 0, -21)], [8, 9, 7.2, 4.4], grey, 20)
+        p.melt(hanger, grey, 1.5, 18, 3480)      # smooth it well: with less, the light shows ridges on the cast
+        p.turn(foot + pin * 1.4, soft([(0, 0), (9.4, 0), (11.2, 4.4), (9.4, 9), (0, 9)], 2.4, 3), stripe, lean, 26)       # the bushing above it
+        p.turn(foot + pin * 16, soft([(0, 0), (10.6, 0), (8.6, 7), (0, 7)], 1.8, 3), stripe, lean, 26)                  # and the one below,
+        p.turn(foot + pin * 22.6, soft([(0, 0), (9.6, -.6), (10, .8), (8.6, 1.8), (0, 1.8)], .5, 2), steel, lean, 26)   # its washer,
+        p.turn(foot + pin * 24.4, [(0, 0), (6.6, 0), (7.2, .6), (7.2, 4.6), (6.6, 5.4), (0, 5.4)], steel, lean, 6)      # the nut
+        p.turn(foot + pin * 29.4, [(0, 0), (3.9, 0), (3.9, 2.4), (3.2, 3.2), (0, 3.2)], steel, lean, 14)               # and the end of the pin
         p.tube([(0, -106, -40), (0, 106, -40)], 4, steel, 14)
         for y in (-1, 1):
-            p.turn((0, y * 101.5, -40), [(0, -2.6), (6, -2.6), (7, -1.8), (7, 1.8), (6, 2.6), (0, 2.6)], steel, turned(x=90), 6)
+            p.turn((0, y * 62.6, -40), [(0, -1), (6.2, -1), (6.2, 1), (0, 1)], steel, turned(x=90), 18)
+            p.turn((0, y * 98.6, -40), [(0, -.6), (6.8, -.6), (6.8, .6), (0, .6)], steel, turned(x=90), 18)
+            p.turn((0, y * 101.4, -40), [(0, -2.2), (6, -2.2), (7, -1.5), (7, 1.5), (6, 2.2), (0, 2.2)], steel, turned(x=90), 6)
     p.stand()
 
 
 @draw('barts-room/wheel 1', 'barts-room/wheel 2', 'barts-room/wheel 3', 'barts-room/wheel 4')
 def wheel(p: Prop):
-    """Poured plastic with round lips on a ball bearing. The print on both sides shows that it spins."""
-    cream, print_, steel, rubber = ('old', 0), ('old', 1), ('#C9CDD2', 'steel'), ('#2E2D33', 'rubber')
-    face = [(4, 15.2), (5.6, 15.2), (5.6, 14.6), (9.2, 14.6), (9.4, 15.2), (11, 15.2), (11, 14), (12, 14), (13.4, 16.2), (20.6, 17.8)]
-    kinds = [steel, steel, rubber, steel, steel, steel, cream, cream, cream]
-    lip = arc((21, 11), 7, 90, 0, 7)
-    half = [(0, 15.2), *face, *lip]
-    paints = [steel, *kinds, *[cream] * len(lip)]
-    p.turn((0, 0, 0), [(r, -h) for r, h in half] + half[::-1], paints + [cream] + paints[::-1], Y, 40)
+    """Poured plastic round a hard core, with full round lips and a shielded ball bearing. The print on both sides shows that
+    it spins."""
+    cream, core, steel, shield = ('old', 0), ('old', 1), ('#B9BEC4', 'chrome'), ('#2E2D33', 'rubber')
+    # From the axle out: the inner ring of the bearing, its shield, its outer ring, the core and the poured wheel.
+    face = [(0, 15.4, None), (6, 15.4, steel), (6.2, 14.5, steel), (6.7, 14.2, shield), (8.9, 14.2, shield), (9.3, 14.5, shield), (9.6, 15, steel), (11, 15, steel),
+            (11.1, 13.2, steel), (11.6, 13.2, core), (12, 15.2, core), (12.5, 15.6, core), (14.2, 15.7, core), (14.6, 15.2, core), (15, 15.2, cream), (15.6, 15.9, cream), (20, 17.6, cream)]
+    lip = arc((20.4, 10.4), 7.6, 86, 0, 9)
+    half = [(r, h) for r, h, _ in face] + lip
+    paints = [paint for _, _, paint in face[1:]] + [cream] * len(lip)
+    p.turn((0, 0, 0), [(r, -h) for r, h in half] + half[::-1], paints + [cream] + paints[::-1], Y, 48)
     for side in (-1, 1):
-        rows = []
-        for share in (0, 1):
-            row = []
-            for i in range(29):
-                a, r = tau * (.08 + .72 * i / 28), 15 + share * (5.4 - 4.6 * i / 28)
-                row.append((-side * r * sin(a), side * (16.65 + (r - 15) * .222), r * cos(a)))
-            rows.append(row)
-        p.sheet(rows, print_)
+        for turn_, long in ((.06, .3), (.56, .3), (.42, .05), (.92, .05)):
+            rows = []
+            for share in (0, 1):
+                row = []
+                for i in range(2 + int(40 * long)):
+                    a, r = tau * (turn_ + long * i / (1 + int(40 * long))), 16.6 + share * 2.5
+                    row.append((-side * r * sin(a), side * (15.98 + (r - 15.6) * .386), r * cos(a)))
+                rows.append(row)
+            p.sheet(rows, core)
 
 
 @draw('barts-room/slingshot')

@@ -6,6 +6,13 @@ extends RefCounted
 const CLEARANCE := 0.0018
 const SEAT := 0.019   # distance from the centre of the grip to the line of knuckles
 const BENDS := 32
+const REACHES := 0.05     # metres of reach that the way of the fingers is worth, where a hand takes the edge of a plate
+const SLANTS := [0.0, 0.35]                            # radians: how far it may slant along that edge, thumb inward
+const ROUND := Vector3(-0.74, -0.69, -0.84)            # and how it is turned round it, as for a page
+const ASIDE := 7.0        # radians for each metre: rather slant than take the edge further along
+const CLOSE := 0.028      # metres: so near the edge the hand has to be, or something pushed it off,
+const OVER := Vector2(0.013, 0.038)   # and so far in over the plate its thumb and its fingers reach, or it does not hold it
+const TRIES := 8          # each takes about a millisecond, once for each grab. Mostly the first or the second one is good
 var _side: float
 var _digits := {}   # finger -> array of skin samples for each bend, in the hand's frame
 var _open := PackedVector3Array()
@@ -204,6 +211,15 @@ class Surface:
 		return false
 
 
+# A thin plate that is bent as it likes: the deck of a skateboard. Its box is mostly air, so a hand cannot be fitted to that. The
+# behaviour of such a thing makes one of these as it loads, and hangs it on the body as "plate" (behaviours/skateboard.gd).
+class Plate:
+	var edge: PackedVector3Array    # points close together all the way round it, halfway through its thickness,
+	var ups: PackedVector3Array     # which way its upper side faces there,
+	var taken: PackedByteArray      # and 1 where a wheel or the like leaves no room for fingers
+	var parts: Array[Surface] = []  # thin slices of it, and what else a finger could meet
+
+
 # A snowball has no rigid body. Seat it against the same skin samples as a
 # carried sphere, just below the middle knuckle, in the moving hand's frame.
 func ball(radius: float, bends: Dictionary) -> Vector3:
@@ -220,6 +236,8 @@ func ball(radius: float, bends: Dictionary) -> Vector3:
 
 
 func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D:
+	if thing.body.has_meta(&"plate"):
+		return thing.body.global_transform * _pinch(thing.body.get_meta(&"plate"), thing.body.global_transform.affine_inverse() * reach, bends)
 	var surface := Surface.new(thing.box, null)
 	var parts: Array[Surface] = []
 	var parked: CollisionShape3D
@@ -348,6 +366,68 @@ func place(thing: Carried, reach: Transform3D, bends: Dictionary) -> Transform3D
 						shifted += 1
 		return thing.body.global_transform * at
 	return thing.body.global_transform * _seat(at, normal, surface, bends)
+
+
+# The hand closes round the edge of a plate: fingers on one side, the thumb on the other, the edge in between. Which side the
+# thumb takes, and how far the hand slants along the edge: whatever turns it least from how the controller is held.
+func _pinch(plate: Plate, hand: Transform3D, bends: Dictionary) -> Transform3D:
+	var palm := hand * Hands.GRIP
+	var fingers := -hand.basis.z
+	var count := plate.edge.size()
+	var nearest := 0
+	var least := INF
+	for i in count:
+		# The fingers point in over the edge. Pointing out over it from the middle, they reach for the edge behind them.
+		var far := palm.distance_to(plate.edge[i]) + REACHES * fingers.dot(_outward(plate, i))
+		if far < least:
+			least = far
+			nearest = i
+	var ways := []
+	for shift: int in range(-2, 3):   # past a wheel, if one is in the way
+		var i := posmod(nearest + shift * 4, count)
+		var out := _outward(plate, i)
+		for side: float in [1.0, -1.0]:
+			var up := plate.ups[i] * side
+			for slant: float in SLANTS:
+				var basis := Basis(up, slant * _side) * Basis(up.cross(out), up, out) * Basis.from_euler(Vector3(ROUND.x, ROUND.y * _side, ROUND.z * _side))
+				var turned := basis.get_rotation_quaternion().angle_to(hand.basis.get_rotation_quaternion())
+				ways.append([turned + TAU * plate.taken[i] + ASIDE * plate.edge[i].distance_to(plate.edge[nearest]), i, out, Transform3D(basis, plate.edge[i] - up * .003)])
+	ways.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var surface := Surface.new(AABB(), null)
+	surface.parts = plate.parts
+	flat = true
+	var best := Transform3D()
+	var most := -INF
+	for way: Array in ways.slice(0, TRIES):
+		var bent := {}
+		var at := _seat(way[3], way[2], surface, bent)
+		var over := minf(_over(plate, at * (_pads["spread"][roundi(bent["Thumb"] * BENDS)] as PackedVector3Array)) - OVER.x,
+				_over(plate, at * (_pads["Middle"][roundi(bent["Middle"] * BENDS)] as PackedVector3Array)) - OVER.y)
+		var holds := minf(0.0, over) + minf(0.0, CLOSE - at.origin.distance_to(plate.edge[way[1]]))
+		if holds > most:
+			most = holds
+			best = at
+			bends.assign(bent)
+		if holds >= 0.0:
+			break
+	return best
+
+
+# How far in over a plate the outermost points of a finger reach: from the edge nearest to them, for that may be round.
+func _over(plate: Plate, tips: PackedVector3Array) -> float:
+	var most := -INF
+	for tip in tips:
+		var nearest := 0
+		for i in range(0, plate.edge.size(), 3):
+			if tip.distance_squared_to(plate.edge[i]) < tip.distance_squared_to(plate.edge[nearest]):
+				nearest = i
+		most = maxf(most, (plate.edge[nearest] - tip).dot(_outward(plate, nearest)))
+	return most
+
+
+func _outward(plate: Plate, i: int) -> Vector3:
+	var count := plate.edge.size()
+	return (plate.edge[(i + 1) % count] - plate.edge[(i + count - 1) % count]).cross(plate.ups[i]).normalized()
 
 
 # A chair back or a sloping cushion can be well inside its enclosing box.
