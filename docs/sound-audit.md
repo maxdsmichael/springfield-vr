@@ -280,10 +280,10 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `curtain_ring_slide_3.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
 | `curtain_ring_slide_4.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
 | `curtain_ring_slide_5.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
-| `curtain_ring_slide_6.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
-| `curtain_ring_slide_7.wav` | Not heard yet. One curtain ring scraping, with others softly behind it, along a rail. CC0. |
-| `curtain_ring_slide_8.wav` | Not heard yet. One curtain ring scraping, with others softly behind it, along a rail. CC0. |
-| `curtain_ring_slide_9.wav` | Not heard yet. One curtain ring scraping, with others softly behind it, along a rail. CC0. |
+| `curtain_ring_slide_6.wav` | Not heard yet. Two ticks of curtain rings, 0.02 s apart. CC0. |
+| `curtain_ring_slide_7.wav` | Not heard yet. Several curtain rings scraping along a rail at once. No single ring stands out. CC0. |
+| `curtain_ring_slide_8.wav` | Not heard yet. Several curtain rings scraping along a rail at once. No single ring stands out. CC0. |
+| `curtain_ring_slide_9.wav` | Not heard yet. Several curtain rings scraping along a rail at once. No single ring stands out. CC0. |
 | `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
 | `break_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |

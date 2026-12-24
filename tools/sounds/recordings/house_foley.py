@@ -166,8 +166,9 @@ CUTS = [
     ('lisa_book_slide.ogg', 683413, .2925, .86, -3.5, 0, .14),
     # Single rings on a rod (behaviours/shower_curtain.gd plays one for each bit of way a ring slides). The recording
     # is two quick pulls of a whole curtain. These are the ticks that stand clear of the other rings, each with the
-    # scrape after it, and three short scrapes from the slow ends of the pulls, where few rings still move. All are
-    # about as loud (0.1 s, A-weighted). Shorter than a tenth of a second, a WAV is smaller than an Ogg and loses nothing.
+    # scrape after it (6 has two), and three scrapes from where the pulls begin and end (7 to 9). Those are still of
+    # several rings: no single one stands out. All are about as loud (0.1 s, A-weighted). Shorter than a tenth of a
+    # second, a WAV is smaller than an Ogg and loses nothing.
     ('curtain_ring_slide_1.wav', 521218, 1.5311, 1.590, -6.6, 0, .03),
     ('curtain_ring_slide_2.wav', 521218, 1.6447, 1.715, -3.6, 0, .04),
     ('curtain_ring_slide_3.wav', 521218, 1.7482, 1.795, -2, 0, .03),
