@@ -130,6 +130,10 @@ func _hinge_checks(turn: float) -> void:
 	var heard := []
 	hinge.opened.connect(func(): heard.append("opened"))
 	hinge.shut.connect(func(): heard.append("shut"))
+	var cues := []                        # [what it said, degrees it stood at]
+	hinge.lead = 0.05
+	hinge.unlatched.connect(func(): cues.append(["unlatched", rad_to_deg(hinge.angle())]))
+	hinge.shutting.connect(func(): cues.append(["shutting", rad_to_deg(hinge.angle())]))
 	var pivot := prop.global_transform * Vector3(-0.2, 0, 0)
 	# Where a hand holding the door's free edge is, with the door open by `degrees`.
 	var at := func(degrees: float) -> Vector3:
@@ -175,6 +179,9 @@ func _hinge_checks(turn: float) -> void:
 	check("let go nearly shut, it closes and latches, is at %.1f" % rad_to_deg(hinge.angle()) + label, absf(hinge.angle()) < 0.001 and hinge.body.freeze)
 	# The thrown thing may have slammed it shut already, so "shut" can come more than once.
 	check("opened was sent first and shut last: %s" % [heard] + label, heard.count("opened") == 1 and heard[0] == "opened" and heard.back() == "shut")
+	# Let go it closes at 1.5 radians a second: that is 4.3 degrees in its lead of 0.05 s.
+	check("it said when it left its latch, and before it was home: %s" % [cues] + label, cues[0][0] == "unlatched"
+			and cues.back()[0] == "shutting" and absf(cues.back()[1] - 3.4) < 1.6 and cues.size() == 2 * heard.count("shut"))
 	hinge.set_angle(1.0)
 	get_tree().call_group(Holdable.GROUP, "tidy")
 	check("tidying shuts it" + label, absf(hinge.angle()) < 0.001)

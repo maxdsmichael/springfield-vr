@@ -36,6 +36,7 @@ func run(the_app: Node) -> void:
 			await _to_the_floor(car)
 			await _key_from_outside(car)
 		await _door_loudness()
+		await _blows()
 		await _on_drawn_ground()
 		await _dry_cabins()
 		await _soaked()
@@ -278,7 +279,7 @@ func _door_loudness() -> void:
 		_listen(true)
 		door.closing_speed = take[1]
 		door.set_angle(0.0)
-		door.shut.emit()
+		door.shutting.emit()
 		await _frames(1)
 		var players := _heard.filter(func(p: AudioStreamPlayer3D) -> bool: return is_instance_valid(p) and p.stream)
 		_check(players.size() == 1 and _name(players[0]) == take[0] and players[0].volume_db == take[2] and players[0].unit_size == 1.0,
@@ -294,6 +295,46 @@ func _door_loudness() -> void:
 	_listen(false)
 	await _grip(right, false)
 	await _frames(20)
+	_go_home(sedan)
+
+
+# The leaf and the blow in its recording come home in the same picture or the next, eased shut or slammed. And the click of a
+# lid's latch comes as it leaves that, not six degrees later.
+func _blows() -> void:
+	_stand_at(sedan, Vector3(-20, 0, land.zs[3] + LANE), -PI / 2)
+	await _beside(sedan, 1.75)
+	var hits := {"car_door_shut_1": sedan.DOOR_HITS[0], "car_door_shut_2": sedan.DOOR_HITS[1], "car_door_shut_3": sedan.DOOR_HITS[2], "car_hood_shut": sedan.HOOD_HITS, "car_trunk_shut": sedan.TRUNK_HITS}
+	for leaf: Hinge in [sedan._one.doors[0]] + sedan._one.lids:
+		var way := signf(leaf.high + leaf.low)
+		for fast: float in [1.5, 2.6, 5.0]:
+			leaf.set_angle(way * deg_to_rad(20.0))
+			leaf.closing_speed = 0.0
+			_listen(true)
+			var blow := INF
+			var home := 0
+			while not leaf.body.freeze and home < 72:
+				if absf(leaf.angle()) > leaf.shut_within:
+					leaf._swing_at(-way * fast)
+				await get_tree().physics_frame
+				home += 1
+				for player in _heard:
+					if is_instance_valid(player) and player.stream and hits.has(_name(player)) and blow == INF:
+						blow = home / 72.0 + hits[_name(player)] - player.get_playback_position()
+			_check(leaf.angle() == 0.0 and absf(blow - home / 72.0) < .028, "%s at %.1f radians a second: the blow is %.0f ms after it is home" % [leaf.part.name, fast, (blow - home / 72.0) * 1000.0])
+			_listen(false)
+			await _frames(40)
+		if leaf is Door:                       # that clicks as a hand takes it
+			continue
+		_listen(true)
+		leaf._latch(false)
+		leaf.body.global_transform = leaf._open_by(way * deg_to_rad(1.0))
+		leaf.set_physics_process(true)
+		await _frames(3)
+		var clicks := _heard.filter(func(p: AudioStreamPlayer3D) -> bool: return is_instance_valid(p) and p.stream and _name(p).ends_with("_open")).size()
+		_check(clicks == 1, "%s: one degree out of its latch it has clicked (%d)" % [leaf.part.name, clicks])
+		_listen(false)
+		leaf.set_angle(0.0)
+		await _frames(20)
 	_go_home(sedan)
 
 

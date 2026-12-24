@@ -71,7 +71,7 @@ Each kind of holdable extends the base and moves its part while `holder` is set.
 
 | Kind | What it does | Switched on by | Adds |
 |---|---|---|---|
-| Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches. One with `stays` set moves only in a hand, and a knock does nothing to it: a tap's spout | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut` |
+| Hinge | swings about a line, between limits, on a real physics joint. Nearly shut, it closes itself and latches. One with `stays` set moves only in a hand, and a knock does nothing to it: a tap's spout | `"hinge"` on a moving part in the spec; every cupboard door has one | `opened`, `shut`. For its sounds: `unlatched`, as it leaves its latch, and `shutting`, `lead` seconds before it is home |
 | Carried | a loose thing, pushed toward the hand by physics (R5), keeps its speed when thrown. Frozen where the room put it until first taken or struck | the tag `grabbable` on a prop or a box; a behaviour adds one to a body it makes itself | sends `hit` to what it strikes |
 | Knob | twists against a spring and clicks to the next position. One with two stops (a tap handle) turns with the hand instead. One with stops and `ticks` ticks softly (`knob_click`) and buzzes the hand at each of that many even steps, and still turns smoothly: a volume knob. `share()` is how far it is from its first stop to its second, 0 to 1 | `"knob"` on a moving part in the spec | `turned(steps)` |
 | FlipSwitch | flick the tip up or down with a finger, or grip it and drag. It snaps across centre and springs back if released early | the behaviour calls `build` with a pivot, tip, tilt and Grabber | `flipped(down, hand)` |

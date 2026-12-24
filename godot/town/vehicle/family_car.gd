@@ -79,6 +79,9 @@ const GEAR_FALLS := .028                 # seconds into its recordings: the leve
 const KEY_LOUD := -6.0
 const GEAR_LOUD := [-6.0, -4.0, -5.0]
 const DOOR_LOUD := [-4.0, -4.0, -3.0]    # eased shut, shut, slammed
+const DOOR_HITS := [.0225, .0345, .0426] # seconds into these three the leaf strikes its frame,
+const HOOD_HITS := .0454                 # and a lid its edge
+const TRUNK_HITS := .0743
 const HORN_LOUD := 5.0
 const NOSE := Vector3(0, .65, -2.1)      # the horn, behind the grille
 const FLOOR := Vector3(0, .2, -.1)       # here you hear the road,
@@ -257,6 +260,7 @@ func fit(one: Node) -> void:
 			_hood = lid
 			_hood.opened.connect(_straighten.bind(1.0))
 			_hood.shut.connect(_straighten.bind(0.0))
+		lid.lead = HOOD_HITS if lid == _hood else TRUNK_HITS
 	spent += Time.get_ticks_usec() - began
 
 
@@ -275,12 +279,11 @@ func _fit_door(door: Door) -> void:
 	door.taken.connect(func(_c: XRController3D) -> void:
 		if not door.locked() and absf(door.angle()) < Hinge.LATCHED:
 			_door_sound(door, "car_door_open", -4.0))
-	door.shut.disconnect(door._on_door_shut)
-	door.shut.connect(func() -> void:
-		opened_inside = false
+	door.lead = DOOR_HITS[1]
+	door.shutting.connect(func() -> void:
 		var hard := 2 if door.closing_speed >= Door.SLAM_SPEED else 0 if door.closing_speed < SOFTLY else 1
-		_door_sound(door, "car_door_shut_%d" % (hard + 1), DOOR_LOUD[hard])
-		door._on_door_shut())
+		_door_sound(door, "car_door_shut_%d" % (hard + 1), DOOR_LOUD[hard], _late(door, DOOR_HITS[hard])))
+	door.shut.connect(func() -> void: opened_inside = false)
 	door.opened.connect(func() -> void: opened_inside = Player.carrier == self)
 
 
@@ -1517,8 +1520,13 @@ func _feel_behind(dt: float) -> void:
 # ---------- its doors and lids ----------
 
 # At the handle that is next to you: in the middle of a shut leaf it would belong to neither side.
-func _door_sound(door: Door, take: String, loud: float) -> void:
-	_sound(take, door._knob_at(_one.app.player.head.global_position), loud, 0.0, 1.0)
+func _door_sound(door: Door, take: String, loud: float, from := 0.0) -> void:
+	_sound(take, door._knob_at(_one.app.player.head.global_position), loud, from, 1.0)
+
+
+# A leaf that is home sooner than its recording comes to the blow: so much of its beginning is left out.
+func _late(leaf: Hinge, hits: float) -> float:
+	return maxf(hits - leaf.until_shut(), 0.0)
 
 
 func lid_opened(lid: Hinge, at: Vector3) -> void:
@@ -1531,9 +1539,9 @@ func lid_opened(lid: Hinge, at: Vector3) -> void:
 # `weight`: 0 eased shut, 1 thrown.
 func lid_shut(lid: Hinge, at: Vector3, weight: float) -> void:
 	if lid == _hood:
-		_sound("car_hood_shut", at, lerpf(-13.0, -3.0, weight), .040)
+		_sound("car_hood_shut", at, lerpf(-13.0, -3.0, weight), _late(lid, HOOD_HITS))
 	else:
-		_sound("car_trunk_shut", at, lerpf(-10.0, 0.0, weight))
+		_sound("car_trunk_shut", at, lerpf(-10.0, 0.0, weight), _late(lid, TRUNK_HITS))
 
 
 # `from`: seconds into the recording, so that the lock is heard when it is seen and felt. `reach`: metres, heavy sheet
