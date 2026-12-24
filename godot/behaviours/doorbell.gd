@@ -71,6 +71,8 @@ var _inside: Vector3
 var _door_z: float
 var _powered := true
 var _release := Timer.new()
+var _clock := 0.0        # _now()
+var _clock_step := 0
 var _dinged_at := -1.0   # when the last ding rang, in seconds since the app started; -1 when the dong has rung
 var _quiet_until := 0.0
 var _last_ring := -10.0
@@ -273,8 +275,13 @@ func _process(_dt: float) -> void:
 		_silence()
 
 
+# The game's own clock, in seconds: the dong waits by it. "Picture detail" may change how many steps a second has, so only
+# the steps since the last look are turned into time.
 func _now() -> float:
-	return Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)   # the game's own clock: the dong waits by it
+	var step := Engine.get_physics_frames()
+	_clock += (step - _clock_step) / float(Engine.physics_ticks_per_second)
+	_clock_step = step
+	return _clock
 
 
 # A thrown thing that strikes the button rings the bell: the button is seen to go in, and comes back

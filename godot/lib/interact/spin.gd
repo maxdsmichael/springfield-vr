@@ -68,7 +68,7 @@ func build(axis: Vector3, pivot: Vector3, solids: Node3D) -> void:
 	shape.shape = mesh.mesh.create_convex_shape()
 	body.add_child(shape)
 	for rider: Node in mesh.get_children():   # parts riding on it ("on" in the spec) are part of it: hands take it and push it by them too
-		# Not its outlines, on the PC: they lie on the part itself, and working out a shape for each took two seconds of the start.
+		# Not its outlines, on the PC: they lie on the part itself, and working out a shape for each took more than a second of the start.
 		if rider is MeshInstance3D and not (Settings.pc_detail and rider.material_override is ShaderMaterial):
 			var more := CollisionShape3D.new()
 			more.shape = (rider as MeshInstance3D).mesh.create_convex_shape(true, true)

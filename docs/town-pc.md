@@ -188,7 +188,7 @@ The PC profile requests the highest supported rate among 90, 80 and 72 Hz when t
 
 The settings panel has one more row in the town, under **Picture & sound**: **Picture detail**. Everybody starts with High, which is the town as it was made. The change comes at once, with one long frame of about a tenth of a second. The choice is saved.
 
-- **Medium** draws each eye at 85 % of its width and height, reads the sun's shadow with fewer samples and leaves out the contact shade in corners. It is hard to tell from High.
+- **Medium** draws each eye at 85 % of its width and height, reads the sun's shadow with fewer samples and leaves out the contact shade. Outdoors it is hard to tell from High. Indoors the dark corners of the rooms are gone.
 - **Low** draws each eye at 70 %. The sun has two shadow maps in half the size instead of four, and they end at 62 m instead of 110 m. In a headset at 72, 80 or 90 Hz the physics takes one step to a frame instead of two, as on the Quest. If the runtime does not say its rate, it stays at two.
 
 Measured on a desktop PC with an RTX 5070 Ti at 4,032 × 2,112 pixels, the three steps in turns. Other programs used the PC too. So the card's time is the lowest tenth of what was measured, and the main thread's is the middle one. The main thread is the scripts, the physics and the drawing's own work on the processor.
@@ -206,7 +206,7 @@ Measured on a desktop PC with an RTX 5070 Ti at 4,032 × 2,112 pixels, the three
 
 Medium helps only the card. Low also spares the processor: one physics step instead of two, and up to three in ten of the draw calls, because the sun draws two shadow maps instead of four.
 
-A frame at 72 Hz has 13.9 ms. A card such as an RTX 3060 does about 40 % of the work of this one, and a processor such as a Ryzen 5 3600 about half in one thread. These two shares are estimates. By them Medium takes 8 to 13 ms of the card and up to 14 ms of the processor, and Low 7 to 10 and up to 12. Nobody has tried any of this on a weaker PC or in a headset.
+A frame at 72 Hz has 13.9 ms. A card such as an RTX 3060 does about 40 % of the work of this one, and a processor such as a Ryzen 5 3600 about half in one thread. These two shares are estimates. By them Medium takes 8 to 14 ms of the card and up to 14 ms of the processor, and Low 7 to 11 and up to 12. So on such a PC, try Low first. Nobody has tried any of this on a weaker PC or in a headset.
 
 In a headset the size is a share of what the runtime asks for, so a size you choose in the runtime's own app still counts. The engine's sharper scaling (FSR) does not work there, because it cannot write into the headset's pictures.
 
@@ -278,7 +278,7 @@ Under rain cloud and at night there is no shadow map at all. That saves about a 
 
 By day, the things inside a town room cast a shadow only while you are near: they stop 12.5 m from the room and start again at 10 m, a few in each frame. The walls and floor always cast. Before, the shadows of the school's chairs and books made up half of all draw calls at the street corner beside it, and nobody could see them there.
 
-What stands indoors where the sun cannot reach it is left out of the sun's shadow maps, however near you are. It is in the shade already, so its shadow would change nothing. The town works this out once at the start, for eleven parts of the day, from the openings of each room. Walls, doors, cars, curtains and anything you have moved always cast. Lamps and lightning still see everything.
+What stands indoors where the sun cannot reach it is left out of the sun's shadow maps, however near you are. It is in the shade already, so its shadow would change nothing. The town works this out once at the start, for eleven parts of the day, from the openings of each room. Walls, the doors to the outside, cars, curtains and anything you have moved always cast. Lamps and lightning still see everything.
 
 ## Local checks
 

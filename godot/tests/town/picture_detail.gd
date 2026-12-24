@@ -85,6 +85,11 @@ func run(the_app: Node) -> void:
 			got.append(Engine.physics_ticks_per_second)
 		app.settings.step("detail", 1)
 	_check(got == [72, 90, 180, 144, 180, 180, 144, 180, 180], "steps a second at 72 Hz, 90 Hz and an unknown rate, on Low, High and Medium: %s" % [got])
+	var bell: Node = app.house.find_children("*", "Node", true, false).filter(func(n: Node) -> bool: return "_stuck_until" in n)[0]
+	Engine.physics_ticks_per_second = steps
+	var clock: float = bell._now()
+	Engine.physics_ticks_per_second = steps / 2
+	_check(absf(bell._now() - clock) < .1, "the doorbell's clock does not jump when the steps a second change")
 	Engine.physics_ticks_per_second = steps
 
 	_check(app.settings.value("detail") == "low", "back on Low")

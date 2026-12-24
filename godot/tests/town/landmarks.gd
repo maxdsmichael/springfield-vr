@@ -98,7 +98,7 @@ func _approach(app: Node, pilot: Node) -> void:
 	var reach := sun.directional_shadow_max_distance
 	_check(sun.shadow_enabled and sun.shadow_opacity == 1.0 and reach >= 62.0,
 		"the approach keeps full-strength sunlight shadows across the street")
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
+	if RenderingServer.get_current_rendering_method() == "forward_plus" and app.settings.value("detail") == "high":
 		_check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			and sun.directional_shadow_blend_splits, "shadow detail blends through all four ranges")
 		_check(sun.directional_shadow_split_1 * reach < 6.0 and sun.directional_shadow_split_2 * reach < 15.0
