@@ -179,6 +179,8 @@ func mirrors() -> void:
 		check(m.active_reflection and m._pair_seen.count(1) > 0, "the mirror reflects the room " + room)
 		var blank: PackedStringArray = load("res://tests/rooms/perf-mirror.gd").new()._blank(m)
 		check(blank.is_empty(), "with nothing in it as a white block: " + ", ".join(blank))
+		var wrong: PackedStringArray = load("res://tests/rooms/perf-mirror.gd").new()._layers(m)
+		check(wrong.is_empty(), "and in its layers, or thin things flicker: " + ", ".join(wrong))
 		if room == "moes":
 			await look(origin, m._mirror_origin + out * 3.0, -out)   # nearer: the table is low behind the bar
 			pool_in(m)

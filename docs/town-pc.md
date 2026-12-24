@@ -288,6 +288,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `wheels.gd` | | Turning wheels, snow tracks, spray and splashes, in play and in the film, and the sedan's springs. Use a window to check where the marks lie, and add `--views` with an existing private folder to save pictures. |
 | `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. The frame at 16:9, 21:9 and 32:9, and each half frame of the headset's ride. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
+| `mirror_steps.gd` | | Moves the eye by a tenth of a millimetre before all nine mirrors, by day and at night: nothing in the glass may change places. Needs a window, so leave out `--headless` |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `shop.gd` | | Door bell and doors, till sounds, machine hum and power loss |
 | `show_voices.gd` | | The till, the plant console, the monument, the pulpit and the hymn sheet with a borrowed test clip: the real sound first, one voice at a time, turns, stopping, power loss and tidying. Without clips nobody speaks, but the monument is still heard under a hand. Add `--media "<empty folder>"` to leave out your own |

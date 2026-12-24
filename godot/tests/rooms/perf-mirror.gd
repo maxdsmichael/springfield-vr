@@ -24,6 +24,8 @@ func run(t: Node) -> void:
 		var clones: int = m._refl_room_root.get_child_count()
 		var blank := _blank(m)
 		t.check("the %s mirror shows every part in its own colour (white blocks: %s)" % [room, ", ".join(blank)], blank.is_empty())
+		var wrong := _layers(m)
+		t.check("the %s mirror is drawn in its layers (%s)" % [room, ", ".join(wrong)], wrong.is_empty())
 		if Settings.pc_detail:
 			var gone := _made_beside(t, m)
 			t.check("the %s mirror shows what the room's behaviours made (left out: %s)" % [room, ", ".join(gone)], gone.is_empty())
@@ -123,6 +125,43 @@ func _blank(m: Node) -> PackedStringArray:
 		if pair[0] is MultiMeshInstance3D and shown.get_shader_parameter("use_vcol") == 0.0 and m._plain.get(shown, Color.GRAY) == Color.WHITE:
 			out.append(String(pair[1].name))
 	return out
+
+
+# On the PC the glass is marked, opened to its depth, filled with the reflected room and shut again (GLASS_SHADER in
+# behaviours/mirror.gd). Then thin things keep their order in it as they do in the room. A run without a window draws nothing,
+# so this checks that each paint has its place in that order; tests/town/mirror_steps.gd looks at the pictures.
+func _layers(m: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not Settings.pc_detail:
+		if m._window or m._refl_head.get_node("Face").material_override.render_priority != 0:
+			out.append("the light look has no layers")
+		return out
+	var order := []
+	var paint: ShaderMaterial = m._window.material_override
+	while paint:
+		order.append([paint.shader.code.get_slice("#define ", 1).get_slice("\n", 0), paint.render_priority])
+		paint = paint.next_pass
+	var first: int = m._layer
+	if order != [["MARK", first], ["OPEN", first + 1], ["SHUT", first + 3]] or first + 3 >= -2:   # before all else that is see-through
+		out.append("the glass has %s from %d" % [order, first])
+	if not m._refl_root.is_ancestor_of(m._window) or m._window.mesh.size != m.half_size * 2.0 \
+			or not m._window.global_transform.is_equal_approx(Transform3D(Basis(m._mirror_u, m._mirror_v, m._mirror_normal), m._mirror_origin)):
+		out.append("they are not on the glass")
+	for other: Node in m.get_tree().get_nodes_in_group("mirrors"):
+		if other != m and other.glass_mesh and other._layer == first:
+			out.append("another mirror has the same")
+	for copy: GeometryInstance3D in m._refl_root.find_children("*", "GeometryInstance3D", true, false):
+		if copy == m._window:
+			continue
+		var worn: Array[Material] = [copy.material_override]
+		if copy is MeshInstance3D and copy.mesh and not worn[0]:
+			worn.assign(range(copy.mesh.get_surface_count()).map(copy.get_active_material))
+		for one in worn:
+			while one:
+				if one.render_priority != first + 2 or not "stencil_mode read" in (one as ShaderMaterial).shader.code:
+					out.append(String(copy.name))
+				one = one.next_pass
+	return out.slice(0, 6)
 
 
 # What a behaviour made stands under the behaviour, not under its room: a cord, the paper on its roll. Those of plain

@@ -129,6 +129,9 @@ func _check_bar_mirror(app: Node) -> void:
 		var blank: PackedStringArray = load("res://tests/rooms/perf-mirror.gd").new()._blank(m)
 		if not blank.is_empty():
 			_failure("White blocks in the mirror of %s: %s" % [m._my_room_name, ", ".join(blank)])
+		var wrong: PackedStringArray = load("res://tests/rooms/perf-mirror.gd").new()._layers(m)
+		if not wrong.is_empty():
+			_failure("The mirror of %s is out of its layers: %s" % [m._my_room_name, ", ".join(wrong)])
 		if m._my_room_name != "moes":
 			continue
 		found = true

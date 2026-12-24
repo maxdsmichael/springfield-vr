@@ -1,12 +1,13 @@
 # Reflect the room and player across the glass, including moving cabinet doors.
 # Keep the virtual scene's perspective, but fit its depth between the glass and
-# the steam and lipstick overlays. No second camera or extra frame of latency.
+# the steam and lipstick overlays. The PC gives it its full depth instead (GLASS_SHADER).
+# No second camera or extra frame of latency.
 extends Node3D
 
 const GROUP := "mirrors"
 const ACTIVE_RANGE := 3.6
 const BOARD_SKIN := 0.018      # how far the painted streaks and the trim stand out from a tavern's mirror (hang_on_boards)
-const BOARD_AHEAD := Vector2(0.005, 0.0005)   # the crack in the men's room stands out 7 mm, and must stay in sight
+const PASSES := 28            # so many mirrors have layers of their own
 const FOG_RES := 48
 const FOG_STEP := 0.10
 const WIPE_STEP := 1.0 / 36.0
@@ -45,7 +46,6 @@ uniform mat4 mirror_frame = mat4(1.0);
 uniform vec2 mirror_half = vec2(0.25, 0.32);
 uniform float mirror_round = 0.0;
 uniform float skin = 0.003;       // what is nearer to the glass than this belongs to it, and is not reflected
-uniform vec2 ahead = vec2(0.0096, 0.0035);   // how far before the glass the nearest and the farthest thing are drawn
 // 1: the colour comes from the mesh's vertices too, as on the room's merged StaticBatch; 2: they are sRGB.
 uniform float use_vcol = 0.0;
 uniform vec3 wash : source_color = vec3(0.78, 0.90, 0.95);
@@ -110,17 +110,16 @@ void vertex() {
 	vec3 hit = (eye - mirror_origin) * (e + d) + ray * e;
 	v_glass = vec3(dot(hit, mirror_u), dot(hit, mirror_v), e + d);
 
+#ifdef LAMPS
+	float inv_t = 1.0;   // on the PC things are at their full depth behind the glass (GLASS_SHADER)
+#else
 	// Put the whole scene ahead of the glass's baked lines (3 mm) and
 	// behind the steam. This projective map preserves depth order even
 	// across long triangles. Its clip W also keeps textures in perspective.
 	// Counted from the eye, not from the middle of the town: 80 m away the
 	// rounding would be more than the thickness of a door's panel in here.
-	float inv_t = e / (e - ahead.x) + d / (e - ahead.y);
+	float inv_t = e / (e - 0.0096) + d / (e - 0.0035);
 	inv_t -= is_outline * 0.000014 / (e * e);
-#ifdef LAMPS
-	if (shines == 1.0 && has_tex > 0.5 && v_facing < 0.0) {   // a lit picture is 1 mm before its board: as if 15 mm, or the board shows through
-		inv_t *= 1.0 + 0.015 * (ahead.x - ahead.y) / ((e + d) * (e + d));
-	}
 #endif
 	POSITION = PROJECTION_MATRIX * vec4(EYE_OFFSET * inv_t + mat3(VIEW_MATRIX) * ray, inv_t);
 }
@@ -167,6 +166,7 @@ void fragment() {
 		}
 	}
 #ifdef LAMPS
+	ALPHA = 1.0;   // only what is drawn after the solid things can ask for the mark on the glass
 	if (shines == 3.0 && v_solid < 0.9) {
 		ALBEDO = mix(beyond * 0.36, v_col * burn, v_solid);   // the street, as town/lights/glazing.gdshader has it
 	} else if (shines != 1.0) {
@@ -189,6 +189,42 @@ void fragment() {
 #endif
 }
 """
+
+# On the PC the glass is a window. A room pressed into the few millimetres before the glass, as the light look has it,
+# leaves a door's panel or a poster so little depth that it changes places with what it hangs on at each move of the head:
+# most of all in a wide mirror seen from the side. So the glass is drawn in four layers, after all solid things: MARK
+# where it is in sight, OPEN the depth there to the far end, then the reflected room at its full depth, and SHUT it
+# again for the steam, smoke and glasses before it. What stands before the glass, if only by a hair, has no mark.
+const GLASS_SHADER := """
+shader_type spatial;
+
+uniform float round_mask = 0.0;
+uniform float edge = 0.985;       // just as far out as the reflection: a film of colour on the rim must not be shut in
+uniform float ahead = 0.0035;     // how far before the glass the marks are made: the glass has baked lines (3 mm)
+
+void vertex() {
+	vec3 ray = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;
+	float e = max(-dot(ray, normalize(MODEL_MATRIX[2].xyz)), 0.015);
+	float inv_t = e / (e - ahead);
+	POSITION = PROJECTION_MATRIX * vec4(EYE_OFFSET * inv_t + mat3(VIEW_MATRIX) * ray, inv_t);
+#ifdef OPEN
+	POSITION.z = 0.0;
+#endif
+}
+
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	if ((round_mask > 0.5 ? dot(p, p) : max(abs(p.x), abs(p.y))) > edge) {
+		discard;
+	}
+	ALPHA = 0.0;
+}
+"""
+const LAYERS := {   # what each does to the marks and the depth, in order. The reflection comes after the second
+	"MARK": "render_mode unshaded, cull_disabled, depth_draw_never;\nstencil_mode write, compare_always, 2;",
+	"OPEN": "render_mode unshaded, cull_disabled, depth_draw_always, depth_test_inverted;\nstencil_mode read, compare_equal, 2;",
+	"SHUT": "render_mode unshaded, cull_disabled, depth_draw_always;\nstencil_mode write, compare_always, 0;",
+}
 
 const FOG_SHADER := """
 shader_type spatial;
@@ -239,6 +275,8 @@ const MIST := {"veil": Color(0.94, 0.97, 0.99), "drop": Color(0.78, 0.88, 0.96),
 # Shared by every mirror, so each shader is compiled once (shaders() below).
 static var _reflect_shader: Shader
 static var _fog_shader: Shader
+static var _glass_shaders: Array[Shader] = []   # the PC's, as LAYERS has them
+static var _hung := 0                           # mirrors that have layers so far
 static var _lipstick_paint: StandardMaterial3D
 
 var app: Node
@@ -300,6 +338,8 @@ var _lamp_rim := PackedFloat32Array()
 var _mat_cache := {}                      # texture id -> {colour and flags as one int -> ShaderMaterial}
 var _all_mats: Array[ShaderMaterial] = []
 var _off_for := 0                         # frames the reflection has not been wanted while still on
+var _window: MeshInstance3D               # PC only: the layers of the glass (GLASS_SHADER)
+var _layer := 0                           # and the first one's place in the order of drawing. The reflection's is 2 later
 
 var _fog_quad: MeshInstance3D
 var _fog_px := PackedFloat32Array()       # the steam, 0 clear to 1 white, one float a texel: worked on here, sent to _fog_img to draw
@@ -340,6 +380,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 
 	reach = maxf(ACTIVE_RANGE, half_size.x * 5.0)
 	_shader = shaders()[0]
+	if Settings.pc_detail:   # one mirror after the other, before all else that is see-through, tyre tracks too
+		_layer = -125 + 4 * (_hung % PASSES)
+		_hung += 1
 	for lamp_list: Variant in [_lamp_at, _lamp_light, _lamp_way, _lamp_rim]:
 		lamp_list.resize(LAMPS)
 	_shared_ink_mat = _make_refl_mat(Color.BLACK, true)
@@ -355,6 +398,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		reflected.ignore_occlusion_culling = true
 		reflected.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_build_fog_and_strokes()
+	if Settings.pc_detail:
+		_build_window()
 	_update_mirror_plane()
 	_sync_uniforms()
 	_refl_root.visible = false
@@ -411,8 +456,14 @@ static func shaders() -> Array[Shader]:
 		_fog_shader.code = FOG_SHADER
 		if Settings.pc_detail:
 			_reflect_shader.code = REFLECT_SHADER.replace("shader_type spatial;", "shader_type spatial;\n#define LAMPS %d" % LAMPS)
+			_reflect_shader.code = _reflect_shader.code.replace("cull_disabled;", "cull_disabled, depth_draw_always;\nstencil_mode read, compare_equal, 2;")
 			_fog_shader.code = FOG_SHADER.replace("unshaded", "specular_disabled")   # the steam is on the glass: lamps fall on it
-	return [_reflect_shader, _fog_shader]
+			for layer: String in LAYERS:
+				var glass := Shader.new()
+				glass.code = GLASS_SHADER.replace("shader_type spatial;", "shader_type spatial;\n#define %s\n%s" % [layer, LAYERS[layer]])
+				_glass_shaders.append(glass)
+	var all: Array[Shader] = [_reflect_shader, _fog_shader]
+	return all + _glass_shaders
 
 
 func _bootstrap_vcr_if_needed() -> void:
@@ -540,6 +591,7 @@ static func _floor_middle(node: Node3D) -> Vector3:
 func _make_refl_mat(colour: Color, outline := false, tex: Texture2D = null, vcol := 0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader
+	m.render_priority = _layer + 2 if Settings.pc_detail else 0
 	m.set_shader_parameter("base_color", colour)
 	m.set_shader_parameter("is_outline", 1.0 if outline else 0.0)
 	m.set_shader_parameter("use_vcol", float(vcol))
@@ -1092,6 +1144,30 @@ func _build_fog_and_strokes() -> void:
 	glass_mesh.add_child(_strokes_mesh)
 
 
+# The layers of the glass, one sheet drawn three times. It is there only while the mirror reflects.
+func _build_window() -> void:
+	var sheet := QuadMesh.new()
+	sheet.size = half_size * 2.0
+	_window = MeshInstance3D.new()
+	_window.name = "mirror window"
+	_window.mesh = sheet
+	_window.ignore_occlusion_culling = true
+	_window.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var before: Material = null
+	for i: int in [2, 1, 0]:
+		var paint := ShaderMaterial.new()
+		paint.shader = _glass_shaders[i]
+		paint.render_priority = _layer + [0, 1, 3][i]
+		paint.set_shader_parameter("round_mask", 1.0 if is_round else 0.0)
+		if glass_mesh.has_meta("board"):
+			paint.set_shader_parameter("edge", 1.0)
+			paint.set_shader_parameter("ahead", 0.0005)   # the painted streaks and the crack start right there
+		paint.next_pass = before
+		before = paint
+	_window.material_override = before
+	_refl_root.add_child(_window)
+
+
 func _update_mirror_plane() -> void:
 	_mirror_origin = glass_mesh.to_global(_local_center)
 	_mirror_normal = (glass_mesh.global_basis * _local_normal).normalized()
@@ -1124,10 +1200,11 @@ func _sync_uniforms() -> void:
 				if glass_mesh.has_meta("board"):
 					m.set_shader_parameter("mirror_half", half_size / 0.985)   # up to its very edge: no strip of the board shows
 					m.set_shader_parameter("skin", BOARD_SKIN)
-					m.set_shader_parameter("ahead", BOARD_AHEAD)
 				m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
 				if Settings.pc_detail:
 					_shade(m)
+	if moved and _window:
+		_window.global_transform = Transform3D(Basis(_mirror_u, _mirror_v, _mirror_normal), _mirror_origin)
 	_uniform_transform = pose
 	_uniform_count = _all_mats.size()
 
