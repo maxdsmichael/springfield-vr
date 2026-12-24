@@ -290,7 +290,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. The frame at 16:9, 21:9 and 32:9, and each half frame of the headset's ride. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `shop.gd` | | Door bell and doors, till sounds, machine hum and power loss |
-| `show_voices.gd` | | The till, the plant console, the monument, the pulpit and the hymn sheet with a borrowed test clip: the real sound first, one voice at a time, turns, stopping, power loss and tidying. Without clips nothing answers. Add `--media "<empty folder>"` to leave out your own |
+| `show_voices.gd` | | The till, the plant console, the monument, the pulpit and the hymn sheet with a borrowed test clip: the real sound first, one voice at a time, turns, stopping, power loss and tidying. Without clips nobody speaks, but the monument is still heard under a hand. Add `--media "<empty folder>"` to leave out your own |
 | `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |
 | `surfaces.gd` | `--spots "100,1.3,7;100,1.3,0" --radius 7` | Search nearby, front-facing triangles for overlap. Check each clear sample in motion. A blocked sample can still show from a different angle. |
 

@@ -40,6 +40,20 @@ These are cuts of eight Freesound recordings. The [shop edit list](../../tools/s
 | `cooler_hum.ogg` | [grocery store fridge mechanical sound, spaceship ambient droning](https://freesound.org/people/tlalexander/sounds/609830/) by tlalexander | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `vending_hum.ogg` | [Vending Machine Hum.wav](https://freesound.org/people/doom.blu/sounds/636034/) by doom.blu | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
+## The town and the teddy bear
+
+These are cuts of seven Freesound recordings, made from Freesound's high-quality previews. The [town edit list](../../tools/sounds/recordings/town.py) names each source by its ID, with the in and out points, mono mix, rumble filter, gain and fades. The bear's highs are turned down a little, because the microphone lay in the filling. The relay uses one microphone of its pair. The game plays the relay a little lower or higher for each lamp.
+
+| Files | Recording and creator | Licence |
+|---|---|---|
+| `monument_palm_1.ogg`, `monument_palm_2.ogg`, `monument_palm_3.ogg` | [Hand thumps on wall](https://freesound.org/people/lreeve/sounds/862895/) by lreeve. Three soft hits | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `bear_squeeze_1.ogg`, `bear_squeeze_2.ogg`, `bear_squeeze_3.ogg`, `bear_release_1.ogg`, `bear_release_2.ogg` | [08. Relleno de oso.wav](https://freesound.org/people/lemigoga/sounds/427719/) by lemigoga. Five whole rustles | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `school_bell.ogg` | [School Bell - Fire Bell.wav](https://freesound.org/people/Dave%20Welsh/sounds/523317/) by Dave Welsh. The fourth ring, with its hum | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `vending_key_1.ogg`, `vending_key_2.ogg`, `vending_key_3.ogg` | [Vending Machine Buttons](https://freesound.org/people/vhschool2019/sounds/716931/) by vhschool2019. Three keys going down | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `vending_works.ogg` | [Vending Machine.wav](https://freesound.org/people/ecodios/sounds/120005/) by ecodios. Cut from 3.296 to 5.920 s, mixed to mono, high-pass at 120 Hz, levelled and faded | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `tester_relay.ogg` | [A relay switch being activated.](https://freesound.org/people/bassmosphere/sounds/384698/) by bassmosphere | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `tester_bell.ogg` | [satt_pc1f113_longbell.wav](https://freesound.org/people/relwin/sounds/171071/) by relwin | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
 ## The car and the board
 
 These are cuts of 24 Freesound recordings. 17 are made from the original files. The wipers, the gear lever, the horn, the two bumps, the four strokes of the shoe and the roll on wood are made from Freesound's high-quality previews. The [car edit list](../../tools/sounds/recordings/car.py), the [engine edit list](../../tools/sounds/recordings/engine.py) and the [board edit list](../../tools/sounds/recordings/skateboard.py) name each source by its ID, with the in and out points, filters, gain and fades. Every cut is mono, filtered, levelled and faded at its end. The board cuts use one microphone of each stereo pair. The loops overlap at their joins. The pitch is as recorded. The three takes on grass come from two more recordings, in Freesound's compressed previews, by the [lawn edit list](../../tools/sounds/recordings/lawn.py). Two of them are played lower. The table says what else we changed.

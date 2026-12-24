@@ -14,11 +14,15 @@ var _app: Node
 var _checks := 0
 var _failures := 0
 var _own_clips := false   # this PC has clips for the organ
+var _heard: Array[String] = []   # what Sounds.play played, by file
 
 
 func run(app: Node) -> void:
 	_app = app
 	_own_clips = app.organ.singing.has_clips()
+	get_tree().node_added.connect(func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream:
+			_heard.append(node.stream.resource_path.get_file()))
 	await _frames(20)
 	await _till()
 	await _full_cup()
@@ -38,7 +42,7 @@ func _frames(count: int) -> void:
 
 
 # Sounds last as long here as anywhere, however fast the frames go.
-func _until(ok: Callable, seconds := 4.0) -> bool:
+func _until(ok: Callable, seconds := 12.0) -> bool:
 	var end := Time.get_ticks_msec() + seconds * 1000.0
 	while not ok.call() and Time.get_ticks_msec() < end:
 		await get_tree().process_frame
@@ -57,6 +61,10 @@ func _lend(voice: ShowVoice, count: int) -> void:
 	for i in count:
 		clips.append(CLIP)
 	voice.lend(clips)
+
+
+func _sounded(sound: String) -> int:
+	return _heard.filter(func(file: String) -> bool: return file.begins_with(sound)).size()
 
 
 func _begins(voice: ShowVoice, number: int) -> bool:
@@ -172,11 +180,13 @@ func _vending() -> void:
 	await _frames(20)
 	_check(vendor.buttons[0].can_process(), "...and wake when you stand there")
 	voice.lend([])
+	_heard.clear()
 	for i in 3:
 		await _finger(vendor.buttons[i])
 		_check(vendor.lit == i and vendor.buttons.filter(func(b: PushButton) -> bool: return b.part.material_override != null) == [vendor.buttons[i]]
 				and not voice.talking(), "without clips key %d lights up" % i)
-	_check(await _until(dark), "the works clunk, and it goes dark")
+	_check(_sounded("vending_key") == 3 and vendor._motor.playing, "each key clicks and the motor turns, heard %s" % [_heard])
+	_check(await _until(dark), "it runs down, and the light goes out")
 	_lend(voice, 2)
 	await _finger(vendor.buttons[1])
 	_check(vendor.lit == 1 and voice.talking() and not voice.player.playing, "with them the machine works first")
@@ -194,8 +204,9 @@ func _vending() -> void:
 	_check(dark.call() and not voice.talking(), "without power a key does nothing")
 	_app.grid.set_power(block, true)
 	await _finger(vendor.buttons[0])
+	_check(vendor._motor.playing, "with it the motor turns")
 	_app.grid.set_power(block, false)
-	_check(dark.call() and not voice.talking(), "a power cut stops the machine and the voice")
+	_check(dark.call() and not vendor._motor.playing and not voice.talking(), "a power cut stops the machine and the voice")
 	_app.grid.set_power(block, true)
 	await _tidy_silences(voice, _finger.bind(vendor.buttons[2]), "the vending machine")
 	_check(dark.call(), "...and it is dark")
@@ -218,6 +229,14 @@ func _love_tester() -> void:
 	await test.call()
 	_check(machine.judged == 0 and not voice.talking(), "without power the love tester is dark")
 	_app.grid.set_power(block, true)
+	_heard.clear()
+	machine._squeeze(_app.player.right)
+	machine._goal = machine.HOT
+	await _frames(400)
+	machine._let_go(_app.player.right)
+	_check(_sounded("tester_relay") > 8 and _sounded("tester_bell") == 3, "a relay for every lamp, and three strokes on the bell, heard %s" % [_heard])
+	voice.tidy()
+	machine.judged = 0
 	await test.call()
 	_check(machine.judged == 1 and voice.talking() and not voice.player.playing, "with it there is a verdict, and the bell first")
 	_check(await _begins(voice, 1), "then it speaks")
@@ -279,7 +298,7 @@ func _touch(plate: Plate, over := 0.0) -> void:
 	await _frames(2)
 
 
-# What every touched thing does: play, stop, take turns, and nothing at all without clips.
+# What every touched thing does: play, stop, take turns, and nothing at all without clips, unless it sounds by itself.
 func _touched(plate: Plate, voice: ShowVoice, label: String) -> void:
 	_check(plate.can_process(), label + " is awake while you stand there")
 	voice.lend([])
@@ -287,7 +306,9 @@ func _touched(plate: Plate, voice: ShowVoice, label: String) -> void:
 	var count := func(): heard[0] += 1
 	plate.touched.connect(count)
 	await _touch(plate)
-	_check(heard[0] == 0 and not voice.talking() and not plate.face.takeable(_app.player.right), label + " does not answer without clips")
+	_check(heard[0] == int(plate.sounds) and not voice.talking() and plate.face.takeable(_app.player.right) == plate.sounds,
+			label + (" is felt and heard without clips, but says nothing" if plate.sounds else " does not answer without clips"))
+	heard[0] = 0
 	_lend(voice, 2)
 	await _touch(plate, .15)
 	_check(heard[0] == 1 and voice.talking(), label + ": a hand sliding over it is one touch")
@@ -330,7 +351,9 @@ func _monument() -> void:
 	_app.player.spawn(south + Vector3(0, 0, 2.0), 0)
 	await _frames(20)
 	_check(not square.tablets.motto.can_process(), "the far side of the monument sleeps")
+	_heard.clear()
 	await _touched(square.tablets.statue, square.voices.statue, "the front tablet")
+	_check(_sounded("monument_palm") == 5, "a palm on the stone at every touch, heard %s" % [_heard])
 	await _desktop(square.tablets.statue, square.voices.statue, "the front tablet")
 	_app.player.spawn(south + Vector3(0, 0, -2.0), PI)
 	await _frames(20)

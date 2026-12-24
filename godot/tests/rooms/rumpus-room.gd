@@ -483,12 +483,19 @@ func _bear(t: Node) -> void:
 	await t._grip(t.right, true)
 	t.check("a hand takes the bear", bear.holder == t.right)
 	await t._go(t.right, at + Vector3(0, 0.5, -0.2))
+	var heard := []
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream:
+			heard.append(node.stream.resource_path.get_file())
+	t.get_tree().node_added.connect(listen)
 	t.triggering[t.right] = true
 	await t._frames(3)
 	t.check("without episodes a squeeze only presses it in", inside._squeezed and bear.looks.scale.y < 0.95 and not inside.voice.talking())
 	t.triggering[t.right] = false
 	await t._frames(3)
 	t.check("and it springs back", is_equal_approx(bear.looks.scale.y, 1.0))
+	t.get_tree().node_added.disconnect(listen)
+	t.check("its filling rustles both ways, heard %s" % [heard], heard.size() == 2 and heard[0].begins_with("bear_squeeze") and heard[1].begins_with("bear_release"))
 	inside.voice.lend([CLIP, CLIP])
 	inside.song.lend([CLIP])
 	for turn in [1, 2]:

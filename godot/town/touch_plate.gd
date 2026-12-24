@@ -3,7 +3,8 @@
 # it counts as well: that is how the desktop hand takes hold of things.
 #
 # It belongs to a voice (lib/show_voice.gd). While that has no clips no hand feels it, so nothing invites a
-# touch and then does nothing. It looks for hands only while your head is near.
+# touch and then does nothing. One that `sounds` by itself, as stone does, answers without clips too. It looks
+# for hands only while your head is near.
 extends Node3D
 
 signal touched
@@ -25,6 +26,7 @@ class Face extends Holdable:
 		return p.distance_to(p.clamp(box.position, box.end))
 
 var face := Face.new()
+var sounds := false   # whoever placed it plays a sound when it is touched
 var _voice: ShowVoice
 var _on := {}   # the hands and fingertips that lie on it now
 
@@ -36,7 +38,7 @@ func setup(size: Vector3, voice: ShowVoice) -> void:
 	face.box = AABB(Vector3(-size.x * .5, -size.y * .5, -size.z), size)
 	face.within = .05
 	face.locks_hand = false
-	face.allowed = func(_hand: XRController3D) -> bool: return _voice.has_clips()
+	face.allowed = func(_hand: XRController3D) -> bool: return _answers()
 	face.taken.connect(_land)
 	add_child(face)
 	var near := Area3D.new()
@@ -67,9 +69,13 @@ func _process(_dt: float) -> void:
 # `who` is a hand, or the name PushButton.tips gives a finger without one. A hand that lies here already and then
 # shuts has not touched it again.
 func _land(who: Variant) -> void:
-	if _on.has(who) or not _voice.has_clips():
+	if _on.has(who) or not _answers():
 		return
 	_on[who] = true
 	if who is XRController3D and who != face.holder:   # a squeeze has had its buzz from the Grabber
 		Haptics.clack(who, .3)
 	touched.emit()
+
+
+func _answers() -> bool:
+	return sounds or _voice.has_clips()

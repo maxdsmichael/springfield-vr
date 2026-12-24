@@ -210,8 +210,6 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
 | Shelter cooler push pads | The stream and the jug are audible. The two pads stay silent until there is a recording of a spring-loaded dispenser button. |
 | Backyard hammock | Lying down and getting up are silent. A close recording of somebody settling into a canvas hammock, with its ropes, would fit. |
-| Town square monument | A hand laid on either tablet is silent. A close recording of a bare palm laid on polished stone, soft and without a slap, would fit. |
-| Rumpus room teddy bear | Squeezing the bear and letting it spring back are silent. A close recording of a stuffed toy pressed in one hand, and of the fabric coming back, would fit. |
 | Toaster lowering, release and ding | The timer bell comes from a recorded toaster oven. The lever and release use edited mechanical recordings. Listen for the shared knob click on the PC browning dial. A power cut should release the spring without a ding. A dedicated recording of the ratchet is still wanted. |
 | Garage door opener, relay and button | Listen for one switch click at the pressed button indoors or out, then the motor overhead. Source a dedicated garage button and relay recording. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
@@ -228,6 +226,11 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `alarm_clock_click.wav` | Keep. Recorded snooze button on a plastic alarm clock. |
 | `beanbag_plop_1.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
 | `beanbag_plop_2.ogg` | Keep. CC BY 3.0 recording of sitting down in a bean bag. |
+| `bear_release_1.ogg` | Not heard yet. The filling of a stuffed bear, as the bear springs back. CC0. |
+| `bear_release_2.ogg` | Not heard yet. The filling of a stuffed bear, as the bear springs back. CC0. |
+| `bear_squeeze_1.ogg` | Not heard yet. The filling of a stuffed bear, as you squeeze it. CC0. |
+| `bear_squeeze_2.ogg` | Not heard yet. The filling of a stuffed bear, as you squeeze it. CC0. |
+| `bear_squeeze_3.ogg` | Not heard yet. The filling of a stuffed bear, as you squeeze it. CC0. |
 | `birds_1.ogg` | Keep. Male cardinal calling. CC0 1.0. |
 | `birds_2.ogg` | Keep. Northern cardinal song. CC0 1.0. |
 | `birds_3.ogg` | Keep. Cardinal and vireo calls. CC0 1.0. |
@@ -250,7 +253,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_horn_hold.wav` | Not heard yet. The same horn held. Two steady tones, 320 and 382 Hz. CC0. |
 | `car_horn_start.wav` | Not heard yet. The horn of a 1951 Plymouth begins. Its attack is from a second, shorter press. Listen for the place where one goes over into the other, a tenth of a second in. CC0. |
 | `car_indicator_off.ogg` | Not heard yet. The louder click of the relay. CC BY 4.0. |
-| `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. Also the lamps of the love tester at Moe's, higher with each row. CC BY 4.0. |
+| `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. CC BY 4.0. |
 | `car_key_in.ogg` | Not heard yet. A key slides into the lock of a 1979 car. CC BY 4.0. |
 | `car_key_turn.ogg` | Not heard yet. The key turns. Two clicks. CC BY 4.0. |
 | `car_parking_brake_off.ogg` | Not heard yet. The brake springs back. CC BY 4.0. |
@@ -442,9 +445,13 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `mantel_clock_tick_1.ogg` | Not heard yet. A mantel clock's tick. CC BY 4.0. |
 | `mantel_clock_tick_2.ogg` | Not heard yet. The tock after that tick. CC BY 4.0. |
 | `mitten_rub.wav` | Recorded cloth rub. Check for one swish at the peg when putting on or returning a mitten. CC0. |
+| `monument_palm_1.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
+| `monument_palm_2.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
+| `monument_palm_3.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
 | `phone_lift.ogg` | Keep. Recorded landline receiver lifting off the hook. |
 | `phone_seat.ogg` | Keep. The same receiver returning to its cradle. |
 | `piano_lid_shut.ogg` | Not heard yet. The slam overloaded the recorder. Listen for a harsh crack, and for the strings after it. CC BY 3.0. |
+| `school_bell.ogg` | Not heard yet. An electric school bell. It rings once, three seconds after you come into the school. Listen whether it startles. CC0. |
 | `shower_curtain_rings.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
 | `shower_curtain_rings_take2.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
 | `shower_curtain_rings_take3.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
@@ -454,6 +461,12 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `spin_click_3.ogg` | Not heard yet. One tick of a ratchet. CC0. |
 | `spin_click_4.ogg` | Not heard yet. One tick of a ratchet. CC0. |
 | `spin_click_5.ogg` | Not heard yet. One tick of a ratchet. CC0. |
+| `tester_bell.ogg` | Not heard yet. The bell of a pinball machine, for the love tester at Moe's. Listen to three strokes in a row. CC0. |
+| `tester_relay.ogg` | Not heard yet. One relay for all the lamps of the love tester at Moe's, a little higher with each row. CC0. |
+| `vending_key_1.ogg` | Not heard yet. A key of a vending machine going down. CC0. |
+| `vending_key_2.ogg` | Not heard yet. A key of a vending machine going down. CC0. |
+| `vending_key_3.ogg` | Not heard yet. A key of a vending machine going down. CC0. |
+| `vending_works.ogg` | Not heard yet. The motor in the plant's vending machine. Its end is a short fade, because the recording stops there. CC BY 3.0. |
 | `wall_on_1.ogg` | Keep. Recorded wall toggle engaging. |
 | `wall_on_2.ogg` | Keep. Second throw on the same toggle. |
 | `wall_off_1.ogg` | Keep. Recorded return stroke. |
@@ -649,7 +662,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `thunder_far_2.ogg` | Keep. Distant thunderclap and rumble. CC0 1.0. |
 | `thunder_near_1.ogg` | Keep. Close crack of thunder. CC BY 4.0. |
 | `thunder_near_2.ogg` | Keep. Close peal of thunder. CC0 1.0. |
-| `toaster_ding.wav` | Recorded Freesound edit. CC0. Also the love tester's bell at Moe's. |
+| `toaster_ding.wav` | Recorded Freesound edit. CC0. |
 | `toaster_down.wav` | Keep. Previously credited recording or layered recording. |
 | `toaster_pop.wav` | Keep. Previously credited recording or layered recording. |
 | `toilet_clack.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |

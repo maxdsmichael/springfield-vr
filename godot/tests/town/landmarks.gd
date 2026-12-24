@@ -334,8 +334,32 @@ func _grocery_lights(app: Node) -> void:
 		_check(matched, "grocery lights and diffusers follow district power " + str(powered))
 
 
+# The bell in the school's hall rings once, soon after you come in, as long as the block has power.
+func _hall_bell(app: Node, lesson: Node) -> void:
+	var block: String = app.lots[app.index.school].block
+	var hammer: Node3D = lesson._hammer
+	var resting := hammer.rotation.z
+	var come := func() -> void:
+		app.player.spawn(Vector3(-128, -.34, 12), 0)
+		await _frames(20)
+		app.player.spawn(Vector3(-128, -.34, 1), 0)
+		await _frames(ceili(72 * lesson.COMING) + 30)
+	app.grid.set_power(block, false)
+	await come.call()
+	_check(not lesson._gong.playing, "without power the hall bell is still")
+	app.grid.set_power(block, true)
+	await come.call()
+	_check(lesson._gong.playing and hammer.rotation.z > .3, "the hall bell rings for whoever comes in")
+	app.grid.set_power(block, false)
+	_check(not lesson._gong.playing and hammer.rotation.z == resting, "a power cut stops it")
+	app.grid.set_power(block, true)
+	await come.call()
+	_check(not lesson._gong.playing, "then it keeps its peace for a while")
+
+
 func run(app: Node) -> void:
 	await _frames(12)
+	await _hall_bell(app, app.get_node("Opening")._lesson)
 	_music_prints(app.shells)
 	_grocery_lights(app)
 	var places: Dictionary = app.destinations

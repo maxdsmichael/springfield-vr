@@ -28,6 +28,21 @@ The doors of the store and the power plant share one pair of recordings. The bel
 | `cooler_hum` | A grocery store fridge | 29.8 s loop | [tlalexander](https://freesound.org/people/tlalexander/sounds/609830/), CC0 1.0 |
 | `vending_hum` | A vending machine | 18 s loop | [doom.blu](https://freesound.org/people/doom.blu/sounds/636034/), CC0 1.0 |
 
+## The town and the teddy bear
+
+See the [credits](CREDITS.md#the-town-and-the-teddy-bear).
+
+| Sound | What it is | Playback | Recorded by |
+|---|---|---|---|
+| `monument_palm_1`, `monument_palm_2`, `monument_palm_3` | A hand laid on a wall | Once as a hand touches a tablet of the monument | [lreeve](https://freesound.org/people/lreeve/sounds/862895/), CC0 1.0 |
+| `bear_squeeze_1`, `bear_squeeze_2`, `bear_squeeze_3` | The filling of a stuffed bear, moved | Once per squeeze | [lemigoga](https://freesound.org/people/lemigoga/sounds/427719/), CC0 1.0 |
+| `bear_release_1`, `bear_release_2` | The same filling, softer | Once as the bear springs back | [lemigoga](https://freesound.org/people/lemigoga/sounds/427719/), CC0 1.0 |
+| `school_bell` | An old electric school bell, one ring with its hum | Once, soon after you come into the school | [Dave Welsh](https://freesound.org/people/Dave%20Welsh/sounds/523317/), CC0 1.0 |
+| `vending_key_1`, `vending_key_2`, `vending_key_3` | A key going down on a vending machine | Once per key | [vhschool2019](https://freesound.org/people/vhschool2019/sounds/716931/), CC0 1.0 |
+| `vending_works` | The motor in a vending machine | Once, 2.6 s | [ecodios](https://freesound.org/people/ecodios/sounds/120005/), CC BY 3.0 |
+| `tester_relay` | A relay switching | Once per lamp of the love tester, a little higher with each row | [bassmosphere](https://freesound.org/people/bassmosphere/sounds/384698/), CC0 1.0 |
+| `tester_bell` | The bell of a pinball machine, one stroke | Once or three times with the love tester's verdict | [relwin](https://freesound.org/people/relwin/sounds/171071/), CC0 1.0 |
+
 ## The car and the board
 
 The board plays its sounds, and `town/vehicle/engine_voice.gd` plays the engine. The other sounds of the car wait for their code. Only some of them have been listened to. The third column says how each one is meant to play. See the [credits](CREDITS.md#the-car-and-the-board) and the [listening audit](../../docs/sound-audit.md#the-car-and-the-board).
@@ -140,7 +155,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `door_slam`, `door_slam_take2` | A hard slam and the frame's short resonance | sethlind and SarahAGGross, CC0 |
 | `door_rattle` | Trying the locked handle | SarahAGGross, CC0 |
 | `door_knock`, `door_knock_take2`, `door_knock_take3` | Knuckles rapping on a wooden door panel ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, Impact Sounds |
-| `knob_chunk` | Firm switch stops, including the TV channel selector and door thumb-turn, and the works of the plant's vending machine | Recorded radio switch, Freesound, CC0 |
+| `knob_chunk` | Firm switch stops, including the TV channel selector and door thumb-turn, and the grip of the love tester | Recorded radio switch, Freesound, CC0 |
 | `knob_click` | Small rotary steps, buttons, hutch doors, washer cap and toaster dial | Recorded multimeter dial, Freesound, CC0 |
 | `phone_lift`, `phone_seat` | The receiver releases the hook and settles back into the cradle | ThunderQuads on Freesound, CC0 |
 | `wall_on_1`, `wall_on_2`, `wall_off_1`, `wall_off_2` | Each wall toggle alternates two takes in each direction | dr19 on Freesound, CC0 |

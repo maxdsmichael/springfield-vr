@@ -144,7 +144,8 @@ func _climb(t: float) -> void:
 	_show(lerpf(6.3 * smoothstep(0.0, CLIMB, t), _goal + 1.0, down) + 0.8 * sin(t * 10.0) * smoothstep(0.5, 1.5, t) * (1.0 - down))
 	if roundi(level) != _step:
 		_step = roundi(level)
-		Sounds.play("car_indicator_on", to_global(ROW + Vector3.UP * PITCH * _step), 0.0, 0.8 + 0.1 * _step)
+		# Each relay a little higher than the one below. It is one recorded relay, and more than 3 semitones up it is a toy.
+		Sounds.play("tester_relay", to_global(ROW + Vector3.UP * PITCH * _step), 0.0, 0.84 + 0.05 * _step)
 		Haptics.tick(hold.holder, 0.14)
 	var beat := t * (1.4 + 0.3 * t)   # a heart that beats faster and faster
 	_heart.scale = Vector3.ONE * (1.0 + 0.16 * exp(-5.0 * fmod(beat, 1.0)))
@@ -163,7 +164,7 @@ func _settle() -> void:
 	var rings := 3 if verdict >= HOT else 1
 	_run = create_tween()
 	for i in rings:
-		_run.tween_callback(Sounds.play.bind("laundry_done" if cold else "toaster_ding", to_global(BEACON), -23.0 if cold else -14.0, 0.8 if cold else 1.12))   # so both are equally loud
+		_run.tween_callback(Sounds.play.bind("laundry_done" if cold else "tester_bell", to_global(BEACON), -23.0 if cold else -15.0, 0.8 if cold else 1.0))   # so both are equally loud
 		_run.tween_callback(_blink.bind(true))
 		_run.tween_interval(BLINK * (8.0 if cold else 1.0))   # as long as the buzzer
 		_run.tween_callback(_blink.bind(false))

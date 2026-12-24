@@ -1,6 +1,6 @@
 extends Node3D
 ## Two opening inserts, evaluated at absolute edit time. No physics, timers,
-## or camera movement outside the director's shots.
+## or camera movement outside the director's shots. Only the hall bell also rings outside the film.
 const Fittings := preload("res://town/exteriors/fittings.gd")
 const Way := preload("res://town/wayfinding/wayfinding.gd")
 const Cues := preload("res://town/opening/cues.gd")
@@ -41,6 +41,11 @@ const START := Vector3(-123.15,1.33,-.58)
 const AIM := Vector3(-125.62,.83,-3.58)
 const FOV := 40.
 const BAY := Vector3(169,-.34,130)
+# The hall bell outside the film.
+const Swing := preload("res://town/fronts/swing.gd")
+const COMING := 3.0       # seconds from the door until it rings: by then you stand in the hall
+const RINGING := 4.1      # seconds the striker works in the recording. The rest of it is the gong's hum
+const PEACE := 300000     # milliseconds before it rings again
 
 var _school := Node3D.new()
 var _plant := Node3D.new()
@@ -50,6 +55,9 @@ var _chalk := Node3D.new()
 var _eraser := Node3D.new()
 var _minute := Node3D.new()
 var _hammer := Node3D.new()
+var _gong := AudioStreamPlayer3D.new()
+var _ringing: Tween
+var _peace_until := 0
 var _track := PackedVector3Array()
 var _marks: Array[Node3D] = []
 var _hood := Node3D.new()
@@ -209,6 +217,42 @@ func _bell(app: Node) -> void:
 			Vector2(.0120,.1680),Vector2(.0100,.2000)],14)
 	striker.ball(Vector3(0,.216,.012),Vector3.ONE*.034,INK,28,16)
 	striker.bake(_hammer,"Bell striker",_solid,32)
+	_ring_for_you(app, mount, school)
+
+
+# Once, soon after you come into the school, while the block has power. All of it hangs on the bell in the house and
+# not on the film, so it waits while the film has paused the town.
+func _ring_for_you(app: Node, mount: Node3D, school: Dictionary) -> void:
+	_gong.stream = Sounds.stream("school_bell")
+	_gong.unit_size = 8.0      # it carries to the far end of the hall
+	_gong.volume_db = -6.0
+	_gong.max_db = -6.0        # and is no louder right under it
+	mount.add_child(_gong)
+	var inside := Area3D.new()
+	inside.collision_layer = 0
+	inside.collision_mask = Swing.EYE
+	var shape := CollisionShape3D.new()
+	var rooms := BoxShape3D.new()
+	rooms.size = Vector3(school.rect.size.x, school.height, school.rect.size.y)
+	shape.shape = rooms
+	inside.add_child(shape)
+	mount.add_child(inside)
+	var middle: Vector2 = school.rect.get_center()
+	inside.global_position = Vector3(middle.x, school.floor + school.height * .5, middle.y)
+	inside.area_entered.connect(func(_eye: Area3D) -> void:
+		if Time.get_ticks_msec() < _peace_until or not app.grid.has_power(app.index.school):
+			return
+		_peace_until = Time.get_ticks_msec() + PEACE
+		_ringing = _gong.create_tween()
+		_ringing.tween_interval(COMING)
+		_ringing.tween_callback(_gong.play)
+		_ringing.tween_method(func(t: float) -> void: _hammer.rotation.z = .5+.119*cos(t*150.),0.,RINGING,RINGING)
+		_ringing.tween_callback(_rest_hammer))
+	app.grid.power_changed.connect(func(block: String, on: bool) -> void:
+		if block == school.block and not on and _ringing:
+			_ringing.kill()
+			_gong.stop()
+			_rest_hammer())
 
 
 func _rest_hammer() -> void:

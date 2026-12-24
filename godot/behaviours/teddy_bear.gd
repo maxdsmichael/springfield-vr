@@ -4,13 +4,14 @@
 # it came from inside. Hold it against your chest for three seconds and it takes the long one, a song. Let go
 # and it falls silent.
 #
-# Without your own episodes it is a soft bear that gives when you squeeze it.
+# Without your own episodes it is a soft bear that gives when you squeeze it. Its filling rustles either way.
 #
 # It works only while a hand has it.
 extends Node3D
 
 const ShowVoice := preload("res://lib/show_voice.gd")
 const QUIET := -7.0         # decibels: a small voice, for the one who holds it
+const RUSTLE := -22.0       # and its filling is quieter still
 const HUG_TIME := 3.0       # seconds against the chest
 const CHEST := 0.36         # metres below the middle of your head...
 const AHEAD := 0.14         # ...and this far in front: where a hugged bear is
@@ -113,7 +114,10 @@ func at_chest() -> bool:
 
 
 func _squeeze(on: bool) -> void:
+	if on == _squeezed:   # nobody squeezed it when it is put down or tidied
+		return
 	_squeezed = on
+	Sounds.play("bear_squeeze" if on else "bear_release", bear.body.global_transform * bear.box.get_center(), RUSTLE)
 	bear.looks.scale = SQUASH if on else Vector3.ONE
 
 
