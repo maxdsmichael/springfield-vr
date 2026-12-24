@@ -753,12 +753,17 @@ func sweep() -> void:
 	set_process(true)
 
 
+# What the rubber finds on the windscreen: the rain, or what WASH sprayed for these strokes. An empty tank sprays none.
+func wetness() -> float:
+	return maxf(_dose, _weather.x if _outside or roams else 0.0)
+
+
 func wipe(angle: float) -> void:
 	if Settings.pc_detail and _wash_age < GLASS_DRY:
 		_blade = angle
 		# Rain reaches the wagon's tail only while it stays parked. An empty pump on
 		# dry glass moves the rubber without lifting any more dust.
-		var liquid := maxf(_dose, _weather.x if _outside or roams else 0.0)
+		var liquid := wetness()
 		if liquid > 0.0 and angle > 0.0:
 			_clean_sweep = maxf(_clean_sweep, angle)
 			# A partial dose lifts a fraction of the remaining film per

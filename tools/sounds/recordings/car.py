@@ -24,8 +24,12 @@ IMPALA = 'pan=mono|c0=c3+0.2*c2,treble=g=-10:f=1200'
 
 # One microphone of the pair, the nearer to the glass. The thump at each turn stands 20 dB over the rubbing. A gentle
 # compressor brings them nearer to each other, for one should hear the rubber. The blades start from a stand, so it
-# fades in.
+# fades in. In 349188 the rubber squeaks and rasps: a quarter of its power lies between 1.5 and 6 kHz. That is dry
+# glass. In 636504 there is no squeak, and that part is more than 10 dB lower: it stands for wet glass, though nobody
+# says whether it rained. The notch takes out a whine of that car, and the lift after it is where the rubber stands out.
 WIPER = 'pan=mono|c0=c0,highpass=f=110,acompressor=threshold=0.012:ratio=1.8:attack=10:release=150,afade=t=in:d=0.1'
+WIPER_WET = ('pan=mono|c0=c0,highpass=f=160,bandreject=f=830:width_type=h:w=170,equalizer=f=900:t=o:w=2:g=10,'
+             'acompressor=threshold=0.003:ratio=2.5:attack=5:release=120,afade=t=in:d=0.1')
 WIPE = .66
 
 # Name, Freesound number, first and last second, peak in dBFS, lowest frequency kept, then what else it needs:
@@ -44,8 +48,10 @@ CUTS = [
     # Locked wheels until the car stands. The high-pass takes away the engine behind them.
     ('drive_skid.ogg', 244782, 13.862, 16.78, -11, 420, dict(eq='highpass=f=420', out=.3)),
     # Up the glass and down again: the rubber rubs for WIPE seconds, and then the blades turn round with a thump.
-    ('car_wiper_out.ogg', 349188, 5.415 - WIPE, 5.75, -17, 110, dict(eq=WIPER, out=.2, squeeze=4)),
-    ('car_wiper_back.ogg', 349188, 4.535 - WIPE, 4.87, -19.5, 110, dict(eq=WIPER, out=.15, squeeze=4)),
+    ('car_wiper_dry_out.ogg', 349188, 5.415 - WIPE, 5.75, -17, 110, dict(eq=WIPER, out=.2, squeeze=4)),
+    ('car_wiper_dry_back.ogg', 349188, 4.535 - WIPE, 4.87, -19.5, 110, dict(eq=WIPER, out=.15, squeeze=4)),
+    ('car_wiper_wet_out.ogg', 636504, 3.85 - WIPE, 4.185, -20, 160, dict(eq=WIPER_WET, out=.2, squeeze=4, quality=9)),
+    ('car_wiper_wet_back.ogg', 636504, 5.71 - WIPE, 6.045, -20, 160, dict(eq=WIPER_WET, out=.2, squeeze=4, quality=9)),
     ('car_indicator_on.ogg', 635999, 3.096, 3.18, -14, 420, dict(eq='highpass=f=420', out=.03)),
     ('car_indicator_off.ogg', 635999, 3.386, 3.55, -13, 420, dict(eq='highpass=f=420', out=.05)),
     ('car_key_in.ogg', 635992, .102, .31, -14, 140, dict(out=.05)),

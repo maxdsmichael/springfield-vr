@@ -570,6 +570,7 @@ func _sweeps() -> void:
 		_check(sweeps == (5 if mode == "storm" else 3 if rest > 0 else 0) or sweeps == (4 if mode == "storm" else 2), "%s: they sweep by themselves, %d times out and back twice in 12 s, and rest %.1f s of it" % [mode, sweeps, rest / 72.0])
 		_check((rest < 8) == (mode == "storm") and jump < deg_to_rad(4.5), "%s: no blade jumps, %.1f degrees a picture at most" % [mode, rad_to_deg(jump)])
 		_check(one.wash._wash_water == 0.0, "and no water of its own goes on the glass")
+		_check(one._stroke_sound("out") == "car_wiper_wet_out", "in the rain the rubber is heard on wet glass")
 		while one._wipe_time < 2.0:
 			await _frames(1)
 		one._wash_glass(null)
@@ -593,6 +594,20 @@ func _sweeps() -> void:
 	# On a clear day nobody sees a car dry. So it does not work on for 50 s in the garage.
 	_stand_at(wagon, Vector3(-20, 0, land.zs[3] + LANE), -PI / 2)
 	_check(wagon.open and _both_rest(), "a clear day: out in the street the wagon rests")
+	var tank: Node = wagon._one.washer_tank
+	for sprays: bool in [false, true]:
+		tank.water = tank.SHOT if sprays else 0.0
+		wagon._one._wash_glass(null)
+		for way: String in ["out", "back"]:
+			var sound: String = wagon._one._stroke_sound(way)
+			_check(sound == "car_wiper_%s_%s" % ["wet" if sprays else "dry", way] and not Sounds.takes(sound).is_empty(),
+					"WASH with %s: %s" % ["a last measure" if sprays else "an empty bottle", sound])
+		for i in 72 * 6:
+			if _both_rest():
+				break
+			await _frames(1)
+	tank.tidy()
+	_check(_both_rest(), "and after both it rests again")
 	wagon.go_home()
 	_check(not wagon.open and _both_rest() and wagon._one._wet == 0.0, "and so it does back in the garage")
 	await _frames(4)

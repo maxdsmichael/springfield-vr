@@ -15,8 +15,8 @@ On PC, pour the same stream onto tile from one inch, ten inches and ten feet. Li
 ## Town seasons
 
 The film uses the existing outdoor recordings, including rain, winter wind
-and thunder. The wipers of the film's own cars are silent. `car_wiper_out` and
-`car_wiper_back` now have the rub on the glass as well as the thump, so they
+and thunder. The wipers of the film's own cars are silent. `car_wiper_wet_out` and
+`car_wiper_wet_back` have the rub on the glass as well as the thump, so they
 could be used there.
 
 The sky bursts are silent. A distant outdoor fireworks recording with a
@@ -49,7 +49,7 @@ bump against a car's body.
 
 These sounds were chosen by measuring them and looking at pictures of them. Only some of them have been heard. The board plays its own, and `godot/town/vehicle/engine_voice.gd` plays the engine. The other sounds of the car wait for their code.
 
-Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps, both wipers, the gear lever, the horn, the four pushes and `skateboard_roll_carpet`. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
+Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps, the wet wipers, the gear lever, the horn, the four pushes and `skateboard_roll_carpet`. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
 
 ## School and church signs
 
@@ -264,8 +264,10 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_window_crank_2.ogg` | Not heard yet. A second piece of the same rub. CC BY 4.0. |
 | `car_window_crank_3.ogg` | Not heard yet. A third piece of the same rub. CC BY 4.0. |
 | `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
-| `car_wiper_back.ogg` | Not heard yet. The blades rub back over the glass and turn with a thump. Which way is which is a guess. CC0. |
-| `car_wiper_out.ogg` | Not heard yet. The blades rub over the glass and turn with a thump. Listen whether the rub is loud enough. CC0. |
+| `car_wiper_dry_back.ogg` | Heard: harsh, and right for dry glass only. The blades rub back and turn with a thump. Which way is which is a guess. CC0. |
+| `car_wiper_dry_out.ogg` | Heard: harsh, and right for dry glass only. CC0. |
+| `car_wiper_wet_back.ogg` | Not heard yet. Smoother, for wet glass. Which way is which is a guess, and so is that its glass was wet. CC BY 4.0. |
+| `car_wiper_wet_out.ogg` | Not heard yet. The same, the other way. Listen in rain, with the engine on, whether the rub is loud enough. CC BY 4.0. |
 | `chandelier_jingle_1.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `chandelier_jingle_2.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `chandelier_jingle_3.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |

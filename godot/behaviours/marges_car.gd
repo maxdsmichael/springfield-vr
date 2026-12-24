@@ -18,7 +18,7 @@ const HORN_LOCAL := Vector3(-0.42, 0.827, -0.43)
 const GATE_SWEEP := AABB(Vector3(-.69, .41, 1.96), Vector3(1.38, 1.39, .99))   # shut, open and on its way, the liftgate stays in there
 const REMOTE_REACH := 25.0   # metres from the garage door
 # At these moments of _wipe_time a stroke begins. Each recording rubs for .6 s at the pitch it is played with, and thumps as the blades turn.
-const STROKES := {2.4: "car_wiper_out", 1.8: "car_wiper_back", 1.2: "car_wiper_out", .6: "car_wiper_back"}
+const STROKES := {2.4: "out", 1.8: "back", 1.2: "out", .6: "back"}
 const WIPES := {"rain": 2.4, "storm": 0.0, "hurricane": 0.0}     # in this weather they sweep by themselves, and rest so many seconds after each pair of strokes
 const HELD_ON := .5         # seconds: WASH in for so long, and the wipers of a car in the town stay on
 const SOAKS := .4           # a second: a car of the town that comes out into the rain is wet all over in 2.5 s,
@@ -628,7 +628,7 @@ func _process(dt: float) -> void:
 		if car:
 			for at: float in STROKES:
 				if was >= at and _wipe_time < at:
-					car.say(STROKES[at], -7.5, 1.1)
+					car.say(_stroke_sound(STROKES[at]), -7.5, 1.1)
 			if _wash_next and _wipe_time > 1.2 and _wipe_time - dt <= 1.2:
 				_wipe_time = 0.0         # the blades lie down after the first of the two strokes, too
 		_blade_angle(1.49 * (.5 - .5*cos(TAU * _wipe_time / 1.2)))
@@ -644,6 +644,11 @@ func _process(dt: float) -> void:
 		_weather_time = .4
 		_meet_weather()
 	set_process(busy)
+
+
+# Rubber squeaks and rasps on dry glass, and glides on a wet one.
+func _stroke_sound(way: String) -> String:
+	return "car_wiper_%s_%s" % ["wet" if wash.wetness() > 0.0 else "dry", way]
 
 
 func _meet_weather() -> void:
