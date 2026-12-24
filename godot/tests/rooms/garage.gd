@@ -239,8 +239,8 @@ func _drivers(t: Node) -> void:
 	var cars := [t._behaviour("marges_car (marges car)")]
 	if t.app.house.has_node("front-porch"):
 		cars.append(t._behaviour("homers_car (homers car)"))
+		t.check("the two cars have different horns", cars[0]._horn.stream != cars[1]._horn.stream)
 	t.check("both cars hear the same programmes", cars.all(func(car: Node) -> bool: return car.radio.sent == cars[0].radio.sent))
-	t.check("and each has its own horn", cars.size() < 2 or cars[0]._horn.stream != cars[1]._horn.stream)
 	for car: Node in cars:
 		t.check("each car has four doors, two wipers and a radio", car and car.doors.size()==4 and car._blades.size()==2 and car.radio.keys.size()==3)
 		if not car:
