@@ -1,6 +1,6 @@
 # Things in a car come along. Milk on the seat, a crate and more in the trunk, one on the other, a book in the glove box:
 # from the shop up a kerb, over a hill and round the corners home, and into the kitchen. Then what hands do with them on
-# the way, what comes in from outside, and home with all of it by B.
+# the way, the skateboard in the back, what comes in from outside, and home with all of it by B.
 # --xr-mode off --fixed-fps 72 -- --pc-detail --run-shot-script res://tests/town/drive/cargo.gd
 # HZ=180 before it: the same with 180 steps a second. PART=_shopping: only what is called so.
 extends "res://tests/town/drive/trip.gd"
@@ -30,6 +30,7 @@ func run(the_app: Node) -> void:
 		await _hands_on_the_way()
 		await _held_bowl()
 		await _wagon()
+		await _skateboard()
 		await _every_place()
 		await _ends_of_the_cabin()
 		await _out_of_the_garage()
@@ -397,6 +398,112 @@ func _wagon() -> void:
 		thing.tidy()
 	await _out_home(wagon)
 	car = sedan
+
+
+# The skateboard. A hand lifts it into the back and shuts the lid over it. At the school it comes out again and takes you on.
+func _skateboard() -> void:
+	var ride: Node = app.board_ride
+	var thing: Carried = ride.board.carried
+	var street: float = land.zs[2]
+	for one: Node3D in [sedan, wagon]:
+		car = one
+		var title := _title(car)
+		var over := .95 if car == sedan else .66         # the trunk's edge, or under the open gate
+		if car == wagon:                     # at home it stands in the garage, and before the house the red car
+			_stand_at(car, Vector3(-8, 0, street - LANE), PI / 2)
+			await _frames(20)            # its hinges come a step later
+		var lid: Hinge = car._one.lids.filter(func(l: Hinge) -> bool: return l != car._hood)[0]
+		await _behind(lid)
+		await _give(right, thing)
+		var flat := Transform3D(Basis(), -ride._foot())      # across, on its wheels
+		await _bring(thing, flat.translated(Vector3(0, over, 2.7)), 40)
+		await _bring(thing, flat.translated(Vector3(0, over, 1.75)), 30)
+		await _bring(thing, flat.translated(Vector3(0, .48, 1.75)), 30)
+		_check(thing.holder == right and _in_car(thing).origin.distance_to(flat.translated(Vector3(0, .48, 1.75)).origin) < .02, "%s: a hand brings the board into the back, to %s" % [title, _in_car(thing).origin])
+		app.grabber.release(right)
+		await _asleep(thing)
+		var lay := _in_car(thing)
+		var edge := _edge(lid)
+		await _go(right, edge)
+		await _grip(right, true)
+		_check(lid.holder == right, "%s: and takes the lid" % title)
+		await _swing(right, lid, edge, -rad_to_deg(lid.angle()))
+		await _grip(right, false)
+		app.grabber.release_all()
+		await _frames(72)
+		_check(absf(lid.angle()) < 1e-6 and thing.body.sleeping and _apart(_in_car(thing), lay, thing.box) < .001 and _in_car(thing).basis.y.y > .999,
+				"%s: it shuts over the board (%.1f degrees), that %s, %.1f degrees from flat, %.4f m off" % [title, rad_to_deg(lid.angle()), "sleeps" if thing.body.sleeping else "moves",
+				rad_to_deg(_in_car(thing).basis.y.angle_to(Vector3.UP)), _apart(_in_car(thing), lay, thing.box)])
+		await _beside(car, 1.75)
+		await _in(car)
+		await _frames(72)
+		_remember([thing] as Array[Carried])
+		_met = 0
+		if car == sedan:
+			await _back_out(car)
+		var way := [Vector2(car.global_position.x, car.global_position.z)]
+		if car == sedan:
+			way += [Vector2(4, street + LANE), Vector2(-8, street - LANE)]
+		await _follow(car, _way(way + [Vector2(-108, street - LANE), Vector2(-116, street - HALF_ROAD + 1.35), Vector2(-124, street - HALF_ROAD + 1.35)], [3, 3, 3, 3]))
+		await _stops()
+		await _frames(72)
+		_check(_off < STAYS and _met == 0 and car.global_position.distance_to(app.destinations.school) < 12.0, "%s: to the school, at %s: the board %.5f m off" % [title, car.global_position, _off])
+		_lay_at.clear()
+		await _out()
+		await _behind(lid)
+		right.global_position = thing.body.global_transform * thing.box.get_center()
+		app.grabber.take(right, thing)
+		await _bring(thing, flat.translated(Vector3(0, over, 1.75)), 30)
+		await _bring(thing, flat.translated(Vector3(0, over, 3.0)), 40)
+		_check(thing.holder == right, "%s: out again" % title)
+		lid.set_angle(0)
+		# Along the street, and on.
+		var there := car.to_global(Vector3(0, 0, 4.2))
+		there.y = land.G + land.ground(there.x, there.z)
+		player.spawn(there + car.global_basis.x, car.global_rotation.y)
+		var on: Transform3D = car.prop.global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, car.global_rotation.y + PI / 2), there + Vector3.UP * .03) * flat
+		await _bring(thing, on, 60)
+		app.grabber.release(right)
+		await _asleep(thing)
+		right.position = Vector3(.29, .94, -.1)
+		player.spawn(there, car.global_rotation.y)
+		for i in 72 * 3:
+			await _frames(1)
+			if ride.riding:
+				break
+		var from := thing.body.global_position
+		ride.speed = 2.0
+		await _frames(72)
+		_check(ride.riding and thing.body.global_position.distance_to(from) > .9, "%s: and you ride on from there, %.2f m in a second" % [title, thing.body.global_position.distance_to(from)])
+		ride.step_off(false)
+		app.tidy()
+		await _frames(30)
+		_check(thing.body.freeze and thing.body.global_transform.is_equal_approx(thing._home) and app.house.view.rooms["barts-room"].has_point(thing.body.global_position), "%s: Tidy, and it lies in its bedroom" % title)
+		player.spawn(app.destinations.home, 0)
+		_go_home(car)
+		await _frames(6)
+	car = sedan
+
+
+# On your feet behind the car, its lid up.
+func _behind(lid: Hinge) -> void:
+	_open(lid)
+	var at := car.to_global(Vector3(0, 0, 3.1))
+	at.y = car._ground(at.x, at.z)
+	player.head.rotation = Vector3.ZERO
+	player.spawn(at, car.global_rotation.y)
+	right.transform = Transform3D(Basis(), Vector3(.29, 1.1, -.35))
+	await _frames(8)
+
+
+# The right hand goes so that what it holds comes there, in the car's own frame.
+func _bring(thing: Carried, to: Transform3D, frames: int) -> void:
+	var stands: Transform3D = car.prop.global_transform
+	var from := stands.affine_inverse() * thing.body.global_transform
+	for i in frames:
+		right.global_transform = stands * from.interpolate_with(to, smoothstep(0.0, 1.0, (i + 1.0) / frames)) * thing._grip.affine_inverse()
+		await _frames(1)
+	await _frames(6)
 
 
 # Wherever a small thing can be in a shut car, from the seat or the trunk on, the car knows it. And nothing that lies on
