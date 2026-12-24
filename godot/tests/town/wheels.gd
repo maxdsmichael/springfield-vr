@@ -457,6 +457,8 @@ func run(town: Node) -> void:
 	town.weather.configure("storm", "summer")
 	town.opening.lay_tracks()
 	_check(town.opening._marks._spray.multimesh.visible_instance_count < 9000, "the storm's spray fits (%d)" % town.opening._marks._spray.multimesh.visible_instance_count)
+	var hits: Array = town.opening._marks.splashes
+	_check(hits.size() > 2 and hits.all(func(hit: Array) -> bool: return hit[0] > 20.0 and hit[2] > 0.0), "and the film can sound each puddle (%d)" % hits.size())
 	town.weather.configure("clear", "summer")
 	town.opening.lay_tracks()
 	_check(town.opening._marks.laid == 0, "a dry film has no tracks")
