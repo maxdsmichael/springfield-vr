@@ -1,0 +1,27 @@
+# The light of the lamps on a PC: what a program can see of it. Run it with `--room lamps --pc-detail`.
+extends RefCounted
+
+const LAMP := preload("res://behaviours/lamp.gd")
+
+
+func run(t: Node) -> void:
+	if not Settings.pc_detail:
+		t.check("without PC detail no lamp casts a light", t.app.house.find_children("BulbLight", "", true, false).is_empty())
+		return
+	_below(t)
+
+
+# A shade, a glass or a candle that hangs lower than the light stands in it, and the table stays dark.
+func _below(t: Node) -> void:
+	var dark: Array[String] = []
+	var seen := 0
+	for lamp: Node in t.app.house.behaviours:
+		if lamp.get_script() != LAMP or not lamp.lights_room or not lamp.prop.find_child("BulbLight", true, false):
+			continue
+		seen += 1
+		var light := lamp.prop.find_child("BulbLight", true, false) as SpotLight3D
+		for part: Node in [lamp.prop] + lamp.prop.find_children("*", "MeshInstance3D", true, false):
+			if part is MeshInstance3D and part.mesh and not part.has_meta("no_ink") and not String(part.name).begins_with("moving") \
+					and (part.global_transform * part.get_aabb()).position.y < light.global_position.y:
+				dark.append("%s: %s" % [lamp.name, part.name])
+	t.check("each of %d ceiling lamps shines from below all of itself %s" % [seen, dark], seen > 0 and dark.is_empty())

@@ -16,6 +16,7 @@ const FLOOR := preload("res://shaders/pc_floor.gdshader")
 # What the floors of the specs are made of (rooms/stuff.json), in the order of pc_floor.gdshader's styles.
 const UNDERFOOT := {"carpet": "carpet", "wood": "floorboards", "ceramic": "china", "concrete": "concrete"}
 const CEILING_ENERGY := 1.7
+const PENDANT_ENERGY := 1.2
 const PARTY_WALL := 1 << 17     # drawing layer of the one thing that shades the half-bath's lights
 
 var house: House
@@ -29,7 +30,7 @@ var _flash := 0.0
 var _bearing := Vector2.ZERO
 var _key_light: SpotLight3D
 var _screens := {}
-var _ceiling := {}  # room -> lamps that follow its dimmer
+var _ceiling := {}  # room -> its lamps that follow its dimmer -> their full energy
 var _sources := {}
 var _meshes := {}
 var _finishes := {}
@@ -460,21 +461,24 @@ func _lamp(lamp: Node3D) -> void:
 	light.light_energy = CEILING_ENERGY if lamp.lights_room else 0.64
 	halo.add_child(light)
 	if lamp.lights_room:
-		# Place the emitter below the shade so the shade cannot eclipse the room.
-		var shade := halo.get_parent() as MeshInstance3D
-		var box := shade.global_transform * shade.get_aabb()
-		light.global_position.y = box.position.y - 0.045
+		# Below all of the lamp, or its own glass stands in its light. Only the pull chain hangs lower.
+		var low := INF
+		for part: Node in [lamp.prop] + lamp.prop.find_children("*", "MeshInstance3D", true, false):
+			if part is MeshInstance3D and part.mesh and not part.has_meta("no_ink") and not String(part.name).begins_with("moving"):
+				low = minf(low, (part.global_transform * part.get_aabb()).position.y)
+		light.global_position.y = low - 0.045
 		light.global_rotation = Vector3(-PI / 2.0, 0, 0)
 		if not _ceiling.has(lamp.room):
-			_ceiling[lamp.room] = []
-		_ceiling[lamp.room].append(light)
+			_ceiling[lamp.room] = {}
+		# A lamp that hangs down over a table is much nearer to what it lights than one on the ceiling.
+		_ceiling[lamp.room][light] = CEILING_ENERGY if low - lamp.room.global_position.y > 2.0 else PENDANT_ENERGY
 
 
 func _dim(room: Node3D, _on: bool) -> void:
 	if _ceiling.has(room):
 		for light: SpotLight3D in _ceiling[room]:
 			var bounce := 1.0 + 0.54 * (1.0 - _day_share)
-			light.light_energy = CEILING_ENERGY * bounce * float(house._room_levels.get(room, 1.0))
+			light.light_energy = _ceiling[room][light] * bounce * float(house._room_levels.get(room, 1.0))
 
 
 func _screen(tv: Node3D) -> void:

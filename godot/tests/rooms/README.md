@@ -20,6 +20,7 @@ Points are in Godot's axes, not a spec's: x east, y up, and north is -z, in hous
 Some tests cover the whole house or a shared interaction. Run each with its own `--room` name.
 
 - `--room door-hands` checks for kicks and snags as the player's hands pull, push, walk around and release hinged parts in several rooms.
+- `--room lamps` with `--pc-detail` checks the lights that the lamps cast on a PC.
 - `--room menu` checks the panel fits its screen and exercises the “Doors: All open” setting.
 - `--room audio` checks how walls, doors and floors muffle sounds and measures the cost per frame.
 - `--room plumbing` with `--pc-detail` tests the toilet supply, cover, float, manual filling, paper, blockage, overflow and cleanup.
