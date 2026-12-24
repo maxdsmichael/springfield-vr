@@ -202,7 +202,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `sump_inflow` | Water rising under the basement grate and spilling through its slots on PC | soundofsong on Freesound, CC0 |
 | `sump_motor` | Float switch and running basement pump on PC | Ted_Erski on Freesound, CC0 |
 | `sump_tail` | Last water and drips in the pipe when the pump empties the well on PC | ProductionNow on Freesound, CC0 |
-| `puddle_splash_1`, `puddle_splash_2`, `puddle_splash_3` | PC hands and props entering water, spills and the first surge of a pour. Movement across the surface fades in a continuous wash from `water_stone`. | morganveilleux on Freesound, CC0 |
+| `puddle_splash_1`, `puddle_splash_2`, `puddle_splash_3` | PC hands and props entering water, spills and the first surge of a pour. Wheels that hit a puddle, in play and in the opening. Movement across the surface fades in a continuous wash from `water_stone`. | morganveilleux on Freesound, CC0 |
 | `stove_tick_1`, `stove_tick_2`, `stove_tick_3`, `stove_ignite_1`, `stove_ignite_2`, `hand_sizzle_1`, `hand_sizzle_2` | A gas stove's spark, its burner catching, and a sizzle on a hot pan | iainmccurdy, AppleCorey, Mirors_ and bottles on Freesound, CC0 and CC BY |
 | `fireball_boom_1`, `fireball_boom_2` | Gas and alcohol vapour catching with a whoomph, behind `fluid_ignite` ([behaviours/barbecue.gd](../behaviours/barbecue.gd)) | themfish and RedVulpus on Freesound, CC BY 4.0 and CC0 |
 | `fireball_surge_1`, `fireball_surge_2` | Large barbecue fireball only. Gas catches behind `fluid_ignite`, rolls into a low rush and trails off in crackles as the smoke lifts. | themfish, RedVulpus, sethlind and Sadiquecat on Freesound, CC BY 4.0 and CC0 |

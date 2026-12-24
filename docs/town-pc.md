@@ -211,7 +211,7 @@ Rain and snow lie on the roofs, the doors, the letter box, the treehouse and the
 
 Walls get wet from the rain that hits them. The wind drives it at one side of a house, and the far side stays dry until the wind turns. The water runs down from the eaves in drips. The longer it rains, the more drips there are and the longer they get. Every shower draws its own. A light rain never soaks a wall through.
 
-The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders. The crown of a road, the middle of a crossing and iron lids stay clear of them.
+The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders. The film uses it too. Each puddle a wheel hits there is seen and heard, in every showing at the same moment. The crown of a road, the middle of a crossing and iron lids stay clear of them.
 
 ## The hills
 

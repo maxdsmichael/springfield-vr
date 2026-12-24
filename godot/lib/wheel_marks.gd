@@ -28,6 +28,7 @@ class Trail:
 
 var mode := "clear"        # the forecast. In the house app it decides what the ground is
 var laid := 0              # tracks laid since the last clear
+var splashes: Array[Array] = []   # in the film: when, where, how loud and how high each puddle was hit (opening/ambience.gd)
 var _app: Node
 var _town: Node3D          # the town's weather on the ground, if this is the town (town/seasons/landscape.gd)
 var _land: RefCounted      # and its hills
@@ -135,6 +136,7 @@ func clear() -> void:
 	_cells.clear()
 	_chance.seed = 742
 	laid = 0
+	splashes.clear()
 	_next_speck = 0
 	_full = 0.0
 	_since = 0.0
@@ -318,8 +320,13 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 	trail.metres += gap
 	var slush: bool = _town and _town.ground.slush > .5   # old snow that melts flies as water
 	_throw(trail, from + rise, at + rise, along / gap, width, speed, slip, 0.0 if slush else snow, rain, pool)
-	if pool > PUDDLE and not trail.pooled and speed > .8 and not _film:
-		Sounds.play("puddle_splash", at, linear_to_db(clampf(speed / 7.0 * sqrt(width / .19) * lerpf(.5, 1.0, pool), .1, 1.0)), 1.12 if width < .1 else .86)
+	if pool > PUDDLE and not trail.pooled and speed > .8:
+		var loud := clampf(speed / 7.0 * sqrt(width / .19) * lerpf(.5, 1.0, pool), .1, 1.0)
+		var pitch := 1.12 if width < .1 else .86
+		if _film:
+			splashes.append([_now, at, loud, pitch])
+		else:
+			Sounds.play("puddle_splash", at, linear_to_db(loud), pitch)
 	trail.pooled = pool > PUDDLE * (.7 if trail.pooled else 1.0)
 
 

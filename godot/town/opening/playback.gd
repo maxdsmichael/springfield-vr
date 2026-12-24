@@ -71,6 +71,7 @@ func setup(town: Node, tour: Node) -> void:
 	_ambience.setup(town)
 	_ambience._bed.bus = _music.bus
 	_ambience._roll.bus = _music.bus
+	_ambience.splashes = _tour._marks.splashes
 	add_child(_over)
 	_over.layer = 32
 	_matte.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

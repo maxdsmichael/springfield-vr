@@ -4,6 +4,8 @@ extends Node
 
 var _bed := AudioStreamPlayer.new()
 var _roll := AudioStreamPlayer.new()
+var _wade: Array[AudioStreamPlayer] = []   # wheels through puddles. Two axles follow each other closely
+var splashes: Array[Array] = []            # when, where, how loud, how high: lib/wheel_marks.gd found them
 var _town: Node
 var _level := 0.0
 var _last := -1.0
@@ -20,6 +22,11 @@ func setup(town: Node) -> void:
 	var takes := Sounds.takes("thunder_far")
 	if not takes.is_empty():
 		_roll.stream = takes[0]
+	for take in Sounds.takes("puddle_splash"):
+		var player := AudioStreamPlayer.new()
+		player.stream = Sounds.decoded(take)
+		add_child(player)
+		_wade.append(player)
 
 
 func start(classic: bool, music: bool, season: String, mode: String) -> void:
@@ -60,6 +67,15 @@ func frame(t: float, eye: Vector3) -> void:
 	if not _bed.playing:
 		return
 	var step := clampf(t - _last, 0.0, 0.1)
+	for hit in splashes:
+		if hit[0] > _last and hit[0] <= t and t - _last < 0.2 and not _wade.is_empty():
+			var player: AudioStreamPlayer = _wade.pop_front()
+			_wade.push_back(player)
+			var near := 1.0 / (1.0 + eye.distance_to(hit[1]) / 5.0)
+			player.bus = _bed.bus
+			player.volume_db = linear_to_db(maxf(0.0001, 1.6 * _gain * hit[2] * near))
+			player.pitch_scale = hit[3]
+			player.play()
 	_last = t
 	var stage := eye.y > 200.0
 	var inside: bool = not stage and _town.weather.cover.under_roof(eye)
@@ -89,9 +105,13 @@ func fade(fraction: float) -> void:
 func pause(on: bool) -> void:
 	_bed.stream_paused = on
 	_roll.stream_paused = on
+	for player in _wade:
+		player.stream_paused = on
 
 
 func stop() -> void:
 	_bed.stop()
 	_roll.stop()
+	for player in _wade:
+		player.stop()
 	pause(false)
