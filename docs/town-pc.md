@@ -100,7 +100,7 @@ Click **Seasons** or press **F10** on desktop. You can also start with `python t
 
 Try these trips.
 
-- Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The faint ruts in the lanes are scenery. The tracks behind your own wheels are real and new snow fills them. You can still shovel snow at home.
+- Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The faint ruts in the lanes are scenery. The tracks behind your own wheels are real and new snow fills them. The iron lids in the street stay bare, because it is warm below. You can still shovel snow at home.
 - Drive through a puddle in **Spring** or a **Hurricane**. The faster you go, the wider the splash. After the rain the street dries slowly, and your tyres still throw spray. Roll the skateboard along the wet front walk and it leaves a thinner line.
 - Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
 - Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Festive** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.

@@ -162,6 +162,7 @@ void fragment() {
 		float verge = smoothstep(2.3, 3.2, side);
 		// The plough leaves a thin packed layer. It fills in from the kerbs as the snow falls.
 		float field = texture(blobs, meters * .113).r * .9 + texture(drifts, meters * .19).r * .1;
+		field = min(field, .93);      // or steady snow leaves a bare spot as small as a hand on each peak, like a hole
 		float settled = smoothstep(0., .014 + px * .05, snow * 1.12 + .30 * verge - .10 - field * .74);
 		float thin = 1. - rut * (1. - smoothstep(.13, .58, px)) * (.80 - .22 * smoothstep(.8, 1., snow));
 		snow_cover = settled * thin;
