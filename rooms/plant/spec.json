@@ -1,6 +1,6 @@
 {
   "room": "plant",
-  "about": "The power plant's ground floor: an industrial entrance lobby off the street, a central corridor with painted guide lines, a west tank hall with two tall boiler tanks behind yellow railings, an east break and utility stretch, and the Sector 7G operator bay with an original wraparound console, then a crimson runner north to the executive office next door. Entirely original clean-room cartoon dressing; all interactions use shared parts, no behaviours.",
+  "about": "The power plant's ground floor: an industrial entrance lobby off the street, a central corridor with painted guide lines, a west tank hall with two tall boiler tanks behind yellow railings, an east break and utility stretch, and the Sector 7G operator bay with an original wraparound console, then a crimson runner north to the executive office next door. The two lobby windows, the west clerestory and the north hall window are true glass. Entirely original clean-room cartoon dressing; all interactions use shared parts, no behaviours.",
   "size": [32.0, 30.0],
   "ceiling": 5.8,
   "wall_thickness": 0.06,
@@ -20,7 +20,11 @@
   },
   "openings": [
     {"name": "street", "wall": "south", "type": "square", "from": 15.0, "width": 2.0, "height": 2.3, "open": true},
-    {"name": "office", "wall": "north", "type": "square", "from": 23.0, "width": 2.0, "height": 2.3, "open": true}
+    {"name": "office", "wall": "north", "type": "square", "from": 23.0, "width": 2.0, "height": 2.3, "open": true},
+    {"name": "lobby window west", "wall": "south", "type": "window", "from": 10.266, "width": 3.184, "sill": 1.0, "height": 2.12},
+    {"name": "lobby window east", "wall": "south", "type": "window", "from": 18.55, "width": 3.184, "sill": 1.0, "height": 2.12},
+    {"name": "tank hall clerestory", "wall": "west", "type": "window", "from": 5.281, "width": 15.854, "sill": 3.824, "height": 1.637},
+    {"name": "north hall window", "wall": "north", "type": "window", "from": 11.0, "width": 6.6, "sill": 2.578, "height": 2.782}
   ],
   "props": [
     {"name": "boiler tank a", "tag": "fixed", "surface": "metal", "closed": true, "colour": "#6FA06A",

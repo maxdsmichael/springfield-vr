@@ -1,7 +1,9 @@
 # The power plant's administrative wing: street-facing front plus two stepped
 # upper storeys (sides, rear and roof included). Sheer sky-blue curtain-wall
 # grids in black steel mullions, blue trim, a bronze rounded portico with a
-# graphic atom, rooftop equipment, and legible original signage.
+# graphic atom, rooftop equipment, and legible original signage. The two bays
+# beside the door are true glass into the lobby; the unbuilt upper storeys
+# carry lit recess rooms behind their grids instead of painted panes.
 # Frame convention: x right from the door's centre, y up from the floor,
 # z out toward the street. The doorway x -1..1, y 0..2.30 stays unobstructed.
 # The separate gateway uses the lot fixture batch, in the same local axes.
@@ -35,6 +37,11 @@ const C_HEDGE_D: Color = Color(0.251, 0.451, 0.200)
 const C_HEDGE: Color = Color(0.369, 0.600, 0.259)
 const C_HEDGE_L: Color = Color(0.471, 0.702, 0.341)
 const C_LAMP: Color = Color(0.969, 0.898, 0.631)
+
+# What fills the bays of a curtain-wall grid.
+const PANES_GLOW := 0      # opaque glass sheet with a night-glow plate
+const PANES_RECESS := 1    # true pane over a lit, furnished recess room
+const PANES_NONE := 2      # no pane: the louvres behind show through
 
 
 # Outer entrance, centred over the 7.28 m opening between the existing posts.
@@ -144,9 +151,17 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 # ---------------------------------------------------------------- ground floor
 
 func _ground(shell: RefCounted, detail: RefCounted, lights: Node, half: float, h: float) -> void:
-	# Base wall with the clear door cutout: two full-height slabs and a header.
-	_slab(shell, Vector3(-half, 0.0, -0.058), Vector3(-1.0, h, 0.02), C_WALL)
-	_slab(shell, Vector3(1.0, 0.0, -0.058), Vector3(half, h, 0.02), C_WALL)
+	# Base wall with the clear door cutout, and a true lobby window cut through
+	# every layer on each side: the two bays nearest the door, from the 1.0 m
+	# sill rail up to the 3.19 mid rail, matching the room spec's window cuts.
+	var bw: float = (half - 0.78 - 2.55) / 8.0
+	var win0 := 2.55
+	var win1: float = 2.55 + bw * 2.0
+	for s: float in [-1.0, 1.0]:
+		_wall_col(shell, s * half, s * win1, 0.0, h)
+		_wall_col(shell, s * win1, s * win0, 0.0, 1.0)
+		_wall_col(shell, s * win1, s * win0, 3.12, h)
+		_wall_col(shell, s * win0, s * 1.0, 0.0, h)
 	_slab(shell, Vector3(-1.0, 2.309, -0.058), Vector3(1.0, h, 0.02), C_WALL)
 	# Blue corner pilasters, full height. They stop short of z 0.115 so the
 	# scene's gutter downpipe at x -15.615, z 0.185 keeps its clearance.
@@ -158,17 +173,39 @@ func _ground(shell: RefCounted, detail: RefCounted, lights: Node, half: float, h
 	_slab(shell, Vector3(-half + 0.78, h - 0.30, -0.04), Vector3(half - 0.78, h, 0.10), C_TRIM)
 	_slab(detail, Vector3(-half + 0.78, h - 0.36, -0.04), Vector3(half - 0.78, h - 0.30, 0.085), C_TRIM_INK)
 	# Curtain-wall grids either side of the entrance bay, one mid rail each.
+	# The bays over the lobby window cuts carry clear glass, not glow plates.
 	var mids: PackedFloat32Array = PackedFloat32Array([3.19])
-	_grid(shell, detail, lights, -half + 0.78, -2.55, 1.00, h - 0.50, 8, mids, C_GLASS, true)
-	_grid(shell, detail, lights, 2.55, half - 0.78, 1.00, h - 0.50, 8, mids, C_GLASS, true)
-	# Wall sconces between the pylons and the glass.
+	_grid(shell, detail, lights, -half + 0.78, -2.55, 1.00, h - 0.50, 8, mids, C_GLASS, PANES_GLOW, Vector2(-win1, -win0))
+	_grid(shell, detail, lights, 2.55, half - 0.78, 1.00, h - 0.50, 8, mids, C_GLASS, PANES_GLOW, Vector2(win0, win1))
+	for s: float in [-1.0, 1.0]:
+		_lobby_window(shell, detail, lights, s, win0, win1, bw)
+	# Wall sconces between the pylons and the glass; the planters moved out
+	# past the true glass so neither hedge stands in a lobby view.
 	for s: float in [-1.0, 1.0]:
 		_slab(detail, Vector3(s * 2.32 - 0.12, 2.62, 0.0), Vector3(s * 2.32 + 0.12, 3.10, 0.14), C_BRONZE)
 		detail.panel(s * 2.32, 2.86, 0.147, 0.16, 0.40, C_LAMP)
-		_planter(detail, s * 3.12)
+		_planter(detail, s * (win1 + 0.78))
 	# A small security camera housing high over the entrance (above 2.5 m).
 	_slab(detail, Vector3(-0.11, 4.25, 0.0), Vector3(0.11, 4.45, 0.18), C_DARK)
 	detail.panel(0.0, 4.35, 0.187, 0.12, 0.12, C_MULL)
+
+
+func _wall_col(shell: RefCounted, xa: float, xb: float, y0: float, y1: float) -> void:
+	_slab(shell, Vector3(minf(xa, xb), y0, -0.058), Vector3(maxf(xa, xb), y1, 0.02), C_WALL)
+
+
+# One true lobby window: a dark lining runs from just shy of the room's own
+# cut out past the glass line, so the reveal has depth from both sides. The
+# grid's rails and mullions stay as the outside trim; the lining shows inside.
+func _lobby_window(shell: RefCounted, detail: RefCounted, lights: Node, s: float, win0: float, win1: float, bw: float) -> void:
+	var xa: float = minf(s * win0, s * win1)
+	var xb: float = maxf(s * win0, s * win1)
+	_slab(detail, Vector3(xa - 0.002, 0.998, -0.055), Vector3(xb + 0.002, 1.053, 0.09), C_MULL)
+	_slab(detail, Vector3(xa - 0.002, 3.067, -0.055), Vector3(xb + 0.002, 3.122, 0.09), C_MULL)
+	_slab(detail, Vector3(xa - 0.002, 1.053, -0.055), Vector3(xa + 0.053, 3.067, 0.09), C_MULL)
+	_slab(detail, Vector3(xb - 0.053, 1.053, -0.055), Vector3(xb + 0.002, 3.067, 0.09), C_MULL)
+	for i in 2:
+		lights.clear(shell.frame, s * (win0 + bw * (float(i) + 0.5)), 2.06, bw, 2.12, 0.055)
 
 
 func _planter(detail: RefCounted, cx: float) -> void:
@@ -219,11 +256,12 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	var s2y1: float = h + 3.35        # 9.15
 	var s3y1: float = 12.0
 	# Storey 2 shell: front, sides, rear, roof slab. The block is hollow, so
-	# the existing lower roof and its vents sit untouched inside it.
-	_slab(shell, Vector3(-15.1, s2y0, -0.67), Vector3(15.1, s2y1, -0.42), C_WALL2)
-	_slab(shell, Vector3(-15.1, s2y0, -30.0), Vector3(-14.85, s2y1, -0.42), C_WALL2)
-	_slab(shell, Vector3(14.85, s2y0, -30.0), Vector3(15.1, s2y1, -0.42), C_WALL2)
-	_slab(shell, Vector3(-14.85, s2y0, -30.0), Vector3(14.85, s2y1, -29.75), C_WALL2)
+	# the existing lower roof and its vents sit untouched inside it. Each wall
+	# is slotted open behind its glass line, where the lit recess rooms sit.
+	_slotted(shell, Vector3(-15.1, s2y0, -0.67), Vector3(15.1, s2y1, -0.42), 6.35, 8.62, -14.2, 14.2)
+	_slotted(shell, Vector3(-15.1, s2y0, -30.0), Vector3(-14.85, s2y1, -0.42), 6.9, 8.4, -29.1, -1.1)
+	_slotted(shell, Vector3(14.85, s2y0, -30.0), Vector3(15.1, s2y1, -0.42), 6.9, 8.4, -29.32, -1.32)
+	_slotted(shell, Vector3(-14.85, s2y0, -30.0), Vector3(14.85, s2y1, -29.75), 6.9, 8.4, -14.0, 14.0)
 	_slab(shell, Vector3(-15.1, s2y1, -30.0), Vector3(15.1, s2y1 + 0.15, -0.42), C_ROOF)
 	# Storey 2 parapet with coping, pieces trimmed so no coplanar tops meet.
 	_slab(shell, Vector3(-15.1, 9.30, -0.72), Vector3(15.1, 9.66, -0.42), C_WALL2)
@@ -234,10 +272,11 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	_slab(shell, Vector3(-14.74, 9.30, -30.0), Vector3(14.74, 9.66, -29.70), C_WALL2)
 	_slab(detail, Vector3(-14.70, 9.66, -30.06), Vector3(14.70, 9.74, -29.64), C_TRIM)
 	# Storey 3 shell, stepped back and in, standing on the storey 2 roof slab.
+	# Its front stays solid behind the louvre band; the other walls are slotted.
 	_slab(shell, Vector3(-13.5, s2y1, -1.40), Vector3(13.5, s3y1, -1.15), C_WALL2)
-	_slab(shell, Vector3(-13.5, s2y1, -28.6), Vector3(-13.25, s3y1, -1.40), C_WALL2)
-	_slab(shell, Vector3(13.25, s2y1, -28.6), Vector3(13.5, s3y1, -1.40), C_WALL2)
-	_slab(shell, Vector3(-13.25, s2y1, -28.6), Vector3(13.25, s3y1, -28.35), C_WALL2)
+	_slotted(shell, Vector3(-13.5, s2y1, -28.6), Vector3(-13.25, s3y1, -1.40), 9.95, 11.3, -27.7, -2.1)
+	_slotted(shell, Vector3(13.25, s2y1, -28.6), Vector3(13.5, s3y1, -1.40), 9.95, 11.3, -27.65, -2.05)
+	_slotted(shell, Vector3(-13.25, s2y1, -28.6), Vector3(13.25, s3y1, -28.35), 9.95, 11.3, -12.4, 12.4)
 	_slab(shell, Vector3(-13.5, s3y1, -28.6), Vector3(13.5, s3y1 + 0.15, -1.15), C_ROOF)
 	_slab(shell, Vector3(-13.5, 12.15, -1.45), Vector3(13.5, 12.48, -1.15), C_WALL2)
 	_slab(detail, Vector3(-13.56, 12.48, -1.51), Vector3(13.56, 12.56, -1.09), C_TRIM)
@@ -250,8 +289,9 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	for s: float in [-1.0, 1.0]:
 		_slab(detail, Vector3(s * 6.0 - 0.25, 9.30, -0.98), Vector3(s * 6.0 + 0.25, 9.72, -0.56), C_SAGE)
 		_slab(detail, Vector3(s * 6.0 - 0.31, 9.72, -1.04), Vector3(s * 6.0 + 0.31, 9.80, -0.50), C_DARK)
-	# Storey 2 street front: full curtain-wall grid with the big graphic atom.
-	_face_front(shell, detail, lights, -0.42, 15.1, 14.2, 6.35, 8.62, 14, s2y0, s2y1)
+	# Storey 2 street front: full curtain-wall grid of true recess rooms with
+	# the big graphic atom riding in front of the glass.
+	_face_front(shell, detail, lights, -0.42, 15.1, 14.2, 6.35, 8.62, 14, s2y0, s2y1, PANES_RECESS)
 	var ss: Transform3D = shell.frame
 	var sd: Transform3D = detail.frame
 	shell.frame = ss * Transform3D(Basis(), Vector3(0.0, 0.0, -0.42))
@@ -259,8 +299,8 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	_atom(detail, Vector3(0.0, 7.55, 0.125), 1.05, Color(0.078, 0.231, 0.290), C_ORANGE)
 	shell.frame = ss
 	detail.frame = sd
-	# High ventilation band. The street arch now carries the plant name.
-	_face_front(shell, detail, lights, -1.15, 13.5, 12.6, 9.72, 10.78, 12, s2y1, s3y1)
+	# High ventilation band: bare mullions over the dark louvres, no glazing.
+	_face_front(shell, detail, lights, -1.15, 13.5, 12.6, 9.72, 10.78, 12, s2y1, s3y1, PANES_NONE)
 	shell.frame = ss * Transform3D(Basis(), Vector3(0.0, 0.0, -1.15))
 	detail.frame = sd * Transform3D(Basis(), Vector3(0.0, 0.0, -1.15))
 	for bay in 12:
@@ -279,7 +319,7 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	_ribbon(shell, detail, lights, Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -28.6)), -12.4, 12.4, 9.95, 11.3, 8)
 
 
-func _face_front(shell: RefCounted, detail: RefCounted, lights: Node, zf: float, hw: float, gw: float, gy0: float, gy1: float, bays: int, by0: float, by1: float) -> void:
+func _face_front(shell: RefCounted, detail: RefCounted, lights: Node, zf: float, hw: float, gw: float, gy0: float, gy1: float, bays: int, by0: float, by1: float, mode: int) -> void:
 	# One upper-storey street face: base and head bands, corner piers, grid.
 	var ss: Transform3D = shell.frame
 	var sd: Transform3D = detail.frame
@@ -291,7 +331,7 @@ func _face_front(shell: RefCounted, detail: RefCounted, lights: Node, zf: float,
 	_slab(detail, Vector3(-gw, by1 - 0.39, -0.04), Vector3(gw, by1 - 0.33, 0.074), C_TRIM_INK)
 	_slab(shell, Vector3(-hw, by0, -0.04), Vector3(-gw, by1, 0.078), C_WALL2)
 	_slab(shell, Vector3(gw, by0, -0.04), Vector3(hw, by1, 0.078), C_WALL2)
-	_grid(shell, detail, lights, -gw, gw, gy0, gy1, bays, PackedFloat32Array(), C_GLASS2, true)
+	_grid(shell, detail, lights, -gw, gw, gy0, gy1, bays, PackedFloat32Array(), C_GLASS2, mode)
 	shell.frame = ss
 	detail.frame = sd
 
@@ -302,9 +342,23 @@ func _ribbon(shell: RefCounted, detail: RefCounted, lights: Node, t: Transform3D
 	shell.frame = ss * t
 	detail.frame = sd * t
 	_slab(detail, Vector3(a0 - 0.3, y0 - 0.42, 0.0), Vector3(a1 + 0.3, y0 - 0.14, 0.05), C_TRIM)
-	_grid(shell, detail, lights, a0, a1, y0, y1, bays, PackedFloat32Array(), C_GLASS2, false)
+	_grid(shell, detail, lights, a0, a1, y0, y1, bays, PackedFloat32Array(), C_GLASS2, PANES_RECESS)
 	shell.frame = ss
 	detail.frame = sd
+
+
+# A storey wall with its glass slot cut out: a band below, a band above, and
+# the two solid ends past the first and last bay. a0..a1 runs along whichever
+# of x or z is the wall's long axis.
+func _slotted(shell: RefCounted, lo: Vector3, hi: Vector3, y0: float, y1: float, a0: float, a1: float) -> void:
+	_slab(shell, lo, Vector3(hi.x, y0, hi.z), C_WALL2)
+	_slab(shell, Vector3(lo.x, y1, lo.z), hi, C_WALL2)
+	if hi.x - lo.x > hi.z - lo.z:
+		_slab(shell, Vector3(lo.x, y0, lo.z), Vector3(a0, y1, hi.z), C_WALL2)
+		_slab(shell, Vector3(a1, y0, lo.z), Vector3(hi.x, y1, hi.z), C_WALL2)
+	else:
+		_slab(shell, Vector3(lo.x, y0, lo.z), Vector3(hi.x, y1, a0), C_WALL2)
+		_slab(shell, Vector3(lo.x, y0, a1), Vector3(hi.x, y1, hi.z), C_WALL2)
 
 
 # ------------------------------------------------------------------- rooftop
@@ -333,10 +387,13 @@ func _slab(b: RefCounted, lo: Vector3, hi: Vector3, tint: Color) -> void:
 	b.box((lo + hi) * 0.5, hi - lo, tint)
 
 
-func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: float, y0: float, y1: float, bays: int, mids: PackedFloat32Array, pane: Color, glow: bool) -> void:
+func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: float, y0: float, y1: float, bays: int, mids: PackedFloat32Array, pane: Color, mode: int, cut := Vector2(1.0, -1.0)) -> void:
 	# A curtain-wall bay grid in the current frame: glass sheets at z 0.055
 	# (the plane the night-glow helper expects), mullions and rails in front
-	# at z 0.088 so no layer sits closer than 0.007 m to another.
+	# at z 0.088 so no layer sits closer than 0.007 m to another. Panes whose
+	# centre falls in cut.x..cut.y on the lowest course are clear glass over
+	# the room's matching window cut; PANES_RECESS swaps every pane for a lit
+	# recess room; PANES_NONE leaves only the mullions and rails.
 	var bw: float = (x1 - x0) / float(bays)
 	_slab(detail, Vector3(x0 - 0.07, y0 - 0.14, -0.06), Vector3(x1 + 0.07, y0, 0.088), C_MULL)
 	_slab(detail, Vector3(x0 - 0.07, y1, -0.06), Vector3(x1 + 0.07, y1 + 0.14, 0.088), C_MULL)
@@ -356,8 +413,15 @@ func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: f
 			var ry0: float = edges[r]
 			var ry1: float = edges[r + 1]
 			var cy: float = (ry0 + ry1) * 0.5
+			if mode == PANES_NONE:
+				continue
+			if mode == PANES_RECESS:
+				lights.recess(shell.frame, cx, cy, bw, ry1 - ry0, 0.055, 0.85)
+				continue
+			if r == 0 and cx > cut.x and cx < cut.y:
+				continue    # the clear pane and its lining come with the window
 			shell.panel(cx, cy, 0.055, bw, ry1 - ry0, pane)
-			if glow:
+			if mode == PANES_GLOW:
 				lights.glass(shell.frame, cx, cy, bw - 0.2, ry1 - ry0 - 0.1)
 			if i % 3 == 1 and r == edges.size() - 2:
 				_glint(detail, cx, cy, 0.062, bw, ry1 - ry0)
