@@ -131,7 +131,7 @@ func _close_round(hand: XRController3D) -> void:
 
 func _let_go(_hand: XRController3D) -> void:
 	grip.position = HANDLE
-	Sounds.play("knob_click", grip.global_position, -12.0, 0.9)
+	Sounds.play("knob_click", grip.global_position, -14.0, 0.9)
 	if testing:   # too soon: the lamps drop, and there is no verdict
 		_halt()
 		_run = create_tween()
@@ -163,7 +163,7 @@ func _settle() -> void:
 	var rings := 3 if verdict >= HOT else 1
 	_run = create_tween()
 	for i in rings:
-		_run.tween_callback(Sounds.play.bind("laundry_done" if cold else "toaster_ding", to_global(BEACON), -23.0 if cold else -8.0, 0.8 if cold else 1.12))
+		_run.tween_callback(Sounds.play.bind("laundry_done" if cold else "toaster_ding", to_global(BEACON), -23.0 if cold else -14.0, 0.8 if cold else 1.12))   # so both are equally loud
 		_run.tween_callback(_blink.bind(true))
 		_run.tween_interval(BLINK * (8.0 if cold else 1.0))   # as long as the buzzer
 		_run.tween_callback(_blink.bind(false))

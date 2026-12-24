@@ -117,7 +117,7 @@ func _stamp(hand: XRController3D) -> void:
 	if not voice.powered:
 		return
 	stamped += 1
-	Sounds.play("vcr_latch", _slot.origin, 0.0, 0.85)
+	Sounds.play("vcr_latch", _slot.origin, -10.0, 0.85)
 	Haptics.thud(hand, 0.35)
 	voice.say(0.7)
 

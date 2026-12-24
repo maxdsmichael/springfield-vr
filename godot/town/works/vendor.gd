@@ -61,7 +61,7 @@ func setup(app: Node, keys: Array[MeshInstance3D]) -> void:
 
 
 func _press(_hand: XRController3D, key: int) -> void:
-	Sounds.play("knob_click", buttons[key].part.global_position, -12.0)
+	Sounds.play("knob_click", buttons[key].part.global_position, -14.0)
 	if not _powered:
 		return
 	if voice.talking() and voice.player.playing:   # this press was to end it

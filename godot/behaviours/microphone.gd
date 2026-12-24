@@ -94,7 +94,7 @@ func district_changed(on: bool) -> void:
 
 
 func _click() -> void:
-	Sounds.play("lamp_click", mic.where(), -9.0, 1.15)
+	Sounds.play("lamp_click", mic.where(), -16.0, 1.15)
 
 
 func _released(_hand: XRController3D) -> void:
