@@ -732,6 +732,14 @@ static func balls(home: Node3D, numbers: SubViewport, palette: Array) -> void:
 	paint.set_shader_parameter("cloth", CLOTH)
 	paint.set_shader_parameter("pane", IVORY)
 	copies[0].material_override = paint
+	# A mirror cannot read the shader (behaviours/mirror.gd). It shows each ball in one colour, a striped one paler.
+	var racked: MultiMesh = copies[0].multimesh
+	racked.instance_count = 0
+	racked.use_colors = true
+	racked.instance_count = 16
+	for i in 16:
+		racked.set_instance_color(i, IVORY if i == 0 else colours[(i - 1) % 8].lerp(IVORY, .4 if i > 8 else 0.0))
+	copies[0].set_meta("reflection_colour", Color.WHITE)
 	var d := Drawn.new()
 	var r := Table.R
 	d.turn(Vector3.ZERO, Vector3.UP, [Color.WHITE, Vector2(r * 1.70, 0), Vector2(r * 1.35, 0), Vector2(r * 1.05, 0), Vector2(r * .78, 0), Vector2(r * .45, 0),

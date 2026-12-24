@@ -265,6 +265,7 @@ var _pair_ball := PackedVector4Array()    # each copy's bounding ball, where it 
 var _pair_seen := PackedByteArray()       # 1 where that ball is in the view through the glass (_glass_view)
 var _cull_eye := Vector3.INF              # where the eye was when they were last culled
 var _cull_planes: Array[Plane] = []
+var _apart: Array[Array] = []             # copies that need no following: [the copy, its original]. They share what moves in them
 var _room_carried: Array[Carried] = []
 var _room_built := false
 var _my_room_name := ""
@@ -273,7 +274,7 @@ var _room: Node3D
 var _light := [Color.WHITE, Color("#8FC9F0")]   # what the reflection is painted in, as House.room_light has it
 var _plain := {}                          # each reflection material of the room's things -> its colour in white light
 var _sky_mat: ShaderMaterial              # a window in the glass
-var _lamp_pairs := PackedInt32Array()     # the pairs that are lamps: they change paint when they are switched
+var _lamp_pairs := PackedInt32Array()     # the pairs that change paint when something is switched: lamps, and what a behaviour made
 # PC only. The lamps of the room and what the shader was last told of them.
 var _lamps: Array[Light3D] = []
 var _probe: ReflectionProbe
@@ -649,7 +650,7 @@ func _is_auxiliary_visual(mi: MeshInstance3D) -> bool:
 	# A flame or a halo has no paint that could be told: left out, or it would be a white block.
 	if mi.mesh != null and mi.mesh.get_surface_count() > 0 and not mi.has_meta("reflection_colour"):
 		var paint := mi.get_active_material(0) as ShaderMaterial
-		if paint != null and not _shader_tells(paint, mi.mesh, 0) and mi.mesh.surface_get_material(0) == null:
+		if paint != null and not _shader_tells(paint, mi.mesh, 0) and not mi.mesh.surface_get_material(0) is BaseMaterial3D:
 			return true
 	return false
 
@@ -690,8 +691,23 @@ func _ensure_room_reflection() -> void:
 			var seen_n := c.seen()
 			if room.is_ancestor_of(c) or (seen_n != null and room.is_ancestor_of(seen_n)):
 				_room_carried.append(c)
-	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+	var parts := room.find_children("*", "MeshInstance3D", true, false)
+	var own := parts.size()
+	if Settings.pc_detail:
+		# What its behaviours made stands beside the room and not in it, as House._paintable knows: the cloth of the pool
+		# table and the lamp above it, a cord, the paper on its roll. The light look does without: each part is a draw.
+		var makers: Array = app.house.behaviours.filter(func(b: Node) -> bool: return b.get_meta("room") == room and not b.is_in_group(GROUP))
+		for b: Node in makers:
+			parts += b.find_children("*", "MeshInstance3D", true, false)
+		for b: Node in [room] + makers:
+			for them: MultiMeshInstance3D in b.find_children("*", "MultiMeshInstance3D", true, false):
+				_reflect_copies(them)
+	for n in parts.size():
+		var mi: MeshInstance3D = parts[n]
+		var made := n >= own
 		if mi.mesh == null or (not mi.visible and not mi.has_meta("reflection_colour")) or _is_auxiliary_visual(mi) or _belongs_to_carried(mi):
+			continue
+		if made and mi.skin != null:   # the hands that hold the opponent's cue: they would need their bones
 			continue
 		if mi.get_meta("batched", false):   # merged into the room's StaticBatch, which is reflected instead: once is enough
 			continue
@@ -714,15 +730,36 @@ func _ensure_room_reflection() -> void:
 			if cloth != null:
 				cloth.rehung.connect(_replace_cloth.bind(_pair_src.size()))
 		var part := String(mi.name).to_lower()
-		if "shade" in part or "bulb" in part or "lamp" in part or "light" in part:   # as lamp.gd finds what glows
+		if made or "shade" in part or "bulb" in part or "lamp" in part or "light" in part:   # as lamp.gd finds what glows
 			_lamp_pairs.append(_pair_src.size())
 		_pair_src.append(mi)
 		_pair_dst.append(clone)
-		_pair_moving.append(1 if _belongs_to_moving(mi) else 0)
+		_pair_moving.append(1 if made or _belongs_to_moving(mi) else 0)
 		_pair_ball.append(Vector4.ZERO)
 		_pair_seen.append(1)
 	_last_refl = Transform3D(Basis.IDENTITY, Vector3.INF)
 	_sync_uniforms()
+
+
+# Many of a kind drawn as one: the balls on the pool table, the rings of a curtain. The copy in the glass shares the
+# list of where each of them is, so they roll in it by themselves.
+func _reflect_copies(them: MultiMeshInstance3D) -> void:
+	if them.multimesh == null or them.multimesh.mesh == null or _refl_root.is_ancestor_of(them):
+		return
+	var one := MeshInstance3D.new()   # _surface_mat reads the paint of a part
+	one.mesh = them.multimesh.mesh
+	one.material_override = them.material_override
+	var plain := one.get_active_material(0) as BaseMaterial3D
+	var told := them.has_meta("reflection_colour")
+	if (told or not _is_auxiliary_visual(one)) and not (plain and plain.transparency):   # a soft shadow would be a black disc
+		var copy := MultiMeshInstance3D.new()
+		copy.multimesh = them.multimesh
+		copy.material_override = _room_mat(them.get_meta("reflection_colour"), null, 2) if told else _surface_mat(one, 0, false)
+		copy.ignore_occlusion_culling = true
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_refl_room_root.add_child(copy)
+		_apart.append([copy, them])
+	one.free()
 
 
 # Once, when everything stands: the lamps in this mirror's room, and the box of soft light it is in (town/sky/daylight.gd).
@@ -1460,7 +1497,8 @@ func _sync_reflection_poses() -> void:
 			continue
 		var dst := _pair_dst[i]
 		var moving := _pair_moving[i] == 1
-		if refl_dirty or (moving and src.visible):   # hidden ones too when the glass moved: one may show later
+		var shown: bool = src.is_visible_in_tree()   # its parent may be put away: the cue
+		if refl_dirty or (moving and shown):   # hidden ones too when the glass moved: one may show later
 			var xf: Transform3D = refl * src.global_transform
 			dst.global_transform = xf
 			var box := xf * dst.get_aabb()
@@ -1471,7 +1509,17 @@ func _sync_reflection_poses() -> void:
 			_pair_ball[i] = Vector4(mid.x, mid.y, mid.z, radius)
 		if recull or moving:
 			_pair_seen[i] = 1 if _in_view(_pair_ball[i]) else 0
-		dst.visible = src.visible and _pair_seen[i] == 1
+		dst.visible = shown and _pair_seen[i] == 1
+	if recull:
+		for entry in _apart:
+			var copy: MultiMeshInstance3D = entry[0]
+			var them = entry[1]   # untyped, as above
+			copy.visible = is_instance_valid(them) and them.is_visible_in_tree()
+			if copy.visible:
+				copy.global_transform = refl * them.global_transform
+				var box := copy.global_transform * copy.get_aabb()
+				var mid := box.get_center()
+				copy.visible = _in_view(Vector4(mid.x, mid.y, mid.z, box.size.length() * 0.5))
 
 	var head_xf: Transform3D = (app.head as Node3D).global_transform
 	# The tracked pose is between the eyes. Put the face behind that point

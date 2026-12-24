@@ -24,6 +24,9 @@ func run(t: Node) -> void:
 		var clones: int = m._refl_room_root.get_child_count()
 		var blank := _blank(m)
 		t.check("the %s mirror shows every part in its own colour (white blocks: %s)" % [room, ", ".join(blank)], blank.is_empty())
+		if Settings.pc_detail:
+			var gone := _made_beside(t, m)
+			t.check("the %s mirror shows what the room's behaviours made (left out: %s)" % [room, ", ".join(gone)], gone.is_empty())
 		var t0 := Time.get_ticks_usec()
 		for i in RUNS:
 			m._sync_reflection_poses()
@@ -114,6 +117,24 @@ func _blank(m: Node) -> PackedStringArray:
 			var shown: ShaderMaterial = m._pair_dst[i].get_active_material(s)
 			if part.get_active_material(s) is ShaderMaterial and shown.get_shader_parameter("use_vcol") == 0.0 \
 					and m._plain.get(shown, Color.GRAY) == Color.WHITE:
+				out.append(String(part.name))
+	for pair: Array in m._apart:   # copies of many of a kind, the same: steam and spray are left out
+		var shown: ShaderMaterial = pair[0].material_override
+		if pair[0] is MultiMeshInstance3D and shown.get_shader_parameter("use_vcol") == 0.0 and m._plain.get(shown, Color.GRAY) == Color.WHITE:
+			out.append(String(pair[1].name))
+	return out
+
+
+# What a behaviour made stands under the behaviour, not under its room: a cord, the paper on its roll. Those of plain
+# paint that the mirror does not have.
+func _made_beside(t: Node, m: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	for b: Node in t.app.house.behaviours:
+		if b.get_meta("room") != m._room or b.is_in_group("mirrors"):
+			continue
+		for part: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false):
+			if part.is_visible_in_tree() and part.mesh and part.get_active_material(0) is BaseMaterial3D and part.skin == null \
+					and not m._is_auxiliary_visual(part) and not m._belongs_to_carried(part) and not part in m._pair_src:
 				out.append(String(part.name))
 	return out
 

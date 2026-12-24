@@ -177,10 +177,32 @@ func mirrors() -> void:
 		check((app.house.view.rooms[room] as AABB).has_point(m._mirror_origin + out * 0.5), "the mirror faces the room " + room)
 		await look(origin, m._mirror_origin + out * (6.0 if room == "moes" else 1.0), -out)
 		check(m.active_reflection and m._pair_seen.count(1) > 0, "the mirror reflects the room " + room)
+		var blank: PackedStringArray = load("res://tests/rooms/perf-mirror.gd").new()._blank(m)
+		check(blank.is_empty(), "with nothing in it as a white block: " + ", ".join(blank))
+		if room == "moes":
+			await look(origin, m._mirror_origin + out * 3.0, -out)   # nearer: the table is low behind the bar
+			pool_in(m)
 		await look(origin, m._mirror_origin + out, out)
 		check(not m.active_reflection, "and rests behind your back in " + room)
 	origin.global_transform = was
 	await frames(4)
+
+
+# The pool table's cloth, its lamp and the balls are made by the game, beside the room and not in it. The balls roll in the glass too.
+func pool_in(m: Node) -> void:
+	var refl: Transform3D = m.reflection_transform()
+	var missing := []
+	for part: MeshInstance3D in pool.furniture.find_children("*", "MeshInstance3D", true, false):
+		var i: int = m._pair_src.find(part)
+		if i < 0 or m._pair_dst[i].mesh != part.mesh or not m._pair_dst[i].global_transform.is_equal_approx(refl * part.global_transform):
+			missing.append(part.name)
+	check(missing.is_empty(), "the bar's mirror shows the whole pool table and its lamp, without " + str(missing))
+	check(not m._pair_src.any(func(part: Node3D) -> bool: return pool.cue.is_ancestor_of(part) and m._pair_dst[m._pair_src.find(part)].visible),
+			"the cue that is put away is not in it")
+	var racks: Array = m._apart.filter(func(pair: Array) -> bool: return pair[0] is MultiMeshInstance3D and pair[0].multimesh == pool.balls.balls)
+	check(racks.size() == 1 and racks[0][0].visible and racks[0][0].global_transform.is_equal_approx(refl * racks[0][1].global_transform),
+			"the balls are in it, where the table is, and roll with those on it")
+	check(racks.size() == 1 and pool.balls.balls.use_colors and racks[0][0].material_override.get_shader_parameter("use_vcol") == 2.0, "and each has a colour")
 
 
 func look(origin: Node3D, eye: Vector3, way: Vector3) -> void:
