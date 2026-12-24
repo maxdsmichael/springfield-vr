@@ -1360,7 +1360,14 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                     cutters.append(arch_top(w, wall, a0 + r, spring, r, thick))
                 no_skirting.append((a0 - CASING, a1 + CASING) if 'door' in op else (a0, a1))   # a door's frame stands on the floor
                 if op.get('open'):       # the floor runs on through the wall's thickness, to meet the next room's
-                    on_wall('threshold ' + op['name'], wall, a0, a1, sill - 0.02, sill, 0.0, thick, M.get('threshold', M['floor']), 'floor')
+                    laid = op.get('threshold')   # "through": as far as the next room's floor. "beyond": that room does it
+                    if laid != 'beyond':
+                        step = on_wall('threshold ' + op['name'], wall, a0, a1, sill - 0.02, sill, 0.0, thick * (2 if laid else 1), M.get('threshold', M['floor']), 'floor')
+                        for v in step.data.vertices if laid else []:   # its far underside goes under that floor, as above
+                            if v.co.z < sill - 0.01 and (v.co - w['o']).dot(w['out']) > thick:
+                                v.co += w['out'] * 0.02
+                    if 'frame' in op:
+                        doorway_frame(scene, op, w, thick, M)
                 elif 'backdrop' in op:   # behind the wall is another room's wall, or a yard not built yet: a flat panel in the doorway
                     on_wall('threshold ' + op['name'], wall, a0, a1, -0.02, 0.0, 0.0, thick, M['floor'], 'floor')
                     on_wall('beyond %s back' % op['name'], wall, a0, a1, 0.0, op['height'], thick - 0.03, thick - 0.01, M[op['backdrop']], 'beyond')
@@ -1870,6 +1877,35 @@ def cut(ob, cutter) -> None:
 
 
 # ---------- doors in doorways ----------
+
+def doorway_frame(scene, op: dict, w: dict, thick: float, M: dict) -> None:
+    """A frame on this room's side of an open doorway whose door is a prop of the room beyond: the casing on this
+    face of the wall, the lining through both walls, and at the end of it a stop and a sill board, which reach
+    "leaf" metres into that room, to the shut door. Without them the paint of two walls, the back of the door's
+    own casing and a strip of the room's floor show outside. "clear" is what that door leaves free: its width,
+    how high its round head begins, its height."""
+    f = op['frame']
+    sill, a0, a1, height = op.get('sill', 0.0), op['from'], op['from'] + op['width'], op.get('sill', 0.0) + op['height']
+    wide, spring, top = f['clear']
+    middle = (a0 + a1) / 2
+    head = [(middle - wide / 2 * math.cos(math.pi * i / ARC), sill + spring + (top - spring) * math.sin(math.pi * i / ARC)) for i in range(ARC + 1)]
+    clear = [(middle - wide / 2, sill)] + head + [(middle + wide / 2, sill)]
+    lining, hole = (door_outline(a0, a1, height, True, grow, sill) for grow in (-LINING, -0.001))   # a hair inside the wall's cut, as in build_doors
+
+    def place(a, z, depth):
+        return w['o'] + w['a'] * a + w['out'] * depth + Vector((0, 0, z))
+
+    b = bmesh.new()
+    door_ring(b, place, lining, door_outline(a0, a1, height, True, CASING, sill), -CASING_DEPTH, 0.0, 0)
+    door_ring(b, place, lining, hole, 0.0, 2 * thick, 0)
+    end = 2 * thick + f['leaf']
+    door_ring(b, place, clear, hole, 2 * thick - 0.04, end, 0)
+    lo, hi = bounds([place(clear[0][0], sill, 2 * thick - 0.04), place(clear[-1][0], sill + SILL, end)])
+    board = bmesh.ops.create_cube(b, size=1.0)['verts']
+    bmesh.ops.scale(b, vec=hi - lo, verts=board)
+    bmesh.ops.translate(b, vec=(lo + hi) / 2, verts=board)
+    link(scene, op['name'] + ' frame', door_mesh(op['name'] + ' frame', b, Vector(), [M[f['colour']]]), kind='trim', tag='fixed', solid=True)
+
 
 def door_outline(a0: float, a1: float, height: float, round_top: bool, grow: float, bottom: float = 0.0) -> list:
     """The edge of a doorway, as (along the wall, up) points from the foot of one side, over the top, to the

@@ -691,6 +691,16 @@ class HouseLayout(unittest.TestCase):
         self.assertGreater(vx1, yx1 + 1.0)
         self.assertGreater(vz1, yz1 + 3.0)                   # and the street, a few metres back from the kerb
 
+    def test_the_floor_of_a_doorway_is_laid_once(self):
+        with tempfile.TemporaryDirectory() as rooms, mock.patch.object(validate, 'ROOMS', Path(rooms)):
+            for room in ('tv-room', 'back-yard'):
+                shutil.copytree(validate.ROOT / 'rooms' / room, Path(rooms) / room)
+            laid = lambda: [p for p in validate.check_neighbours(['tv-room', 'back-yard']) if 'laid twice' in p]
+            self.assertEqual(laid(), [])
+            path = Path(rooms) / 'tv-room' / 'spec.json'
+            path.write_text(path.read_text(encoding='utf-8').replace(', "threshold": "beyond"', ''), encoding='utf-8')
+            self.assertTrue(laid())
+
     def test_no_roof_reaches_into_a_room(self):
         rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']
         self.assertEqual([p for p in validate.check_neighbours(rooms) if ' roof ' in p], [])

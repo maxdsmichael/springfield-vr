@@ -233,7 +233,9 @@
       "width": 1.0,
       "sill": 0.34,
       "height": 2.03,
-      "open": true
+      "open": true,
+      "threshold": "through",
+      "frame": {"colour": "trim", "clear": [0.976, 1.35, 1.997], "leaf": 0.045}
     },
     {
       "name": "kitchen window",

@@ -428,6 +428,8 @@ def check_neighbours(rooms: list[str]) -> Problems:
                     p.need('door' not in op or 'door' not in q, where, f'{other} has a door in this doorway too ("{q["name"]}"): only one room declares it')
                     p.need(abs(q['width'] - op['width']) < 0.005 and abs(q['height'] - op['height']) < 0.005 and q['type'] == op['type'], where,
                            f'its match in {other}, "{q["name"]}", is a {q["width"]} x {q["height"]} {q["type"]}; this is a {op["width"]} x {op["height"]} {op["type"]}')
+                    p.need((op.get('threshold') == 'through') == (q.get('threshold') == 'beyond'), where,
+                           f'its floor is laid twice or not at all: "threshold" is "through" here and "beyond" in {other}, or the other way round')
                 p.need(found or 'door' not in op, where, 'a door into a built room needs a matching opening in that room\'s wall')
         except (KeyError, TypeError, ValueError):
             continue   # check_room has said what is wrong with it
@@ -537,7 +539,7 @@ def check_room(name: str, models: dict) -> Problems:
                        fjw, f'"{ax_k}" is a list of cut positions inside the room along {ax_k}')
     for op in spec.get('openings', []):
         ow = f'{where} opening "{op.get("name")}"'
-        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door', 'backdrop', 'shutter', 'divided', 'bay'})
+        check_keys(p, ow, op, {'name', 'wall', 'type', 'from', 'width', 'height'}, {'sill', 'open', 'door', 'backdrop', 'shutter', 'divided', 'bay', 'threshold', 'frame'})
         if 'bay' in op or 'divided' in op:
             p.need('outdoors' in spec and op.get('wall') in ('north', 'south') and op.get('type') == 'window'
                    and isinstance(op.get('divided', False), bool) and ('bay' not in op or
@@ -551,6 +553,16 @@ def check_room(name: str, models: dict) -> Problems:
         if 'shutter' in op:
             p.need(op.get('open') and 'door' not in op and any(q.get('name') == op['shutter'] and 'behaviour' in q for q in spec.get('props', [])), ow,
                    '"shutter" names the prop in this room whose behaviour shuts this open opening (a roll-up door): not with "door"')
+        if 'threshold' in op:
+            p.need(op['threshold'] in ('through', 'beyond') and op.get('open'), ow,
+                   '"threshold" says who lays the floor of an open doorway: "through" (this room, through both walls) or "beyond" (the next room)')
+        if 'frame' in op:
+            f = op['frame'] if isinstance(op['frame'], dict) else {}
+            p.need(op.get('open') and op.get('type') == 'arch' and 'door' not in op and f.get('colour') in colours and is_point(f.get('clear'))
+                   and f['clear'][0] <= op.get('width', 0) and 0 < f['clear'][1] < f['clear'][2] <= op.get('height', 0)
+                   and is_number(f.get('leaf')) and 0 <= f['leaf'] <= 0.1, ow,
+                   '"frame" is {"colour": ..., "clear": [width, where its round head begins, height], "leaf": metres from the wall to the shut door} '
+                   'on an open arch without a "door" of its own')
         if 'backdrop' in op:
             p.need(op['backdrop'] in colours and op.get('type') in ('arch', 'square') and not op.get('open'), ow,
                    '"backdrop" is one of the room\'s "colours", for an arch or square opening into nothing yet: not with "open"')

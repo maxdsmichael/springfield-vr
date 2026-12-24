@@ -50,6 +50,10 @@ Use `surface` on a prop, part, fitted box or flight of stairs to set its impact 
 
 An arch or a square opening can have a `sill` too: a doorway up a step, its floor that far above this room's floor. The wall below it stays, and the floor through the wall is at the sill. It must meet the room beyond at that room's floor. The front porch's front door has one: the porch's lawn is two steps below the hall.
 
+Each room lays the floor through its own wall. Outside a shut door you would see a strip of the room's floor, so a yard can lay it all: `"threshold": "through"` on the yard's opening and `"threshold": "beyond"` on the room's. The back door does this.
+
+`"frame": {"colour": "trim", "clear": [0.976, 1.35, 1.997], "leaf": 0.045}` on an open arch draws the frame on this side of it when the door is a prop of the room beyond. It has a casing on this face of the wall, a lining through both walls, and a stop and a sill board at the end of the lining. `clear` is what that door leaves free: its width, how high its round head begins, and its height. `leaf` is how far into that room the shut door hangs, in metres from its wall. An opening with a `"door"` makes its own frame.
+
 `"shutter": "<prop>"` on an open square opening says the opening leads straight outdoors, with no other room's wall behind it, and that a prop of this room shuts it: the garage's roll-up door. The yard whose ground lies outside it (its floor or one of its `also` rectangles) becomes the room next door. The prop's behaviour must have `shut()`, true when nothing can be seen through the opening, and `prop`: while it is shut, neither side draws the other, only the door itself, and the far side rests. Whether the body can pass is the behaviour's business (`godot/behaviours/garage_door.gd` stands a block in the doorway). Sound does not know about it: it passes as through an open arch.
 
 ### Doors
