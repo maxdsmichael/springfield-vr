@@ -86,7 +86,7 @@ func setup(app: Node, film := false) -> void:
 	_blank.resize(_tracks.multimesh.instance_count * 12)
 	# Written once, or the first mark in play would read them all back from the graphics card.
 	_tracks.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-	_batch(_spray, _spray_paint, 9000 if film else 700, Vector2(2, 2))
+	_batch(_spray, _spray_paint, 9000 if film else 1200, Vector2(2, 2))
 	_sky.collision_mask = Layers.WORLD
 	add_child(_fade)
 	_fade.wait_time = 2.0
