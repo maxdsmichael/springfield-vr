@@ -40,6 +40,27 @@ The glass hinge, catch and press-in letters are silent. We still need
 recordings of a hinged sign case and plastic type clicking into slots.
 Loose type uses the usual plastic contact sounds.
 
+## New Year at Town Hall
+
+The show plays recordings we already have. Four of its cues borrow the sound of something else:
+
+| Cue | What plays now | Wanted |
+|---|---|---|
+| The bell for each number | `doorbell_dong`, an octave lower | One stroke of a tower bell, heard from the square below |
+| The split-flap cards | `toilet_clack`, a toilet seat | One card of a mechanical station board turning over |
+| The ratchet that sticks | `vice_grip`, `garage_door_clunk` and `toy_chest_creak` | An iron ratchet under load: a click, a stop, a creak |
+| The latch that gives way | `slingshot_twang_1`, lower | A sprung iron latch let go |
+
+The fireworks are silent. They need the same distant outdoor recording as the other sky bursts.
+
+The crash is `break_glass_1`, `land_sheet_metal_4` and `chandelier_jingle` together. The lonely car horn
+is `car_horn`.
+
+To listen, choose New Year in Seasons, then Count down. Stand at the desk first, and then at the far
+pavement, about 60 metres away. The cards and the bell should carry to both. The horn should come from
+down the street, and the crash from the point of the roof. Listen for any cue that is too loud right
+under it, and for the pitch of the bell.
+
 ## Urinals at Moe's
 
 Both valves currently share the recorded `toilet_flush.ogg` with the toilets.
