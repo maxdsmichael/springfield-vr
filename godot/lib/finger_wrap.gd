@@ -311,7 +311,7 @@ func _come_loose() -> void:
 		_slides_fast = GLIDE
 		_slides_round = Vector3.ZERO
 		_slides_after = -1
-		solid.global_transform = hand.global_transform
+		Hands.put(hand, hand.global_transform)
 
 
 func _seen_at() -> Transform3D:

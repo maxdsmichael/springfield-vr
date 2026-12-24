@@ -205,13 +205,21 @@ static func let_go(c: XRController3D, anchor: Node3D, owner: Node) -> void:
 	var clear: Transform3D = anchor.global_transform * anchor.get_meta("came") if anchor.has_meta("came") else hand.global_transform
 	if fingers(c):
 		fingers(c).glide(anchor.get_parent() as Node3D, clear)
-	hand.global_transform = clear
+	put(c, clear)
 	hand.remove_target_override(anchor)
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.COLLIDE
 	anchor.queue_free()
 	clear_pose(c, owner)
 	if fingers(c):
 		fingers(c).open()
+
+
+# Puts the hand you see somewhere at once, and its model with it. XR Tools moves the model only in the next step of the
+# physics, and a picture is drawn before that: for that one picture the hand would be somewhere else, turned wrongly.
+static func put(c: XRController3D, at: Transform3D) -> void:
+	collision_hand(c).global_transform = at
+	if model(c):
+		model(c).global_transform = at * model(c)._transform
 
 
 # Where a grab is measured from: your real hand and fingertip, and the hand you see, which may have

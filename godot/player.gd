@@ -537,7 +537,7 @@ func _physics_process(dt: float) -> void:
 		Hands.sync_pointing_colliders(c, seen)
 		var off := seen.global_position.distance_to(c.global_position)
 		if seen.mode == XRToolsCollisionHand.CollisionHandMode.COLLIDE and off > HAND_SNAP and not _pressed_on_door(space, seen, c, off):
-			seen.global_transform = c.global_transform
+			Hands.put(c, c.global_transform)
 			_swipe_start.erase(c)
 		var knocks: SurfaceKnocks = _surface_knocks[c]
 		var busy := grabber != null and (grabber.holding.has(c) or c in grabber.resting)

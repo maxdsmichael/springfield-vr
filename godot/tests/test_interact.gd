@@ -1413,6 +1413,7 @@ func _wrap_sweep(wrap: FingerWrap, solid: Node3D, skeleton: Skeleton3D, origin: 
 # hold. The hold itself is there at once, and always the same. Of a thing that locks the hand, and of one that does not.
 func _let_go_checks(c: XRController3D, wrap: FingerWrap, solid: Node3D, skeleton: Skeleton3D, reach: Transform3D) -> void:
 	var skin: MeshInstance3D = skeleton.find_children("*", "MeshInstance3D", false)[0]
+	var rest := _rest_of(c, skeleton)      # so what is seen is read from the skin alone, wherever the hand's body is just then
 	var bones := []
 	for finger: String in wrap._poses:
 		bones.append_array(wrap._poses[finger].map(func(pose: Array) -> int: return pose[0]))
@@ -1426,7 +1427,7 @@ func _let_go_checks(c: XRController3D, wrap: FingerWrap, solid: Node3D, skeleton
 	var draw := func() -> void:
 		for bone: int in bones:
 			pose[bone] = skeleton.get_bone_pose_rotation(bone)
-		var seen: Transform3D = skin.global_transform * skeleton.global_transform.affine_inverse() * solid.global_transform
+		var seen: Transform3D = skin.global_transform * rest
 		pictures.append([off.call(pose, now.open), seen.origin.distance_to(now.hold.origin)])
 	skeleton.skeleton_updated.connect(draw)
 	Engine.max_fps = 60
@@ -1515,14 +1516,20 @@ func _let_go_checks(c: XRController3D, wrap: FingerWrap, solid: Node3D, skeleton
 			for i in 14:
 				c.global_position += reach.basis.z * .05
 				await get_tree().process_frame
-				lags.append((skin.global_transform * skeleton.global_transform.affine_inverse() * solid.global_transform).origin.distance_to(c.global_position))
+				lags.append((skin.global_transform * rest).origin.distance_to(c.global_position))
 			check("pulled away at 3 m/s it is never further behind than it was from its hold, and one step (%.3f m, then %.3f)" % [lags.max(), lags.back()],
 					lags.max() < way + .12 and lags.slice(8).max() < .11)
 			await wait.call(.1)
 		body.free()
-	_glide_checks(c, wrap, reach)
+	await _glide_checks(c, wrap, reach)
 	Engine.max_fps = 0
 	skeleton.skeleton_updated.disconnect(draw)
+
+
+# From the skin of a hand to the hand itself, with nothing sliding: how XR Tools hangs the model on it.
+func _rest_of(c: XRController3D, skeleton: Skeleton3D) -> Transform3D:
+	var model := Hands.model(c)
+	return (model._transform * model.global_transform.affine_inverse() * skeleton.global_transform).affine_inverse()
 
 
 # A hand that was shut round a bar or on a knob glides round it as it lets go, if its open fingers would go through it.
@@ -1554,6 +1561,27 @@ func _glide_checks(c: XRController3D, wrap: FingerWrap, reach: Transform3D) -> v
 	past = drawn.way_out(bar, at, reach, reach.basis)
 	check("it pinches a knob (%s), and its way back goes past it (%s)" % [drawn.what, past], drawn.what == "pinch" and past != Vector3.ZERO)
 	wrap.open()
+	# Taken and let go in earnest. The hand's body goes back at once, in the middle of a picture: that picture still shows the
+	# hand at its hold, and each one after it a little nearer to the real hand.
+	var skeleton := wrap.get_skeleton()
+	var skin: MeshInstance3D = skeleton.find_children("*", "MeshInstance3D", false)[0]
+	var rest := _rest_of(c, skeleton)
+	var ways := []
+	var draw := func() -> void: ways.append((skin.global_transform * rest).origin)
+	await get_tree().create_timer(.2).timeout
+	grabber.take(c, hold)
+	await get_tree().create_timer(.3).timeout
+	var from := (skin.global_transform * rest).origin
+	var far := from.distance_to(reach.origin)
+	await get_tree().process_frame      # as in play: before the picture is made, and after the step of the physics
+	skeleton.skeleton_updated.connect(draw)
+	grabber.release(c)
+	await get_tree().create_timer(.3).timeout
+	skeleton.skeleton_updated.disconnect(draw)
+	var first: float = from.distance_to(ways[0]) if ways else INF
+	check("premise: its hold on the knob is %.3f m from the real hand" % far, far > .02)
+	check("let go of something fixed, the first picture still shows the hand at its hold (%.3f m off), and at the end it is with the real one" % first,
+			first < far * .4 and ways[-1].distance_to(reach.origin) < .001)
 	bar.free()
 
 
