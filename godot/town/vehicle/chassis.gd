@@ -4,6 +4,7 @@ extends Node3D
 
 const Home := preload("res://town/home/home.gd")
 const Roads := preload("res://town/roads.gd")
+const Board := preload("res://behaviours/skateboard.gd")
 const EYE := Vector3(-.40, 1.17, 0)      # the red car's
 const SOLID := Layers.WORLD | Layers.FURNITURE | Layers.STEPS | Layers.DOORS
 const LOCK := .55         # radians the front wheels turn at full steering
@@ -22,6 +23,7 @@ const OFF_ROAD_SLOWS := 2.5    # m/s2, from the road onto a lawn
 const NEAR := .1          # metres
 const ROLL := .7          # rounder than the tyre, so a kerb is a gentle bump
 const STEPS := [0.0, -.14, .14, -.28, .28, -.42, .42]
+const SEES := .05         # metres over and under the solid ground: there the drawn one lies. A drain's hood stands 32 mm up
 const DROP := .3          # a wheel does not climb or drop further than this at once: that is a wall
 const EYE_SPRING := 12.0  # a second: how quickly your eye follows a car that the road lifts. 0: at once, as in the yard
 const EYE_LIFT := 3.0     # m/s2: a kerb lifts it or drops it no harder than this,
@@ -88,6 +90,7 @@ var _clearance := PhysicsShapeQueryParameters3D.new()
 var _way := PhysicsShapeQueryParameters3D.new()
 var _floor := PhysicsRayQueryParameters3D.new()
 var _beam := PhysicsRayQueryParameters3D.new()     # down to the ground at home
+var _look_down := PhysicsRayQueryParameters3D.new()    # and to the ground as it is drawn
 var _land: RefCounted      # the hills, if there are any
 var _paths: Object         # and what is paved on them (landscape.gd)
 var _halls: Array[AABB] = []     # inside the houses with a wide door
@@ -126,10 +129,13 @@ func _prepare(land: RefCounted, cars: Array[RID]) -> void:
 	_beam.collision_mask = Layers.WORLD | Layers.STEPS
 	own.append_array(cars)
 	_beam.exclude = own
+	_look_down.collision_mask = 0
 
 
-# Once, too: the houses that a car does not drive into, half a metre in from their walls.
+# Once, too, when all cars stand in the town: the houses that a car does not drive into, half a metre in from their walls. And from
+# now on it looks for the drawn ground. Before that there is no paving to find, and a ray into the half-built town ends the program.
 func keep_out(lots: Array) -> void:
+	_look_down.collision_mask = Board.PAVED
 	for lot: Dictionary in lots:
 		if OUTDOORS_ONLY and lot.id in WIDE_DOORS:
 			var r: Rect2 = lot.rect.grow(-.5)
@@ -390,17 +396,26 @@ func _ground(x: float, z: float) -> float:
 
 
 # How far the ground you see lies over the one that the wheels feel, metres. The town draws its streets and walks a little
-# over its land, and its lawns a little under it (roads.gd). The foot of our drive dips to meet the walk (home.gd). Every
-# wheel that is drawn on the ground asks here, and nowhere else.
+# over its land, and its lawns a little under it (roads.gd). The board has all that is drawn as something solid (board_ride.gd,
+# _pave), so a ray finds a patch, a lid or a drain, too. Gravel and worn earth lie there 6 mm lower than you see them: wheels
+# sink into those. Where the ray finds nothing, it is the usual lawn or our own lot. The foot of our drive dips to meet the
+# walk (home.gd). Every wheel that is drawn on the ground asks here, and nowhere else. Nobody asks for a car that stands.
 func _drawn_over(x: float, z: float) -> float:
 	if _paths == null:
 		return 0.0
+	var solid := _ground(x, z)
+	if _look_down.collision_mask:
+		_look_down.from = Vector3(x, solid + SEES, z)
+		_look_down.to = Vector3(x, solid - SEES, z)
+		var hit := get_world_3d().direct_space_state.intersect_ray(_look_down)
+		if hit:
+			return hit.position.y - solid
 	if HOME.has_point(Vector2(x, z)):
 		var drive := x > Home.DRIVE.x and x < Home.DRIVE.y
 		if z < Home.LOT.end.y:
 			return -.0156 * Home._ease(Vector3(x, 0, z)) if drive else 0.0
 		if drive:                        # what is solid of it still falls here, under the level walk
-			return _land.G + Roads.WALK_RISE - _ground(x, z)
+			return _land.G + Roads.WALK_RISE - solid
 	if _land.on_road(x, z):
 		return Roads.ROAD_RISE
 	return lerpf(Roads.GRASS_RISE, Roads.WALK_RISE, _paths.paved(x, z))
