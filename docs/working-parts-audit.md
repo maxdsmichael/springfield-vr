@@ -46,7 +46,7 @@ This is a room-by-room playtest list for controls and moving parts a visitor can
 | 40 | Rumpus room toy box | Open the lid, remove a toy and check the lid falls back onto its catch. Implemented. |
 | 41 | Rumpus room punching bag and light | Push the bag and follow its swing and sound. Toggle the light. Implemented. |
 | 42 | Garage door opener | Open, stop, reverse and close the door. Confirm the motor stops when the panels do. Inspect the button panel and outside end. Review cards 54–55 and 57. |
-| 43 | Garage car | Open and latch all four doors. Wash a patch, swing the door and check that the patch moves with it. Test the steering wheel, brake lights and horn. Check the wheel stays inside the cabin and the lamps stay on the body. Review cards 53 and 56. |
+| 43 | Garage car | Open and latch all four doors. Wash a patch, swing the door and check that the patch moves with it. Test the steering wheel, brake lights and horn. Check the wheel stays inside the cabin and the lamps stay on the body. In the house app the cars stay parked. To drive them, see card 73. Review cards 53 and 56. |
 | 44 | Garage workbench clamp | Turn its handle through the full travel. Check whether the jaw can grip something. Review card 60. |
 | 45 | Garage drill | Squeeze and release the variable-speed trigger. Check pitch, chuck, grip and board mount. Review cards 61–62. |
 | 46 | Garage tape measure | Lift it from its peg, extend and retract it, and return it. Review cards 50 and 52. |
@@ -76,3 +76,7 @@ This is a room-by-room playtest list for controls and moving parts a visitor can
 | 70 | Maggie’s room xylophone | Strike each bar with a hand and then the mallet. Check the notes run low to high. Implemented. |
 | 71 | Maggie’s room crib, changing table and toys | Pull each of seven drawers, transfer a teether and tidy. Lift the pacifier to the mouth. Press the star, roll the ball and squeeze the duck. The crib rails are fixed. Implemented. |
 | 72 | Gym test fixtures | Exercise the hinge, drawer, lamps, spin wheel and loose things before retesting the house. Implemented. |
+| 73 | PC town: pink sedan and orange wagon | Open the left front door, sit down and shut the door from inside. Turn the key, move the lever to R and back out. Steer with a hand on the rim. The right trigger goes and the left one brakes. Look at the pedals, the dials and the wheels while you drive. X lets you out, and in again beside the door. Hold B to go home with the car. Implemented. |
+| 74 | PC town: cabins of both family cars | Fold both sun visors down. Press the garage remote on yours and look at the map behind the other. Move the stalk of the indicators, drive a bend and check that it comes back. Wind both front windows down. Open and shut a door and watch the lamp in the roof. Implemented. |
+| 75 | PC town: things in a car | Lay a cup in the cabin and a box in the trunk, drive a corner and brake hard. Each thing keeps its place. Drop one while you drive: it sinks to what is under it and rides on. Implemented. |
+| 76 | PC town: skateboard | Stand still on the deck for a moment. Swing a fist back for a push, lean over the edge to steer and hold both fists down to brake. Step off to the side. Try street, grass, kerb and a floor in the house, and listen for each. Implemented. |
