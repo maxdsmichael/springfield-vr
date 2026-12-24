@@ -18,7 +18,7 @@ const UNDERFOOT := {"carpet": "carpet", "wood": "floorboards", "ceramic": "china
 const RISER := Color(0.84, 0.84, 0.84)     # of the colour of the tread
 const CEILING_ENERGY := 1.7
 const PENDANT_ENERGY := 1.2
-const PARTY_WALL := 1 << 14     # drawing layer of the unseen walls that keep the light of a lamp in its room, and of nothing else
+const PARTY_WALL := 1 << 20     # drawing layer of the unseen walls that keep the light of a lamp in its room, and of nothing else
 const SOLID := ["wall", "partition", "head", "stairs well"]   # what the walls of a room are called. Its rails, posts and tiles are not
 
 var house: House
@@ -410,6 +410,7 @@ func _shade(title: String, faces: PackedVector3Array) -> MeshInstance3D:
 	var shade := MeshInstance3D.new()
 	shade.name = title
 	shade.set_meta("no_ink", true)
+	shade.set_meta("no_reflection", true)
 	shade.mesh = made.commit()
 	var paint := StandardMaterial3D.new()
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -515,7 +516,9 @@ func _next_door() -> void:
 		for leaf: MeshInstance3D in [way.door.part] if way.door else way.shutter.sections if way.shutter else []:
 			var box := BoxMesh.new()
 			var shape := leaf.get_aabb()
-			box.size = shape.size
+			# Into the wall above and beside it: a lamp near the door drew a bright streak through the gap of 18 mm.
+			box.size = shape.size + Vector3.ONE * .08
+			box.size[shape.size.min_axis_index()] = shape.size[shape.size.min_axis_index()]
 			var shade := _lamp_wall(box, paint)
 			shade.position = shape.get_center()
 			shade.set_meta("room_view", -1)    # there also while its room is away

@@ -4,9 +4,10 @@ extends RefCounted
 const LAMP := preload("res://behaviours/lamp.gd")
 const MIRROR := preload("res://behaviours/mirror.gd")
 const Detail := preload("res://lib/pc_detail.gd")
-# The other drawing layers that have a name: the yards, what is put away, tracks, the picture cars, the cinema and the swing.
+# The other drawing layers that have a name: the yards, what is put away, tracks, the picture cars, the cinema, the swing
+# and what the sun leaves out.
 const TAKEN := [1, House.YARD_SURFACE, RoomView.PARKED, preload("res://lib/wheel_marks.gd").LAYER, preload("res://town/opening/cues.gd").CABIN,
-		preload("res://town/opening/screen.gd").LAYER, preload("res://town/fronts/swing.gd").EYE]
+		preload("res://town/opening/screen.gd").LAYER, preload("res://town/fronts/swing.gd").EYE, preload("res://town/home/home.gd").SUNLESS]
 
 
 func run(t: Node) -> void:
@@ -138,6 +139,12 @@ func _stays_in(t: Node) -> void:
 	t.check("the sun does not see the walls of the lamps", not t.app.sun.shadow_caster_mask & Detail.PARTY_WALL)
 	var bare: Array = house.view.portals.filter(func(way: Dictionary) -> bool: return way.door and not way.door.part.has_node("Lamp wall"))
 	t.check("a shut door stops the light too", bare.is_empty())
+	var low: Array = house.view.portals.filter(func(way: Dictionary) -> bool:
+		if not way.door or not way.door.part.has_node("Lamp wall"):
+			return false
+		var shade: MeshInstance3D = way.door.part.get_node("Lamp wall")
+		return (shade.global_transform * shade.get_aabb()).end.y < way.box.end.y)
+	t.check("and leaves no gap over the door %s" % [low.map(func(way: Dictionary) -> Array: return way.rooms)], low.is_empty())
 	t.check("the unseen walls have a drawing layer of their own", not Detail.PARTY_WALL in TAKEN)
 	var mirrors: Array = t.app.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node is MIRROR and not node._pair_src.is_empty())
 	var shown: Array = mirrors.filter(func(mirror: Node) -> bool:
