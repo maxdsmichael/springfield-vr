@@ -15,31 +15,37 @@ extends SkeletonModifier3D
 
 const OPEN := "Grip 5"    # XR Tools' open hand and its fist: the same two an empty hand moves between
 const SHUT := "Grip"
+const NIP := ["Cup", "Grip 1", "Pinch Tight"]   # a pinch: open, and shut (the fingers, the thumb)
 const FINGERS := ["Thumb", "Index", "Middle", "Ring"]   # the little finger is not seen (lib/four_fingers.gd)
 const STEPS := 16         # how finely a finger's closing is tried
 const THICK := 0.008      # metres: half a finger's thickness
 const SPEED := 10.0       # the fingers close in a tenth of a second, and open in one
-const SLIDE := 18.0       # and the hand you see is in its hold in an eighteenth: four pictures
+const SLIDE := 18.0       # and the hand you see is in its hold in an eighteenth: four pictures,
+const GLIDE := 10.0       # and out of it, back where your real hand is, in a tenth
 const INSIDE := 0.002     # metres: an open finger's joint whose middle is in the thing, or this near it, starts inside it
 const TURNS := [20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120]   # degrees: the turns about the palm that are tried, least first
 const THUMB_BACK := -12   # steps: the thumb starts this far further open than the open hand (as far back as it goes), so it comes onto the near side of a thing the open thumb would be inside
 const TRIES := 6          # how many of those turns may be closed on in full: the rest are passed over, so taking hold never stalls
 const GripFit := preload("res://lib/grip_fit.gd")
+const GripDrawn := preload("res://lib/grip_drawn.gd")
 
 var hand: XRController3D
 var mitten: MeshInstance3D
 var curl := {}            # finger -> how far shut, 0 to 1. Empty when it holds nothing
-var _poses := {}          # finger -> [[bone, how it is turned open, and in a fist], ...]
+var _poses := {}          # finger -> [[bone, how it is turned open, in a fist, in an open pinch and in a shut one], ...]
 var _joints := {}         # finger -> its bones past the knuckle: the ones that touch. The knuckle is in the palm, which is on the thing already
 var _closed := 0.0        # how far the closing has got, 0 to 1
 var _was := {}            # bone -> how it was turned as the hand let go. The fingers open from there:
 var _opens := 0.0         # so much of that is left, 1 to 0
 var _slides := 0.0        # and what you see of the hand slides into its hold: so much of its way is left, 1 to 0.
+var _slides_fast := SLIDE            # It goes this much of the way in a second.
 var _slides_from := Transform3D()   # It began there, in the controller's frame,
+var _slides_round := Vector3.ZERO   # and swings out so far on the way, in the same frame: round what it held
 var _slides_after := 0    # and the hand itself is in its hold one step of the physics after this one
 var _fitted := Transform3D()   # the placing the fingers were last tried on (clear_of), and what they found there,
 var _fit := {}                 # so close_round does not work it out a second time
 var _surface := GripFit.new()
+var _drawn := GripDrawn.new()
 var _around := false
 var _thumb_base := -1
 var _thumb_axis := Vector3.ZERO
@@ -49,13 +55,18 @@ func _ready() -> void:
 	var skeleton := get_skeleton()
 	var open: Animation = load(Hands.POSES % [Hands.side(hand), OPEN])
 	var shut: Animation = load(Hands.POSES % [Hands.side(hand), SHUT])
+	var nips := NIP.map(func(pose: String) -> Animation: return load(Hands.POSES % [Hands.side(hand), pose]))
 	for track in open.get_track_count():
 		var path := open.track_get_path(track)
 		var bone := skeleton.find_bone(path.get_subname(0))
 		var finger := String(path.get_subname(0)).get_slice("_", 0)
 		var other := shut.find_track(path, Animation.TYPE_ROTATION_3D)
 		if bone >= 0 and other >= 0 and finger in FINGERS and open.track_get_type(track) == Animation.TYPE_ROTATION_3D:
-			_poses.get_or_add(finger, []).append([bone, open.track_get_key_value(track, 0), shut.track_get_key_value(other, 0)])
+			var turns := [bone, open.track_get_key_value(track, 0), shut.track_get_key_value(other, 0)]
+			for nip: Animation in [nips[0], nips[2] if finger == "Thumb" else nips[1]]:
+				var same := nip.find_track(path, Animation.TYPE_ROTATION_3D)
+				turns.append(nip.track_get_key_value(same, 0) if same >= 0 else turns[1])
+			_poses.get_or_add(finger, []).append(turns)
 	for bone in skeleton.get_bone_count():
 		var named := skeleton.get_bone_name(bone).split("_")
 		if named[0] in _poses and named[1] in ["Intermediate", "Distal", "Tip"]:
@@ -70,6 +81,7 @@ func _ready() -> void:
 		_thumb_axis = base.basis.orthonormalized().inverse() * Vector3.UP * side
 		_around = true
 		_surface.prepare(self, local, side)
+		_drawn.learn(_surface)
 		_around = false
 
 
@@ -81,8 +93,26 @@ func fit_carried(thing: Carried, reach: Transform3D) -> Transform3D:
 	if not _surface.available(thing):
 		return clear_of(thing.touches, thing.grip_at(reach))
 	_around = true
+	_surface.pinch = false
 	_fitted = _surface.place(thing, reach, _fit)
 	return _fitted
+
+
+# Where the hand you see sits on whatever it takes. Something loose is fitted to its solid shape, something fixed and a
+# tool's shaft to what is drawn (grip_drawn.gd), unless it says itself where a hand goes (a steering wheel). Then call
+# close_round.
+func fit(thing: Holdable, reach: Transform3D) -> Transform3D:
+	_around = false
+	_fit = {}
+	_drawn.what = ""
+	var own := reach if thing is Carried else thing.grip_at(reach)
+	if own == reach or thing is Hinge:
+		var at := _drawn.hold_loose(thing, reach, _fit) if thing is Carried else _drawn.hold(thing, reach, _fit)
+		if not _fit.is_empty():
+			_around = true
+			_fitted = at
+			return at
+	return fit_carried(thing, reach) if thing is Carried else own
 
 
 # Where the hand you see should sit on a thing so that its fingers go round it: `seen` (where it was
@@ -201,6 +231,7 @@ func close_round(touches: Callable, seen: Transform3D) -> void:
 func fit_handle(frame: Transform3D, radius: float, low: float, high: float, reach: Transform3D) -> Transform3D:
 	_around = true
 	_fit = {}
+	_surface.pinch = false
 	_fitted = _surface.handle(frame, radius, low, high, reach, _fit)
 	return _fitted
 
@@ -212,6 +243,7 @@ func fit_ball(radius: float, bends: Dictionary) -> Vector3:
 func cup(bends: Dictionary) -> void:
 	_around = true
 	_surface.flat = false
+	_surface.pinch = false
 	_closed = 0.0
 	curl.assign(bends)
 
@@ -235,15 +267,34 @@ func open() -> void:
 func slide() -> void:
 	_slides_from = hand.global_transform.affine_inverse() * _seen_at()
 	_slides = 1.0
+	_slides_fast = SLIDE
+	_slides_round = Vector3.ZERO
 	_slides_after = Engine.get_physics_frames()
+
+
+# The hand is about to let go of `thing` (Hands.let_go), and goes back to where the controller is. That again happens
+# at once, and what you see of it glides there. The way it still has to go belongs to the controller, not to the place
+# it left, so it never trails a hand that moves fast. Straight on it might go through the bar it was shut round: then
+# it goes round it.
+func glide(thing: Node3D) -> void:
+	slide()
+	_slides_fast = GLIDE
+	_slides_round = _drawn.way_out(thing, _seen_at(), hand.global_transform)
 
 
 func _seen_at() -> Transform3D:
 	var at := Hands.collision_hand(hand).global_transform
-	return at.interpolate_with(hand.global_transform * _slides_from, smoothstep(0.0, 1.0, _slides)) if _slides > 0.0 else at
+	if _slides <= 0.0:
+		return at
+	var still := smoothstep(0.0, 1.0, _slides)
+	at = at.interpolate_with(hand.global_transform * _slides_from, still)
+	at.origin += hand.global_basis * _slides_round * sin(PI * still)
+	return at
 
 
 func _turned(finger: String, pose: Array, shut: float) -> Quaternion:
+	if _around and _surface.pinch:
+		return pose[3].slerp(pose[4], shut)
 	if finger != "Thumb" or not _around:
 		return pose[1].slerp(pose[2], shut)
 	if _surface.flat:
@@ -276,7 +327,7 @@ func _process_modification() -> void:
 		if _opens == 0.0:
 			_was.clear()
 	if _slides > 0.0 and Engine.get_physics_frames() > _slides_after:
-		_slides = move_toward(_slides, 0.0, get_process_delta_time() * SLIDE)
+		_slides = move_toward(_slides, 0.0, get_process_delta_time() * _slides_fast)
 		var bones := get_skeleton().global_transform
 		var by := bones.affine_inverse() * _seen_at() * Hands.collision_hand(hand).global_transform.affine_inverse() * bones if _slides > 0.0 else Transform3D()
 		for skin in get_skeleton().get_children():   # the hand, and its mitten
