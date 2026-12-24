@@ -490,7 +490,8 @@ func _warm_extra_copies() -> Array[Material]:
 	var breath := ShaderMaterial.new()
 	breath.shader = preload("res://shaders/scorchbug.gdshader")
 	out.append(breath)
-	for shader: Shader in [preload("res://shaders/wheel_track.gdshader"), preload("res://shaders/wheel_spray.gdshader")]:
+	for shader: Shader in [preload("res://shaders/wheel_track.gdshader"), preload("res://shaders/wheel_spray.gdshader"),
+			preload("res://shaders/wheel_splash.gdshader")]:
 		var mark := ShaderMaterial.new()
 		mark.shader = shader
 		out.append(mark)

@@ -1,4 +1,4 @@
-// What a wheel throws up (lib/wheel_marks.gd): drops of water, clods of snow, puffs of mist, powder and
+// What a wheel throws up (lib/wheel_marks.gd): drops of water and the ring that each leaves, clods of snow, puffs of mist, powder and
 // dust, the sheet of water that leaves a puddle, and dead leaves. The whole flight is worked out here from
 // when and how each speck left the wheel, so nothing moves them each frame, and the film can stop or jump to
 // any moment.
@@ -12,6 +12,7 @@ varying vec3 web;         // a sheet of water: along the wheel's way and up the 
 
 const vec3 PAINT[7] = vec3[](vec3(0.78, 0.92, 1.0), vec3(0.95, 0.97, 1.0),
 		vec3(0.80, 0.88, 0.95), vec3(0.93, 0.96, 1.0), vec3(0.74, 0.70, 0.64), vec3(0.45, 0.66, 0.88), vec3(1.0));
+const float RING = 0.34;   // seconds, as in lib/wheel_marks.gd
 const vec3 LEAF[4] = vec3[](vec3(0.78, 0.28, 0.03), vec3(0.95, 0.55, 0.07), vec3(0.64, 0.07, 0.03), vec3(0.52, 0.17, 0.03));
 
 float hash(vec2 p) {
@@ -84,12 +85,24 @@ void vertex() {
 		at.y -= 4.905 * age * age;
 		going.y -= 9.81 * age;
 	}
-	if (age < 0.0 || u >= 1.0 || at.y < more.y) {
+	bool ring = kind < 0.5 && age > facts.y - RING;
+	if (kind < 0.5) {   // the air holds a drop back sideways only, so who throws it knows when it lands
+		at.y = MODEL_MATRIX[3].y + velocity.y * age - 4.905 * age * age;
+		going.y = velocity.y - 9.81 * age;
+	}
+	if (ring) {   // where it fell a ring runs out. A big drop throws up a crown first
+		float since = clamp((age - facts.y) / RING + 1.0, 0.0, 1.0);
+		at = MODEL_MATRIX[3].xyz + velocity * (1.0 - exp(-drag * (facts.y - RING))) / drag;
+		at.y = more.y + 0.009;
+		look = vec4(look.y < 0.45 && size > 0.011 ? 8.0 : 7.0, look.y, since, 1.0);
+		size = clamp(size * 7.0, 0.035, 0.16) * (look.x > 7.5 ? 0.45 : 0.35 + 0.65 * sqrt(since));
+	}
+	if (age < 0.0 || u >= 1.0 || (!ring && at.y < more.y)) {
 		size = 0.0;
 	}
 	vec2 right = vec2(1.0, 0.0);
 	float stretch = 1.0;
-	if (kind < 0.5) {   // a drop is drawn out along its flight
+	if (kind < 0.5 && !ring) {   // a drop is drawn out along its flight
 		vec2 way = (VIEW_MATRIX * vec4(going, 0.0)).xy;
 		float pace = length(way);
 		right = pace > 0.05 ? way / pace : right;
@@ -108,7 +121,12 @@ void vertex() {
 	corner = right * corner.x + vec2(-right.y, right.x) * corner.y;
 	above = at.y - more.y + VIEW_MATRIX[1][0] * corner.x + VIEW_MATRIX[1][1] * corner.y;
 	above /= max(size, 0.001);
-	if (leaf) {
+	if (look.x > 7.5) {
+		vec2 to_eye = normalize(CAMERA_POSITION_WORLD.xz - at.xz + vec2(0.0001));
+		VERTEX = (VIEW_MATRIX * vec4(at + vec3(to_eye.y, 0.0, -to_eye.x) * (UV.x * 2.0 - 1.0) * size + vec3(0.0, 1.0 - UV.y, 0.0) * size, 1.0)).xyz;
+	} else if (look.x > 6.5) {
+		VERTEX = (VIEW_MATRIX * vec4(at + vec3(UV.x * 2.0 - 1.0, 0.0, UV.y * 2.0 - 1.0) * size, 1.0)).xyz;
+	} else if (leaf) {
 		// It tumbles in the air. Near the ground it turns flat.
 		float turn = look.y * 40.0 + age * 3.0 * exp(-age);
 		float tilt = (age * 9.0 + look.y * 6.0) * smoothstep(0.01, 0.14, at.y - more.y);
@@ -125,8 +143,33 @@ void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	p.y = -p.y;
 	float far = length(p);
-	vec3 paint = PAINT[int(look.x)];
-	if (look.x < 1.5) {
+	vec3 paint = PAINT[min(int(look.x), 6)];
+	if (look.x > 7.5) {
+		// The crown: a bowl with points on its rim that sinks back into the water.
+		float grow = sqrt(min(look.z * 4.0, 1.0));
+		float live = 1.0 - smoothstep(0.30, 0.80, look.z);
+		float wide = 0.30 + 0.34 * grow;
+		float high = 1.0 - UV.y;
+		float turn = clamp(p.x / (wide * (0.70 + 0.55 * high)), -1.0, 1.0);
+		float tip = cos(turn * 7.6 + look.y * 9.0);
+		float rim = (0.12 + 0.78 * grow) * live * (0.62 + 0.38 * tip * abs(tip));
+		float soft = fwidth(high) * 1.5;
+		paint = mix(vec3(0.62, 0.82, 0.96), vec3(0.97), smoothstep(-0.20, -0.14, high - rim));
+		ALPHA = smoothstep(1.0, 0.94, abs(turn)) * smoothstep(0.0, soft, rim - high) * 0.85;
+	} else if (look.x > 6.5) {
+		// The ring grows thinner as it runs out, until it is gone.
+		float half_ = 0.17 * (1.0 - look.z);
+		float soft = fwidth(far);
+		ALPHA = (1.0 - smoothstep(half_ - soft, half_, abs(far - 0.80))) * 0.8;
+		paint = vec3(0.80, 0.91, 1.0);
+	} else if (look.x < 0.5) {
+		// A drop has a round head, and a tail behind it that is as long as it is fast.
+		float body = length(vec2(p.x < 0.25 ? (p.x - 0.25) / 1.25 : (p.x - 0.25) / 0.70, p.y / (0.72 * mix(0.35, 1.0, smoothstep(-1.0, 0.3, p.x)))));
+		float shine = 1.0 - smoothstep(0.26, 0.34, length(p - vec2(0.36, 0.26)));
+		paint = mix(vec3(0.42, 0.66, 0.92), vec3(0.76, 0.89, 0.98), smoothstep(0.45, 0.75, body));
+		paint = mix(paint, vec3(1.0), shine);
+		ALPHA = (1.0 - smoothstep(0.88, 1.0, body)) * look.w;
+	} else if (look.x < 1.5) {
 		paint = mix(paint * 0.72, vec3(1.0), smoothstep(-0.5, 0.7, p.y - 0.3 * p.x));
 		ALPHA = (1.0 - smoothstep(0.62, 1.0, far)) * look.w * (1.0 - smoothstep(0.8, 1.0, look.z));
 	} else if (look.x > 5.5) {

@@ -2,8 +2,8 @@
 # play and in the opening. Snow takes a rut and gives powder, standing water splashes, a wet street sprays,
 # a locked wheel raises dust from a dry one, and in autumn the leaves in the street fly up.
 #
-# Whoever owns a wheel calls roll() with the point where it touches the ground. Both the tracks and the
-# spray are one draw each. A mark is written once, with the moment it was made, and its shader does the
+# Whoever owns a wheel calls roll() with the point where it touches the ground. The tracks, the spray and
+# the wings of water are one draw each. A mark is written once, with the moment it was made, and its shader does the
 # rest, so nothing here runs while no wheel turns. The film has a copy of its own (town/opening/director.gd):
 # it rolls every wheel through its shots before the first frame, then shows the marks at any moment.
 extends Node3D
@@ -20,6 +20,9 @@ const WALK := .019        # and its walks and kerbs
 const PUDDLE := .05       # deeper than this, water is thrown and heard
 const LOW := .35          # how high water flies on the side of a tyre where its car is, against the other side
 const SHED := 200         # tracks that go at once when there is no room for more: the oldest
+const LONG := 3.2         # metres of puddle for one wing of water. A longer puddle gets one after another
+const RING := .34         # seconds a ring stays where a drop has landed (shaders/wheel_spray.gdshader)
+const FALL := 9.81
 
 class Trail:
 	var at := Vector3.INF
@@ -31,6 +34,11 @@ class Trail:
 	var when := 0.0        # the moment it was here
 	var heave := 0.0       # how fast it threw water up here, metres a second
 	var inner := 0.0       # on which side the rest of the car is: 1 right, -1 left, 0 none
+	var wing := -1         # the first of the two wings of water it is throwing up now
+	var root := Vector3.ZERO   # where they began, when, how fast the highest water leaves, and their own number
+	var began := 0.0
+	var reach := 0.0
+	var number := 0.0
 
 var mode := "clear"        # the forecast. In the house app it decides what the ground is
 var laid := 0              # tracks laid since the last clear
@@ -50,18 +58,23 @@ var _base := 0.0
 var _trails := {}
 var _tracks := MultiMeshInstance3D.new()
 var _spray := MultiMeshInstance3D.new()
+var _wings := MultiMeshInstance3D.new()
 var _track_paint := ShaderMaterial.new()
 var _spray_paint := ShaderMaterial.new()
+var _wing_paint := ShaderMaterial.new()
 var _blank := PackedFloat32Array()
 var _top := 0              # track n lies at _top - n
 var _next_speck := 0
+var _next_wing := 0
 var _full := 0.0           # how much snow has fallen since the last clear, in whole tracks filled
 var _since := 0.0          # up to this moment
 var _snow_end := 0.0       # when the last track in snow is full, in the same measure
 var _wet_end := 0.0        # when the last one in water has closed
 var _spray_end := 0.0
+var _wing_end := 0.0
 var _fade := Timer.new()
 var _chance := RandomNumberGenerator.new()
+static var _noises: Array[Texture2D] = []   # what tears the water: the game and the film share them
 var _sky := PhysicsRayQueryParameters3D.new()
 
 
@@ -71,22 +84,14 @@ func setup(app: Node, film := false) -> void:
 	if "landscape" in app:
 		_town = app.landscape
 		_land = app.terrain
-		_town.painted.append(_track_paint)
+		_town.painted.append_array([_track_paint, _wing_paint])
 	_drive = app.weather.fall.drive
 	for pair: Array in app.house.layout.get("paving", []):
 		_paving.append(Rect2(pair[0][0], pair[0][2], pair[1][0] - pair[0][0], pair[1][2] - pair[0][2]))
 	var drifts: Texture2D = _drive.paint.get_shader_parameter("drifts")
 	if drifts:
 		_pools = drifts.get_image()   # now, at load: reading a picture back is a stall
-	# On the ground, over its puddles and under everything else that is see-through.
-	_track_paint.render_priority = -1
-	_track_paint.shader = preload("res://shaders/wheel_track.gdshader")
-	_spray_paint.shader = preload("res://shaders/wheel_spray.gdshader")
-	_batch(_tracks, _track_paint, 3000 if film else 1600, Vector2(2, 1))
-	_blank.resize(_tracks.multimesh.instance_count * 12)
-	# Written once, or the first mark in play would read them all back from the graphics card.
-	_tracks.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
-	_batch(_spray, _spray_paint, 9000 if film else 1200, Vector2(2, 2))
+	_draws()
 	_sky.collision_mask = Layers.WORLD
 	add_child(_fade)
 	_fade.wait_time = 2.0
@@ -99,6 +104,40 @@ func setup(app: Node, film := false) -> void:
 		_drive.cut.connect(_dug)
 		_drive.fell.connect(func(deep: float) -> void: _track_paint.set_shader_parameter("fallen", deep))
 		_weather(app.weather)
+
+
+func _draws() -> void:
+	# On the ground, over its puddles and under everything else that is see-through.
+	_track_paint.render_priority = -1
+	_track_paint.shader = preload("res://shaders/wheel_track.gdshader")
+	_spray_paint.shader = preload("res://shaders/wheel_spray.gdshader")
+	_wing_paint.shader = preload("res://shaders/wheel_splash.gdshader")
+	if _noises.is_empty():
+		_noises = [_noise(FastNoiseLite.TYPE_CELLULAR), _noise(FastNoiseLite.TYPE_SIMPLEX_SMOOTH)]
+	_wing_paint.set_shader_parameter("cells", _noises[0])
+	_wing_paint.set_shader_parameter("waves", _noises[1])
+	_batch(_tracks, _track_paint, 3000 if _film else 1600, Vector2(2, 1))
+	_blank.resize(_tracks.multimesh.instance_count * 12)
+	_batch(_spray, _spray_paint, 9000 if _film else 1200, Vector2(2, 2))
+	_batch(_wings, _wing_paint, 600 if _film else 64, Vector2(2, 2))
+	_wings.multimesh.mesh.subdivide_width = 39 if Settings.pc_detail else 11
+	_wings.multimesh.mesh.subdivide_depth = 13 if Settings.pc_detail else 5
+	# Written once, or the first mark in play would read them all back from the graphics card.
+	for batch: MultiMeshInstance3D in [_tracks, _wings]:
+		batch.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+# Sixteen cells of noise. The cellular one tells how far it is to the nearest of many scattered points: holes that grow
+# round such points tear a sheet of water into threads.
+static func _noise(kind: FastNoiseLite.NoiseType) -> Texture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = kind
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	noise.frequency = 16.0 / 512.0
+	var picture := noise.get_image(512, 512)
+	picture.generate_mipmaps()
+	return ImageTexture.create_from_image(picture)
 
 
 func _batch(on: MultiMeshInstance3D, paint: Material, count: int, size: Vector2) -> void:
@@ -145,15 +184,19 @@ func clear() -> void:
 	laid = 0
 	splashes.clear()
 	_next_speck = 0
+	_next_wing = 0
 	_full = 0.0
 	_since = 0.0
 	_now = 0.0
 	_snow_end = 0.0
 	_wet_end = 0.0
 	_spray_end = 0.0
+	_wing_end = 0.0
 	_base = Time.get_ticks_msec() * .001
 	_spray.multimesh.visible_instance_count = 0
 	_spray.hide()
+	_wings.multimesh.visible_instance_count = 0
+	_wings.hide()
 	_tracks.multimesh.visible_instance_count = 0
 	_tracks.hide()
 	_fade.stop()
@@ -168,6 +211,7 @@ func show_at(seconds: float) -> void:
 	var air := get_world_3d().environment if is_inside_tree() else null
 	_track_paint.set_shader_parameter("haze", air.fog_density if air and air.fog_enabled else 0.0)
 	_spray_paint.set_shader_parameter("clock", seconds)
+	_wing_paint.set_shader_parameter("clock", seconds)
 
 
 func _notification(what: int) -> void:   # the film pauses the game: the marks wait for it
@@ -180,6 +224,7 @@ func _notification(what: int) -> void:   # the film pauses the game: the marks w
 func _process(_dt: float) -> void:
 	show_at(Time.get_ticks_msec() * .001 - _base)
 	_spray.visible = _now < _spray_end
+	_wings.visible = _now < _wing_end
 	_tracks.visible = _now < _wet_end or _filled() < _snow_end and (not _town or _town.ground.snow > 0)
 	set_process(_spray.visible)
 	if not _spray.visible and _tracks.visible:
@@ -299,6 +344,7 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 		trail.metres = 0.0
 		trail.speed = absf(speed)
 		trail.heave = 0.0
+		trail.wing = -1
 		trail.pooled = true   # it did not drive into this water: no splash for being put there
 		return
 	var gap := along.length()
@@ -328,7 +374,10 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 	trail.metres += gap
 	var slush: bool = _town and _town.ground.slush > .5   # old snow that melts flies as water
 	if slush or snow <= .02:
-		_curtain(trail, from + rise, at + rise, along / gap, width, speed, pool)
+		if width > .1:
+			_splash(trail, from + rise, at + rise, along / gap, width, speed, pool)
+		else:
+			_curtain(trail, from + rise, at + rise, along / gap, width, speed, pool)
 	trail.when = _now
 	_throw(trail, from + rise, at + rise, along / gap, width, speed, slip, 0.0 if slush else snow, rain, pool)
 	if snow <= .02 and pool <= PUDDLE and speed > 1.5 and _town and _town.littered():
@@ -404,7 +453,7 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 	elif rain > 0:
 		rate += rain * minf(pace, 1.0) * 3.0
 		if trail.heave > 0:
-			rate += (10.0 + 12.0 * pool) * minf(1.0, pace * 1.5) * maxf(1.0, 1.8 * big)
+			rate += (8.0 + 9.0 * pool) * minf(1.0, pace * 1.5) * maxf(1.0, 1.8 * big)
 	trail.owed = minf(trail.owed + gap * rate, 14.0 * maxf(1.0, 2.0 * big) if trail.heave > 0 else 14.0)
 	var side := ahead.cross(Vector3.UP).normalized()
 	while trail.owed >= 1.0:
@@ -426,10 +475,13 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 				_speck(POWDER, start, ahead * speed * .30 + out * .4 * up + Vector3.UP * (.25 + 1.3 * pace * up),
 						.5 + .5 * up, (.10 + .26 * pace) * big, .28 + .42 * snow * minf(pace, 1.0), to.y)
 		elif trail.heave > 0:
-			# Drops fly with the curtain and past its edge. The fastest carry furthest.
-			var lift := (.40 + .75 * up) * (LOW if out.dot(side) * trail.inner > 0 else 1.0)
-			_speck(DROP, start, (ahead * (.1 + .4 * _chance.randf()) + out * (.3 + 1.1 * _chance.randf()) + Vector3.UP * lift) * trail.heave,
-					.95, (.006 + .020 * pow(_chance.randf(), 2.5)) * big, .9, to.y)
+			# Drops leave with the rim of the wing and fly on past it. Few of them stay under the car.
+			if out.dot(side) * trail.inner > 0 and _chance.randf() < .6:
+				out = -out
+				start += out * width * .9
+			var fast := (.52 + .52 * up) * trail.heave * (LOW if out.dot(side) * trail.inner > 0 else 1.0)
+			_speck(DROP, start, (ahead * _chance.randf_range(-.05, .65) + out * _chance.randf_range(.55, 1.0) + Vector3.UP * _chance.randf_range(.85, 1.1)) * fast,
+					0.0, (.006 + .022 * pow(_chance.randf(), 2.2)) * big, .95, to.y)
 		elif rain > 0 and dice > (.80 if width > .1 else .22):
 			# A small wheel flicks up drops. A wide tyre at speed makes mist as well, and a board with a trail of fog looks on fire.
 			_speck(DROP, start, ahead * speed * (.10 + .30 * _chance.randf()) + out * (.2 + .7 * up) + Vector3.UP * (.35 + speed * (.05 + .12 * up)),
@@ -470,6 +522,61 @@ func _curtain(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: f
 						end - step + side * hand * width * .45), .8)
 
 
+# The water that a tyre squeezes out of a puddle stands up beside it, one wing on each side (shaders/wheel_splash.gdshader).
+# While the tyre is in the water its two wings grow with it. From one frame of the film to the next a wheel can jump a
+# whole puddle, so the depth is read in shorter steps.
+func _splash(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: float, speed: float, pool: float) -> void:
+	var gap := from.distance_to(to)
+	if trail.wing < 0 and pool <= PUDDLE and gap < .4:
+		trail.heave = 0.0
+		return
+	var side := ahead.cross(Vector3.UP).normalized()
+	var steps := ceili(gap / .35)
+	var since := clampf(_now - trail.when, .001, .15) / steps
+	var strong := pow(speed, .68) * pow(width / .19, .25) if speed > .7 else 0.0
+	for i in steps:
+		var left := steps - 1 - i
+		var end := to - (to - from) / steps * left
+		var wet := puddle_at(end) if left > 0 else pool
+		var when := _now - since * left
+		if wet <= PUDDLE or strong == 0:
+			if trail.wing >= 0:
+				_spread(trail, end, when, side, width, false)
+			trail.wing = -1
+			trail.heave = 0.0
+			continue
+		trail.heave = strong * (.62 + .38 * sqrt(wet))
+		if trail.wing >= 0 and trail.root.distance_to(end) > LONG:
+			_spread(trail, end, when, side, width, false)
+			trail.wing = -1
+		if trail.wing < 0:
+			trail.inner = _car_side(trail, side)
+			trail.wing = _next_wing
+			_next_wing = (_next_wing + 2) % _wings.multimesh.instance_count
+			# The next wing of a long puddle rises before the last one has sunk.
+			var back := maxf(gap / steps, .6 if left < steps - 1 or trail.pooled else 0.0)
+			trail.root = end - ahead * back
+			trail.began = when - since * back * steps / gap
+			trail.reach = 0.0
+			trail.number = _chance.randf()
+		trail.reach = maxf(trail.reach, trail.heave)
+		_spread(trail, end, when, side, width, true)
+
+
+func _spread(trail: Trail, to: Vector3, when: float, side: Vector3, width: float, open: bool) -> void:
+	var batch := _wings.multimesh
+	var span := maxf(when - trail.began, .001)
+	for k in 2:
+		var hand := 1.0 - 2.0 * k
+		var up := trail.reach * (LOW if hand * trail.inner > 0 else 1.0)
+		batch.set_instance_transform(trail.wing + k, Transform3D(to - trail.root, Vector3(trail.began, -span if open else span, up),
+				Vector3(hand, fposmod(trail.number + k * .37, 1.0), width), trail.root + side * hand * width * .5))
+	batch.visible_instance_count = maxi(batch.visible_instance_count, _next_wing if _next_wing > trail.wing else batch.instance_count)
+	_wing_end = maxf(_wing_end, when + trail.reach / FALL * 2.5 + .1)
+	_spray_end = maxf(_spray_end, _wing_end)
+	_wake(_wings)
+
+
 # The side where the other tyre of the axle rolls. Water thrown there stays low, or it would come up through the floor.
 func _car_side(trail: Trail, side: Vector3) -> float:
 	for id: int in _trails:
@@ -492,6 +599,8 @@ func _scuff(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 
 
 func _speck(kind: int, start: Vector3, velocity: Vector3, life: float, size: float, solid: float, ground: float) -> void:
+	if kind == DROP:   # it lives until it lands, and then as a ring
+		life = (velocity.y + sqrt(velocity.y * velocity.y + 2.0 * FALL * maxf(start.y - ground, 0.0))) / FALL + RING
 	_put(Transform3D(velocity, Vector3(_now, life, size), Vector3(kind + _chance.randf() * .99, ground, solid), start), life)
 
 

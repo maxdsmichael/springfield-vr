@@ -186,32 +186,36 @@ func _deep(town: Node, marks: Node, drawn: bool) -> void:
 	town.weather.configure("snow", "winter")
 
 
-# The water beside a tyre is one curtain: each stretch begins where the last one ended, and as high. On the side of
-# the car it stays low, or it would come up through the floor.
-func _sheets(marks: Node, deep: Vector3, drawn: bool) -> void:
+# The water beside a tyre is a wing on each side. In a long puddle the next one rises before the last has sunk, and
+# out of the water none goes on growing. On the side of the car it stays low, or it would come up through the floor.
+func _wing_pairs(marks: Node, deep: Vector3, drawn: bool) -> void:
 	marks.clear()
-	for i in 40:
+	for i in 90:
 		for k in 2:
-			marks.roll(k + 1, deep + Vector3(i * .1 - 2, 0, -1.4 * k), .19, 8.0)
-	var last := {}
-	var high := {}
-	var stretches := 0
-	var worst := 0.0
-	for i in marks._spray.multimesh.visible_instance_count if drawn else 0:
-		var made: Transform3D = marks._spray.multimesh.get_instance_transform(i)
-		if int(made.basis.z.x) != marks.SHEET:
-			continue
-		var key := Vector3i(roundi(made.origin.z * 50), int(fposmod(made.basis.z.x, 1) > .49), signi(int(signf(made.basis.z.z))))
-		if made.basis.y.z > 0 and last.has(key):   # none before: a new curtain
-			var before: Transform3D = last[key]
-			worst = maxf(worst, (before.origin + before.basis.x - made.origin).length() + absf(absf(before.basis.z.z) - made.basis.y.z))
-		last[key] = made
-		if made.origin.z > deep.z - .7:   # the outer wheel's
-			high[key.z] = maxf(high.get(key.z, 0.0), absf(made.basis.z.z))
-		stretches += 1
-	_check(not drawn or stretches > 12 and worst < .02, "the water of a tyre hangs together (%d stretches, %.3f off)" % [stretches, worst])
-	_check(not drawn or high.has(1) and high[1] > 2.0 and high[-1] < high[1] * .5, "and stays low under the car (%s)" % high)
+			marks.roll(k + 1, deep + Vector3(i * .1 - 4.5, 0, -1.4 * k), .19, 8.0)
+	var batch: MultiMesh = marks._wings.multimesh
+	var ends := {}
+	var gap := -INF
+	var lowest := INF
+	var share := 0.0
+	var growing := 0
+	for i in range(0, batch.visible_instance_count if drawn else 0, 2):
+		var right := batch.get_instance_transform(i)
+		var left := batch.get_instance_transform(i + 1)
+		var outer := right.origin.z > deep.z - .7
+		growing += int(right.basis.y.y < 0)
+		if ends.has(outer) and right.origin.x < ends[outer] + .7:   # still the same puddle
+			gap = maxf(gap, right.origin.x - ends[outer])
+		ends[outer] = right.origin.x + right.basis.x.x
+		lowest = minf(lowest, maxf(right.basis.y.z, left.basis.y.z))
+		share = maxf(share, minf(right.basis.y.z, left.basis.y.z) / maxf(right.basis.y.z, left.basis.y.z))
+	var open: int = marks._trails.values().filter(func(trail: Object) -> bool: return trail.wing >= 0).size()
+	_check(batch.visible_instance_count >= 4 and marks._wings.visible, "a tyre throws a wing of water to each side (%d)" % batch.visible_instance_count)
+	_check(not drawn or gap < -.3, "one wing rises out of the last (%.2f m)" % gap)
+	_check(not drawn or growing == open, "and it grows only while the tyre is in the water (%d, %d in it)" % [growing, open])
+	_check(not drawn or lowest > 2.0 and share < .5, "it is high beside the car and low under it (%.1f m/s, %.2f)" % [lowest, share])
 	marks.clear()
+	_check(not marks._wings.visible, "and gone with the marks")
 
 
 func run(town: Node) -> void:
@@ -307,7 +311,7 @@ func run(town: Node) -> void:
 	for i in 40:
 		marks.roll(1, deep + Vector3(i * .1 - 2, 0, 0), .19, 1.0)
 	_check(splash > 25 and splash > used.call().y * 2, "speed makes the splash (%d, slowly %d)" % [splash, used.call().y])
-	_sheets(marks, deep, drawn)
+	_wing_pairs(marks, deep, drawn)
 
 	# The street stays wet for minutes, and a tyre still throws that water.
 	town.seasons.forecast("summer", "clear")
@@ -502,6 +506,8 @@ func run(town: Node) -> void:
 	town.weather.configure("storm", "summer")
 	town.opening.lay_tracks()
 	_check(town.opening._marks._spray.multimesh.visible_instance_count < 9000, "the storm's spray fits (%d)" % town.opening._marks._spray.multimesh.visible_instance_count)
+	var wings: MultiMesh = town.opening._marks._wings.multimesh
+	_check(wings.visible_instance_count > 20 and wings.visible_instance_count < wings.instance_count, "and so do its wings of water (%d)" % wings.visible_instance_count)
 	var hits: Array = town.opening._marks.splashes
 	_check(hits.size() > 2 and hits.all(func(hit: Array) -> bool: return hit[0] > 20.0 and hit[2] > 0.0), "and the film can sound each puddle (%d)" % hits.size())
 	town.weather.configure("clear", "summer")
