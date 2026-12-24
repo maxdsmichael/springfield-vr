@@ -64,7 +64,10 @@ def ridge(z):
 
 
 def pressed(u, v):
-    """Below the rub rail the side goes in, between the wheels. Further down it comes out again slowly, so it catches the sky."""
+    """Below the rub rail the side goes in, between the wheels. Further down it comes out again slowly, so it catches the sky.
+    In front the foot of the wing goes in too, or its corner stands on the bumper like a step before the panel beside it."""
+    if u > 2200:
+        return 10 * step(u, 2200, 2330) * step(v, level(485), level(392))
     fade = step(u, 1050, 960) if u > 0 else step(-u, 1172, 1085)
     return 10 * fade * step(v, level(345), level(500)) * step(v, level(534), level(509)) if fade else 0
 
@@ -140,9 +143,11 @@ def rear(x, z, dip=0.0):
     return Vector((x, tail(z) - 9 * max(1 - (x / 664) ** 2, 0) - ridge(z) + dip, z))
 
 
-def screen(u, v):
-    """The windscreen, seen from the front: u to the left, v up its slope. It is flat where the wipers go, and bends back at its ends."""
-    back = 9 * max((abs(u) - 600) / 220, 0) ** 2
+def screen(u, v, foot=1):
+    """The windscreen, seen from the front: u to the left, v up its slope. It is flat where the wipers go, and bends back at its
+    ends. foot: how much it does so at its foot. The glass does not (0): the dash and the tray lie close behind it there, and
+    their corners would come out through it."""
+    back = 9 * max((abs(u) - 600) / 220, 0) ** 2 * max(foot, step(v, 40, 170))
     return Vector((-u, 1009 - .754 * v - .657 * back, 846 + .657 * v - .754 * back))
 
 
@@ -170,6 +175,13 @@ INNER = find(lambda v: -CUT_X(v), -674.5)                                   # th
 FOOT_OF_POST = find(lambda v: -CUT_X(v), -793)                               # behind the hood the wing goes on only as far in as this
 OVER = [HIGH + (INNER - HIGH) * k for k in (.07, .15, .25, .4, .65, 1)]
 SEAM = [LOW, *(level(z) for z in (320, 400, 485, 565, 635, 700, 742, 775, CREST, 806, 819, 834)), HIGH]      # enough of them for the dark lines in the gaps
+
+
+@lru_cache(None)
+def brink(u, x=674.5):
+    """The v where the wing is this far from the middle of the car. The nose draws the section together, and the gap beside the
+    hood has to stay as wide as it is behind."""
+    return INNER if u <= 2060 and x == 674.5 else find(lambda v: -flank(u, v).x, -x, HIGH, FAR[-1])
 
 
 # ---------- sheet metal ----------
@@ -205,7 +217,16 @@ def plate(p, f, outline, us, vs, holes=(), r=4.5, thick=32, rows=(), behind=None
 def bar(p, f, pairs, paint=INK, out=-3.2, deep=-40):
     """Dark rubber that wraps the edge of a panel under its skin: so every shut line is one even dark line, from any side.
     pairs: from which place to which place it lies, for each point along it."""
-    p.loft([[on(f, *a, out), on(f, *b, out), on(f, *b, deep), on(f, *a, deep)] for a, b in pairs], paint)
+    bm = bmesh.new()
+    rows = [[bm.verts.new(q) for q in (on(f, *a, deep), on(f, *a, out), on(f, *b, out), on(f, *b, deep))] for a, b in pairs]      # nobody sees its fourth side
+    one, two = rows[0], rows[1]
+    way = 1 if (one[2].co - one[1].co).cross(two[1].co - one[1].co).dot(facing(f, *pairs[0][0])) > 0 else -1
+    for one, two in zip(rows, rows[1:]):
+        for j in range(3):
+            bm.faces.new((one[j], one[j + 1], two[j + 1], two[j])[::way])
+    bm.faces.new(rows[0][::-way])
+    bm.faces.new(rows[-1][::way])
+    p.add(bm, paint=paint)
 
 
 def inside_of(x, y, wide, high, r):
@@ -270,7 +291,7 @@ def wing(p, end, side):
         us = [first, 940, 990, 1015, 1045, 1080, *np.linspace(1150, 2060, 7), *(2060 + 36 * k for k in range(1, 9)), last]
         corner = [(1043 + 20 - 20 * sin(a), INNER - 20 + 20 * cos(a)) for a in (pi / 8 * k for k in range(5))]
         inside = [(1043 - 14 + 14 * cos(a), FOOT_OF_POST + 14 - 14 * sin(a)) for a in (pi / 6 * k for k in range(4))]
-        outline, holes = [(first, LOW), *opening, (last, LOW), (last, INNER), *corner, *inside, (first, FOOT_OF_POST)], []
+        outline, holes = [(first, LOW), *opening, (last, LOW), *((u, brink(u)) for u in us[:-10:-1]), *corner, *inside, (first, FOOT_OF_POST)], []
         gaps = [((WING - .6, v), (WING + 8, v)) for v in (*SEAM, HIGH + 12, FOOT_OF_POST)]
     else:
         stop = lambda v: -2310 - (flank(-2310, v).x - 667)                       # where it reaches the opening for the liftgate
@@ -287,8 +308,8 @@ def wing(p, end, side):
     p.add(bm, paint=ORANGE)
     bar(p, flank, gaps)
     if end > 0:
-        bar(p, flank, [((u, INNER + 5.6), (u, INNER - 3)) for u in (1058, 1090, 1400, 1700, *us[-11:])])
-        bar(p, flank, [((2380.6, v), (2372, v)) for v in (*SEAM, *OVER[:-1:2])])         # and beside the lamp
+        bar(p, flank, [((u, brink(u, 668.9)), (u, brink(u, 677.5))) for u in (1058, 1090, 1400, 1700, *us[-11:])])
+        bar(p, flank, [((2380.6, v), (2372, v)) for v in (*SEAM[:3], level(445), *SEAM[3:], *OVER[:-1:2])])         # and beside the lamp
     if holes:                                                            # the lid over the filler cap, with a hollow to open it by
         at = -2018, height(622, -2018)
         ring = [(at[0] + 49 * cos(tau * k / 28), at[1] + 49 * sin(tau * k / 28)) for k in range(28)]
@@ -500,7 +521,7 @@ def corners(line, r, steps=3):
 
 def front_window(p):
     """The windscreen and the posts beside it."""
-    p.sheet([[screen(u, v) for u in (816 - .204 * v, 740 - .15 * v, 660, 580, 0, -580, -660, -740 + .15 * v, -816 + .204 * v)][::-1] for v in (-18, 320, 644)], GLASS)
+    p.sheet([[screen(u, v, 0) for u in (816 - .204 * v, 740 - .15 * v, 660, 580, 0, -580, -660, -740 + .15 * v, -816 + .204 * v)][::-1] for v in (-18, 40, 85, 125, 170, 320, 644)], GLASS)
     edge = soft([(805, 6), (674, 636), (-674, 636), (-805, 6)], 46, 4)
     edge = fine([edge[0], *edge[1:-1], edge[-1]], 300)
     p.loft(rings_of(*trail(screen, edge), [(-10, -9), (-10, 4), (-6, 7), (6, 7), (10, 3), (10, -9), (5, -13), (-5, -13)]), RUBBER)
@@ -546,24 +567,29 @@ def eaves():
     return [((-x, y), Vector((-o.x, o.y))) for (x, y), o in line[:0:-1]] + line
 
 
-def rim_foot(x, z):
-    """How low the rolled rim of the roof hangs at the back."""
-    return min(1277 - 5 * step(abs(x), 625, 550), z - 38)
+def gate_top(x):
+    """The upper edge of the liftgate. From 620 mm on it runs straight to its corner."""
+    x = abs(x)
+    return 1280 - 29 * (x / 676) ** 8 if x <= 620 else 1265.5 - 14.5 * (x - 620) / 56
 
 
 def rim(p):
-    """The rolled rim at the back of the roof. It is a part of the liftgate."""
+    """The rolled rim at the back of the roof. It is a part of the liftgate. In the middle it stands behind the edge of the
+    gate. At the corners it stands out over it, and there its foot bends in under itself and down into the gate. So nobody looks in between."""
     columns = []
     for (x, y), o in eaves():
         q, n, o = top(x, y), facing(top, x, y), Vector((*o, 0))
         o = (o - n * o.dot(n)).normalized()
         roll = lambda a, low=0: q + o * 40 * sin(a) - n * (40 * (1 - cos(a)) + low)
         edge = roll(pi / 2)
-        foot = Vector((edge.x, edge.y, rim_foot(x, q.z)))
-        columns.append([foot + Vector((-o.x * 14, -o.y * 14, 3)), foot, *(roll(a) for a in (pi / 2, 1.22, .92, .65, .4, .17)), roll(.05, 1.5), roll(.05, 4.5), roll(.05, 10), roll(.1, 17)])
+        last = abs(edge.x) > 685                            # it hangs over the post beside the gate, and has to stay out of that when it swings
+        back = (10 if last else 18) * step(abs(x), 470, 590)
+        foot = Vector((edge.x - o.x * back, edge.y - o.y * back, edge.z + 5 if last else gate_top(edge.x) - 8))
+        knee = Vector((edge.x - o.x * back * .2, edge.y - o.y * back * .2, max(edge.z - 5, (edge.z + foot.z) / 2)))
+        columns.append([foot, knee, *(roll(a) for a in (pi / 2, 1.22, .92, .65, .4, .17)), roll(.05, 1.5), roll(.05, 4.5), roll(.05, 10), roll(.1, 17)])
     p.sheet([list(row) for row in zip(*columns)], ORANGE)
     for column, side in ((columns[0], -1), (columns[-1], 1)):
-        flat(p, column[1:], (side * .6, .8, 0), ORANGE)
+        flat(p, column, (side * .6, .8, 0), ORANGE)
 
 
 def under_rim(p):
@@ -572,18 +598,24 @@ def under_rim(p):
     for (x, y), o in eaves():
         o = Vector((*o, 0))
         at = lambda back, low: top(x - o.x * back, y - o.y * back) - Vector((0, 0, low))
-        lip = [at(6, 0), at(4.6, 1.2), at(4.6, 4)]
+        lip = [at(3.9, 0), at(2.5, 1), at(2.5, 3)]
         rel = Vector((lip[-1].y - PIVOT[0], lip[-1].z - PIVOT[1]))
         far, start = max(rel.length, 15), atan2(rel.x, rel.y)
-        round_ = [Vector((x, PIVOT[0] + far * sin(a), PIVOT[1] + far * cos(a))) for a in (start + (1.95 - start) * k / 6 for k in range(1, 7))] if start < 1.9 else [lip[-1]] * 6
+        # Its corners lie a little further out, so that its flat pieces do not cut into the way of the rim.
+        wide = far / cos((1.95 - start) / 8) + .5
+        round_ = [Vector((x, PIVOT[0] + wide * sin(a), PIVOT[1] + wide * cos(a))) for a in (start + (1.95 - start) * (k - .5) / 4 for k in range(1, 5))] if start < 1.9 else [lip[-1]] * 4
         columns.append([*lip, *round_, Vector((x, -1957, min(1284, round_[-1].z))), Vector((x, -1957, 1250))])
     p.sheet([list(row) for row in zip(*columns)][::-1], ORANGE)
-    for (x, y), o in (eaves()[0], eaves()[-1]):             # nobody looks through the seam at its two ends
+    for (x, y), o in (eaves()[0], eaves()[-1]):             # at its two ends the seam goes on down between the rim and the roof
         side, n, o = Vector((-o.y, abs(o.x), 0)), facing(top, x, y), Vector((*o, 0))
         side.x *= 1 if x > 0 else -1
         o = (o - n * o.dot(n)).normalized()
-        rows = [[top(x, y) + o * 40 * sin(a) - n * (40 * (1 - cos(a)) + 11) + side * s for s in (1, 17)] for a in (0, .4, .8, 1.2, 1.57)]
-        p.sheet(rows if x < 0 else rows[::-1], INK)
+        # A dark floor, about 11 mm below the roll, and a dark wall that closes the end of the roof. Nobody looks through.
+        spot = lambda r, a, s: top(x, y) + o * r * sin(a) - n * (40 - r * cos(a)) + side * s
+        rows = [[top(x, y) - o * 4 - n * low + side * s for low, s in ((1.5, 4.4), (4, 4.4), (4, 1))]]
+        rows += [[spot(39.2, a, 4.4), spot(29, a, 4.4), spot(29, a, 1)] for a in (.1, .4, .8, 1.2, 1.57)]
+        rows += [[q - n * 22 for q in rows[-1]]]
+        p.sheet(rows if x > 0 else rows[::-1], INK)
 
 
 def roof(p):
@@ -591,8 +623,11 @@ def roof(p):
     p.moving = ''
     outline = grow(soft([(-724, -2062), (724, -2062), (724, 548), (-724, 548)], [0, 0, 140, 140], 6, True), -40)
     back = eaves()
-    corner = [(652 + 32 * cos(a * pi / 180), back[-1][0][1] + 32 * sin(44 * pi / 180) - 32 * sin(a * pi / 180)) for a in (44, 30, 15, 0)]
-    cut = [(x - o.x * 6, y - o.y * 6) for (x, y), o in back]
+    # Beside the rim of the liftgate the edge starts 4.5 mm further on, and runs straight for its first piece. So its roll ends
+    # in a plane beside the end of that rim, and the gap stays even all the way down.
+    (x, y), o = back[-1]
+    corner = [(x - o.y * k, y + o.x * k) for k in (4.5, 6.5)] + [(652 + 32 * cos(a * pi / 180), y - 32 * o.y - 32 * sin(a * pi / 180)) for a in (26, 13, 0)]
+    cut = [(x - o.x * 3.9, y - o.y * 3.9) for (x, y), o in back]
     outline = [*[(-x, y) for x, y in corner[::-1]], *cut, *corner, *map(tuple, outline[2:])]
     deep = lambda q: max(q.z - 1277 - (9 if q.y > 0 else -5) * step(abs(q.x), 625, 550), 42) - 40
     line = [(-corner[0][0], corner[0][1]), *cut, corner[0]]
@@ -608,7 +643,7 @@ def roof(p):
     p.box((0, -1943, 1260), (1376, 26, 32), 5, ORANGE, steps=1)
     p.box((0, -1974, 1244), (1376, 62, 9), 3, ORANGE, steps=1)
     for x in (-683, 683):                                                  # behind the corners of the liftgate
-        p.box((x, -1989, 1252), (22, 64, 28), 0, ORANGE)
+        p.box((x, -1984, 1252), (22, 54, 28), 0, ORANGE)
     for x in (-420, 420):                                                  # the fixed leaf of each hinge, with two screws
         p.loft([[(x + a, PIVOT[0] + b + d, PIVOT[1] + c + d) for a, d in ((-17, 0), (17, 0), (17, 3), (-17, 3))] for b, c in ((5.5, -6.5), (21, -18), (34, -53.5), (62, -53.5))], STEEL)
         for k in (-9, 9):
@@ -618,7 +653,9 @@ def roof(p):
         bend = lambda x, y, r, way, n: [(x + r * cos(a), y + way * r * sin(a)) for a in (pi * k / 14 for k in range(n))]
         line = fine([*bend(656, -1996, 69, -1, 2)[::-1], *bend(582, 408, 143, 1, 4)], 700)
         look = [Vector((1, 0, 0)) if -1997 < b < 409 else Vector((a - (656 if b < 0 else 582), b - (-1996 if b < 0 else 408), 0)).normalized() for a, b in line]
-        strip(p, [(a, b, 1274) for a, b in line], look, [(-7, -4), (-7, 6), (-6, 9), (-3.5, 9), (-2, 5.5), (3.5, 5), (6, 2), (6, -4)], CHROME)
+        path, cut = [Vector((a, b, 1274)) for a, b in line], [(-7, -4), (-7, 6), (-6, 9), (-3.5, 9), (-2, 5.5), (3.5, 5), (6, 2), (6, -4)]
+        strip(p, path, look, cut, CHROME)
+        flat(p, rings_of(path, look, cut)[0], path[0] - path[1], CHROME)      # who stands behind the car sees its end
         p.tube([(661, 440, 1251), (661, -1938, 1251)], 16, CLOTH, 10)
     both(p, half)
     for side in (-1, 1):
@@ -649,7 +686,7 @@ def hood(p):
     p.moving = 'hood'
     xs = [-HOOD, -600, -500, -410, -385, -358, -330, -165, 0, 165, 330, 358, 385, 410, 500, 600, HOOD]
     ys = [1045, 1080, 1110, 1150, 1380, 1620, 1850, 1920, 1990, 2060, *(2060 + 32 * k for k in range(1, 11))]
-    ring = meet(grow(soft([(-HOOD, 1045), (HOOD, 1045), (HOOD, 2380), (-HOOD, 2380)], 16, 3, True), -5), xs, ys)
+    ring = meet(grow(soft([(-HOOD, 1045), (HOOD, 1045), (HOOD, 2380), (-HOOD, 2380)], [16, 16, 7, 7], 3, True), -5), xs, ys)
     bm = skin(lid, ring, xs, ys)
     hem(bm, 5, 13)
     # Inside, a second sheet with a pressed border and four holes. It is sewn to the rolled edge of the first one.
@@ -660,9 +697,9 @@ def hood(p):
     hem(inner, 6, 5, lambda q: abs(q.x) > 640 or q.y < 1060 or q.y > 2200)
     p.add(weld(bm, inner, 5), paint=ORANGE)
     for side in (-1, 1):
-        bar(p, lid, [((side * (HOOD + .6), y), (side * (HOOD - 6), y)) for y in (1066, 1150, 1480, 1850, 2060, *(2060 + 64 * k for k in range(1, 5)), 2350)], DARK, deep=-15)
+        bar(p, lid, [((side * (HOOD + .6), y), (side * (HOOD - 6), y)) for y in (1066, 1150, 1480, 1850, *(2060 + 44 * k for k in range(8)))], DARK, deep=-20)
     p.sheet([[on(lid, x, y, -21) for x in (-600, -300, 0, 300, 600)] for y in (2100, 1840, 1595, 1355, 1105)], (BAY, 'denim'))
-    p.box((0, 2331, 754), (232, 48, 26), 9, DARK, steps=2)                                        # the lip to lift it by
+    p.box((0, 2331, 757), (204, 48, 24), 9, DARK, steps=1)                                        # the lip to lift it by
     p.box((0, 2357, 764), (194, 25, 23), 10, BRIGHT)
     moulding(p, *trail(lid, [(0, y) for y in (1110, 1300, 1600, 1900, 2060, 2125, 2190, 2250, 2300)]), 12, 6, BRIGHT)
     p.tube(soft([(-26, 2262, 778), (-26, 2262, 738), (26, 2262, 738), (26, 2262, 778)], 12, 2), 5, METAL, 8)
@@ -675,7 +712,7 @@ def hood(p):
 def liftgate(p):
     """The big door at the back, hung on two hinges in the roof."""
     p.moving = 'liftgate'
-    crown = [(x, 1280 - 29 * abs(x / 676) ** 8) for x in (620, 520, 380, 200, 0, -200, -380, -520, -620)]      # behind the rim of the roof
+    crown = [(x, gate_top(x)) for x in (620, 520, 380, 200, 0, -200, -380, -520, -620)]      # behind the rim of the roof
     outline = soft([(-676, 1251), (-661, 849), (-661, 440), (661, 440), (661, 849), (676, 1251), *crown], [16, 0, 16, 16, 0, 16, *[0] * 9], 4, True)
     sunk, lines = bowl(316, 78, 26, 21)
     xs = [-676, -640, -560, -400, -240, -166, -153, -136, -80, 80, 136, 153, 166, 240, 400, 560, 640, 676]
@@ -718,37 +755,32 @@ def face(p):
     p.moving = ''
     z, wide, high = BAR
     y = 2334
-    brow = [(x, lid(x, 2380).z - 9) for x in (660, 500, 320, 142, -142, -320, -500, -660)]
-    brow[4:4] = [(122, 742), (-122, 742)]                               # a notch for the grip of the hood
-    outline = soft([(-862, 268), (862, 268), (862, 759), *brow, (-862, 759)], [16, 16, 46, *[0] * len(brow), 46], 3, True)
+    brow = [(x, lid(x, 2380).z - 9) for x in (660, 500, 320, 106, -106, -320, -500, -660)]
+    brow[4:4] = [(106, 742.5), (-106, 742.5)]                           # a notch for the grip of the hood, 9 mm wider all around
+    outline = soft([(-862, 268), (862, 268), (862, 759), *brow, (-862, 759)], [16, 16, 46, 0, 0, 0, 8, 14, 14, 8, 0, 0, 0, 46], 3, True)
     holes = [moved(oblong(wide - 6, high - 6, 24, 3), 0, z), *[[(s * LAMP[0] + 134 * cos(tau * k / 30), LAMP[1] + 134 * sin(tau * k / 30)) for k in range(30)] for s in (-1, 1)]]
     pressing(p, face_plate, outline, [-862, -697, -540, -270, 0, 270, 540, 697, 862], [268, 430, 594, 730, 800], holes, deep=24)
     p.sheet([[(x, 2318, lid(x, 2380).z + d) for x in (-655, -500, -320, 0, 320, 500, 655)][::-1] for d in (-46, -4)], INK)      # nobody looks through the gap under the hood
 
-    # The grille: a deep bright frame, thin upright blades, and three painted bars with a bright nose. The
-    # spine of the hood goes on down its middle.
+    # The grille: a deep bright frame, thin dark upright blades, and three painted bars with a bright nose. The spine of the
+    # hood goes on down its middle. All of it stays behind the lip of the frame and ends inside of its walls, so every line ends clean.
     p.slab((0, y - 62, z), oblong(wide + 10, high + 10, 28, 3), 10, 0, INK, turned(x=90))
-    path = [Vector((a, y, z + b)) for a, b in closed(oblong(wide, high, 26, 5), 600)]
+    path = [Vector((a, y, z + b)) for a, b in closed(oblong(wide, high, 26, 8), 600)]
     strip(p, path, (0, 1, 0), [(-9, -20), (-9, 8), (-6.5, 14), (-2, 17), (4, 16.5), (10, 11), (14, 3), (15, -4)], CHROME, closed=True)
     strip(p, path, (0, 1, 0), [(-8, -60), (-9, -20)], INK, closed=True)                            # dark further in, where the blades end
     for k in range(-15, 16):
         if k:
-            p.box((k * 32.6, y - 42, z), (6, 26, high - 10), 0, STEEL)
+            strip(p, [(k * 32.6, y - 39, z - 118), (k * 32.6, y - 39, z + 118)], (0, 1, 0), [(-4.5, -18), (-2.5, 0), (2.5, 0), (4.5, -18)], RUBBER)
     for h in (-66, 0, 66):
-        p.loft([[(x, y + a, z + h + b) for a, b in ((-34, 5), (-30, -10), (-4, -17), (5, -14), (9, -6), (9, 3), (4, 9), (-14, 14))] for x in (-508, 508)], BARS)
-        moulding(p, [(508, y + 7.5, z + h - 2), (-508, y + 7.5, z + h - 2)], (0, 1, 0), 9, 6, CHROME, ends=False)
-    p.box((0, y - 8, z), (24, 36, high - 8), 4, CHROME, steps=2)
+        p.loft([[(x, y + a, z + h + b) for a, b in ((-36, 0), (-32, -9), (-10, -12), (-4, -10), (-1.5, -5), (-1.5, 5), (-4, 10), (-10, 12), (-32, 9))] for x in (-512, 512)], BARS, caps=False)
+        moulding(p, [(512, y - 2, z + h), (-512, y - 2, z + h)], (0, 1, 0), 10, 6.5, CHROME, ends=False)
+    p.box((0, y - 12, z), (24, 37, high - 4), 4, CHROME, steps=2)
 
     for s in (-1, 1):                                        # one round lamp, in a bright ring with two steps
         at = (s * LAMP[0], y, LAMP[1])
-        p.tube([(s * x, 2319, h) for x, h in ((655, 764), (745, 762), (785, 757), (812, 745), (832, 716))], 7, ORANGE, 6)      # between the panel and the wing
-        p.turn(at, [(134, -62), (0, -62)], INK, Y, 24)
-        p.turn(at, [(134, 2), (134, -62)], INK, Y, 24)
-        p.turn(at, [(149, -4), (149, 9), (146.5, 17), (142, 21), (138, 19), (134.5, 12), (131.5, 8)], CHROME, Y, 34)      # it closes on the lamp's own ring
-        round_lamp(p, (at[0], y + 9, at[2]), 119, 'head lights', 27, 3)
-        p.moving = 'head lights'
-        p.turn((at[0], y + 9, at[2]), [(31, -5), (31, 0), (27, 6), (16, 11), (0, 13)], BRIGHT, Y, 24)      # a shield before the bulb. It shines too: a dark one is a pupil
-        p.moving = ''
+        p.tube([(s * x, 2319, h) for x, h in ((673, 764), (745, 762), (785, 757), (812, 745), (832, 716))], 7, ORANGE, 6)      # between the panel and the wing
+        p.turn(at, [(149, -4), (149, 9), (146.5, 17), (142, 21), (138, 19), (134.5, 12), (131.5, 8)], CHROME, Y, 48)      # it closes on the lamp's own ring
+        round_lamp(p, (at[0], y + 9, at[2]), 119, 'head lights', 27, 6)
 
 
 LAMPS = 687.5, 369.5                                        # the lamps in the rear bumper. Smaller amber ones stand in the front one
@@ -757,7 +789,7 @@ LAMPS = 687.5, 369.5                                        # the lamps in the r
 def bumpers(p):
     """Two steel beams that wrap around the corners, each with a rubber strip, and with lamps in it."""
     p.moving = ''
-    steel = [(-62, -108), (-73, -106), (-80, -32), (-77, -15), (-69, -4), (-59, 0), (-20, 0), (-14.5, -5), (14.5, -5), (20, 0), (59, 0), (69, -4), (77, -15), (80, -32), (79, -106), (72, -108)]
+    steel = [(-73, -106), (-80, -32), (-77, -15), (-69, -4), (-59, 0), (-20, 0), (-14.5, -5), (14.5, -5), (20, 0), (59, 0), (69, -4), (77, -15), (80, -32), (79, -106)]
     corner = soft([(957, 2072), (966, 2441), (0, 2453)], 215, 7)[:-1]
     side = [(957.1, 2076), (957.4, 2090), (957.7, 2106)]
     at = lambda x: (x, 2453 - 12 * x / 966)
@@ -776,7 +808,7 @@ def bumpers(p):
         p.box((0, -2362 - 12 * k, 429), (1036, 5, 4), 0, RUBBER)
     for x in (*LAMPS, *(-q for q in LAMPS)):                 # a red glass with ribs, in a bright rim. Its outer third is clear
         p.moving = ''
-        p.slab((x, -2445, 338), oblong(246, 113, 22, 3), 20, 3, INK, turned(x=90), steps=1)
+        p.slab((x, -2445, 338), oblong(246, 113, 22, 3), 20, 0, INK, turned(x=90))
         ring = closed(oblong(232, 99, 17, 3))
         moulding(p, [(x + a, -2454, 338 + b) for a, b in ring[::-1]], (0, -1, 0), 11, 9, CHROME, closed=True)
         p.moving = 'tail lights'
@@ -813,12 +845,13 @@ def hubcap(p, place, at, sign):
 # ---------- inside, below and under the hood ----------
 
 def cowl(p):
-    """The trough for the wipers between the hood and the windscreen, and the shelf behind the glass."""
+    """The trough for the wipers between the hood and the windscreen, and the shelf behind the glass. Its front goes down over
+    the painted firewall, which would show through the foot of the glass."""
     p.box((0, 1027, 814), (1600, 74, 18), 3, RUBBER, steps=1)
     for y in (1010, 1020, 1030):
         p.box((0, y, 825), (1290, 5, 9), 0, INK)
     p.tube([(-650, 1064, 820), (650, 1064, 820)], 7, RUBBER, 8)
-    p.loft([[(x, y, z) for y, z in ((780, 838), (1004, 838), (1000, 847), (978, 862), (930, 879), (800, 884), (780, 876))] for x in (-826, 826)], RUBBER)
+    p.loft([[(x, y, z) for y, z in ((780, 838), (1002, 838), (1002, 812), (1009, 812), (1009, 839), (1000, 847), (978, 862), (930, 879), (800, 884), (780, 876))] for x in (-826, 826)], RUBBER)
     for x in (-380, 380):
         p.box((x, 922, 880.4), (430, 14, 4), 0, INK, turned(x=-3))
     out = Vector((0, .657, .754))
@@ -880,7 +913,9 @@ def bay(p):
         p.sheet(rows([(632, 400), (632, 78)]), BAY)
         p.sheet(rows([(632, 80), (634, 62), (640, 54), (647, 48)]), ORANGE)
         p.sheet(rows([(647, 48), (669, 46), (671, 42), (671, 16)]), INK)
-        p.tube([(653, q.y, q.z - 41) for q in across], 5, RUBBER, 6)
+        p.tube([(653, q.y, q.z - 41) for q in across[:-1]], 5, RUBBER, 6)      # not under the foot of the windscreen: it shows through the glass
+        nose = [lid(HOOD, u) - facing(lid, HOOD, u) * 24 for u in (2380, 2340, 2300, 2262, 2225)]      # and it goes on down the nose
+        p.sheet([[Vector((x, q.y, q.z)) for q in (nose[0] - Vector((0, 0, 20)), *nose)] for x in (648, 671.5)], INK)
     both(p, half)
     engine(p)
     p.turn((-430, 1002, 640), [(0, 0), (106, 0), (120, 14), (120, 44), (98, 62), (52, 74), (46, 92), (0, 92)], INK, Y, 18)      # the servo of the brakes
