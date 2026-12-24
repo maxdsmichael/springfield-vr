@@ -146,9 +146,10 @@ func _open(tint: Color) -> Color:
 
 
 # Real, shallow spaces for the buildings that have no walkable floor plan.
-# The reveal flares out behind the sill so both eyes can look past the frame.
+# The reveal flares out behind the sill so both eyes can look past the frame. `spread`: how far, at most. Windows that
+# stand side by side without a wall between them pass 0, or the back walls of two neighbours lie in one plane and flicker.
 func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float,
-		depth: float, showcase := false, bakery := false) -> void:
+		depth: float, showcase := false, bakery := false, spread := .21) -> void:
 	clear(frame, x, y, w, h, z)
 	var placement := frame.translated_local(Vector3(x, y, z))
 	_lining.frame = placement
@@ -167,7 +168,7 @@ func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float
 	var b := Vector3(-a.x, a.y, 0)
 	var c := Vector3(-a.x, -a.y, 0)
 	var d := Vector3(a.x, -a.y, 0)
-	var flare := minf(.21, depth * .25)
+	var flare := minf(spread, depth * .25)
 	var left := Vector3(-flare, 0, -depth)
 	var right := Vector3(flare, 0, -depth)
 	var low := Vector3.DOWN * flare

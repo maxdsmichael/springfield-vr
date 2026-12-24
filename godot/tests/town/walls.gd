@@ -1,5 +1,5 @@
-# What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter and no gutter inside the
-# works.
+# What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter, no gutter inside the works
+# and no two window rooms in one plane.
 extends Node
 
 const Grammar := preload("res://town/exteriors/grammar.gd")
@@ -14,6 +14,7 @@ func run(app: Node) -> void:
 	await get_tree().process_frame
 	_ice()
 	_works()
+	_window_rooms()
 	print("WALLS failures=", _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -78,3 +79,26 @@ func _works() -> void:
 				through += 1
 		if through:
 			_failure("%d corners of %sare inside the hall of the works" % [through, batch])
+
+
+# Every window room is five sheets of four corners, and the fifth is its back wall.
+func _window_rooms() -> void:
+	var rooms := 0
+	for part: MeshInstance3D in _app.shells.get_node("Windows").find_children("Reveals *", "MeshInstance3D", false, false):
+		var a := part.mesh.surface_get_arrays(0)
+		var corners: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var planes := {}
+		for i in range(16, corners.size(), 20):
+			rooms += 1
+			var out := normals[i]
+			var side := Vector3.UP.cross(out)
+			var low := Vector2(side.dot(corners[i]), corners[i].y)
+			var sheet := Rect2(low, Vector2(side.dot(corners[i + 2]), corners[i + 2].y) - low).abs().grow(-.002)
+			var key := [out.snappedf(.01), roundi(out.dot(corners[i]) * 500.0)]
+			for other: Rect2 in planes.get(key, []):
+				if sheet.intersects(other):
+					_failure("Two window rooms in %s share a back wall at %s" % [part.name, corners[i]])
+			planes.get_or_add(key, []).append(sheet)
+	if rooms < 500:
+		_failure("Only %d window rooms in the town" % rooms)

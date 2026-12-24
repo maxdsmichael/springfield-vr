@@ -1011,4 +1011,4 @@ func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: f
 	else:
 		for i in bays:
 			var cx := x0 + bw * (i + .5)
-			lights.recess(shell.frame, cx, y, bw, y1 - y0, .012, .71)
+			lights.recess(shell.frame, cx, y, bw, y1 - y0, .012, .71, false, false, 0.0)
