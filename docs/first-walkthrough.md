@@ -195,7 +195,7 @@ Open questions:
 ### Homer and Marge's bathroom
 
 - [ ] **Door.** Take a knob and swing it; it latches shut with a click. Turn the thumb-turn a quarter on the inside and the shut door won't open
-- [ ] **Shower curtain.** Take it by its hem and draw it along the rail, or brush it aside with a hand: it slides on its rings and gathers there, and stays. Its rings rattle along the rail as they slide : the kids' bathroom's curtain behaviour and sound.
+- [ ] **Shower curtain.** Take it by its hem and draw it along the rail, or brush it aside with a hand: it slides on its rings and gathers there, and stays. Each ring is heard from its own place as it slides. Draw it slowly and you hear single rings; pull it and they run together. Hanging still, it is silent. The kids' bathroom's curtain does the same.
 - [ ] **Vanity.** Turn on each sink tap. The basin should drain when you shut the taps. Take out both toothbrushes and open the cupboards for a washcloth.
 - [ ] **Reflection.** Lean toward the mirror and turn your head. Both eyes should stay on the face. Try the light switch and check the three lights above the glass.
 - [ ] **Linen.** Lift the hamper lid by its knob. Pull a towel off the rail and the robe from its peg behind the door. Check that you can unroll the toilet paper.

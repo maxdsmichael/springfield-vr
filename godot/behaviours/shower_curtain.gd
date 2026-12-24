@@ -1,46 +1,160 @@
-# Behaviour "shower_curtain": the rattle of a shower curtain's rings on its rod. The curtain itself is
+# Behaviour "shower_curtain": the rings of a curtain on its rod, each heard by itself. The curtain itself is
 # shared cloth from the spec ("cloth": "curtain"), which slides along its rod on rings when a hand draws
 # it or pushes it aside; this adds what you hear, and lets a hand by a loose thing take that thing.
 #
-# How it sounds: while the rings slide, a metal scrape and rattle, about three times a second, as long
-# as the curtain keeps moving. A curtain at rest is silent and this does no work: it only listens to
-# the cloth's `drawn`.
+# How it sounds: a ring ticks or scrapes for each bit of way that it slides, from where it is on the rod, and
+# clinks when it runs up against the next one. So a curtain drawn slowly gives a few soft single sounds from the
+# rings that move, and one torn open gives a quick run of louder and brighter ones. Every ring has its own pitch
+# and begins with a take of its own. A curtain at rest is silent and this does no work: it only listens to the
+# cloth's `drawn`.
 #
 # It gives way to loose things. A curtain hangs a few centimetres inside the tub's front rim, where a
 # rubber duck may sit, and a hand reaching for the duck has its fingertip in the curtain. So a hand that
 # is within reach of a loose thing (the duck, a bottle put down on the rim, the duck floating in the
 # bath) takes that, not the curtain: the curtain can be taken anywhere else along its width.
 #
-# Every cloth part of the prop rattles, so a prop with two curtains on one rod works too.
+# Every cloth part of the prop has its rings, so two curtains on one rod work too. They share the voices.
 extends Node3D
 
-const EVERY := 0.3   # seconds: the rattle plays at most this often while the rings keep sliding
+signal rang(voice: AudioStreamPlayer3D)   # a ring is heard: for the rooms' tests
+
+const VOICES := 6        # so many rings at most are heard at once. After that a louder one takes the softest one's place
+const LOUDER := 3.0      # decibels: by so much it must be louder, or voices would be cut short all the time
+const AT_ONCE := 2       # rings that begin in one step. When the cloth jerks many, the others follow a step later, as real ones do
+const EVERY := 0.035     # metres a ring slides from one of its sounds to the next, give or take half...
+const PAUSE := 0.12      # ...and seconds that pass as well, so that a fast one does not buzz
+const FAST := 1.0        # metres a second: a ring this fast is at its loudest and brightest
+const LOUD := -12.0      # decibels: how loud that is
+const DULL := -12.0      # decibels: the treble that a very slow ring lacks (the player's own filter, above 5 kHz)
+const APART := 0.005     # metres past Cloth.GATHERS: rings that touched and came this far apart can clink again
+const HEAVY := 0.85      # the pitch of a stage curtain's hooks: they are bigger than a shower curtain's rings
+const RESTED := 5        # physics steps without a move: the curtain has stopped
+
+
+# The rings of one curtain.
+class Rings:
+	var cloth: Cloth
+	var was: PackedFloat64Array     # metres along the rod: where each was last step
+	var speed: PackedFloat32Array   # metres a second, evened out over a few steps
+	var to_go: PackedFloat32Array   # metres each still slides before it is heard
+	var next: PackedInt32Array      # the take each plays next
+	var met: PackedByteArray        # 1: it touches the ring before it
+	var moved := 0                  # the physics step they last moved in
+
 
 var prop: Node3D
 var curtains: Array[Cloth] = []
-var rattles := 0             # how many times it has rattled: for the room's test
-var _last := -1000           # physics step: when it last rattled
+var voices: Array[AudioStreamPlayer3D] = []
+var _busy := PackedInt32Array()   # the physics step in which each voice has played its take out
+var _slides: Array[AudioStream] = []
+var _clinks: Array[AudioStream] = []
+var _pitch := 1.0
+var _begun := 0                   # this step: how many rings have begun...
+var _used := 0                    # ...and a bit for each take they play
 
 
 func setup(the_prop: Node3D, _main: Node) -> void:
 	prop = the_prop
+	_slides = Sounds.takes("curtain_ring_slide")
+	_clinks = Sounds.takes("curtain_ring_clink")
+	if prop.find_child("stage curtain rod", true, false):
+		_pitch = HEAVY
 	for cloth: Cloth in prop.find_children("*", "Cloth", true, false):
 		curtains.append(cloth)
-		cloth.drawn.connect(_rattle.bind(cloth))
+		cloth.drawn.connect(_drawn.bind(_rings_of(cloth)))
 		cloth.allowed = _no_loose_thing_in_reach.bind(cloth)
 		if Settings.pc_detail:
 			load("res://lib/pc_shapes/waterworks.gd").curtain_rings(cloth)
 	print("SHOWER CURTAIN %s: %d curtains" % [prop.name, curtains.size()])
-
-
-func _rattle(cloth: Cloth) -> void:
-	var now := Engine.get_physics_frames()
-	if now - _last < EVERY * Engine.physics_ticks_per_second:
+	if curtains.is_empty():
 		return
-	_last = now
-	rattles += 1
-	var at: Vector3 = cloth.holder.global_position if cloth.holder else cloth.part.global_position   # where the hand draws it
-	Sounds.play("shower_curtain_rings", at, -3.0, randf_range(0.9, 1.12))
+	_busy.resize(VOICES)
+	for i in VOICES:
+		var voice := AudioStreamPlayer3D.new()
+		voice.unit_size = Sounds.REACH
+		voice.attenuation_filter_db = 0.0   # it has its own (DULL)
+		voices.append(voice)
+		add_child(voice)
+		voice.global_position = curtains[0].part.global_position   # in the room whose walls muffle it
+
+
+func _rings_of(cloth: Cloth) -> Rings:
+	var rings := Rings.new()
+	rings.cloth = cloth
+	var count := cloth._rings.size()
+	rings.speed.resize(count)
+	rings.met.resize(count)
+	for i in count:
+		rings.was.append(cloth._rings[i])
+		rings.to_go.append(EVERY * randf())
+		rings.next.append(i * 2 + i / 5)   # neighbours begin with different takes
+	cloth.rehung.connect(func(_sheet: SoftBody3D) -> void:   # tidied: hung afresh, which nobody hears
+		for i in count:
+			rings.was[i] = cloth._rings[i]
+		rings.met.fill(0))
+	return rings
+
+
+# Rings slid in this step: some of these, or all.
+func _drawn(rings: Rings) -> void:
+	var now := Engine.get_physics_frames()
+	if now - rings.moved > RESTED:
+		rings.speed.fill(0.0)
+	rings.moved = now
+	_begun = 0
+	_used = 0
+	var steps := float(Engine.physics_ticks_per_second)
+	var places := rings.cloth._rings
+	for i in places.size():
+		var way := absf(places[i] - rings.was[i])
+		rings.was[i] = places[i]
+		rings.speed[i] = lerpf(rings.speed[i], way * steps, 0.3)
+		if i > 0:
+			var gap: float = places[i] - places[i - 1] - Cloth.GATHERS
+			if rings.met[i] == 0 and gap < 0.0005 and _begun < AT_ONCE:
+				rings.met[i] = 1
+				_ring(rings, i if rings.speed[i] > rings.speed[i - 1] else i - 1, _clinks, 32, absf(rings.speed[i] - rings.speed[i - 1]))
+			elif gap > APART:
+				rings.met[i] = 0
+		rings.to_go[i] -= way
+		if rings.to_go[i] < 0.0 and _begun < AT_ONCE:
+			_ring(rings, i, _slides, 0, rings.speed[i])
+			rings.to_go[i] = randf_range(0.5, 1.5) * (EVERY + PAUSE * rings.speed[i])
+
+
+# One ring is heard, at a speed in metres a second, unless the others drown it out. The energy it gives off grows
+# as its speed does: ten times slower is 10 dB softer.
+func _ring(rings: Rings, i: int, takes: Array[AudioStream], bits: int, speed: float) -> void:
+	var fast := sqrt(clampf(speed / FAST, 0.003, 1.0))
+	var loud := LOUD + linear_to_db(fast)
+	var now := Engine.get_physics_frames()
+	var v := 0
+	for other in VOICES:
+		if _busy[other] <= now:
+			v = other
+			break
+		if voices[other].volume_db < voices[v].volume_db:
+			v = other
+	if _busy[v] > now and voices[v].volume_db > loud - LOUDER:
+		return
+	for take in takes.size():
+		var pick := rings.next[i] % takes.size()
+		rings.next[i] += 1
+		var bit := 1 << (bits + pick)
+		if _used & bit:   # another ring began with it in this very step
+			continue
+		_used |= bit
+		_begun += 1
+		var voice := voices[v]
+		voice.stream = Sounds.decoded(takes[pick])
+		voice.pitch_scale = _pitch * (1.0 + 0.06 * sin(i * 2.4)) * lerpf(0.95, 1.05, fast)
+		voice.volume_db = loud
+		voice.attenuation_filter_db = DULL * (1.0 - fast)
+		voice.global_position = rings.cloth._corner + rings.cloth._across.normalized() * rings.was[i]
+		voice.play()
+		_busy[v] = now + ceili(voice.stream.get_length() / voice.pitch_scale * Engine.physics_ticks_per_second)
+		rang.emit(voice)
+		return
 
 
 # Whether this hand may take the curtain: not while it is within reach of both the curtain and a loose

@@ -318,7 +318,7 @@ func _sink(t: Node) -> void:
 
 
 # The shower curtain: cloth across the front of the tub, facing into the room (north). Taken by its hem
-# and pulled toward the east end, it draws along its rod, and its rings rattle.
+# and pulled toward the east end, it draws along its rod, and each ring that slides is heard from its own place.
 func _curtain(t: Node) -> void:
 	var cloth = t._holdable("moving shower curtain", ROOM)
 	var curtain: Node = _mine(t, "shower_curtain")
@@ -340,7 +340,23 @@ func _curtain(t: Node) -> void:
 	t.check("a hand takes the shower curtain by its hem", cloth.holder == t.left)
 	var rings_before: Array = cloth._rings.duplicate()
 	var since := heard.size()
-	await t._go(t.left, hem + cloth._across.normalized() * 1.0 + cloth._out * 0.1, 90)
+	var rang := []   # each sound: how far along the rod it was, and how loud
+	curtain.rang.connect(func(voice: AudioStreamPlayer3D) -> void:
+		rang.append([(voice.global_position - cloth._corner).dot(cloth._across.normalized()), voice.volume_db]))
+	await t._go(t.left, t.left.global_position + cloth._across.normalized() * 0.12, 144)   # 6 cm a second
+	var slid := []   # the stretch of rod each ring that moved has come along
+	for i in rings_before.size():
+		if absf(cloth._rings[i] - rings_before[i]) > 0.001:
+			slid.append([minf(rings_before[i], cloth._rings[i]) - 0.01, maxf(rings_before[i], cloth._rings[i]) + 0.01])
+	var stray := rang.filter(func(r: Array) -> bool: return not slid.any(func(s: Array) -> bool: return r[0] > s[0] and r[0] < s[1]))
+	var slow := rang.size()
+	t.check("drawn slowly, only the rings that slide are heard, each where it is (%d sounds, %d of %d rings, out of place: %s)" % [slow, slid.size(), rings_before.size(), stray],
+			slow >= 1 and slow <= slid.size() * 6 and slid.size() < rings_before.size() / 2 and stray.is_empty())
+	await t._go(t.left, hem + cloth._across.normalized() * 1.0 + cloth._out * 0.1, 60)
+	var loudest: float = rang.slice(slow).map(func(r: Array) -> float: return r[1]).max()
+	t.check("pulled fast, they are many and louder (%d sounds, %.0f against %.0f dB)" % [rang.size() - slow, loudest, rang[0][1]], rang.size() - slow > slow and loudest > rang[0][1] + 6.0)
+	t.check("no player is made for them: they share the room's %d" % curtain.VOICES, curtain.voices.size() == curtain.VOICES
+			and not heard.slice(since).any(func(sound: String) -> bool: return sound.begins_with("curtain_ring")))
 	await t._grip(t.left, false)
 	await t._go(t.left, t.left.global_position + cloth._out * 0.5, 20)
 	await t._frames(144)
@@ -348,7 +364,9 @@ func _curtain(t: Node) -> void:
 	for i in rings_before.size():
 		moved = maxf(moved, absf(cloth._rings[i] - rings_before[i]))
 	t.check("pulled toward the east end and let go, the curtain stays drawn (its rings moved up to %.2f m)" % moved, moved > 0.5)
-	t.check("its rings rattle along the rod as it goes (%d times)" % _played("shower_curtain_rings", since), _played("shower_curtain_rings", since) >= 2)
+	var sounds := rang.size()
+	await t._frames(72)
+	t.check("hanging still, it is silent", rang.size() == sounds and not curtain.voices.any(func(v: AudioStreamPlayer3D) -> bool: return v.playing))
 	t.check("drawn aside, its rings are gathered off the taps' end (from %.2f m along)" % cloth._rings.min(), cloth._rings.min() > 0.4)
 	reach = await _reach(t, cloth, spot)
 	t.check("and now a hand reaches into the tub where it hung (%.2f m past it)" % -reach, reach < -0.08)

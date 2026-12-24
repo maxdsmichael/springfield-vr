@@ -323,7 +323,7 @@ func _linens_and_paper(t: Node) -> void:
 			slot >= 0 and mirror._pair_src[slot] == towel.soft and mirror._pair_dst[slot].mesh == towel.soft.mesh)
 
 
-# The shower curtain, taken by its hem and drawn along its rail, slides on its rings with a rattle, and
+# The shower curtain, taken by its hem and drawn along its rail, slides on its rings, which are heard, and
 # stays drawn back: the bath behind it is open to the hands.
 func _curtain(t: Node) -> void:
 	var rail: Node = _mine(t, "shower_curtain")
@@ -332,14 +332,16 @@ func _curtain(t: Node) -> void:
 	if rail == null or curtain == null:
 		return
 	await t._frames(30)
-	var since := heard.size()
+	var rang := []
+	rail.rang.connect(func(voice: AudioStreamPlayer3D) -> void: rang.append(voice.global_position))
 	t.check("a hand takes the shower curtain", await _draw_back(t, curtain))
 	await t._frames(144)
 	var far := 1.0 if curtain._across.x < 0.0 else 0.0
 	var rings: Array[float] = curtain._rings
 	var gathered: float = rings.max() if far == 0.0 else curtain._across.length() - rings.min()
 	t.check("drawn along the rail and let go, the curtain gathers at the wall and stays (its rings within %.2f m of the end)" % gathered, gathered < 0.6)
-	t.check("its rings rattle along the rail (%d rattles)" % rail.rattles, rail.rattles >= 2 and _played("shower_curtain_rings", since) >= 2)
+	t.check("its rings are heard along the rail (%d sounds)" % rang.size(), rang.size() >= 10
+			and rang.all(func(at: Vector3) -> bool: return absf(at.y - curtain._corner.y) < 0.01 and absf(at.z - curtain._corner.z) < 0.01))
 
 
 # The left hand takes the curtain by its hem and draws it to the west end of the rail, by the wall, away

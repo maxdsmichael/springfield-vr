@@ -164,11 +164,22 @@ CUTS = [
     ('piano_lid_shut.ogg', 110972, .0178, 1.47, -14, 0, .4),
     # It starts with a small catch as the book comes loose. The rub then grows, as a real pull does.
     ('lisa_book_slide.ogg', 683413, .2925, .86, -3.5, 0, .14),
-    # Parts of one pull each way, because the game plays one after another while the curtain moves.
-    ('shower_curtain_rings.ogg', 521218, 1.6432, 1.944, -2, 0, .08),
-    ('shower_curtain_rings_take2.ogg', 521218, 1.8169, 2.17, -2, 0, .18),
-    ('shower_curtain_rings_take3.ogg', 521218, 4.1707, 4.53, -3.5, 0, .16),
-    ('shower_curtain_rings_take4.ogg', 521218, 4.2981, 4.61, -2, 0, .20),
+    # Single rings on a rod (behaviours/shower_curtain.gd plays one for each bit of way a ring slides). The recording
+    # is two quick pulls of a whole curtain. These are the ticks that stand clear of the other rings, each with the
+    # scrape after it, and three short scrapes from the slow ends of the pulls, where few rings still move. All are
+    # about as loud (0.1 s, A-weighted). Shorter than a tenth of a second, a WAV is smaller than an Ogg and loses nothing.
+    ('curtain_ring_slide_1.wav', 521218, 1.5311, 1.590, -6.6, 0, .03),
+    ('curtain_ring_slide_2.wav', 521218, 1.6447, 1.715, -3.6, 0, .04),
+    ('curtain_ring_slide_3.wav', 521218, 1.7482, 1.795, -2, 0, .03),
+    ('curtain_ring_slide_4.wav', 521218, 1.8804, 1.930, -2.6, 0, .03),
+    ('curtain_ring_slide_5.wav', 521218, 4.3569, 4.410, -4, 0, .03),
+    ('curtain_ring_slide_6.wav', 521218, 4.4643, 4.530, -7.6, 0, .03),
+    ('curtain_ring_slide_7.wav', 521218, 2.000, 2.070, -11.5, 0, .04),
+    ('curtain_ring_slide_8.wav', 521218, 4.385, 4.455, -12.2, 0, .04),
+    ('curtain_ring_slide_9.wav', 521218, 4.010, 4.072, -10.6, 0, .03),
+    # The two sharpest, each near the end of its pull, where the rings run up against each other.
+    ('curtain_ring_clink_1.wav', 521218, 1.9466, 2.010, -2, 0, .04),
+    ('curtain_ring_clink_2.wav', 521218, 4.3193, 4.357, -3.6, 0, .025),
     ('chandelier_jingle_1.ogg', 655239, 19.2008, 19.67, -8, 0, .10),
     ('chandelier_jingle_2.ogg', 655239, 34.3452, 35.17, -4, 0, .14),
     ('chandelier_jingle_3.ogg', 655239, 22.0486, 22.73, -4.5, 0, .10),
@@ -192,7 +203,7 @@ CUTS = [
 # High-pass and more filters for each of those recordings: rumble, a lamp's hum, or one microphone of a pair that
 # stood apart. They are short, dry and heard alone, so they are also saved at the higher quality.
 CLEAN = {
-    110972: (40, ''), 683413: (80, ''), 521218: (200, 'highpass=f=200'), 655239: (300, 'highpass=f=300'),
+    110972: (40, ''), 683413: (80, ''), 521218: (300, 'highpass=f=300,pan=mono|c0=c0'), 655239: (300, 'highpass=f=300'),
     452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'), 27086: (130, 'pan=mono|c0=c1'),
 }
 
@@ -211,7 +222,6 @@ SQUEEZE = {
     'beanbag_plop_2.ogg': 5, 'duck_plop_1.ogg': 4, 'duck_plop_2.ogg': 5,
     # The strings under the slam would be lost: the slam is held down, so they come up.
     'piano_lid_shut.ogg': 11,
-    'shower_curtain_rings.ogg': 2, 'shower_curtain_rings_take2.ogg': 7, 'shower_curtain_rings_take4.ogg': 1,
     'spin_click_1.ogg': 2, 'spin_click_2.ogg': 7, 'spin_click_3.ogg': 4, 'spin_click_4.ogg': 7, 'spin_click_5.ogg': 6,
     'pacifier_squeak.ogg': 7, 'soap_slip_1.ogg': 8, 'soap_slip_2.ogg': 8, 'soap_slip_3.ogg': 8,
 }

@@ -99,7 +99,7 @@ Only the stage microphone has a script made for the school. Everything else uses
 - **Mirrors:** one in each toilet room. The wall behind the washroom tiles is one sheet up to the height of the tiles. A mirror squeezes all it shows into a few millimetres, so a second wall close behind the tiles would flicker in it.
 - **Range, oven and dishwasher:** `stove`, `oven` and `dishwasher`. They stand against the north wall because those scripts expect to face south.
 - **Cupboards and drawers:** the prep and cold cupboards, the index drawers and both sides of the issue desk open. The kitchen ones have milk, pots and bowls inside.
-- **Stage curtains:** cloth. Take hold and draw them along.
+- **Stage curtains:** cloth. Take hold and draw them along. Each hook is heard as it slides (`behaviours/shower_curtain.gd`), lower than a shower curtain's rings.
 - **Stage microphone** (`behaviours/microphone.gd`): lift it off its stand, hold it to your mouth and keep the trigger pulled. With [clips from your own episodes](../../docs/audio-and-clips.md), the next number plays over the two loudspeakers beside the stage. Let go or lower it and it fades. Without them it only clicks.
 - **Lights:** four lamps, with switches by the school doorway and the garden doors. One lamp in the corridor also lights the reading room and both toilet rooms.
 - **Clock:** over the servery. It shows the house's time. Turn its minute hand and every clock follows.

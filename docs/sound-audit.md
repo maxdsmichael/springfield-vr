@@ -273,6 +273,17 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `chandelier_jingle_4.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
+| `curtain_ring_clink_1.wav` | Not heard yet. The sharpest tick of a pull, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_clink_2.wav` | Not heard yet. The sharpest tick of a pull, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_slide_1.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
+| `curtain_ring_slide_2.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
+| `curtain_ring_slide_3.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
+| `curtain_ring_slide_4.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
+| `curtain_ring_slide_5.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
+| `curtain_ring_slide_6.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
+| `curtain_ring_slide_7.wav` | Not heard yet. One curtain ring scraping, with others softly behind it, along a rail. CC0. |
+| `curtain_ring_slide_8.wav` | Not heard yet. One curtain ring scraping, with others softly behind it, along a rail. CC0. |
+| `curtain_ring_slide_9.wav` | Not heard yet. One curtain ring scraping, with others softly behind it, along a rail. CC0. |
 | `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
 | `break_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
@@ -453,10 +464,6 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `phone_seat.ogg` | Keep. The same receiver returning to its cradle. |
 | `piano_lid_shut.ogg` | Not heard yet. The slam overloaded the recorder. Listen for a harsh crack, and for the strings after it. CC BY 3.0. |
 | `school_bell.ogg` | Not heard yet. An electric school bell. It rings once, three seconds after you come into the school. Listen whether it startles. CC0. |
-| `shower_curtain_rings.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
-| `shower_curtain_rings_take2.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
-| `shower_curtain_rings_take3.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
-| `shower_curtain_rings_take4.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
 | `spin_click_1.ogg` | Not heard yet. One tick of a ratchet. CC0. |
 | `spin_click_2.ogg` | Not heard yet. One tick of a ratchet. CC0. |
 | `spin_click_3.ogg` | Not heard yet. One tick of a ratchet. CC0. |

@@ -455,7 +455,7 @@ SOURCES = {
     'lipstick': 'handheld tube', 'mobile': 'spinning mobile',
     'punching_bag': 'swinging bag', 'bop_bag': 'swaying target',
     'revolver': 'handheld revolver', 'rubber_duck': 'floating or squeezed duck',
-    'saxophone': 'instrument bell', 'shower_curtain': 'sliding rings',
+    'saxophone': 'instrument bell',
     'slingshot': 'fork or pouch', 'soap_bar': 'slipping bar',
     'soda_can': 'open can', 'spray_bottle': 'sprayer',
     'squeaky': 'loose toy', 'tape_measure': 'tape housing',

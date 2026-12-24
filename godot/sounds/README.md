@@ -172,7 +172,8 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `laundry_shut`, `laundry_drum` | The basement: the washer lid or dryer door shutting, a drum's soft tick ([sheet](../../rooms/basement/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
 | `mirror_cabinet_open` | Cabinet catch and furnace door release | Recorded magnetic cupboard catch, Freesound, CC0 |
 | `mirror_cabinet_shut` | Bathroom cabinet closing | kbnevel, CC0 ([CREDITS.md](CREDITS.md)) |
-| `shower_curtain_rings`, `shower_curtain_rings_take2`, `shower_curtain_rings_take3`, `shower_curtain_rings_take4` | The rings along the rail as a shower curtain is drawn | shelbyshark, CC0 ([CREDITS.md](CREDITS.md)) |
+| `curtain_ring_slide_1`, `curtain_ring_slide_2`, `curtain_ring_slide_3`, `curtain_ring_slide_4`, `curtain_ring_slide_5`, `curtain_ring_slide_6`, `curtain_ring_slide_7`, `curtain_ring_slide_8`, `curtain_ring_slide_9` | One ring of a shower curtain or stage curtain sliding a little way along its rail ([behaviours/shower_curtain.gd](../behaviours/shower_curtain.gd)) | shelbyshark, CC0 ([CREDITS.md](CREDITS.md)) |
+| `curtain_ring_clink_1`, `curtain_ring_clink_2` | Two of those rings meeting | shelbyshark, CC0 ([CREDITS.md](CREDITS.md)) |
 | `dimmer_click`, `hutch_door_shut` | The dining room: the dimmer, the hutch's lower doors shutting ([sheet](../../rooms/dining-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `chandelier_jingle_1`, `chandelier_jingle_2`, `chandelier_jingle_3`, `chandelier_jingle_4` | The dining room's chandelier knocked | Gamufreaku, CC BY 4.0 ([CREDITS.md](CREDITS.md)) |
 | `hutch_glass_shut_1`, `hutch_glass_shut_2`, `hutch_glass_shut_3` | The hutch's glass doors shutting | kyles, CC0 ([CREDITS.md](CREDITS.md)) |
