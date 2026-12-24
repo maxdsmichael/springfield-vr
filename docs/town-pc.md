@@ -248,6 +248,8 @@ After dark every lamp post, park lantern, front door and shop window throws a po
 
 Under rain cloud and at night there is no shadow map at all. That saves about a millisecond a frame. The moon brightens its own side of the sky instead.
 
+By day, the things inside a town room cast a shadow only while you are near: they stop 12.5 m from the room and start again at 10 m, a few in each frame. The walls and floor always cast. Before, the shadows of the school's chairs and books made up half of all draw calls at the street corner beside it, and nobody could see them there.
+
 ## Local checks
 
 Use the normal validation and unit tests. For a town check run the desktop Godot executable from the repository root with these arguments, replacing the last script and option for each row.
@@ -265,6 +267,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps and their reflections follow night and power, the picnic waits for dry grass, and the water freezes |
 | `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night and the power, and nothing running every frame |
 | `ground_under.gd` | | Solid ground everywhere outdoors round 742 and its neighbours, and every join between the lot, the street and next door can be walked over |
+| `room_shadows.gd` | | Things in a town room cast no shadow while you are far, and all do again when you come near, a few in each frame |
 | `home_seam.gd` | | The ground, paint, snow and garden of 742 match next door at every join. In a window it also compares pictures of them. Add `--pictures "<folder>"` to keep those |
 | `drains.gd` | | Every gutter runs downhill to an inlet, inlets keep clear of crossings, drives and walks, crossings meet a dropped kerb, and no rain goes missing |
 | `wetness.gd` | | Streets get wet and dry in their own time, a thaw runs off through the gutters, puddles keep off crowns, crossings and gutters, the wind picks the walls that get wet, the clock stops, and rain is heard all over town |

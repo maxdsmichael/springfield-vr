@@ -121,6 +121,15 @@ var window_graze: float = WINDOW_TIERS[GAME_TIERS].graze      # metres: further,
 var _yards := {}            # yard room name -> true
 var _town_boxes := {}
 var _in_town := false
+# The town's sun reaches 110 m in four steps, and whatever casts a shadow is drawn again for each. For the things in
+# the rooms of the school that was more than half of all that the street corner beside it drew, and nobody sees the shadow
+# of a chair on the floor inside from there. So the things of a town room cast only while the eye is near it. Its walls,
+# its floor and what is fixed to them are one mesh (StaticBatch), and that one always casts.
+const SHADE_NEAR := 10.0       # metres from the room: closer, its things cast again
+const SHADE_FAR := 12.5        # ... further, they stop
+const SHADE_PER_FRAME := 40
+var _unshaded := {}         # town room -> indices of its things that cast no shadow because the eye is far
+var _shading := {}          # town room -> while that changes: how many of its things have been looked at, or -1 on the way back
 var _yard_passages := {}     # outdoor room -> overlapping walkable strips leading to another yard
 var _of := {}               # room name -> indices of its portals
 var _windows_of := {}       # room name -> indices of its windows
@@ -897,6 +906,51 @@ func look(camera: Camera3D) -> void:
 		_inner.append_array(start)
 	_look_from(eye, _looked_with, _inner)
 	_new_look = true
+	if hidden_layer and _in_town:
+		_shade_rooms(eye.origin)
+
+
+func _shade_rooms(eye: Vector3) -> void:
+	for room: String in _town_boxes:
+		var box: AABB = rooms[room]
+		var far := eye.distance_to(eye.clamp(box.position, box.end))
+		if _unshaded.has(room):
+			if far < SHADE_NEAR:
+				_shading[room] = -1
+			elif far > SHADE_FAR and _shading.get(room, 0) < 0:
+				_shading[room] = 0
+		elif far > SHADE_FAR:
+			_unshaded[room] = []
+			_shading[room] = 0
+
+
+# At most `most` things a frame, so that walking up to a shop is not one slow frame.
+func _shade_more(most: int) -> void:
+	for room: String in _shading.keys():
+		var quiet: Array = _unshaded[room]
+		var group: PackedInt32Array = _groups[_key_of[room]]
+		var k: int = _shading[room]
+		while most > 0 and k < 0 and not quiet.is_empty():
+			var back: VisualInstance3D = _nodes[quiet.pop_back()]
+			if is_instance_valid(back):
+				(back as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			most -= 1
+		while most > 0 and k >= 0 and k < group.size():
+			if is_instance_valid(_nodes[group[k]]):
+				var thing := _nodes[group[k]] as GeometryInstance3D
+				if thing and thing.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+					thing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					quiet.append(group[k])
+					most -= 1
+			k += 1
+		if k >= 0:
+			_shading[room] = k
+		if k >= group.size() or (k < 0 and quiet.is_empty()):
+			_shading.erase(room)
+			if k < 0:
+				_unshaded.erase(room)
+		if most <= 0:
+			return
 
 
 # The look itself, from the eye at `eye` in the rooms `from`: fills _seen, _seen_portal, _doorways and
@@ -1243,6 +1297,8 @@ func _draw() -> void:
 	_let_go(frame)
 	_show_more(EARLY_PER_FRAME)
 	_put_away(HIDE_PER_FRAME)
+	if not _shading.is_empty():
+		_shade_more(SHADE_PER_FRAME)
 
 
 func _switch_groups(frame: int) -> void:
@@ -1381,6 +1437,7 @@ func settle() -> void:
 		_draw()
 	_let_go(1 << 62)   # all that is held: gone out of view, or shown early
 	_put_away(_to_hide.size())
+	_shade_more(_nodes.size())
 	if on and camera:
 		_rest(camera, rooms.size(), true)
 
