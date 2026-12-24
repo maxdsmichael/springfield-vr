@@ -306,6 +306,8 @@ func setup(the_app: Node, the_player: Player, the_board: Node) -> void:
 	_tip.modulate = Menu.CREAM
 	_tip.outline_modulate = Menu.INK
 	_tip.double_sided = false
+	_tip.render_priority = 3           # after the film of snow on the steps (landscape.gd has it at 1), or that strikes it through
+	_tip.outline_render_priority = 2
 	_tip.transparency = 1.0
 	_tip.hide()
 	add_child(_tip)
