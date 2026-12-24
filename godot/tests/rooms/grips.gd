@@ -18,6 +18,7 @@ const CASES := ["record knob volume", "stove dial 1", "tap hot", "dimmer knob", 
 # Millimetres, for something fixed and for something loose: the air under the nearest of the three fingers, and how deep one is in it.
 const GAP := {"fixed": 6.0, "loose": 10.0}
 const DEEP := {"fixed": 20.0, "loose": 14.0}
+const TURN := 95.0         # degrees: the hand you see is never turned further than this from your own, on something fixed
 
 var t: Node
 var app: Node
@@ -53,6 +54,8 @@ func run(tt: Node) -> void:
 				var sort := "loose" if thing is Carried else "fixed"
 				t.check("%s: the hand holds what is drawn (nearest finger %.0f mm off, deepest %.0f mm in)" % [row.name, row.get("gap", INF) * 1000, row.get("deep", 0.0) * 1000],
 						not row.has("lost") and row.gap * 1000 < GAP[sort] and row.deep * 1000 < DEEP[sort])
+				if sort == "fixed":
+					t.check("%s: it is not turned over (%.0f degrees)" % [row.name, row.get("turn", INF)], row.get("turn", INF) < TURN)
 				t.check("%s: let go, it is with the real hand again (%.0f mm off, %.0f degrees turned)" % [row.name, row.after_off * 1000, row.after_turn], row.after_ok and row.after_turn < 3.0)
 	if not listing:
 		t.check("premise: it took a good number of things (%d)" % rows.size(), rows.size() > 40)

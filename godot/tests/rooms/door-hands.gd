@@ -141,8 +141,9 @@ func _walk_round() -> void:
 	var to := minf(90.0, rad_to_deg(h.high) - 8.0)
 	await _take(s)
 	if h is Door:
-		var off := minf(_grip_point().distance_to(_grab(s)), _pinch_point().distance_to(_grab(s)))
-		t.check("%s: the hand you see takes the knob where the knob is (%.3f m off)" % [label, off], off < 0.04)
+		var how: String = Hands.fingers(c).get("_drawn").what
+		var off := _off_knob(s, _pinch_point() if how in ["pinch", "tips"] else _grip_point())
+		t.check("%s: the hand you see takes the knob where the knob is (%s, %.3f m off)" % [label, how, off], off < 0.04)
 	var start := c.global_position
 	var held := _grip_point()
 	var worst := 0.0
@@ -460,6 +461,17 @@ func _grab(s: float) -> Vector3:
 			if (k.global_position - _mid()).dot(_out(s)) > 0.0:
 				return k.global_position
 	return _mid() - _to_hinge() * (_edge_distance() - 0.04) + _out(s) * (_half() + 0.02)
+
+
+# How far a point is from the box round the knob on that face.
+func _off_knob(s: float, p: Vector3) -> float:
+	var least := INF
+	for k: MeshInstance3D in (h as Door).knobs:
+		if (k.global_position - _mid()).dot(_out(s)) > 0.0:
+			var box := k.mesh.get_aabb()
+			var at := k.global_transform.affine_inverse() * p
+			least = minf(least, (k.global_transform * at.clamp(box.position, box.end)).distance_to(p))
+	return least
 
 
 func _edge_distance() -> float:

@@ -113,7 +113,7 @@ func fit(thing: Holdable, reach: Transform3D) -> Transform3D:
 	_drawn.what = ""
 	var own := reach if thing is Carried else thing.grip_at(reach)
 	if own == reach or thing is Hinge:
-		var at := _drawn.hold_loose(thing, reach, _fit) if thing is Carried else _drawn.hold(thing, reach, _fit)
+		var at := _drawn.hold_loose(thing, reach, _fit) if thing is Carried else _drawn.hold(thing, reach, hand.global_transform, _fit)
 		if not _fit.is_empty():
 			_around = true
 			_fitted = at

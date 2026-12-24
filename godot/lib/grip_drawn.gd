@@ -32,7 +32,9 @@ const GRASP := 0.045      # metres: a hand gets round an edge no thicker than th
 const NEAREST := 0.15     # metres: a door's knob this near the grip is the one it takes
 const LEAN := 0.34        # radians: the thumb and the fingers of a pinch may stand so far out of level with the face,
 const STEEP := 0.80       # and the hand lean so far from straight in
-const TOO_FAR := 0.20     # metres: the hand you see never goes further than this to its hold
+const TOO_FAR := 0.20     # metres: the hand you see never goes further than this to its hold,
+const MOST := 1.65        # radians: nor is it turned further than this from how you hold yours, about a quarter
+const ACROSS := 1.2       # radians: a bar that lies so far across the hand is taken between the thumb and the fingers
 const ROOM := 1.5         # behind a bar there must be so many times its own thickness, or no finger gets round it
 const THICK := 0.075      # metres: the thickest shaft of a loose tool that is held by its drawing,
 const AIR := 0.006        # if its hull stands this far off that shaft
@@ -266,19 +268,32 @@ func _height(p: Vector3) -> float:
 
 # ---------- the hold ----------
 
-# Where the hand you see sits on the thing, given where it is now, and in `bends` how far each finger shuts.
+# Where the hand you see sits on the thing, given where it is now and where your `real` one is, and in `bends` how far each finger shuts.
 # `bends` stays empty if there is nothing drawn to hold: then the hand stays as it is.
-func hold(thing: Holdable, hand: Transform3D, bends: Dictionary) -> Transform3D:
+func hold(thing: Holdable, hand: Transform3D, real: Transform3D, bends: Dictionary) -> Transform3D:
 	if _rows.is_empty() or not fits(thing):
 		return hand
 	var grip := hand * Hands.GRIP
 	if not _look(thing.part, AABB(grip, Vector3.ZERO).grow(0.24)):
 		return hand
 	var at := _hold(thing, hand, bends)
-	if at.origin.distance_to(hand.origin) > TOO_FAR:
+	if at.origin.distance_to(hand.origin) > TOO_FAR or _turn(at, hand) > MOST or _walled(thing.part, hand, at):
 		bends.clear()
-		return hand
+		at = _as_it_is(hand, bends)
+		if bends.is_empty() and real.origin.distance_to(hand.origin) < TOO_FAR:      # it was stopped short of it, by a car's grille under the hood
+			at = _as_it_is(real, bends)
+		return hand if bends.is_empty() else at
 	return at
+
+
+# Whether a wall or a frame lies between the hand and its hold: then you would see it come out on the other side of that.
+func _walled(part: Node3D, hand: Transform3D, at: Transform3D) -> bool:
+	var way := PhysicsRayQueryParameters3D.create(hand * Hands.GRIP, at * Hands.GRIP, Layers.WORLD)
+	return not part.get_world_3d().direct_space_state.intersect_ray(way).is_empty()
+
+
+func _turn(at: Transform3D, hand: Transform3D) -> float:
+	return at.basis.get_rotation_quaternion().angle_to(hand.basis.get_rotation_quaternion())
 
 
 # A hammer, a ladle, a racket: loose and long, and the hull its physics has is mostly air beside the shaft. There the hand
@@ -360,6 +375,15 @@ func _hold(thing: Holdable, hand: Transform3D, bends: Dictionary) -> Transform3D
 		centre = handle.global_transform * handle.mesh.get_aabb().get_center()
 	elif handle is MeshInstance3D and (handle != thing.part or _is_handle(thing)):
 		var out := -look
+		if handle == thing.part and _off_box(handle, hand) > .04:      # a sink's spout: a post, and the arm that you take
+			var near := INF
+			for piece: MeshInstance3D in _drawn(thing.part, []):
+				var far := _off_box(piece, hand)
+				if far < near and _size(piece)[_size(piece).max_axis_index()] > .05 and _is_plain(piece):
+					near = far
+					handle = piece
+			if handle != thing.part:
+				return _on_piece(handle, out, false, hand, bends)
 		if thing is Knob:
 			out = (handle.global_basis * thing.axis).normalized()
 			_based = true
@@ -379,6 +403,13 @@ func _is_plain(handle: MeshInstance3D) -> bool:
 	var sizes := [size.x, size.y, size.z]
 	sizes.sort()
 	return sizes[2] < WIDEST or sizes[1] < SMALL
+
+
+# How far the hand's grip is from the box round a piece.
+func _off_box(piece: MeshInstance3D, hand: Transform3D) -> float:
+	var grip := piece.global_transform.affine_inverse() * (hand * Hands.GRIP)
+	var box := piece.mesh.get_aabb()
+	return (piece.global_transform * grip.clamp(box.position, box.end)).distance_to(hand * Hands.GRIP)
 
 
 # Whether the whole of it is something to take between the fingers or to shut them round: a knob, a lever, a bar.
@@ -546,7 +577,21 @@ func _on_pull(middle: Vector3, high: float, along: Vector3, length: float, width
 		var here := along * clampf((hand * Hands.GRIP - middle).dot(along), .03 - length * .5, length * .5 - .03)
 		if ray(low + here - across * .08, low + here + across * .08) < INF:
 			return _pinch(middle + here, high, along, width, hand, bends)
-	return _wrap(middle + _out * (high - minf(high, width)) * .5, along, length, minf(high, width), hand, bends)
+	var at := _wrap(middle + _out * (high - minf(high, width)) * .5, along, length, minf(high, width), hand, bends)
+	if _turn(at, hand) < ACROSS:
+		return at
+	# The bar lies across the hand. A thumb on the one side of it and the fingers on the other take less turning.
+	var nip := {}
+	var flat: bool = _fit.flat
+	var here := along * clampf((hand * Hands.GRIP - middle).dot(along), .03 - length * .5, length * .5 - .03)
+	var pinched := _pinch(middle + here, high, along, width, hand, nip)
+	if _turn(pinched, hand) < _turn(at, hand) - .2:
+		bends.assign(nip)
+		return pinched
+	_fit.flat = flat
+	_fit.pinch = false
+	what = "wrap"
+	return at
 
 
 # A net of rays into the face, round the place the hand is at.
@@ -825,6 +870,11 @@ func _wrap(middle: Vector3, along: Vector3, length: float, thick: float, hand: T
 				least = turned
 				at.basis = basis
 				palm = off
+	var square := at.basis
+	for slant: float in ([.2, -.2, .4, -.4] if _based else []):       # square across the bar would turn it too far: then a little aslant
+		var askew := Transform3D(Basis(palm, slant) * square, Vector3.ZERO)
+		if _turn(at, hand) > MOST - .1 and _turn(askew, hand) < _turn(at, hand):
+			at.basis = askew.basis
 	var here := clampf((hand * Hands.GRIP - middle).dot(along), -maxf(0.0, length * .5 - .035), maxf(0.0, length * .5 - .035))
 	at.origin = middle + along * here + palm * (thick * .5 + .02) + at.basis.z * GripFit.SEAT
 	at = _seat(at, palm, _palm)
@@ -836,26 +886,57 @@ func _wrap(middle: Vector3, along: Vector3, length: float, thick: float, hand: T
 # The lip of a lid or the edge of a door: the fingers on one side of it, the thumb on the other. `beyond`: into the air.
 func _on_lip(edge: Vector3, beyond: Vector3, hand: Transform3D, bends: Dictionary) -> Transform3D:
 	var side: float = _fit._side
-	var thumb := _out                               # the side the thumb takes: the one it is nearer to
-	var up := hand.basis.y.dot(_out)
-	if absf(up) > .35:
-		thumb *= signf(up)
-	elif (hand.basis.x * side).dot(_out) > 0.0:     # the palm looks at the face: then the thumb goes under
-		thumb *= -1.0
 	if (-hand.basis.z).dot(beyond) > .45:           # it comes from over the face: it lies on it, and the fingers go round the lip
 		return _lay(edge - beyond * .05, hand, bends)
 	var below := edge - _out * GRASP
 	if ray(below + beyond * .04, below - beyond * .04) < INF:       # no lip but the edge of a box, too thick to reach round
 		return _lay(edge - beyond * .05, hand, bends)
 	_based = false                                  # both sides of it are held
+	var at := Transform3D()
+	var thumb := _out                               # the side the thumb takes, and how the hand slants across the edge:
+	var least := INF                                # whatever turns it the least
+	for way: Vector3 in [_out, -_out]:
+		var square := Basis(way.cross(beyond), way, beyond) * Basis.from_euler(Vector3(-0.74, -0.69 * side, -0.84 * side))
+		for slant: float in [0.0, .3, -.3, .6, -.6]:
+			var turned := _turn(Transform3D(Basis(way, slant) * square, Vector3.ZERO), hand) + absf(slant) * .2
+			if turned < least:
+				least = turned
+				thumb = way
+				at.basis = Basis(way, slant) * square
 	var along := thumb.cross(beyond)
-	var basis := Basis(along, thumb, beyond) * Basis.from_euler(Vector3(-0.74, -0.69 * side, -0.84 * side))
 	var here := (hand * Hands.GRIP - edge).dot(along)
-	var at := Transform3D(basis, edge + along * clampf(here, -.05, .05) - thumb * .004)
+	at.origin = edge + along * clampf(here, -.05, .05) - thumb * .004
 	at = _seat(at, beyond, _spread)
-	_curl(at, "flat", bends)
+	var stuck := 9                                  # a thick one needs more room between the thumb and the fingers:
+	var seated := at                                # wherever the fewest of them start in it, the thumb least of all
+	for down: float in [0.0, .006, .012, .018]:
+		var lower := seated.translated(-thumb * down)
+		var count := 0
+		for finger: String in _picks:
+			if _in_it(lower, "flat", finger, 0):
+				count += 1 if finger == "Thumb" else 2
+		if count < stuck:
+			stuck = count
+			at = lower
+		if count == 0:
+			break
+	_curl(at, "flat", bends, false)
+	for finger: String in _picks:                   # a fingertip may be out on the other side before the inside of the finger meets it
+		while bends[finger] > 0.0 and _is_through(at, finger, roundi(bends[finger] * STEPS), thumb if finger == "Thumb" else -thumb):
+			bends[finger] = maxf(0.0, roundi(bends[finger] * STEPS) - 1.0) / STEPS
 	what = "lip"
 	return at
+
+
+# Whether a finger has come out on the wrong side of a lid. `back`: from there back to its own side.
+func _is_through(at: Transform3D, finger: String, step: int, back: Vector3) -> bool:
+	var skin: PackedVector3Array = _rows["flat"][finger][step]
+	var count := 0
+	for i in range(0, skin.size(), 3):
+		var p := at * skin[i]
+		if ray(p, p + back * GRASP) < INF and normal.dot(back) < -.3:
+			count += 1
+	return count > 1
 
 
 # On a flat face: the palm on it if the hand is turned that way, or else only the fingertips.
@@ -874,6 +955,25 @@ func _lay(place: Vector3, hand: Transform3D, bends: Dictionary) -> Transform3D:
 	return at
 
 
+# As you hold it: none of the holds fits without turning it over. It is only moved until its skin lies on the thing, and
+# the fingers shut on what they find.
+func _as_it_is(hand: Transform3D, bends: Dictionary) -> Transform3D:
+	_based = false
+	var palm := hand.basis.x * _fit._side
+	for back: Vector3 in [(hand.basis.z + palm).normalized(), palm, hand.basis.z]:
+		var was := hand
+		var at := _seat(hand, back, _spread)
+		if (at.origin - was.origin).dot(back) > FAR * .8:      # it is deep in something big, a globe: once more from there
+			was = at
+			at = _seat(at, back, _spread)
+		if at != was and (at.origin - was.origin).dot(back) < FAR * .8 and _curl(at, "flat", bends):
+			what = "as it is"
+			return at
+		bends.clear()
+	what = ""
+	return hand
+
+
 # ---------- the skin on the drawing ----------
 
 # Moves the hand along `out` until this skin of it lies on the drawing.
@@ -889,10 +989,11 @@ func _seat(at: Transform3D, out: Vector3, skin: PackedVector3Array) -> Transform
 
 
 # Shuts the fingers of a hand that is seated. The thumb goes the usual way round, or wide of the thing if it starts in it.
-func _curl(at: Transform3D, kind: String, bends: Dictionary) -> void:
+# Says whether a finger found something.
+func _curl(at: Transform3D, kind: String, bends: Dictionary, past := true) -> bool:
 	if kind == "round" and _in_it(at, "round", "Thumb", 0) and not _in_it(at, "flat", "Thumb", 0):
 		kind = "flat"
-	_shut(kind, at, 0, bends)
+	_shut(kind, at, 0, bends, past)
 	var mean := 0.0
 	var on := 0
 	for finger: String in ["Index", "Middle", "Ring"]:
@@ -906,10 +1007,12 @@ func _curl(at: Transform3D, kind: String, bends: Dictionary) -> void:
 		bends[finger] = float(bends[finger]) / STEPS
 	_fit.flat = kind == "flat"
 	_fit.pinch = false
+	return on > 0
 
 
-# How far each finger gets before its skin meets the drawing, in steps. One that meets nothing is left out.
-func _shut(kind: String, at: Transform3D, from: int, bends: Dictionary) -> void:
+# How far each finger gets before its skin meets the drawing, in steps. One that meets nothing is left out. `past`: one
+# that starts in it goes on through it, to the other side of a bar. Through a lid it would show on top: it stays open.
+func _shut(kind: String, at: Transform3D, from: int, bends: Dictionary, past := true) -> void:
 	for finger: String in _picks:
 		var start := from
 		if kind == "pinch":                        # a pinch opens further if it is not wide enough,
@@ -921,6 +1024,10 @@ func _shut(kind: String, at: Transform3D, from: int, bends: Dictionary) -> void:
 			var first := maxi(0, start - 3)        # and begins a little before it touches,
 			if first < start and not _in_it(at, kind, finger, first):
 				start = first
+		elif not past:
+			if _in_it(at, kind, finger, start):
+				bends[finger] = 0.0
+				continue
 		else:                                      # and round a bar a finger begins past what it is in
 			while start < STEPS / 2 and _in_it(at, kind, finger, start):
 				start += 1
