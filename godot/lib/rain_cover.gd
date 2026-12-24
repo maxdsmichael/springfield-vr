@@ -44,6 +44,12 @@ func bake(house: House) -> void:
 		if not house._yards.has(room):
 			var b: AABB = house.view.rooms[room]
 			spans.append([b.end.y, _footprint(b.grow(0.12))])
+	# A bay stands out from the wall under a hood of its own, which reaches a hand past the glass.
+	for bay in house.bays:
+		var glass: AABB = bay.center.global_transform * bay.center.get_aabb()
+		for leaf in bay.leaves:
+			glass = glass.merge(leaf.part.global_transform * leaf.part.get_aabb())
+		spans.append([glass.end.y + .1, _footprint(glass.grow(.19))])
 	# The two sides of the house have overlapping gables. Paint the highest
 	# surface last, including where one side of a roof has been cut away.
 	for roof: Dictionary in house.layout.get("roofs", []):

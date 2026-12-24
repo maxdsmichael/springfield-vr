@@ -93,6 +93,12 @@ float open_sky(vec3 p, bool ledge) {
 			&& under_roof(p + vec3(0., 0., .17)) && under_roof(p - vec3(0., 0., .17)) ? 0.0 : 1.0;
 }
 
+// Does this wall go down into an open stairwell? The map of roofs holds the floor of one (rain_cover.gd).
+bool in_pit(vec3 p, vec3 up) {
+	float bottom = textureLod(heights, (p.xz + up.xz * .1 - field.xy) * field.z, 0.).r;
+	return bottom > -50. && bottom < p.y;
+}
+
 void fragment() {
 	vec3 paint = COLOR.rgb;
 	vec3 light = vec3(0.);
@@ -113,11 +119,12 @@ void fragment() {
 		float dist = distance(CAMERA_POSITION_WORLD, world);
 		float px = max(length(fwidth(world)) * .7, .0005);
 		bool ground = up.y > .9 && over < .09;
-		// A wall under the eaves gets wet all the same. Under a porch it stays dry.
+		// A wall under the eaves or the hood of a bay gets wet all the same. Under a porch it stays dry.
 		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
-				: open_sky(world + up * mix(.60, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
-		if (up.y > .9 && open == 0.) {
+				: open_sky(world + up * mix(.75, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
+		if (up.y > .9 && open == 0. && over < .5) {
 			// Wind blows some of it in under the edge of a roof. Without that the dry patch is a ruled box.
+			// Only underfoot: the sill inside a bay window stays clean.
 			vec2 gust = vec2(texture(blobs, world.xz * .61).r, texture(blobs, world.zx * .67 + .3).r) - .5;
 			open = open_sky(world + vec3(gust.x, .05, gust.y) * 2.6, false);
 		}
@@ -135,6 +142,7 @@ void fragment() {
 		// 6.2 m from both centre lines (terrain.gd), and so do the puddles and the trodden path.
 		vec2 offset = abs(world.xz - crossing);
 		float across = 6.2 - length(max(6.2 - offset, 0.));
+		bool pit = wall > 0. && over < 0. && in_pit(world, up);     // the lawn above is not the foot of such a wall
 		if (wet > 0. && open > 0.) {
 			if (ground) {
 				float damp = lawn ? wet : damp_at(world.xz, slope);
@@ -185,7 +193,7 @@ void fragment() {
 				// Splashes soak the foot of a wall. Tongues of wet hang from the top of it, each its own
 				// length, and the weather side takes most of them. The roof map says where the top is.
 				float edge = texture(blobs, vec2(along * .13, .31)).r;
-				float foot = 1. - smoothstep(0., .02 + px, over - (.10 + .46 * edge) * wet);
+				float foot = pit ? wet : 1. - smoothstep(0., .02 + px, over - (.10 + .46 * edge) * wet);
 				float below = textureLod(heights, (world.xz - up.xz * .25 - field.xy) * field.z, 0.).r - world.y;
 				float run = texture(blobs, vec2(along * .17, .11)).r * .65 + texture(blobs, vec2(along * .71, .43)).r * .35;
 				float reach = (run - .46 + .08 * windward) * (7. + 6. * windward) * wet;
@@ -235,7 +243,7 @@ void fragment() {
 				// Snow banks up against the foot of a wall, deepest on the weather side.
 				float edge = texture(blobs, vec2(along * .061, .57)).r;
 				float bank = snow * (.05 + (.16 + .24 * windward) * edge) * smoothstep(.2, .5, snow);
-				float banked = (1. - smoothstep(0., .015 + px, over - bank)) * step(-.6, over);      // not down in the river or a pipe
+				float banked = (1. - smoothstep(0., .015 + px, over - bank)) * step(-.6, over) * float(!pit);      // not down in the river or a pipe
 				cover = max(cover, banked * wall);
 				// A kerb or a stepping stone lies under it altogether. There it is lit like the snow on either side.
 				float buried = banked * wall * (1. - smoothstep(.04, .07, over));

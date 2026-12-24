@@ -27,6 +27,7 @@ const LOWEST := .23      # radians. A lower sun would draw every shadow across t
 const ROOM_NIGHT := Color("adb6ed")
 const ROOM_DAY := Color("d3dfff")
 const WALL := .1         # half a wall, so that two rooms meet inside it
+const SKIN := .05        # but the outer walls of the town's own buildings are thin. Their faces stand 6 cm outside the lot
 
 var _town: Node
 var _env: Environment
@@ -72,11 +73,24 @@ func _shut_out_the_sky() -> void:
 	var house: House = _town.house
 	for room: String in house.view.rooms:
 		if not house._yards.has(room):
-			_room(room, (house.view.rooms[room] as AABB).grow(WALL), _town.weather._sky_rooms.has(room))
+			_room(room, _inside(house.view.rooms[room]), _town.weather._sky_rooms.has(room))
 	for id: String in ["row-03", "E3-s2"]:    # the church and the grocery are not rooms of the house app
 		var lot: Dictionary = _town.lots[_town.index[id]]
 		var r: Rect2 = lot.rect.grow(-WALL)
 		_room(id, AABB(Vector3(r.position.x, lot.floor - .2, r.position.y), Vector3(r.size.x, lot.height + .2, r.size.y)), true)
+
+
+# The box of light must end inside the outer wall, or the room shows on the front of the house as a square in
+# another shade. Number 742 has walls of its own, 24 cm thick.
+func _inside(room: AABB) -> AABB:
+	var box := room.grow(WALL)
+	var middle := room.get_center()
+	for lot: Dictionary in _town.lots:
+		if lot.special and lot.id != "home" and lot.rect.has_point(Vector2(middle.x, middle.z)):
+			var walls: Rect2 = lot.rect.grow(SKIN)
+			return box.intersection(AABB(Vector3(walls.position.x, box.position.y, walls.position.y),
+					Vector3(walls.size.x, box.size.y, walls.size.y)))
+	return box
 
 
 func _room(label: String, box: AABB, window: bool) -> void:

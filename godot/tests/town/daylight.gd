@@ -96,6 +96,13 @@ func run(town: Node) -> void:
 		if not town.house._yards.has(room):
 			var middle: Vector3 = town.house.view.rooms[room].get_center()
 			_check(boxes.any(func(b: AABB) -> bool: return b.has_point(middle)), room + " fills with the light of the sky")
+	# And none of it shows on a wall outside. Those of 742 are thicker.
+	for lot: Dictionary in town.lots:
+		if lot.special and lot.id != "home":
+			var walls := (lot.rect as Rect2).grow(.058)
+			for b in boxes:
+				var over := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+				_check(not lot.rect.has_point(over.get_center()) or walls.encloses(over), "indoor light shows on the outer wall of " + lot.id)
 
 	town.weather.configure("storm", "summer")
 	var room_light: float = town.light._rooms[0].ambient_color_energy

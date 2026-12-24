@@ -117,8 +117,10 @@ func _yard(lot: Dictionary, left: float, right: float, middle: float, out: float
 		_patch(Vector2(_rng.randf_range(left + 2.0, right - 2.0), wall + out * _rng.randf_range(2.0, deep - 1.0)),
 				_rng.randf_range(1.6, 3.2), LUSH if k == 0 else SUNNY)
 	if not home:
-		# A slab outside the back door for deliveries.
-		_slab(Rect2(Vector2(lot.rect.position.x + 1.0, minf(wall, wall + out * 3.2)), Vector2(lot.rect.size.x - 2.0, 3.2)))
+		# A slab outside the back door for deliveries. Not where a park comes up to the wall: its beds and trees are there.
+		var stones := Rect2(Vector2(lot.rect.position.x + 1.0, minf(wall, wall + out * 3.2)), Vector2(lot.rect.size.x - 2.0, 3.2))
+		if not _shut.any(func(zone: Rect2) -> bool: return zone.encloses(stones)):
+			_slab(stones)
 	else:
 		var door := Vector2(lot.rect.get_center().x, wall + out * 0.2)
 		var way: Array[Vector2] = [door, Vector2(lerpf(door.x, gate, 0.35) + _rng.randf_range(-0.8, 0.8), wall + out * deep * 0.5),

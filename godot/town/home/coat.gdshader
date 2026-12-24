@@ -38,7 +38,7 @@ void fragment() {
 	float dist = distance(CAMERA_POSITION_WORLD, world);
 	float px = max(length(fwidth(world)) * 0.7, 0.0005);
 	float slope = length(up.xz) / max(up.y, 0.1);
-	float open = open_sky(world + up * mix(0.60, 0.14, step(0.45, abs(up.y))) + vec3(0.0, 0.05, 0.0), up.y > 0.2);
+	float open = open_sky(world + up * mix(0.75, 0.14, step(0.45, abs(up.y))) + vec3(0.0, 0.05, 0.0), up.y > 0.2);
 	if (car && (marks.y < belt || abs(marks.x) < cabin.x && marks.z > cabin.y && marks.z < cabin.z && marks.y < cabin.w)) {
 		open = 0.0;
 	}

@@ -300,22 +300,23 @@ func _limit_range(light: Light3D) -> void:
 	light.distance_fade_shadow = 5.5
 	light.distance_fade_begin = 14.0
 	light.distance_fade_length = 3.5
-# The half-bath is so narrow that its lights would shine through its west wall, onto the back of the house
-# and the patio. One unseen sheet inside that wall stops them. A shadow of everything near costs 0.3 ms.
+# The half-bath is so narrow that its lights would shine through its west wall and its back wall, onto the
+# patio and the lawn. An unseen sheet inside each stops them. A shadow of everything near costs 0.3 ms.
 func _keep_in(light: SpotLight3D) -> void:
 	light.shadow_enabled = true
 	light.shadow_caster_mask = PARTY_WALL
 	light.distance_fade_shadow = light.distance_fade_begin    # as far off as the light itself shows
 	if house.has_node("Party wall"):
 		return
-	var wall := MeshInstance3D.new()
-	wall.name = "Party wall"
-	wall.mesh = BoxMesh.new()
-	wall.mesh.size = Vector3(0.04, 3.0, 7.0)
-	wall.position = Vector3(9.02, 1.2, -3.5)
-	wall.layers = PARTY_WALL
-	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	house.add_child(wall)
+	for sheet: AABB in [AABB(Vector3(9.0, -0.3, -7.06), Vector3(0.04, 3.0, 7.06)), AABB(Vector3(9.0, -0.3, -7.06), Vector3(5.1, 3.0, 0.04))]:
+		var wall := MeshInstance3D.new()
+		wall.name = "Party wall"
+		wall.mesh = BoxMesh.new()
+		wall.mesh.size = sheet.size
+		wall.position = sheet.get_center()
+		wall.layers = PARTY_WALL
+		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		house.add_child(wall)
 
 
 # Use the lamp's own halo as the parent. The light moves and goes out with
