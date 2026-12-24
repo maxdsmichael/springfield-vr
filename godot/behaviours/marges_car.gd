@@ -180,14 +180,14 @@ func _lid_feedback(lid: Hinge, panel: MeshInstance3D) -> void:
 	latch.y = edge.position.y
 	if panel.name == &"moving car liftgate":
 		latch = panel.transform.affine_inverse() * Vector3(0,.71,2.287)
-	lid.opened.connect(func():
+	lid.unlatched.connect(func():
 		if car:
 			car.lid_opened(lid, panel.to_global(latch))
 		else:
 			Sounds.play("toaster_pop", panel.to_global(latch), -5, .88)
 		if lid.holder:
 			Haptics.clack(lid.holder, .42))
-	lid.shut.connect(func():
+	lid.shutting.connect(func():
 		var weight := clampf((lid.closing_speed - Hinge.CLOSING) / 4.0, 0, 1)
 		if car:
 			car.lid_shut(lid, panel.to_global(latch), weight)
