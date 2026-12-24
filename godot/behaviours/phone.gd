@@ -72,7 +72,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	qm.size = Vector2(right_vec.length(), down_vec.length())
 	quad.mesh = qm
 	var face_mat := StandardMaterial3D.new()
-	face_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	face_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	face_mat.roughness = .9
 	face_mat.albedo_texture = load("res://textures/phone_keypad.png")
 	face_mat.texture_repeat = false
 	quad.material_override = face_mat

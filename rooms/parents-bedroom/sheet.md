@@ -55,7 +55,7 @@ The bed and lamps are fitted to real sizes. The bedside tables, dresser and vani
 - The wall switch by the door controls the ceiling light. Each bedside lamp has its own switch.
 
 - **Bedside lamps** (behaviour `lamp`): a little brass ball hangs on a chain under each shade, on the side toward the pillows, about 0.78 m up. Hook a finger over it and pull down: it clicks, and the shade and bulb glow. Pull again and it goes out. Something thrown at the chain works it too.
-- **Alarm clock** (behaviour `alarm_clock`, `godot/behaviours/alarm_clock.gd`): red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks and the alarm goes off, beep-beep-beep-beep, the figures flashing. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment, and a minute later it rings again. Left alone it gives up after 20 seconds. Something thrown at the bar pushes it. "Tidy the room" quiets it and forgets the snooze.
+- **Alarm clock** (behaviour `alarm_clock`, `godot/behaviours/alarm_clock.gd`): red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks, the figures flash and the clock beeps softly. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment, and a minute later it rings again. Left alone it gives up after 20 seconds. Something thrown at the bar pushes it. "Tidy the room" quiets it and forgets the snooze.
 - **Bedside phone** on Marge's table. Lift the handset to hear a call. Press a key to choose a call and return the handset to hang up. The twelve keys face the pillows. The shade and chain leave room to lift the handset from either end. If there are no bedroom clips, the phone shares the TV room's calls, then tries the kitchen. An empty slot plays the dial tone.
 - **Drawers** on both bedside tables, the dresser and the vanity. Pull a knob or front. The drawer stays out until you push it nearly shut, then closes with a bump. Homer's socks and undershirt lie in the dresser's top drawers and Marge's comb in the vanity's middle drawer; they ride out with the drawer and can be taken out. So does the revolver, in the west dresser's second drawer.
 - **Closet** (two `slide` parts): each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere. Behind them the dresses and shirts hang on the rail. The casing round the doorway keeps the walking body out of the closet.
@@ -83,7 +83,7 @@ The bed and lamps are fitted to real sizes. The bedside tables, dresser and vani
 
 | Name | What it is | Made by |
 |---|---|---|
-| `alarm_clock_buzz` | the alarm's beeper: four short beeps and a pause, one second, looped while it rings | tools/sounds/parents-bedroom.py |
-| `alarm_clock_click` | the snooze bar's plastic click | Kenney recording (godot/sounds/CREDITS.md) |
+| `alarm_clock_buzz` | two softened beeps, half a second apart | [bcginn, CC0](../../godot/sounds/CREDITS.md#household-recordings) |
+| `alarm_clock_click` | the snooze bar pressing down | [SpliceSound, CC0](../../godot/sounds/CREDITS.md#household-recordings) |
 
 The lamps use the shared `lamp_click`, the drawers and closet doors the shared `slide_knock` and `slide_shut`, and the perfume the shared `break_glass`. The receiver has separate lift and landing sounds. Calls use the [local phone clips](../../docs/audio-and-clips.md).

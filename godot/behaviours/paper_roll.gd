@@ -226,6 +226,15 @@ func _strip_piece(top: Vector3, tip: Vector3) -> Carried:
 	return carried
 
 
+# Torn toilet tissue can leave with a strong flush. A kitchen towel
+# stays in the bowl until lifted out, just like a solid obstruction.
+func flush_sheet(piece: Carried) -> void:
+	if wide > .2 or not piece in pieces or piece.holder:
+		return
+	pieces.erase(piece)
+	_throw_away(piece)
+
+
 # A torn piece gone for good. The house forgets its ink lines too, so the outline setting never
 # reaches for a piece that isn't there.
 func _throw_away(piece: Carried) -> void:

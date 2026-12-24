@@ -1,0 +1,138 @@
+"""Bake the player's Classic tavern scenery into one local vertex-coloured mesh."""
+import json
+from pathlib import Path
+import sys
+
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).parent))
+from room_acoustics import Survey, finish
+
+source, room, output, report_path = map(Path, sys.argv[sys.argv.index('--') + 1:])
+spec = json.loads(room.read_text(encoding='utf-8'))
+bar = spec['room'] == 'moes'
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+# Read geometry only. The room spec owns the floor, walls, ceiling and playable table.
+with bpy.data.libraries.load(str(source), link=False) as (library, into):
+    if '06   Pool and pendant' not in library.collections:
+        raise ValueError('Expected the Classic tavern study with a Pool and pendant collection.')
+    into.collections = [c for c in library.collections if c[:2].isdigit() and
+                        ((bar and int(c[:2]) <= 17 and c[:2] != '06') or 30 <= int(c[:2]) <= 40)]
+for collection in into.collections:
+    scene.collection.children.link(collection)
+for obj in scene.objects:
+    if obj.type in ('CURVE', 'FONT'):
+        obj.data.resolution_u = 3
+        obj.data.bevel_resolution = 0
+    for mod in obj.modifiers:
+        if mod.type == 'BEVEL':
+            mod.segments = 1
+
+bar_spec = json.loads((room.parents[1] / 'moes' / 'spec.json').read_text(encoding='utf-8'))
+offset = Vector((*[s / 2 for s in bar_spec['size']], 0))
+ox, oy = spec.get('offset', [0, 0])
+w, d = spec['size']
+survey = Survey()
+
+
+def material(name):
+    # The study's paint swatches describe colour only. Identify the major
+    # finishes before merging them into one vertex-coloured mesh per room.
+    name = name.lower()
+    for key, words in (
+        ('cloth', ('cushion', 'booth', 'upholstery', 'towel', 'glove', 'seat pad')),
+        ('ceramic', ('tile', 'glazed field', 'bullnose', 'basin', 'urinal', 'bowl', 'porcelain', 'tank', 'toilet')),
+        ('glass', ('mirror', 'glass', 'bottle', 'pane ')),
+        ('metal', ('pipe', 'brass', 'steel', 'tap', 'chrome', 'drain', 'grille')),
+        ('paper', ('paper', 'poster', 'ticket', 'bill')),
+        ('plaster', ('plaster', 'plinth')),
+    ):
+        if any(word in name for word in words):
+            return key
+    return 'wood'
+
+
+def include(obj):
+    name = obj.name.split('.')[0]
+    if name in ('Grout', 'Tile', 'Ceiling', 'Long wall', 'End wall', 'Shade end', 'Table sight',
+                'Potted ball', 'Return mouth', 'Lobby lid', 'Hall floor', 'Hall tile', 'Floor bed',
+                'Quarry tile', 'Drop ceiling', 'End', 'Centre partition', 'Far wall', 'Lobby wall',
+                'Top infill', 'Rear lintel', 'Jamb', 'Architrave', 'Head', 'Threshold', 'West return'):
+        return False
+    # Doors and the two wall-hung urinals come from the room specs. Skip
+    # their study copies, including the open-sided ones in earlier files.
+    parent = obj.parent
+    while parent:
+        if spec['room'] == 'moes-men' and parent.name.split('.')[0] == 'Wall fixture':
+            return False
+        if parent.name.startswith(('A •', 'B •', 'C •')):
+            return False
+        parent = parent.parent
+    center = obj.matrix_world @ (sum((Vector(p) for p in obj.bound_box), Vector()) / 8) + offset
+    if not bar:
+        return ox <= center.x < ox + w and oy <= center.y < oy + d
+    if center.x < -.005:
+        return False
+    if center.x < .25 and abs(center.y - offset.y) < .62 and name in (
+            'Door', 'Door casing', 'Door knob', 'Porthole rim', 'Round glass', 'Fastener', 'Glass glint', 'Bead', 'Panel trim'):
+        return False
+    return True
+
+
+graph = bpy.context.evaluated_depsgraph_get()
+positions, faces, colours = [], [], []
+for obj in scene.objects:
+    if obj.type not in ('MESH', 'CURVE', 'FONT') or obj.hide_render:
+        continue
+    if not include(obj):
+        continue
+    evaluated = obj.evaluated_get(graph)
+    part = evaluated.to_mesh()
+    if not part or not part.materials:
+        evaluated.to_mesh_clear()
+        continue
+    part.transform(evaluated.matrix_world)
+    base = len(positions)
+    positions.extend(v.co + offset for v in part.vertices)
+    survey.add(positions[base:], (p.vertices for p in part.polygons), material(obj.name))
+    for poly in part.polygons:
+        rgb = part.materials[poly.material_index].diffuse_color
+        # The study uses flat swatches. Bake the direction of the overhead light once.
+        shade = 0.81 + 0.18 * poly.normal.z + 0.09 * poly.normal.x
+        if sum(rgb[:3]) > 1.85:
+            shade = 1.0
+        faces.append(tuple(base + i for i in poly.vertices))
+        colours.extend([tuple(min(1, c * shade) for c in rgb[:3]) + (1.0,)] * len(poly.vertices))
+    evaluated.to_mesh_clear()
+
+if not faces:
+    output.unlink(missing_ok=True)
+    print('BAKED empty scenery for', spec['room'])
+    sys.exit(0)
+
+# Include the actual shell and table, too. Only the scenery goes into this GLB.
+with bpy.data.libraries.load(str(report_path.with_name('room.blend')), link=False) as (library, into):
+    into.objects = library.objects
+for obj in into.objects:
+    if obj and obj.type == 'MESH':
+        survey.add((obj.matrix_world @ v.co for v in obj.data.vertices),
+                   (p.vertices for p in obj.data.polygons), 'cloth' if obj.get('behaviour') == 'pool' else finish(obj, spec))
+report = json.loads(report_path.read_text(encoding='utf-8'))
+report['acoustics'] = survey.measure(spec)
+report_path.write_text(json.dumps(report, indent=1), encoding='utf-8')
+
+mesh = bpy.data.meshes.new('Tavern')
+mesh.from_pydata(positions, [], faces)
+paint = mesh.color_attributes.new(name='Color', type='BYTE_COLOR', domain='CORNER')
+paint.data.foreach_set('color', [c for rgba in colours for c in rgba])
+scenery = bpy.data.objects.new('Tavern', mesh)
+scene.collection.objects.link(scenery)
+bpy.ops.object.select_all(action='DESELECT')
+scenery.select_set(True)
+bpy.context.view_layer.objects.active = scenery
+bpy.ops.export_scene.gltf(filepath=str(output), export_format='GLB', use_selection=True,
+                          export_materials='NONE', export_vertex_color='ACTIVE',
+                          export_normals=False, export_texcoords=False, export_cameras=False)
+print('BAKED tavern:', len(faces), 'faces')

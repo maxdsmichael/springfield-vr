@@ -1,5 +1,19 @@
 {
   "room": "barts-room",
+  "pc_edges_mm": {
+    "bedside table": 6,
+    "bookshelf": 5,
+    "chair": 6,
+    "corkboard": 4,
+    "toy box": 9,
+    "tank": 3,
+    "skateboard": 4
+  },
+  "pc_meshes": {
+    "bed": "oak",
+    "lamp bulb": "bulb",
+    "ceiling lamp": "dome"
+  },
   "about": "Bart's room: his bed under the window, a desk with drawers, a toy box with a lid, the bookshelf of toys, posters and his skateboard. South to the upstairs hall. The back right corner, over the kitchen; its window looks over the back yard.",
   "size": [3.3, 4.0],
   "offset": [6.98, 0.6, 2.74],

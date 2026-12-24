@@ -271,6 +271,7 @@ func _ignite_node(nd: Dictionary) -> void:
 	if nd.burning:
 		return
 	nd.burning = true
+	nd.scorch_stage = 0
 	if is_inside_tree():   # its flame licking into logs or coals with fluid on them lights them
 		var flame: Array[AABB] = [_flame_box(nd.pos)]
 		Fire.light_soaked_beds(get_tree(), flame)
@@ -305,6 +306,21 @@ func _follow(nd: Dictionary) -> bool:
 	return true
 
 
+# A burning spot leaves a singe, then a deeper burn if it survives.
+# Limit work when a whole puddle ignites on the same tick.
+func _scorch(nd: Dictionary) -> void:
+	var n: Vector3 = nd.normal
+	var at: Vector3 = nd.pos
+	var ray := PhysicsRayQueryParameters3D.create(at + n * 0.012, at - n * 0.03,
+			Layers.HAND_WORLD | Layers.ITEMS | Layers.HINGED | Layers.MOVING)
+	Fire.mark_looks += 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty() and (not nd.host is CollisionObject3D or nd.host == hit.collider):
+		var radius := FLAME_W + minf(0.035, float(nd.fuel) * 2.0)
+		Fire.scorch_hit(hit, ray.from, ray.to, radius, 0.18 if nd.scorch_stage == 0 else 0.85, 1.0)
+	nd.scorch_stage += 1
+
+
 func _physics_process(dt: float) -> void:
 	if nodes.is_empty():
 		_stop_all()
@@ -324,6 +340,7 @@ func _physics_process(dt: float) -> void:
 	var tree := get_tree()
 	var burning_indices: Array[int] = []
 	var wet_dirty := false
+	var scorch_budget := 2
 	var carried_off := false   # a spot on something that moved this tick: drawn there now, not up to 66 ms later
 
 	for i in nodes.size():
@@ -340,6 +357,9 @@ func _physics_process(dt: float) -> void:
 				Fire.changed()   # burnt out: one flame fewer
 			else:
 				burning_indices.append(i)
+				if scorch_budget > 0 and nd.scorch_stage < 2 and nd.age >= (0.15 if nd.scorch_stage == 0 else 1.0):
+					_scorch(nd)
+					scorch_budget -= 1
 		else:
 			nd.life = float(nd.life) - dt / EVAP_SECONDS
 			if probe_external and tree != null:

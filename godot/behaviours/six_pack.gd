@@ -20,11 +20,18 @@ var _panels: Array[AABB] = []
 func stock(app: Node, room: Node3D, solids: Node3D, base: Vector3) -> Array[Bottle]:
 	var carton := MeshInstance3D.new()
 	carton.name = "malt six-pack"
-	carton.mesh = _carton()
+	var print_texture := Bottle.game_label()
+	var label := Bottle.label_material(print_texture)
+	carton.mesh = _carton(print_texture != null)
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	carton.material_override = paint
+	carton.set_surface_override_material(0, paint)
+	if print_texture:
+		var printed := StandardMaterial3D.new()
+		printed.albedo_texture = print_texture
+		printed.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		carton.set_surface_override_material(1, printed)
 	room.add_child(carton)
 	carton.global_position = base
 	app.house.outline(carton)
@@ -50,7 +57,7 @@ func stock(app: Node, room: Node3D, solids: Node3D, base: Vector3) -> Array[Bott
 	carried.body.sleeping_state_changed.connect(_wake)
 	var bottles: Array[Bottle] = []
 	for i in 6:
-		var bottle := Bottle.make_on_shelf(app, room, solids, "malt bottle %d" % (i + 1), base + _slot(i))
+		var bottle := Bottle.make_on_shelf(app, room, solids, "malt bottle %d" % (i + 1), base + _slot(i), label)
 		bottles.append(bottle)
 		var item := bottle.carried
 		item.collide_when_lifted = true
@@ -143,9 +150,9 @@ func tidy() -> void:
 	_weigh()
 
 
-# All folds and printed details share a single vertex-coloured surface. The bottom
+# All folds and stripes share a single vertex-coloured surface. The bottom
 # of the carton is the origin, so it rests directly on the measured shelf top.
-func _carton() -> ArrayMesh:
+func _carton(printed: bool) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var x := PITCH
@@ -157,11 +164,28 @@ func _carton() -> ArrayMesh:
 		_fold(st, Vector3(0, 0.035, side * PITCH * 0.5), Vector3(2 * (x - CARD), 0.062, CARD), KRAFT)
 		# Raised central spine and the two ears on either side of the hand hole.
 		_fold(st, Vector3(0, 0.201, 0.071 * side), Vector3(CARD * 2, 0.084, 0.026), RED)
-		_print_side(st, side)
+		_print_side(st, side, printed)
 	_fold(st, Vector3(0, 0.0815, 0), Vector3(CARD, 0.155, 2 * (z - CARD)), KRAFT)
 	_fold(st, Vector3(0, GRIP_Y, 0), Vector3(CARD * 2, 0.022, 0.116), RED)
 	st.index()
-	return st.commit()
+	var mesh := st.commit()
+	if printed:
+		# All four panels share one draw. Keep the print out of the collision boxes.
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for side in [-1.0, 1.0]:
+			_panel_print(st, Vector3.RIGHT * side, x)
+			_panel_print(st, Vector3.BACK * side, z)
+		st.commit(mesh)
+	return mesh
+
+
+func _panel_print(st: SurfaceTool, normal: Vector3, distance: float) -> void:
+	var centre := normal * (distance + 0.0006) + Vector3.UP * 0.041
+	var right := Vector3.UP.cross(normal)
+	for uv: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+		st.set_normal(normal)
+		st.set_uv(uv)
+		st.add_vertex(centre + right * ((uv.x - 0.5) * 0.124) + Vector3.UP * ((0.5 - uv.y) * 0.062))
 
 
 func _fold(st: SurfaceTool, center: Vector3, size: Vector3, paint: Color) -> void:
@@ -176,26 +200,34 @@ func _fold(st: SurfaceTool, center: Vector3, size: Vector3, paint: Color) -> voi
 
 
 # Cream racing stripes, gold rosette and a dark, round six on each long face.
-func _print_side(st: SurfaceTool, side: float) -> void:
+func _print_side(st: SurfaceTool, side: float, printed: bool) -> void:
 	var centre := Vector3(side * (PITCH + 0.0003), 0.041, 0)
 	for y in [-0.026, 0.026]:
 		_mark(st, centre + Vector3.UP * y, side, CREAM, [Vector2(-0.117, -0.003), Vector2(0.117, -0.003),
 				Vector2(0.117, 0.003), Vector2(-0.117, 0.003)])
+	if printed:
+		for offset in [-0.089, 0.089]:
+			_six(st, centre + Vector3.BACK * offset, side, 0.6)
+	else:
+		_six(st, centre, side, 1.0)
+
+
+func _six(st: SurfaceTool, centre: Vector3, side: float, scale: float) -> void:
 	for badge in [[0.034, INK], [0.031, GOLD], [0.026, CREAM]]:
 		centre.x += side * 0.0002
 		var rim := PackedVector2Array()
 		for i in 24:
-			rim.append(Vector2.from_angle(i * TAU / 24) * float(badge[0]))
+			rim.append(Vector2.from_angle(i * TAU / 24) * float(badge[0]) * scale)
 		_mark(st, centre, side, badge[1], rim)
 	centre.x += side * 0.0002
-	_mark(st, centre, side, INK, [Vector2(-0.003, 0.002), Vector2(0.009, 0.019),
-			Vector2(-0.002, 0.019), Vector2(-0.011, 0.006), Vector2(-0.013, -0.005)])
+	_mark(st, centre, side, INK, [Vector2(-0.003, 0.002) * scale, Vector2(0.009, 0.019) * scale,
+			Vector2(-0.002, 0.019) * scale, Vector2(-0.011, 0.006) * scale, Vector2(-0.013, -0.005) * scale])
 	for ring in [[0.013, INK], [0.005, CREAM]]:
 		centre.x += side * 0.0002
 		var edge := PackedVector2Array()
 		for i in 16:
-			edge.append(Vector2.from_angle(i * TAU / 16) * float(ring[0]))
-		_mark(st, centre + Vector3.DOWN * 0.006, side, ring[1], edge)
+			edge.append(Vector2.from_angle(i * TAU / 16) * float(ring[0]) * scale)
+		_mark(st, centre + Vector3.DOWN * 0.006 * scale, side, ring[1], edge)
 
 
 func _mark(st: SurfaceTool, centre: Vector3, side: float, paint: Color, points: PackedVector2Array) -> void:

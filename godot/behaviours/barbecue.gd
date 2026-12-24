@@ -693,16 +693,10 @@ func _physics_process(dt: float) -> void:
 			if d_xz < 0.26 and palm.y > c.y - 0.04 and palm.y < c.y + 0.34:
 				app.player.singe_hand(hand, dt, 1.0)
 
-	# Scorch flammable props or boil water vessels placed inside the hollow grill bowl:
 	_cook_cd -= dt
 	if _cook_cd <= 0.0:
 		_cook_cd = 0.20
-		for h in Fire.flammables(get_tree()):   # only what scorches, not every holdable in the house
-			if is_instance_valid(h) and h != carried and (h as Carried).body != null:
-				var hc := h as Carried
-				var pos := hc.body.global_position
-				if Vector2(pos.x - c.x, pos.z - c.z).length() < 0.30 and pos.y > c.y - 0.08 and pos.y < c.y + 0.36:
-					Fire.scorch_carried(hc, 0.20 * 0.28)
+		Fire.scorch_above(get_world_3d(), c, 0.25, 0.36, _cook_cd * _burn_heat, carried)
 
 
 func douse_at(at: Vector3, radius: float, litres: float) -> bool:

@@ -1,5 +1,13 @@
 {
   "room": "back-yard",
+  "pc_edges_mm": {
+    "barbecue": 3,
+    "treehouse lantern": 1.5,
+    "patio tap": 1,
+    "yard bucket": 2,
+    "cellar bulkhead": 5,
+    "lantern hanger": 1.2
+  },
   "about": "The back yard of 742 Evergreen Terrace, behind the TV room, kitchen, half-bath and rumpus room: concrete patio slab outside the glazed TV-room patio door and kitchen sink window, a west garden path connecting around the house to the front sidewalk, Homer's kettle barbecue grill with lighter fluid and piezo clicker lighter, an outdoor brass hose bib and garden bucket, Bart's climbable wooden treehouse with bolted tree rungs, landing handholds, clubhouse interior bench and toy blocks up in the giant backyard oak tree, Homer's sittable striped canvas hammock strung between two shade trees along Ned Flanders' west fence, Santa's Little Helper's red-roofed doghouse with water bowl and chew bone, Maggie's wooden sandbox, slanted steel basement cellar doors, Snowball's pet cemetery markers, T-post clothesline, and wooden privacy fence. Format: docs/room-spec.md.",
   "size": [
     8.84,

@@ -91,7 +91,7 @@ The garage test grips, raises, releases and shuts all four lids. It checks both 
 
 | Name | What it is | Made by |
 |---|---|---|
-| `garage_door_hum` | the opener's motor and chain while the door moves, a one-second loop | tools/sounds/garage.py |
+| `garage_door_hum` | the opener running while the door moves | [mrmccormack, CC0](../../godot/sounds/CREDITS.md) |
 | `garage_door_thud` | the door meeting the floor | Kenney recording (godot/sounds/CREDITS.md) |
 | `garage_door_clunk` | the door reaching the top, then the opener's relay clicking off | Kenney recording (godot/sounds/CREDITS.md) |
 | `tape_tick`, `tape_zip`, `tape_chunk` | the tape measure's spring ticks, steel-blade retraction zip, and final tang CHUNK | Kenney recordings (godot/sounds/CREDITS.md) |

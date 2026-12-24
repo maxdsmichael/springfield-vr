@@ -201,6 +201,19 @@ func cabin(prop: Node3D, sedan: bool) -> MeshInstance3D:
 	if not sedan:
 		cushion(Vector3(0,.58,-.23), Vector3(.035,.20,.035), Color("#A19AA0"), -.18)
 		cushion(Vector3(0,.68,-.25), Vector3(.08,.055,.055), charcoal)
+	if not Settings.pc_detail:
+		_instruments(prop, sedan, charcoal)
+	# Thin rear-view mirror, stem, sun visors and a small overhead map light.
+	cushion(Vector3(0,1.206,-.471),Vector3(.032,.124,.036),charcoal)
+	cushion(Vector3(0,1.153,-.46),Vector3(.242,.078,.039),charcoal)
+	cushion(Vector3(0,1.153,-.438),Vector3(.223,.06,.009),Color("#A5BCC7"))
+	for x in [-.366,.366]:
+		cushion(Vector3(x,1.237,-.337),Vector3(.38,.03,.169),Color("#B98271"),.1)
+	cushion(Vector3(0,1.247,.345),Vector3(.16,.028,.111),Color("#DDC4A0"))
+	return finish(prop, "sedan cabin trim" if sedan else "wagon cabin trim")
+
+
+func _instruments(prop: Node3D, sedan: bool, charcoal: Color) -> void:
 	# Instrument binnacle, recessed gauges, walnut fascia, glove box, slatted vents and heater levers.
 	var wood := Color("#99583B") if sedan else Color("#844E3D")
 	var bright := Color("#DDC4A0")
@@ -235,14 +248,7 @@ func cabin(prop: Node3D, sedan: bool) -> MeshInstance3D:
 			bar(Vector3(-.138+j*.031,.684-i*.035,-.5),Vector3(.02,.005,.004),
 					Color("#63BAD5").lerp(Color("#EE7046"),j/7.0) if i==0 else bright)
 		cushion(Vector3(-.091+i*.11,.684-i*.035,-.489),Vector3(.029,.023,.032),bright)
-	# Thin rear-view mirror, stem, sun visors and a small overhead map light.
-	cushion(Vector3(0,1.206,-.471),Vector3(.032,.124,.036),charcoal)
-	cushion(Vector3(0,1.153,-.46),Vector3(.242,.078,.039),charcoal)
-	cushion(Vector3(0,1.153,-.438),Vector3(.223,.06,.009),Color("#A5BCC7"))
-	for x in [-.366,.366]:
-		cushion(Vector3(x,1.237,-.337),Vector3(.38,.03,.169),Color("#B98271"),.1)
-	cushion(Vector3(0,1.247,.345),Vector3(.16,.028,.111),bright)
-	return finish(prop, "sedan cabin trim" if sedan else "wagon cabin trim")
+
 
 func liner(prop: Node3D, panel: MeshInstance3D, side: float, rear: bool) -> MeshInstance3D:
 	var z := 0.66 if rear else -0.30

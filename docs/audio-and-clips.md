@@ -9,6 +9,8 @@ How sound effects, music, and show-dialogue easter eggs work in Springfield VR w
 
 ## 2. Show Clip Cues (`rooms/<room>/clips.json`)
 
+For the living-room piano, see [The singing bench](songbooks.md#the-singing-bench). This cue checks a second fingerprint near the end of the song so the performance stays in time with the keys.
+
 The three phones, Lisa's saxophone and Maggie's pacifier can play short excerpts from your own episodes. Without matching files they use their built-in sounds. Only the matching information goes in `rooms/<room>/clips.json`. A cue holds about eight seconds of Chromaprint hashes, usually 43 integers. The audio stays on your devices.
 
 The bedside phone uses the first folder with numbered Ogg files in this order.

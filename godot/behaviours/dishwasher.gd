@@ -26,7 +26,7 @@ var racks: Node3D       # keeps the door and the racks out of each other (behavi
 var start_button: PushButton
 var door_open := false
 var running := false   # the pump is going
-var paused := false    # part way through a cycle, held while the door is open
+var paused := false    # part way through a cycle, held while the door is open or power is out
 var time_left := 0.0
 var runs := 0
 var cleaned_items := 0
@@ -65,6 +65,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_pump_sound = AudioStreamPlayer3D.new()
 	_pump_sound.stream = Sounds.looping("dishwasher_run")
 	_pump_sound.unit_size = 1.6
+	if Settings.pc_detail:
+		app.house.tidying.connect(_stop_cycle.bind(false))
 	add_child(_pump_sound)
 	_pump_sound.global_position = prop.to_global(TUB.get_center())   # the sound comes from the tub itself
 
@@ -80,19 +82,32 @@ func set_door_open(open_now: bool) -> void:
 	_door_moved()
 
 
-# The door's angle decides whether the pump may run.
+func supply_changed(powered: bool) -> void:
+	_door_moved()
+	if not powered:
+		_led_mat.albedo_color = Color(0.18, 0.22, 0.20)
+	elif paused:
+		_led_mat.albedo_color = Color(0.95, 0.65, 0.15)
+	set_physics_process(powered and (running or door_open))
+
+
+# Check the actual door angle before restarting after a blackout.
 func _door_moved() -> void:
 	door_open = door.angle() > AJAR
-	if door_open and running:
+	var powered: bool = app.house.appliances_on
+	if (door_open or not powered) and running:
 		_pump(false)
 		paused = true
-		_led_mat.albedo_color = Color(0.95, 0.65, 0.15)
-	elif paused and not door_open:
+		if powered:
+			_led_mat.albedo_color = Color(0.95, 0.65, 0.15)
+	elif paused and powered and not door_open:
 		paused = false
 		_pump(true)
 
 
 func toggle_cycle(hand: Node = null) -> void:
+	if not app.house.appliances_on:
+		return
 	_door_moved()
 	if running or paused:
 		_stop_cycle(false)
@@ -137,6 +152,7 @@ func _wash_contents() -> void:
 			if TUB.has_point(to_tub * c.body.global_position):
 				cleaned_items += 1
 				Fire.scorch_carried(c, -1.0)
+				Fire.clear_marks(c.seen())
 				c.body.set_meta("washed_clean", true)
 				for v: Vessel in c.body.find_children("*", "Vessel", true, false):
 					v.take(v.water, &"dishwasher")   # washed down its drain
@@ -151,7 +167,7 @@ func _physics_process(dt: float) -> void:
 		time_left -= dt
 		if time_left <= 0.0:
 			_stop_cycle(true)
-	if not (running or door_open):
+	if not (running or (door_open and app.house.appliances_on)):
 		set_physics_process(false)
 
 

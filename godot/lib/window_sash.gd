@@ -2,7 +2,11 @@
 # on a projecting bay share its lift and must clear the same opening.
 extends Holdable
 
+signal opening_changed
+
 const Trim := preload("res://lib/car_trim.gd")
+const RAIL_HEIGHT := .060
+
 var room: String
 var rise := 0.0
 var travel := 0.0
@@ -26,19 +30,22 @@ func build(surface: MeshInstance3D, owner_room: String, walls: SoundWalls) -> vo
 	_size = size.y
 	_sill = surface.global_position.y - size.y * .5
 	travel = size.y * .46
+	# The glass, weather and collider all start at sill + rise. Seat that
+	# whole edge in the wood, including the corners seen from the yard.
 	var trim := Trim.new()
-	trim.bar(Vector3.ZERO, Vector3(size.x - .04, .038, .04), Color("#743F35"))
-	trim.bar(Vector3(0,.009,0), Vector3(size.x - .04,.024,.043), Color("#F5D49E"))
+	trim.bar(Vector3.ZERO, Vector3(size.x, RAIL_HEIGHT, .044), Color("#743F35"))
+	trim.bar(Vector3(0,.009,0), Vector3(size.x, .032, .047), Color("#F5D49E"))
 	trim.bar(Vector3(0,0,-.044), Vector3(.17,.036,.044), Color("#663D35"))
 	trim.bar(Vector3(0,.01,-.052), Vector3(.155,.022,.045), Color("#EBAC48"))
 	part = trim.finish(surface.get_parent(), "sash lift")
 	part.set_meta("no_ink", true)
 	part.set_meta("window_pane", true)
 	part.global_transform = surface.global_transform
-	part.global_position.y = _sill + .049
+	part.global_position.y = _sill + RAIL_HEIGHT * .5
 	part.add_child(self)
+	# The bottom rail is close to the kitchen taps. Let the Grabber
+	# choose the nearer part when a hand can reach both.
 	within = .082
-	priority = 1
 	add_light(surface)
 	taken.connect(_take)
 	released.connect(_let_go)
@@ -84,8 +91,9 @@ func set_rise(value: float) -> void:
 	var height := clampf(value, 0, travel)
 	if is_equal_approx(rise, height):
 		return
+	var was_open := rise > .02
 	rise = height
-	part.global_position.y = _sill + .049 + rise
+	part.global_position.y = _sill + rise + RAIL_HEIGHT * .5
 	for surface in panes:
 		(surface.material_override as ShaderMaterial).set_shader_parameter("lift", rise)
 	for collider in _shapes:
@@ -101,6 +109,8 @@ func set_rise(value: float) -> void:
 	if holder and (rise == 0 or rise == travel):
 		Haptics.thud(holder, .37)
 		Sounds.play("slide_shut" if rise == 0 else "slide_knock", part.global_position, -8)
+	if was_open != (rise > .02):
+		opening_changed.emit()
 
 
 func tidy() -> void:

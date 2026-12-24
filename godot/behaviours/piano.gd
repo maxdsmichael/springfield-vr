@@ -22,6 +22,10 @@
 # dry with only the top brightness softened to match a living-room upright's wooden cabinet.
 extends Node3D
 
+const Roll := preload("res://lib/piano_roll.gd")
+var roll: Roll
+var _folio_shut := false
+
 const WHITE := 52
 const FIRST := 21                 # the lowest key, A0, as a MIDI note number
 const GAP := 0.0016               # metres between two white keys
@@ -135,7 +139,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_keys()
 	_seal_piano_collision()
 	_folio_setup()
-	_apply_local_sheet_music()
+	roll = Roll.new()
+	if not roll.setup(self):
+		roll = null
+		_apply_local_sheet_music()
 	print("PIANO %s: %d keys, %.2f m long, lid %s" % [prop.name, midi.size(), length, "found" if lid else "missing"])
 
 
@@ -172,6 +179,14 @@ func _fold_folio(angle_value: float) -> void:
 	_leaf_angle = angle_value
 	var turn := Basis(FOLIO_AXIS, _leaf_angle)
 	_leaf.transform = Transform3D(turn, _leaf_pivot - turn * _leaf_pivot) * _leaf_rest
+	if roll:
+		if _folio_shut and _leaf_angle < FOLIO_SHUT * 0.45:
+			_folio_shut = false
+			if not roll.active:
+				roll.toggle()
+		elif not _folio_shut and _leaf_angle > FOLIO_SHUT * 0.55:
+			_folio_shut = true
+			roll.stop()
 
 
 func _apply_local_sheet_music() -> void:
@@ -547,13 +562,29 @@ func _tips() -> Array:
 	return tips
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not roll or get_viewport().use_xr or not event is InputEventKey:
+		return
+	if not event.pressed or event.echo or event.get_modifiers_mask() != 0:
+		return
+	var eye := get_viewport().get_camera_3d()
+	if not eye or eye.global_position.distance_squared_to(_centre) > 2.25:
+		return
+	if eye.is_position_in_frustum(_folio.global_position) and roll.shortcut(event.keycode):
+		get_viewport().set_input_as_handled()
+
+
 func _process(dt: float) -> void:
 	if _leaf_grip and _leaf_grip.holder:
 		var target := wrapf(_folio_hand(_leaf_grip.holder) - _leaf_offset, -PI * 0.25, PI * 1.75)
 		_fold_folio(clampf(target, 0.0, FOLIO_SHUT))
+	if roll and roll.active:
+		roll.tick(dt)
 	if keys == null or not _awake():
 		_previous_tips.clear()
 		return
+	if roll:
+		roll.poll()
 	var centre := _centre
 	var still := {}
 	var positions := {}
@@ -663,6 +694,8 @@ func _physics_process(dt: float) -> void:
 
 
 func _on_lid_shut() -> void:
+	if roll:
+		roll.stop()
 	var loud := linear_to_db(clampf(_slam / 6.0, 0.2, 1.0))
 	_slam = 0.0
 	Sounds.play("piano_lid_shut", lid.part.global_position, loud)
@@ -673,6 +706,11 @@ func _on_lid_shut() -> void:
 
 func tidy() -> void:
 	_falling = false
+	_folio_shut = false
+	if roll:
+		roll.stop()
+		roll.book.choose(-roll.book.index)
+		roll.duet = roll.book.current.recording != null
 	if _leaf:
 		_fold_folio(0.0)
 	for who in _held.keys():

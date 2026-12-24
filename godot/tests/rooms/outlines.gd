@@ -26,6 +26,11 @@ const ONLY_READ := ["outlet"]   # tv.gd measures its cord to the nearest outlet
 
 func run(t: Node) -> void:
 	var house: House = t.app.house
+	# This test compares visibility as well as transforms. Exercise the ink
+	# switch when the selected profile starts with outlines turned off.
+	var widths: Array = t.app.settings.value("ink")
+	if widths[0] == 0.0:
+		house.show_ink(0.0035, 2.0)
 	var rooms: Array[Node3D] = []
 	for child in house.get_children():
 		if child is Node3D and child.get_node_or_null("../Ink " + child.name) != null:
@@ -209,6 +214,8 @@ func run(t: Node) -> void:
 	for line: String in runtime_offenders:
 		print("RUNTIME OUTLINE OFFENDER ", line)
 	t.check("every solid runtime mesh (%d checked) carries its own attached outline (%d missing)" % [runtime_checked, runtime_offenders.size()], runtime_offenders.is_empty())
+	if widths[0] == 0.0:
+		house.show_ink(widths[0], widths[1])
 
 	# The house as it was found, for the tests after this one.
 	house.tidy()

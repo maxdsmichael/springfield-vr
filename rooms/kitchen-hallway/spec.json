@@ -1,5 +1,15 @@
 {
   "room": "kitchen-hallway",
+  "pc_edges_mm": {
+    "light switch": 1,
+    "outlet": 1,
+    "basement door": 3,
+    "broom": 3,
+    "mop": 2
+  },
+  "pc_meshes": {
+    "ceiling lamp": "dome"
+  },
   "about": "The kitchen hallway (the 'mystery hallway'): a pink passage east of the kitchen, with a narrow broom closet in its south-west corner, and the stairs down to the basement along its west wall behind a wall of their own, with the basement door at their top. The hall has no back door. The garage door and the rumpus room arch are in the east wall, the half bath door in the north wall. Format: docs/room-spec.md.",
   "size": [1.8, 4.96],
   "offset": [9.08, 0],

@@ -13,6 +13,9 @@ func run(t: Node) -> void:
 	t.check("the TV and the record player have their behaviours", tv != null and records != null)
 	if tv == null or records == null:
 		return
+	if Settings.pc_detail:
+		_pc_lighting(t, tv)
+		_pc_furniture(t, tv)
 	_antenna_shapes(t, tv)
 	await _volume_knob(t, "the TV's", tv.volume_knob, tv.feed, Vector3(0.03, 0, 0))
 	await _volume_knob(t, "the record player's", records.volume_knob, records.feed, Vector3(0, -0.008, 0.02))
@@ -56,6 +59,10 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 	await t._frames(30)
 	t.check("with no glow track beside the episode, the set lights the room the steady blue-white (%s)" % glow.call(),
 			tv.on and tv._track.is_empty() and glow.call() == tv.GLOW)
+	if Settings.pc_detail:
+		var spill := tv.screen.get_node("ScreenLight") as SpotLight3D
+		t.check("the set casts blue light in front of its screen", spill.visible and spill.light_color.b > spill.light_color.r
+				and -spill.global_basis.z.normalized().dot(tv._screen_plane().normal) > 0.99)
 
 	# A copy of the episode with a glow track beside it: dark for its first half, then a cut to a bright shot.
 	var original := String(tv.seasons[tv.season][tv.episode])
@@ -75,6 +82,8 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 	tv._snow(0.09)
 	var cancelled: Node = tv._cue.player
 	tv._power()
+	if Settings.pc_detail:
+		t.check("cutting power removes the projected light", not tv.screen.get_node("ScreenLight").visible)
 	await t._frames(30)
 	t.check("a tune interrupted by power off cannot start playing in the dark",
 		not tv.on and not tv.video.is_playing() and tv._cue == null and not is_instance_valid(cancelled))
@@ -140,7 +149,7 @@ func _glow_and_outside(t: Node, tv: Node) -> void:
 		var surfaces := _surfaces(room)   # what drawing the TV room from out here costs: a draw for each surface, about
 		print("PERF TV outside %s: tv-room surfaces drawn %d" % [spot[0], surfaces])
 		t.check("from %s the set is drawn, playing (%.2f s to %.2f s), and its light follows the picture (%.3f to %.3f)" % [spot[0], from, tv.video.stream_position, dark.get_luminance(), cut.get_luminance()],
-				view.drawn.has("room tv-room") and tv.screen.layers != 0 and tv.video.stream_position != from and cut.get_luminance() > dark.get_luminance() + 0.1)
+				view.drawn.has("room tv-room") and (tv.screen.layers & ~RoomView.PARKED) != 0 and tv.video.stream_position != from and cut.get_luminance() > dark.get_luminance() + 0.1)
 	# On the front porch, by the door, the TV room can't be seen: the set plays on, and its light stays, but
 	# the room isn't painted again for nobody.
 	camera.look_at_from_position(Vector3(5.5, 1.6, 6.6), Vector3(5.5, 1.4, 4.0))
@@ -226,9 +235,76 @@ func _live_where_seen(t: Node, tv: Node, room: Node3D, pane: Array) -> void:
 static func _surfaces(room: Node3D) -> int:
 	var count := 0
 	for mi: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
-		if mi.layers != 0 and mi.is_visible_in_tree() and mi.mesh != null:
+		if (mi.layers & ~RoomView.PARKED) != 0 and mi.is_visible_in_tree() and mi.mesh != null:
 			count += mi.mesh.get_surface_count()
 	return count
+
+
+func _pc_furniture(t: Node, tv: Node) -> void:
+	var previous := Engine.physics_ticks_per_second
+	var steps := Engine.max_physics_steps_per_frame
+	for rate: float in [72.0, 80.0, 89.99, 0.0]:
+		t.app._pc_rate(rate)
+		var expected := 2 * roundi(rate) if rate else 180
+		t.check("PC contacts at %.2f Hz use %d steps per second" % [rate, expected],
+				Engine.physics_ticks_per_second == expected and Engine.max_physics_steps_per_frame == 4)
+	Engine.physics_ticks_per_second = previous
+	Engine.max_physics_steps_per_frame = steps
+	var room: Node3D = tv.get_meta("room")
+	for key in ["tv", "stereo shelf", "speaker left", "speaker right", "lamp shade", "side table with lamp and phone"]:
+		var part := room.find_child(key, true, false) as MeshInstance3D
+		t.check("the detailed %s uses a single painted surface" % key, part.mesh.get_surface_count() == 1
+				and part.mesh.surface_get_array_len(0) > 1000 and part.get_active_material(0) is ShaderMaterial)
+	t.check("the curved glass still plays the TV picture", tv.screen.material_override == tv.picture
+			and tv.screen.mesh.surface_get_array_len(0) > 1000)
+	var button: PushButton = t._button("moving lamp chain", ROOM)
+	var pull: Node3D = button.part.get_parent().get_node("PullChain")
+	var origin := pull.position
+	var rest := button.part.position
+	pull.reset()
+	pull.position += Vector3.RIGHT * .035
+	pull.wake()
+	pull._physics_process(1.0 / 90)
+	t.check("the pull trails a moving arm", absf(button.part.position.x - rest.x) < .01)
+	var radius: float = pull._length
+	var swung := false
+	for i in 450:
+		pull._physics_process(1.0 / 90)
+		if button.part.position.x > rest.x + .04:
+			swung = true
+		if not pull.is_physics_processing():
+			break
+	t.check("the pull swings past centre and sleeps without stretching", swung and not pull.is_physics_processing()
+			and is_equal_approx(pull.global_position.distance_to(button.part.global_position), radius))
+	pull.position = origin
+	pull.reset()
+
+
+func _pc_lighting(t: Node, tv: Node) -> void:
+	var house: House = t.app.house
+	var room: Node3D = tv.get_meta("room")
+	var couch := room.get_node("couch") as MeshInstance3D
+	var key := room.find_child("WindowLight", true, false) as SpotLight3D
+	var bulb := room.get_node("ceiling light").find_child("BulbLight", true, false) as SpotLight3D
+	t.check("the piped sofa has one surface at the original width", couch.mesh.get_surface_count() == 1
+			and couch.mesh.surface_get_array_len(0) > 10000 and is_equal_approx(couch.get_aabb().size.z, 2.1))
+	house.set_time_of_day("night")
+	t.check("the window light goes out at night", not key.visible and not t.app.sun.visible)
+	house.light(room, false)
+	for key_name in ["couch", "floor", "rug", "tv"]:
+		var piece := room.find_child(key_name, true, false) as MeshInstance3D
+		var paint := piece.get_active_material(0) as ShaderMaterial
+		var tint: Variant = paint.get_shader_parameter("tint") if paint else null
+		t.check("the %s takes the room's night colour with the lights off" % key_name,
+				tint is Color and tint.b > tint.r and tint.r < .5)
+	house.light(room, true)
+	house.set_time_of_day("day")
+	t.check("sunlight returns and casts across the sofa", key.visible and key.shadow_enabled and t.app.sun.visible)
+	house.light(room, true)
+	var full := bulb.light_energy
+	house.dim(room, 0.5)
+	t.check("the ceiling light follows the dimmer", full > 0.0 and is_equal_approx(bulb.light_energy, full * 0.5))
+	house.light(room, true)
 
 
 func _until_playing(t: Node, tv: Node) -> void:
@@ -385,6 +461,8 @@ func _remote(t: Node, tv: Node) -> void:
 	t.check("volume down: quieter (%.1f dB), and the set's knob turns with it" % quieter, quieter < loud - 0.5 and tv.volume_knob.angle > angle + 0.1)
 	await press.call("volume up")
 	t.check("volume up: back as it was (%.1f dB)" % tv.feed.loudness_db(), absf(tv.feed.loudness_db() - loud) < 0.01)
+	if Settings.pc_detail:
+		await _thumb(t, tv, remote)
 
 	# The trigger of the hand that holds it presses power, once per pull.
 	var pulling := [false]
@@ -409,6 +487,39 @@ func _remote(t: Node, tv: Node) -> void:
 	t.check("let go, it lands and settles (at %.2f m up, moving %.3f m/s)" % [rest.y, remote.body.linear_velocity.length()],
 			rest.y > 0.0 and rest.y < at.y and remote.body.linear_velocity.length() < 0.05)
 	t.check("and sleeps again", not tv.remote.is_processing())
+	t.check("letting go returns both sticks", t.app.player.turner.enabled and t.app.player.walker.enabled)
+
+
+func _thumb(t: Node, tv: Node, remote: Carried) -> void:
+	var player: Player = t.app.player
+	var input := player.thumb
+	var axis := [Vector2.ZERO]
+	player.thumb = func(_hand: XRController3D) -> Vector2: return axis[0]
+	var clicks: Array[String] = []
+	var log_key := func(key: String): clicks.append(key)
+	tv.remote.pressed.connect(log_key)
+	var front := -remote.body.global_basis.x
+	t.check("the nose faces forward and the keys face the thumb",
+			front.dot(-t.right.global_basis.z) > .90 and remote.body.global_basis.y.dot(t.right.global_basis.y) > .90)
+	t.check("holding on the right leaves the walking stick free", player.walker.enabled and not player.turner.enabled)
+	var knob: float = tv.volume_knob.angle
+	axis[0] = Vector2(-.87, .23)
+	await t._frames(6)
+	t.check("rocking left turns the volume knob down", clicks == ["volume down"] and tv.volume_knob.angle > knob)
+	axis[0] = Vector2.ZERO
+	await t._frames(5)
+	axis[0] = Vector2.RIGHT
+	await t._frames(6)
+	t.check("rocking right returns the volume", clicks == ["volume down", "volume up"] and is_equal_approx(knob,tv.volume_knob.angle))
+	axis[0] = Vector2.ZERO
+	await t._frames(5)
+	axis[0] = Vector2(.21, .91)
+	await t._frames(Engine.physics_ticks_per_second)
+	t.check("holding up changes channel once", clicks == ["volume down", "volume up", "channel up"])
+	axis[0] = Vector2.ZERO
+	await t._frames(4)
+	tv.remote.pressed.disconnect(log_key)
+	player.thumb = input
 
 
 # Lift the phone's handset from its cradle to your ear, sitting on the couch's end cushion and standing
@@ -563,6 +674,25 @@ func _sit_holding(t: Node, tv: Node) -> void:
 	await t._frames(2)
 	t.check("sitting, its power button switches the TV on", tv.on)
 	tv._power()
+	if Settings.pc_detail:
+		var saved := player.thumb
+		var axis := [Vector2(0, 1)]
+		player.thumb = func(_c: XRController3D) -> Vector2: return axis[0]
+		player.stick = func() -> Vector2: return axis[0]
+		t.left.global_transform = hand.global_transform
+		t.squeezing[t.left] = true
+		t.app.grabber.take(t.left, remote)
+		await t._frames(Engine.physics_ticks_per_second / 2)
+		t.check("a deflected stick during a pass neither stands up nor switches the TV on",
+				remote.holder == t.left and player.seated and not player.walker.enabled and not tv.on)
+		axis[0] = Vector2.ZERO
+		await t._frames(5)
+		t.check("after centring, the free right stick turns again", player.turner.enabled and not player.walker.enabled)
+		t.app.grabber.take(hand, remote)
+		t.squeezing[t.left] = false
+		player.thumb = saved
+		player.stick = func() -> Vector2: return Vector2.ZERO
+		await t._frames(8)
 	player.stick = func() -> Vector2: return Vector2(0, 1)
 	await t._frames(int(Player.SIT_FADE * 2.0 * 60.0) + 20)
 	player.stick = func() -> Vector2: return Vector2.ZERO

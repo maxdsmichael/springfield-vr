@@ -24,6 +24,8 @@ follows at night:
 Show clips (for easter eggs like the phone) are cut from your own episodes, so the repo never holds them:
 
     python tools/media.py clips [--pc | --no-push]          find, cut and copy every clip in rooms/*/clips.json
+    python tools/media.py clips --piano-only [--pc]         just the piano, without converting any video
+        --piano-mode auto|filter|mix|cpu                     auto uses configured DeFormer or the offline filter
     python tools/media.py cue S02E08 4:31.5 20 ["Note"]     print & self-verify a new cue fingerprint
     python tools/media.py verify [room]                     verify rooms/*/clips.json against local episodes
 """
@@ -687,6 +689,10 @@ def verify(args: list[str]) -> None:
 def clips(args: list[str]) -> None:
     to_pc, args = pop_flag(args, '--pc')
     no_push, args = pop_flag(args, '--no-push')
+    piano_only, args = pop_flag(args, '--piano-only')
+    mode, args = pop_option(args, '--piano-mode')
+    if args or mode not in ('', 'auto', 'filter', 'mix', 'cpu'):
+        sys.exit(__doc__)
     found = episode_files()
     ep_cache: dict[tuple[Path, float], list[int]] = {}
     ready = 0
@@ -697,11 +703,31 @@ def clips(args: list[str]) -> None:
                 continue
             if not safe_name(room) or not safe_name(group):
                 sys.exit('Clip room and group names must be plain folder names.')
+            if piano_only and (room, group) != ('living-room', 'piano'):
+                continue
             target = OUT / 'clips' / room / group
             target.mkdir(parents=True, exist_ok=True)
+            extras = []
+            selected = []
             for number, item in enumerate(cues, 1):
                 clip = target / f'{number}.ogg'
                 source = found.get(item['episode'])
+                if 'piano_end' in item:
+                    import piano_duet
+                    try:
+                        prepared = piano_duet.prepare(clip, source, item, ep_cache, mode or 'auto', sys.modules[__name__])
+                    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                        print(f'Piano: skipped the song ({type(exc).__name__}).')
+                        continue
+                    if prepared is None:
+                        print(f"Piano: skipped, need a matching {item['episode']}.")
+                        continue
+                    selected.append(clip)
+                    extras.extend(prepared)
+                    ready += 1
+                    continue
+                if piano_only:
+                    continue
                 if not source and not clip_cache_fresh(clip, item):
                     print(f'{room} {group} {number}: skipped, {item["episode"]} is not in your episodes folder')
                     continue
@@ -726,18 +752,24 @@ def clips(args: list[str]) -> None:
                     write_clip_stamp(clip, item)
                     print(f'{room} {group} {number}: {item["episode"]} at {int(start // 60)}:{start % 60:04.1f} '
                           f'({differ:.0%} differs)')
+                selected.append(clip)
                 ready += 1
-            if no_push:
+            if no_push or not selected:
                 continue
+            # Transfer the original first. The last file authenticates a complete set of matching parts.
             if to_pc:
                 dest = pc_userdata_dir() / 'clips' / room / group
-                dest.mkdir(parents=True, exist_ok=True)
-                for ogg in target.glob('*.ogg'):
-                    shutil.copy2(ogg, dest / ogg.name)
+                for file in selected + extras:
+                    output = dest / file.relative_to(target)
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(file, output)
             else:
-                run_adb('shell', 'mkdir', '-p', f"'{QUEST}/clips/{room}/{group}'")
-                for ogg in sorted(target.glob('*.ogg')):
-                    run_adb('push', '--sync', str(ogg), f'{QUEST}/clips/{room}/{group}/{ogg.name}')
+                remote = f'{QUEST}/clips/{room}/{group}'
+                run_adb('shell', 'mkdir', '-p', f"'{remote}'")
+                if extras:
+                    run_adb('shell', 'mkdir', '-p', f"'{remote}/bench'")
+                for file in selected + extras:
+                    run_adb('push', '--sync', str(file), remote + '/' + file.relative_to(target).as_posix())
     where = '' if no_push else (f', on PC ({pc_userdata_dir() / "clips"})' if to_pc else ', on the headset')
     print(f'{ready} clips ready{where}')
 

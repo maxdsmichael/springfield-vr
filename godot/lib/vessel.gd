@@ -19,9 +19,21 @@ const MENISCUS_HOLD := 0.055   # brim surface-tension + lip margin so a full cup
 signal level_changed  # its water rose or fell by TELLS since it last said so, or came or went: for a duck floating on it
 
 var holds := 0.5      # litres, full to the brim
-var water := 0.0      # litres in it now
+var ice: VesselIce    # only portable vessels in the detailed PC house
+var empty_kg := 0.0   # tare for an unstocked dish that can be lifted
+var water := 0.0:     # total litres, including the part frozen in the vessel
+	set(amount):
+		if water != amount:
+			water = amount
+			if ice:
+				ice.fill_changed()
+			if empty_kg > 0.0 and water <= 0.0:
+				body.mass = empty_kg
 var drains := 0.0     # the share of its water that runs away each second (a basin with no plug). 0: it keeps it
 var gain := 1.0       # each litre that falls in counts as this many: a bath fills in a minute, not half an hour
+var overflow_at := 0.0   # litres at the overflow lip of a detailed bath or washbasin
+var _overflow_id: StringName
+var _tap_heat := false
 var round := true     # a disc of water, or a rectangle
 var sealed := false   # a capped bottle neither catches drops nor pours out until uncapped
 var liquid := Water.COLOUR
@@ -29,6 +41,8 @@ var impact := "water_glass"
 var deep := 0.1       # metres from its bottom to its mouth
 var bottom := Vector2(0.03, 0.03)   # half its width and length inside, at the bottom...
 var mouth := Vector2(0.04, 0.04)    # ...and at the mouth
+var well := PackedVector3Array()   # on turned dishes, the measured inside radius and height at equal fills
+var draw_contents: Callable   # clear, enclosed vessels show a volume in place of the open water disc
 var body: CollisionObject3D         # its own solid shape, which its water falls past
 var _surface: MeshInstance3D
 var _surface_mat: ShaderMaterial
@@ -157,10 +171,36 @@ func fit_strainer() -> void:
 
 func _enter_tree() -> void:
 	Water.vessels.append(self)
+	# Grips and impacts start with the solid. Cache its own cup once so
+	# neither event has to search the meshes or visit the other vessels.
+	if Settings.pc_detail and body is RigidBody3D and drains == 0.0 and gain == 1.0:
+		body.set_meta(&"portable_vessel", self)
 
 
 func _exit_tree() -> void:
 	Water.vessels.erase(self)
+	if is_instance_valid(body) and body.has_meta(&"portable_vessel") and body.get_meta(&"portable_vessel") == self:
+		body.remove_meta(&"portable_vessel")
+
+
+static func on_body(solid: Node) -> Vessel:
+	if not is_instance_valid(solid) or not solid.has_meta(&"portable_vessel"):
+		return null
+	var cup := solid.get_meta(&"portable_vessel") as Vessel
+	return cup if is_instance_valid(cup) and cup.body == solid and not cup.is_queued_for_deletion() else null
+
+
+# Ice still feels cold while it melts. The last film left by pouring a
+# hot drink cools immediately, and ordinary hot tap water stays below 0.5.
+func thermal_state() -> int:
+	if water > 0.0 and ice and ice.litres > 0.0:
+		return -1
+	return 1 if water > 0.002 and float(get_meta(&"water_temp", 0.0)) >= 0.5 else 0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and ice:
+		ice.wake()
 
 
 func _ready() -> void:
@@ -255,25 +295,60 @@ func _drain_endpoint_id() -> StringName:
 	return _cached_drain_id
 
 
+func free_water() -> float:
+	return maxf(0.0, water - ice.litres) if ice else water
+
+
+func warm(amount: float, now_ms: int) -> float:
+	_tap_heat = false
+	if ice:
+		amount = ice.heat(amount)
+	var temp := clampf(float(get_meta("water_temp", 0.0)) + amount, 0.0, 1.0)
+	set_meta("water_temp", temp)
+	set_meta("heated_ms", now_ms)
+	return temp
+
+
 # Liquid poured into it, each litre counting `gain` litres. Blends the liquid colour (and temperature) by volume.
-func add(litres: float, colour := Water.COLOUR) -> void:
-	var prev := water
+func add(litres: float, colour := Water.COLOUR, warmth := 0.0) -> void:
+	var heat := warmth * litres * gain
+	if heat > 0.0 and ice and ice.litres > 0.0:
+		# Heat arrives with the incoming measure. Some or all can be
+		# spent melting the block before the liquid starts to warm.
+		heat = ice.heat(heat / holds) * holds
+	var prev := free_water()   # frozen water joins the mix as it thaws
 	var added := litres * gain
-	var after := water + added   # no cap: what it can't hold runs over its rim (_physics_process)
+	var after := prev + added
 	if after > 0.0001 and added > 0.0:
 		set_liquid(liquid.lerp(colour, clampf(added / after, 0.0, 1.0)))
-		if has_meta("water_temp"):
-			set_meta("water_temp", float(get_meta("water_temp", 0.0)) * clampf(prev / after, 0.0, 1.0))
-	water = after
+		if heat > 0.0 or has_meta("water_temp"):
+			var mixed := (float(get_meta("water_temp", 0.0)) * prev + heat) / after
+			set_meta("water_temp", mixed)
+			if heat > 0.0:
+				_tap_heat = mixed <= Water.HOT_TAP + .00001
+				set_meta("heated_ms", Time.get_ticks_msec())
+	water += added   # no cap: what it can't hold runs over its rim (_physics_process)
 	# Its own _process draws the new level this frame. Filling has always stilled its slosh.
 	_slosh = Vector2.ZERO
 	_slosh_vel = Vector2.ZERO
 
 
+# Width and depth are radii. Height is measured up from the foot of the dish.
+func section(level: float) -> Vector3:
+	if not well.is_empty():
+		var index := level * (well.size() - 1)
+		var i := mini(floori(index), well.size() - 2)
+		return well[i].lerp(well[i + 1], index - i)
+	var radius := bottom.lerp(mouth, level)
+	return Vector3(radius.x, level * deep, radius.y)
+
+
 # The middle of its water's surface, in the world.
 func surface() -> Vector3:
 	var floor_y := _outlet.y + 0.001 if _strainer else 0.004
-	return global_transform * Vector3(0, maxf(floor_y, clampf(water / holds, 0.0, 1.0) * deep), 0)
+	var level := clampf(water / holds, 0.0, 1.0)
+	var depth := level * deep if well.is_empty() else section(level).y
+	return global_transform * Vector3(0, maxf(floor_y, depth), 0)
 
 
 # Litres per second. An open rim can drain its whole cross-section under gravity.
@@ -305,9 +380,13 @@ func falling() -> float:
 
 # `litres` of its water leave the world: drunk, or washed down a dishwasher's drain. The ledger says how.
 func take(litres: float, kind: StringName) -> void:
-	var gone := clampf(litres, 0.0, water)
-	water -= gone
+	if ice and kind == &"dishwasher":
+		ice.heat(VesselIce.LATENT_HEAT)   # the completed hot wash melts the remainder
+	var gone := clampf(litres, 0.0, free_water())
+	if gone <= 0.0:
+		return
 	WaterDrain.record_drain(_drain_endpoint_id(), gone / maxf(gain, 0.001), liquid, kind)
+	water -= gone
 
 
 # Empties it at once, and stops its stream: gives back the litres that were in it or still to fall from it,
@@ -325,11 +404,14 @@ func empty() -> float:
 # It broke: its water splashes down where it was (lib/water.gd), and is not lost with it.
 func _spill() -> void:
 	if is_inside_tree():
+		if ice and ice.litres > 0.0:
+			ice.breaking.emit()
 		Water.splash(get_world_3d(), get_tree().current_scene, global_position, empty(), liquid, _pour.past)
 
 
 func tidy() -> void:
 	WaterDrain.record_wiped(empty())   # tidied away, as a cloth would
+	_tap_heat = false
 	if has_meta("water_temp"):
 		set_meta("water_temp", 0.0)
 	_slosh = Vector2.ZERO
@@ -344,12 +426,14 @@ func tidy() -> void:
 		_surface.visible = false
 
 
-func _update_slosh(dt: float) -> void:
+func _update_slosh(dt: float, enclosed: bool) -> void:
 	if drains > 0.05 or dt <= 0.0001:
 		_slosh = Vector2.ZERO
 		_slosh_vel = Vector2.ZERO
 		return
-	var cur_pos := global_position
+	# A bottle pivots in the palm. Sample near its belly, not at the far
+	# end of that lever, or a wrist turn throws the whole drink sideways.
+	var cur_pos := global_position + global_basis.y * (0.35 * deep) if enclosed else global_position
 	if not _has_motion_sample:
 		_last_world_pos = cur_pos
 		_prev_world_vel = Vector3.ZERO
@@ -359,9 +443,17 @@ func _update_slosh(dt: float) -> void:
 	_last_world_pos = cur_pos
 	var accel := ((vel - _prev_world_vel) / dt).limit_length(18.0)
 	_prev_world_vel = vel
-	var kick := Vector2(-accel.x, -accel.z) * 0.022
-	_slosh_vel += (kick - _slosh * 28.0 - _slosh_vel * 5.8) * dt
-	_slosh = (_slosh + _slosh_vel * dt).limit_length(0.28)
+	if enclosed:
+		# The surface normal leans into the acceleration, so the liquid
+		# climbs the trailing wall. A short step keeps long frames stable.
+		var step := minf(dt, 0.033)
+		var target := (Vector2(accel.x, accel.z) / GRAVITY).limit_length(0.8)
+		_slosh_vel += ((target - _slosh) * 196.0 - _slosh_vel * 6.8) * step
+		_slosh = (_slosh + _slosh_vel * step).limit_length(0.64)
+	else:
+		var kick := Vector2(-accel.x, -accel.z) * 0.022
+		_slosh_vel += (kick - _slosh * 28.0 - _slosh_vel * 5.8) * dt
+		_slosh = (_slosh + _slosh_vel * dt).limit_length(0.28)
 	if _slosh.length_squared() < 1e-10 and _slosh_vel.length_squared() < 1e-10 and vel == Vector3.ZERO:
 		_slosh = Vector2.ZERO   # a hundred-thousandth of a radian: died away, so it can settle
 		_slosh_vel = Vector2.ZERO
@@ -378,8 +470,21 @@ func _process(dt: float) -> void:
 			and float(get_meta("water_temp", 0.0)) <= 0.001:
 		return
 	_resting = false
+	if overflow_at > 0.0 and water > overflow_at and dt > 0.0:
+		# The upper opening can take a full tap plus some of a sudden
+		# refill. Only the excess goes this way, even after shutoff.
+		var excess := minf(water - overflow_at, 2.0 * Water.FULL * gain * dt)
+		water -= excess
+		if _overflow_id == &"":
+			_overflow_id = StringName(String(_drain_endpoint_id()) + "/overflow")
+		WaterDrain.record_drain(_overflow_id, excess / gain, liquid, &"sink_overflow" if _strainer else &"bath_overflow")
 	if drains > 0.0 and water > 0.0 and dt > 0.0:
 		var rate := water * drains
+		if overflow_at > 0.0 and drains > 0.01:
+			# The open waste empties quickly at first, then slows with
+			# the falling water level. The last film leaves in finite time.
+			# A small strainer cannot empty a full washbasin at a tub's rate.
+			rate = minf(rate, .5 * drains * sqrt(water)) if _strainer else .5 * drains * sqrt(holds * water)
 		if _strainer:
 			# The thin film keeps moving into the grate instead of taking many seconds to vanish.
 			rate = maxf(rate, 0.035 * drains)
@@ -395,21 +500,35 @@ func _process(dt: float) -> void:
 			temp = 0.0
 			set_meta("water_temp", 0.0)
 		elif dt > 0.0 and Time.get_ticks_msec() - int(get_meta("heated_ms", 0)) > 180:
-			temp = move_toward(temp, 0.0, dt * 0.055)
+			var cooling := .055
+			if _tap_heat:
+				cooling = .0012 if overflow_at > 0.0 and not _strainer else .007
+			temp = move_toward(temp, 0.0, dt * cooling)
+			if temp <= .001:
+				temp = 0.0
 			set_meta("water_temp", temp)
 	var boil := clampf((temp - 0.24) / 0.76, 0.0, 1.0)
 	_ripple = maxf(move_toward(_ripple, 0.0, dt * 1.4), boil * 0.55)
 	for i in 3:
 		if _drops[i].z < 2.0:
 			_drops[i].z += dt
-	if _surface_mat:
+	var enclosed := draw_contents.is_valid()
+	if _surface_mat and not enclosed:
 		_surface_mat.set_shader_parameter("ripple", _ripple)
 		_surface_mat.set_shader_parameter("boil", boil)   # round_shape was set when it was made
+		if ice:
+			_surface_mat.set_shader_parameter("frozen_share", ice.litres / water if water > 0.0 else 0.0)
 		_surface_mat.set_shader_parameter("drop_0", _drops[0])
 		_surface_mat.set_shader_parameter("drop_1", _drops[1])
 		_surface_mat.set_shader_parameter("drop_2", _drops[2])
 
-	_update_slosh(dt)
+	var mobile := free_water()
+	if ice and mobile <= 0.0:
+		_slosh = Vector2.ZERO
+		_slosh_vel = Vector2.ZERO
+		_has_motion_sample = false
+	else:
+		_update_slosh(dt, enclosed)
 
 	# Realistic fill-dependent & neck-headspace tilt pour:
 	# Narrow-necked bottles and brim-full cups hold their liquid under slight hand tilt (~20-28 degrees),
@@ -425,6 +544,8 @@ func _process(dt: float) -> void:
 		var neck_margin := MENISCUS_HOLD + (1.0 - neck_ratio) * 0.095
 		var eff_tip := maxf(raw_tip - neck_margin, 0.0) if down.y < -0.001 else INF
 		_keeps = 0.0 if eff_tip == INF else holds * (1.0 - eff_tip if eff_tip < 0.5 else 0.25 / maxf(eff_tip, 0.01))
+		if ice:
+			_keeps = maxf(_keeps, ice.litres)
 		_pour_rate = discharge_rate(water - _keeps)
 	var pouring := water > _keeps
 	if pouring:
@@ -437,28 +558,40 @@ func _process(dt: float) -> void:
 	# The surface: level in the world (with subtle inertia slosh tilt when carried!). A draining sink basin
 	# wets right across its bottom as soon as a tap runs (~0.07 L), then draws smoothly inward into the drain.
 	var level := clampf(water / maxf(holds, 0.001), 0.0, 1.0)
-	_surface.visible = water > (0.0 if _strainer else 0.0015) and not sealed and down.y < 0.0
-	var half := bottom.lerp(mouth, level)
+	_surface.visible = not enclosed and mobile > (0.0 if _strainer else 0.0015) and not sealed and down.y < 0.0
+	var span := section(level)
+	var half := Vector2(span.x, span.z)
 	if _strainer and _surface.visible:
 		# Keep the plane fixed to the bowl. The wet contour and the eddy move in metres,
 		# so rings stay at the actual point of impact as the last film recedes.
 		_surface_mat.set_shader_parameter("film", minf(water / 0.085, 1.0))
 	var slosh_up := Vector3(_slosh.x, 1.0, _slosh.y).normalized()
-	var slosh_q := Quaternion(Vector3.UP, slosh_up)
-	var flat := Basis(slosh_q) if round else (Basis(slosh_q) * global_basis.orthonormalized())
-	var bob := Vector3(0.0, sin(float(Time.get_ticks_msec()) * 0.024) * 0.0012 * boil, 0.0) if boil > 0.1 else Vector3.ZERO
-	_surface.global_transform = Transform3D(flat.scaled_local(Vector3(maxf(half.x, 0.002), 1.0, maxf(half.y, 0.002))), surface() + bob)
-	var height := level * deep
+	if enclosed:
+		var normal := global_basis.orthonormalized().inverse() * slosh_up
+		draw_contents.call(normal, level if mobile > 0.0 else 0.0, liquid, _ripple)
+	else:
+		var slosh_q := Quaternion(Vector3.UP, slosh_up)
+		var flat := Basis(slosh_q) if round else (Basis(slosh_q) * global_basis.orthonormalized())
+		var bob := Vector3(0.0, sin(float(Time.get_ticks_msec()) * 0.024) * 0.0012 * boil, 0.0) if boil > 0.1 else Vector3.ZERO
+		_surface.global_transform = Transform3D(flat.scaled_local(Vector3(maxf(half.x, 0.002), 1.0, maxf(half.y, 0.002))), surface() + bob)
+	var height := span.y if level > 0.0 else 0.0
 	if absf(height - _told) >= TELLS or (height > 0.0) != (_told > 0.0):
 		_told = height
 		level_changed.emit()
 	_resting = dt > 0.0 and not pouring and _pour.flow == 0.0 and _ripple == 0.0 and boil == 0.0 and _ring_cd == 0.0 \
 			and _slosh == Vector2.ZERO and _slosh_vel == Vector2.ZERO and (drains <= 0.0 or water <= 0.0) \
+			and (not _strainer or overflow_at <= 0.0 or water <= overflow_at) \
 			and _drops[0].z >= 2.0 and _drops[1].z >= 2.0 and _drops[2].z >= 2.0
 	if _resting:
 		_rest_xf = global_transform
 		_rest_water = water
 		_rest_sealed = sealed
+	# Let Carried share a heavy bucket between two hands. While filling or
+	# spilling, change its inertia in small steps and settle to the exact mass.
+	if empty_kg > 0.0:
+		var kg := empty_kg + clampf(water, 0.0, holds)
+		if absf(body.mass - kg) >= 0.025 or (_resting and not is_equal_approx(body.mass, kg)):
+			body.mass = kg
 
 
 # Pouring out is done here, on the physics tick, where its stream runs, and not in _process: frames and
@@ -469,8 +602,15 @@ func _process(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	water = maxf(water + (_sent - _pour.poured) * gain, 0.0)   # what the stream did not carry last tick is still in here
 	_pour.poured = 0.0
-	_sent = clampf(water - _keeps, 0.0, _pour_rate * dt) / gain
+	_sent = clampf(minf(water - _keeps, free_water()), 0.0, _pour_rate * dt) / gain
+	var leaving := liquid
+	if Settings.pc_detail:
+		_pour.temperature = float(get_meta("water_temp", 0.0))
 	water -= _sent * gain
+	if ice and _sent > 0.0:
+		_pour.set_liquid(leaving)   # the last sip retains its colour even as it exposes clear ice
 	_pour.flow = _sent / dt / Water.FULL
 	if _sent <= 0.0:
 		set_physics_process(false)
+		if ice:
+			ice.wake()

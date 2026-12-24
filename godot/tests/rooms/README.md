@@ -22,6 +22,8 @@ Some tests cover the whole house or a shared interaction. Run each with its own 
 - `--room door-hands` checks for kicks and snags as the player's hands pull, push, walk around and release hinged parts in several rooms.
 - `--room menu` checks the panel fits its screen and exercises the “Doors: All open” setting.
 - `--room audio` checks how walls, doors and floors muffle sounds and measures the cost per frame.
+- `--room plumbing` with `--pc-detail` tests the toilet supply, cover, float, manual filling, paper, blockage, overflow and cleanup.
+- `--room sink-stop` with `--pc-detail` checks both ways of working a stopper, runoff through the upper opening, hand washing and towel soaking. Both tests also check the standard fixtures when run without the PC option.
 
 The `perf-` scripts check that a change preserves the behaviour and print `PERF` lines for timing comparisons.
 

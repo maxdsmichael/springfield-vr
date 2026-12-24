@@ -110,9 +110,16 @@ def check_vessel(p: Problems, where: str, thing: dict) -> None:
                '"vessel" is {} for a mouth that faces up, or {"mouth": [x,y,z]}, the way it faces')
 
 
+def check_grow(p: Problems, where: str, part: dict) -> None:
+    if 'grow' in part:
+        g = part['grow']
+        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and (is_number(g.get('by')) or is_point(g.get('by'))),
+               where, 'grow needs "box", "about" and "by" (a number, or [x, y, z])')
+
+
 def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) -> None:
     check_keys(p, where, prop, {'name', 'tag', 'source', 'fit', 'at'},
-               {'rot', 'colour', 'solid', 'closed', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
+               {'rot', 'colour', 'solid', 'closed', 'silhouette', 'grow', 'cap', 'split', 'add', 'behaviour', 'note', 'swings', 'material', 'surface', 'mass', 'has_place', 'vessel', 'tap', 'switches', 'park'})
     if 'park' in prop:
         park = prop['park']
         p.need(isinstance(park, dict) and set(park) == {'slope', 'grade'} and is_number(park['grade'])
@@ -120,6 +127,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
                                                       for box in spec.get('boxes', [])), where,
                '"park" needs a fixed prop, a northbound slope by name and the model’s original grade')
     p.need(isinstance(prop.get('has_place', False), bool), where, '"has_place" is true or false')
+    p.need(isinstance(prop.get('silhouette', False), bool), where, '"silhouette" is true or false')
     p.need('switches' not in prop or (prop.get('behaviour') == 'light_switch' and (ROOMS / str(prop['switches']) / 'spec.json').exists()), where,
            '"switches" goes on a light switch and names the room whose lights it turns (a porch light\'s switch in the hall: "front-porch")')
     p.need('cap' not in prop or (HEX.match(str(prop['cap'])) and 'game' in prop.get('source', {})), where,
@@ -169,10 +177,7 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         p.need(HEX.match(str(prop['colour'])), where, 'colour must look like #A1B2C3')
     if 'behaviour' in prop:
         p.need(prop['behaviour'] in BEHAVIOURS, where, f'behaviour must be one of {BEHAVIOURS} (godot/behaviours/*.gd)')
-    if 'grow' in prop:
-        g = prop['grow']
-        p.need(isinstance(g, dict) and is_box(g.get('box')) and is_point(g.get('about')) and (is_number(g.get('by')) or is_point(g.get('by'))),
-               where, 'grow needs "box", "about" and "by" (a number, or [x, y, z])')
+    check_grow(p, where, prop)
     names = [q.get('name') for q in prop.get('split', []) + prop.get('add', [])]
     p.need(len(names) == len(set(names)), where, 'two parts have the same name')
     max_adds = 10 if prop.get('tag') == 'grabbable' else 22
@@ -208,16 +213,18 @@ def check_prop(p: Problems, where: str, prop: dict, models: dict, spec: dict) ->
         pw = f'{where} {"add" if added else "split"} "{part.get("name")}"'
         if not added:
             check_keys(p, pw, part, {'name'}, {'box', 'swatch', 'any', 'pieces', 'project', 'colour', 'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth',
-                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole'})
+                                               'material', 'surface', 'mass', 'pivot', 'on', 'span', 'remove', 'vessel', 'rail', 'look', 'cap', 'hole', 'grow'})
+            check_grow(p, pw, part)
             p.need('hole' not in part or (set(part['hole']) == {'box', 'axis'} and 'remove' not in part), pw,
                    '"hole" is {"box": [[x, y, z], [x, y, z]], "axis": [x, y, z]}: an oval hole cut through a part that is kept')
             p.need('cap' not in part or HEX.match(str(part['cap'])), pw, '"cap" is the colour, like #A1B2C3, that closes the holes in this part (a door that is a hollow tray)')
-            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project', 'cap'}),
+            p.need(part.get('remove', True) is True and not ('remove' in part and set(part) & {'hinge', 'slide', 'spin', 'knob', 'button', 'loose', 'swings', 'cloth', 'colour', 'project', 'cap', 'grow'}),
                    pw, '"remove": true takes the faces away, and goes with nothing but how to choose them')
         check_matter(p, pw, part)
         check_vessel(p, pw, part)
         p.need('span' not in part or 'swings' in part, pw, '"span" goes with "swings"')
-        p.need('pivot' not in part or 'swings' in part or 'spin' in part, pw, '"pivot" goes with "swings" or "spin"')
+        p.need('pivot' not in part or any(k in part for k in ('swings', 'spin', 'button')), pw,
+               '"pivot" goes with "swings", "spin" or "button"')
         p.need('pivot' not in part or is_point(part['pivot']), pw, '"pivot" is a point [x,y,z]')
         p.need('rail' not in part or (part.get('cloth') == 'rag' and is_box(part['rail'])), pw,
                '"rail" is the box of the bar a "cloth": "rag" is folded over: [[x,y,z],[x,y,z]]')
@@ -377,7 +384,15 @@ def check_neighbours(rooms: list[str]) -> Problems:
     And no yard's roof reaches into a room: it is drawn and solid wherever the yard is."""
     p = Problems()
     specs = {}
-    house = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']   # the gym stands alone, apart from the house
+    destinations = json.loads((ROOT / 'house.json').read_text(encoding='utf-8'))
+    house = destinations['rooms']
+    tavern = destinations.get('moes', {}).get('rooms', [])
+    # The two destinations have independent origins. They cannot share openings.
+    if any(room in tavern for room in rooms):
+        if any(room not in tavern for room in rooms):
+            p.extend(check_neighbours([room for room in rooms if room not in tavern]))
+            rooms = [room for room in rooms if room in tavern]
+        house = tavern
     for d in (ROOMS / room for room in house):
         try:
             specs[d.name] = json.loads((d / 'spec.json').read_text(encoding='utf-8'))
@@ -465,7 +480,9 @@ def check_room(name: str, models: dict) -> Problems:
         return p
     where = f'rooms/{name}/spec.json'
     check_keys(p, where, spec, {'room', 'size', 'ceiling', 'wall_thickness', 'skirting', 'colours', 'openings', 'props', 'cameras', 'checks'},
-               {'about', 'offset', 'floor_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors', 'plantings', 'hammocks'})
+               {'about', 'offset', 'floor_surface', 'wall_surface', 'floor_tiles', 'floor_joints', 'floor_picture', 'textures', 'boxes', 'cupboards', 'railings', 'stairs', 'floor_holes', 'outdoors', 'plantings', 'hammocks', 'pc_meshes', 'pc_edges_mm'})
+    if 'wall_surface' in spec:
+        check_surface(p, where, spec['wall_surface'])
     check_surface(p, where, spec.get('floor_surface', 'wood'))
     p.need(spec.get('room') == name, where, f'"room" must be "{name}", the folder name')
     p.need(is_point(spec.get('size'), 2), where, 'size is [width east-west, depth north-south] in metres')
@@ -616,6 +633,9 @@ def check_room(name: str, models: dict) -> Problems:
             p.need(safe_name(fitted.get('name')), fw, 'use a portable object name')
             p.need(is_box(fitted.get('box')), fw, 'provide two ordered corners')
             if key == 'boxes':
+                if 'behaviour' in fitted:
+                    p.need(fitted['behaviour'] in BEHAVIOURS and not any(k in fitted for k in ('slope', 'verges', 'batch')),
+                           fw, 'use a known behaviour on an individual box')
                 p.need(fitted.get('colour') in colours, fw, 'name a colour in this room')
                 p.need(fitted.get('tag', 'fixed') in TAGS, fw, 'unknown object tag')
                 if 'batch' in fitted:
@@ -639,7 +659,17 @@ def check_room(name: str, models: dict) -> Problems:
     for c in spec.get('cupboards', []):
         cw = f'{where} cupboard "{c.get("name")}"'
         check_keys(p, cw, c, {'name', 'box', 'face'}, {'doors', 'drawers', 'drawer_widths', 'drawer_knobs', 'drawer_bars',
-                                                       'shelves', 'closet', 'colours', 'filler', 'hinges', 'swing'})
+                                                       'shelves', 'closet', 'colours', 'filler', 'hinges', 'swing', 'drawer_front', 'surround'})
+        p.need('surround' not in c or ('drawer_front' in c and c['surround'] != c['drawer_front']),
+               cw, '"surround" supplies the flat face around a separate "drawer_front"')
+        if 'drawer_front' in c:
+            p.need(c.get('drawers') == 1 and not c.get('doors') and not {'drawer_knobs', 'drawer_bars', 'drawer_widths', 'filler'} & c.keys(),
+                   cw, '"drawer_front" supplies the front and pulls for one drawer on its own')
+            for key in ('drawer_front', 'surround'):
+                if key in c:
+                    panels = [q for prop in spec.get('props', []) for q in prop.get('split', []) if q.get('name') == c[key]]
+                    p.need(len(panels) == 1 and not {'remove', 'loose', 'slide', 'hinge', 'on'} & panels[0].keys(),
+                           cw, f'"{key}" names a fixed split part in this room')
         if 'drawer_knobs' in c or 'drawer_bars' in c or 'drawer_widths' in c:
             check_drawer_rows(p, c, cw)
         for k, v in c.get('colours', {}).items():
@@ -663,6 +693,18 @@ def check_room(name: str, models: dict) -> Problems:
             else:
                 p.need(face / c['drawers'] >= 0.08, cw, f'{c["drawers"]} drawers are each under 8 cm tall: make it taller, or have fewer drawers')
     names = [x.get('name') for key in ('props', 'boxes', 'cupboards') for x in spec.get(key, [])]
+    fittings = spec.get('pc_meshes', {})
+    edges = spec.get('pc_edges_mm', {})
+    if p.need(isinstance(edges, dict), where, 'pc_edges_mm must be a map of prop to radius'):
+        for prop, radius in edges.items():
+            p.need(prop in names, where, f'pc_edges_mm names an unknown prop "{prop}"')
+            p.need(is_number(radius) and 0 < radius <= 30, where, f'bad edge radius for "{prop}"')
+    if p.need(isinstance(fittings, dict), where, 'pc_meshes must be a map of part to drawing'):
+        parts = {item.get('name') for prop in spec.get('props', [])
+                 for item in [prop] + prop.get('split', []) + prop.get('add', [])}
+        for part, drawing in fittings.items():
+            p.need(part in parts, where, f'pc_meshes names an unknown part "{part}"')
+            p.need(safe_name(drawing), where, f'bad PC drawing name for "{part}"')
     for n in {n for n in names if names.count(n) > 1}:
         p.append(f'{where}: two props are called "{n}"')
     for prop in spec.get('props', []):
@@ -721,13 +763,21 @@ def check_clips_data(p: Problems, data: object, where: str) -> None:
             cw = f'{gw}[{idx}]'
             if not p.need(isinstance(cue, dict), cw, 'each cue must be an object'):
                 continue
-            check_keys(p, cw, cue, {'episode', 'seconds', 'fingerprint', 'note'}, set())
+            check_keys(p, cw, cue, {'episode', 'seconds', 'fingerprint', 'note'}, {'piano_end'})
             ep = cue.get('episode')
             p.need(isinstance(ep, str) and EPISODE_RE.fullmatch(ep) is not None, cw, '"episode" must look like "S01E03"')
             sec = cue.get('seconds')
             p.need(is_number(sec) and 0.5 <= sec <= 120.0, cw, '"seconds" must be between 0.5 and 120')
             note = cue.get('note')
             p.need(isinstance(note, str) and bool(note.strip()), cw, '"note" must briefly describe the show moment')
+            if 'piano_end' in cue:
+                try:
+                    tail = base64.b64decode(cue['piano_end'], validate=True)
+                except (ValueError, TypeError):
+                    tail = b''
+                p.need(group == 'piano' and idx == 1 and ep == 'S09E04' and sec == 43
+                       and len(tail) == 43 * 4 and len(set(tail)) > 8 and cue['piano_end'] != cue.get('fingerprint'),
+                       cw, 'piano_end needs a distinct eight-second fingerprint for the first piano duet')
             fp = cue.get('fingerprint')
             if p.need(isinstance(fp, str) and len(fp) > 0, cw, '"fingerprint" must be base64 Chromaprint data'):
                 try:

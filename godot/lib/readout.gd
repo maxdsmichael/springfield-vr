@@ -23,6 +23,8 @@ var shown := true:   # the menu can switch displays off
 		if value != shown:
 			shown = value
 			_show()
+			set_process(_rolls())
+var _phosphor: Color
 var _letters := 16
 var _label := Label3D.new()
 var _time := 0.0
@@ -37,7 +39,8 @@ func _init(size: Vector2, letters := 16, colour := Color(0.45, 1.0, 0.9)) -> voi
 	glass.mesh = QuadMesh.new()
 	glass.mesh.size = size
 	var dark := StandardMaterial3D.new()
-	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.roughness = .48
+	dark.metallic_specular = .12
 	dark.albedo_color = Color(0.03, 0.06, 0.07)
 	glass.material_override = dark
 	add_child(glass)
@@ -47,7 +50,8 @@ func _init(size: Vector2, letters := 16, colour := Color(0.45, 1.0, 0.9)) -> voi
 	_label.font = _font
 	_label.font_size = 64
 	_label.outline_size = 0
-	_label.modulate = colour
+	_phosphor = colour
+	_label.modulate = colour.darkened(.25)
 	_label.shaded = false
 	_label.double_sided = false
 	# Monospace letters are about 0.6 of their height wide: fit `letters` of them across the strip, and one line in its height.
@@ -58,11 +62,23 @@ func _init(size: Vector2, letters := 16, colour := Color(0.45, 1.0, 0.9)) -> voi
 
 # Only a text too long for the strip rolls, so only then is there work each frame.
 func _ready() -> void:
+	var parent := get_parent()
+	while parent and not parent is House:
+		parent = parent.get_parent()
+	if parent is House:
+		parent.daylight_changed.connect(_brightness)
+		_brightness(parent.solar_hour)
+	_show()
 	set_process(_rolls())
 
 
+func _brightness(hour: float) -> void:
+	# Only the characters emit light. The smoked glass reflects the room.
+	_label.modulate = _phosphor.darkened(.18 + .42 * House.time_weights(hour).w)
+
+
 func _rolls() -> bool:
-	return text.length() > _letters
+	return shown and text.length() > _letters
 
 
 func _show() -> void:

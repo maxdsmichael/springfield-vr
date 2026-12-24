@@ -16,12 +16,15 @@ func run(tt: Node) -> void:
 	view = t.app.house.view
 	await _material_audio()
 	await _object_contacts()
+	if Settings.pc_detail:
+		await _deflected_stream()
 	t.check("the sound walls are on, with a bus for each room", walls.on and AudioServer.get_bus_index("Walls tv-room") > 0 and AudioServer.get_bus_index("Walls front-porch") > 0)
 	if not walls.on:
 		return
 	camera = Camera3D.new()
 	t.add_child(camera)
 	camera.make_current()
+	await _reflections()
 	await _cup_drops()
 	var lisas: Door = t._holdable("upstairs hall door", "lisas-room")
 	var barts: Door = t._holdable("upstairs hall door", "barts-room")
@@ -45,7 +48,7 @@ func run(tt: Node) -> void:
 	t.check("behind Bart's shut door, clearly muffled (%.1f dB, %.0f Hz)" % [shut.x, shut.y], shut.x >= 12.0 and shut.y <= 2500.0 and shut.x > arch.x + 6.0)
 	var bus := AudioServer.get_bus_index(barts_room.bus)
 	t.check("a room's bus is turned down by its Amplify effect, which slides across each mix, not by its own volume, which jumps (%.1f dB)" % AudioServer.get_bus_volume_db(bus),
-			AudioServer.get_bus_volume_db(bus) == 0.0 and AudioServer.get_bus_effect(bus, 1) is AudioEffectAmplify)
+			AudioServer.get_bus_volume_db(bus) == 0.0 and AudioServer.get_bus_effect(bus, AudioServer.get_bus_effect_count(bus) - 1) is AudioEffectAmplify)
 	barts.set_angle(deg_to_rad(80.0))
 	var between := false
 	var noticed := -1
@@ -467,6 +470,32 @@ func _spend(frames: int, walk: bool) -> Vector3:
 
 
 # A sound in the middle of a room, a metre up, once the walls have taken it in.
+func _reflections() -> void:
+	for name: String in view.rooms:
+		t.check(name + " has the right indoor or outdoor response", walls.responses.has(name) != view._yards.has(name))
+	if not walls.responses.has("half-bath"):
+		return
+	var bath: SoundWalls.RoomReverb = walls.responses["half-bath"]
+	var bus := AudioServer.get_bus_index("Walls half-bath")
+	var cut := AudioServer.get_bus_effect_count(bus) - 2
+	t.check("one shared return precedes wall transmission", AudioServer.get_bus_effect(bus, cut - 1) == bath.tail and
+			AudioServer.get_bus_effect(bus, cut) is AudioEffectLowPassFilter and bath.tail.dry == 1.0)
+	t.check("PC adds two early reflections", (bath.early != null) == Settings.pc_detail and
+			(cut == 2 if Settings.pc_detail else cut == 1))
+	var door: Door = t._holdable("kitchen hallway door", "half-bath")
+	var shut := bath.rt60
+	var wet := bath.tail.wet
+	door.set_angle(deg_to_rad(30))
+	await t._frames(40)
+	var partial := bath.rt60
+	door.set_angle(deg_to_rad(90))
+	await t._frames(45)
+	t.check("the opening still grows past the transmission threshold", shut > partial and partial > bath.rt60 and wet > bath.tail.wet)
+	door.set_angle(0.0)
+	await t._frames(55)
+	t.check("closing restores the return and the room sleeps", absf(shut - bath.rt60) < 0.001 and bath not in walls._changing)
+
+
 func _sound(room: String) -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = Sounds.stream("spin_click")
@@ -531,6 +560,20 @@ func _material_audio() -> void:
 	for z: float in [0.30, 0.05, 0.06]:
 		hand.step(space, tracking, Vector3(0, 0, z), 1.0 / 90.0)
 	t.check("a tracking jump through the wall makes no knock", scene.get_child_count() == before + 2)
+	wall.set_meta("surface", "plastic")
+	var controller := XRController3D.new()
+	t.add_child(controller)
+	for wet in [false, true, false]:
+		controller.set_meta("wet_until_ms", Time.get_ticks_msec() + Water.DAMP_MS if wet else 0)
+		hand.reset()
+		before = scene.get_child_count()
+		for z: float in [0.18, 0.14, 0.09, 0.07, 0.09, 0.13]:
+			hand.step(space, tracking, Vector3(0, 0, z), 1.0 / 90.0, Vector3.INF, Vector3.INF, controller)
+		sound = scene.get_child(-1) as AudioStreamPlayer3D
+		var cue := "bop_hit_2" if wet and Settings.pc_detail else "knock_plastic"
+		t.check("one %s on plastic with a %s hand" % [cue, "wet" if wet else "dry"],
+				scene.get_child_count() == before + 1 and sound and cue in sound.stream.resource_path)
+	controller.queue_free()
 	wall.queue_free()
 	var fan := Sounds.looping("hood_fan") as AudioStreamWAV
 	var tap := Sounds.looping("water_run") as AudioStreamOggVorbis
@@ -592,6 +635,9 @@ func _object_contacts() -> void:
 	t.add_child(mesh)
 	mesh.global_position = Vector3(60, 2, 61)
 	var block := Carried.make(mesh, t, {"material": "wood"})
+	# The dummy mixer runs in real time even during accelerated physics tests.
+	# Separate the drops so a previous take finishing cannot count as a new hit.
+	var station := Vector3(60, 1, 61)
 	for trial in [["wood", "door_knock", false], ["metal", "knock_metal", false], ["cloth", "knock_cloth", true]]:
 		var platform := StaticBody3D.new()
 		platform.set_meta("surface", trial[0])
@@ -601,7 +647,8 @@ func _object_contacts() -> void:
 		shape.shape.size = Vector3(1, 0.08, 1)
 		platform.add_child(shape)
 		t.add_child(platform)
-		platform.global_position = Vector3(60, 1, 61)
+		platform.global_position = station
+		station.x += 2.0
 		block.body.freeze = true
 		block.body.global_position = platform.global_position + Vector3.UP * 0.28
 		block.body.linear_velocity = Vector3.ZERO
@@ -614,6 +661,10 @@ func _object_contacts() -> void:
 			block.body.freeze = false
 			block.body.linear_velocity = Vector3.DOWN * 2
 		var heard := {}
+		var recording := Haptics.recording
+		if trial[2]:
+			Haptics.clear_recorded()
+			Haptics.recording = true
 		for i in 17:
 			if trial[2]:
 				controller.position.y -= 0.025
@@ -622,13 +673,101 @@ func _object_contacts() -> void:
 				if node is AudioStreamPlayer3D and node.stream and node.global_position.distance_to(platform.global_position) < 0.4:
 					heard[node.get_instance_id()] = node.stream.resource_path.get_file()
 		t.check("one %s contact from the %s wood block (heard %s)" % [trial[1], "held" if trial[2] else "dropped", heard.values()], heard.size() == 1 and trial[1] in heard.values()[0])
+		if trial[2]:
+			if Settings.pc_detail:
+				var pulses := Haptics.recorded.filter(func(p: Dictionary): return p.hand == controller)
+				t.check("cloth cushions the held block without a second hard thud",
+						pulses.size() == 1 and pulses[0].frequency == 109.0 and pulses[0].strength < 0.32)
+			Haptics.recording = recording
+			Haptics.clear_recorded()
 		block.holder = null
 		block.body.freeze = true
+		if trial[0] == "wood":
+			_wet_landings(block, platform)
 		platform.queue_free()
 		await t._frames(48)
 	block.body.queue_free()
 	mesh.queue_free()
 	controller.queue_free()
+
+
+# Match two strikes at the same speed, one in the puddle and one on dry wood beside it.
+func _wet_landings(block: Carried, platform: StaticBody3D) -> void:
+	var at := platform.global_position + Vector3(0.25, 0.04, 0)
+	var pool := Water.place_puddle(t, at, 0.035, Water.COLOUR, platform)
+	var scene := t.get_tree().current_scene as Node
+	var before := scene.get_child_count()
+	for point: Vector3 in [at, at + Vector3.LEFT * 0.5]:
+		block.body.global_position = point + Vector3.UP * 0.03
+		block.sound_impact(platform, point, 2.0)
+	var extra := int(Settings.pc_detail)
+	t.check("a block hitting a spill adds one water impact only at the wet spot",
+			scene.get_child_count() == before + 2 + extra and (not Settings.pc_detail or
+			"puddle_splash_1" in scene.get_child(before).stream.resource_path and scene.get_child(before).global_position.distance_to(at) < 0.02))
+	t.check("only PC tabletop water gets a moving crest", (pool in Water._pool.rippling) == Settings.pc_detail)
+	var wet := scene.get_child(-2) as AudioStreamPlayer3D
+	var damp := scene.get_child(-1) as AudioStreamPlayer3D
+	var moved := at + Vector3.LEFT * 0.5
+	t.check("the wet corner travels with the block and the other end stays dry",
+			block.wet_at(moved) == Settings.pc_detail and not block.wet_at(moved + Vector3.LEFT * 0.15))
+	block._wet_until_ms = Time.get_ticks_msec() - 1
+	block.body.global_position = moved + Vector3.FORWARD * 0.25 + Vector3.UP * 0.03
+	block.sound_impact(platform, moved + Vector3.FORWARD * 0.25, 2.0)
+	var dry := scene.get_child(-1) as AudioStreamPlayer3D
+	t.check("the wood is audible under water, muffled while damp and back to full level when dry",
+			wet and damp and dry and "door_knock" in wet.stream.resource_path and "door_knock" in dry.stream.resource_path
+			and "door_knock" in damp.stream.resource_path and is_equal_approx(dry.volume_db - wet.volume_db, 6.0 if Settings.pc_detail else 0.0)
+			and is_equal_approx(dry.volume_db - damp.volume_db, 4.0 if Settings.pc_detail else 0.0))
+	for i in range(before, scene.get_child_count()):
+		scene.get_child(i).queue_free()
+	WaterDrain.record_wiped(pool.water)
+	pool.queue_free()
+	t.check("wiping a pool clears the sound at once", not Water.spilled_at(at))
+
+
+# Slide the same compound prop under the tap. The first impact changes with the
+# material under the stream, while the runoff continues falling into a steel sink.
+func _deflected_stream() -> void:
+	var sink := Node3D.new()
+	sink.set_meta("extras", {"material": "metal"})
+	t.add_child(sink)
+	sink.position = Vector3(62, 1, 62)
+	var basin := Vessel.basin(sink, AABB(Vector3(-1, 0, -1), Vector3(2, 0.2, 2)))
+	var prop := MeshInstance3D.new()
+	prop.mesh = BoxMesh.new()
+	prop.mesh.size = Vector3(0.5, 0.04, 0.1)
+	prop.set_meta("extras", {"material": "wood", "contact_boxes": [0, -0.04, -0.1, 0.26, 0.04, 0.1], "contact_surfaces": "metal"})
+	sink.add_child(prop)
+	prop.position = Vector3(0.15, 0.4, 0)
+	var board := Carried.make(prop, sink)
+	var tap := Water.new()
+	sink.add_child(tap)
+	tap.position.y = 0.7
+	await t._frames(3)
+	tap.flow = 1.0
+	await t._frames(3)
+	var first := tap._deflection_sound
+	var spot := sink.global_position + Vector3.UP * 0.42
+	t.check("water patters on wood before falling into the metal basin", first.playing and first.stream == Sounds.looping("water_wood")
+			and first.global_position.distance_to(spot) < 0.01 and tap._sound.playing and tap._sound.stream == Sounds.looping("water_run")
+			and tap._sound.global_position.y < spot.y - 0.3 and basin.water > 0.0)
+	t.check("rinsing the wood leaves the far handle dry", board.wet_at(spot) and not board.wet_at(spot + Vector3.RIGHT * 0.3))
+	var lower_db := tap._sound.volume_db
+	board.body.position.x = -0.15
+	await t._frames(3)
+	t.check("the same stream now hits metal", first.stream == Sounds.looping("water_pan") and board.wet_at(spot))
+	board.body.position.x = -0.55
+	await t._frames(3)
+	t.check("moving clear leaves only the basin at its full volume", not first.playing and tap._sound.playing and tap._sound.volume_db > lower_db)
+	t.check("the wet end travels with the prop", board.wet_at(spot + Vector3.LEFT * 0.4) and not board.wet_at(spot))
+	board.tidy()
+	t.check("tidying also dries a rinsed prop", not board.wet_at(spot + Vector3.RIGHT * 0.3))
+	await t._frames(3)
+	tap.flow = 0.0
+	t.check("the tap stops both stream sounds and sleeps", not first.playing and not tap._sound.playing and not tap.is_physics_processing()
+			and first.position == Vector3.ZERO and tap._sound.position == Vector3.ZERO)
+	basin.tidy()
+	sink.queue_free()
 
 
 # Exercise the real rack glass, the tile and the overlapping safety slab.

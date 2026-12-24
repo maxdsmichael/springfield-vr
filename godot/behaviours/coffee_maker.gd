@@ -78,7 +78,15 @@ func toggle_brew(hand: Node = null) -> void:
 	_set_brewing(not brewing, hand)
 
 
+func supply_changed(powered: bool) -> void:
+	if not powered and brewing:
+		_set_brewing(false)
+		set_physics_process(carried != null and carried.holder != null)
+
+
 func _set_brewing(on_now: bool, hand: Node = null) -> void:
+	if on_now and not app.house.appliances_on:
+		return
 	if brewing == on_now:
 		return
 	brewing = on_now
@@ -93,7 +101,8 @@ func _set_brewing(on_now: bool, hand: Node = null) -> void:
 	if water:
 		water.set_liquid(COFFEE_COLOUR)
 		water.flow = 0.36 if brewing else 0.0
-	Sounds.play("knob_click", prop.global_position, -4.0, 1.15 if brewing else 0.92)
+	if app.house.appliances_on:
+		Sounds.play("knob_click", prop.global_position, -4.0, 1.15 if brewing else 0.92)
 	if hand is XRController3D:
 		Haptics.tap(hand, 0.45)
 	if brewing:

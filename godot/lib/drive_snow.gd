@@ -5,6 +5,7 @@ extends MeshInstance3D
 
 const Cover := preload("res://lib/rain_cover.gd")
 const SPACING := .15
+var spacing := SPACING * .5 if Settings.pc_detail else SPACING
 const DEEP := 4
 const DEPTH := [0.0, .024, .062, .115, .42]
 const RATE := [0.0, .00035, .0015, .005, .0045]
@@ -25,7 +26,6 @@ var _tracks: ImageTexture
 var _dirty := false
 var _last_upload := 0.0
 var _last_cut := 0.0
-var _bank := StaticBody3D.new()
 var _blocks: Array[CollisionShape3D] = []
 var _next_check := 0.0
 var _check_drift := false
@@ -89,6 +89,7 @@ func setup(house: House, cover: Cover, drifts: Texture2D) -> void:
 	_scrapes = Image.create_empty(_xs.size(), _zs.size(), false, Image.FORMAT_RGF)
 	_tracks = ImageTexture.create_from_image(_scrapes)
 	paint.shader = preload("res://shaders/snow_ground.gdshader")
+	paint.set_shader_parameter("detailed", Settings.pc_detail)
 	paint.set_shader_parameter("scrapes", _tracks)
 	paint.set_shader_parameter("drifts", drifts)
 	material_override = paint
@@ -103,9 +104,10 @@ func setup(house: House, cover: Cover, drifts: Texture2D) -> void:
 # layer as furniture so a hand can still reach in and dig. The player
 # already guards against turning this layer on inside an obstacle.
 func _setup_drift() -> void:
-	_bank.collision_layer = Layers.FURNITURE
-	_bank.collision_mask = 0
-	add_child(_bank)
+	var bank := StaticBody3D.new()
+	bank.collision_layer = Layers.FURNITURE
+	bank.collision_mask = 0
+	add_child(bank)
 	if porch.size.x == 0:
 		return
 	var block := BoxShape3D.new()
@@ -117,7 +119,7 @@ func _setup_drift() -> void:
 			shape.disabled = true
 			shape.position = Vector3(porch.get_center().x + col * .185, porch.end.y + .245,
 					porch.position.z + (row + .5) * .185)
-			_bank.add_child(shape)
+			bank.add_child(shape)
 			_blocks.append(shape)
 
 
@@ -140,7 +142,7 @@ func _axis(low: float, high: float, stops: PackedFloat32Array) -> PackedFloat32A
 		var a := axis[-1]
 		if stop - a < .001:
 			continue
-		var n := ceili((stop - a) / SPACING)
+		var n := ceili((stop - a) / spacing)
 		for i in range(1, n):
 			axis.append(lerpf(a, stop, float(i) / n))
 		axis.append(stop)
@@ -277,7 +279,7 @@ func advance(dt: float) -> void:
 		_next_check -= dt
 		if _next_check <= 0:
 			_refresh_drift()
-	if _dirty and _last_upload > .06:
+	if _dirty and _last_upload > (.033 if Settings.pc_detail else .06):
 		_tracks.update(_scrapes)
 		_last_upload = 0.0
 		_dirty = false
@@ -320,11 +322,25 @@ func deposit(p: Vector3, metres: float) -> void:
 	var ground := _ground.get_pixel(x, z)
 	if _weight(ground.g) <= 0 or p.y < ground.r - .12:
 		return
+	if Settings.pc_detail:
+		# Four times as many samples. Spread the old cell's volume in a
+		# small mound, with a peak where the clump struck and softer sides.
+		for row in range(maxi(0, z-1), mini(_zs.size(), z+2)):
+			for col in range(maxi(0, x-1), mini(_xs.size(), x+2)):
+				if _weight(_ground.get_pixel(col, row).g) <= 0:
+					continue
+				var weight := (1.0 if row == z else .5) * (1.0 if col == x else .5)
+				_pile(col, row, metres * weight)
+	else:
+		_pile(x, z, metres)
+	_dirty = true
+	_check_drift = true
+
+
+func _pile(x: int, z: int, metres: float) -> void:
 	var cut := _scrapes.get_pixel(x, z)
 	cut.g = minf(.24, cut.g + metres)
 	_scrapes.set_pixel(x, z, cut)
-	_dirty = true
-	_check_drift = true
 
 
 # Read and change only the samples within reach of the blade.

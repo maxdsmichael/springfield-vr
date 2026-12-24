@@ -33,6 +33,8 @@ uniform vec2 pane_size = vec2(1.4, 1.2);                              // physica
 uniform vec3 pane_center = vec3(0.0);                                 // world centre of the window opening
 uniform vec3 pane_outward = vec3(0.0, 0.0, 1.0);                      // unit normal pointing OUT of the indoor room
 uniform float draw_streaks = 1.0;                                     // 0.0 if a game prop already supplies glass_whiteline
+uniform bool smoked_glass = false;
+uniform bool sash_glints = false;
 uniform float streak_seed = 0.0;                                      // subtle per-window hand-drawn variation
 uniform float has_interior = 0.0;                                     // 1.0 when backed by a 3D room box
 uniform bool storm = false;                                           // outer light of a projecting bay
@@ -57,13 +59,16 @@ uniform vec3 furn_col[4];
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
 varying vec2 v_local_xy;
+varying flat vec2 v_jitter;
+varying flat float out_side;
 varying float v_live;   // 0..1: how far in front of a live TV's screen the eye is (screen_plane), the same all over the pane
 
 float seg_sdf(vec2 p, vec2 a, vec2 b) {
 	vec2 pa = p - a;
 	vec2 ba = b - a;
 	float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-	return length(pa - ba * h);
+	vec2 q = pa - ba * h;
+	return dot(q, q);
 }
 
 float second_min3(vec3 v) {
@@ -74,7 +79,7 @@ float second_min3(vec3 v) {
 // each streak is a crisp white cartoon ribbon wrapped all round by a #1A1010 black cartoon ink outline,
 // matching the kitchen / Maggie's room window panes pixel-for-pixel.
 // Returns vec2(fill_white_mask, border_ink_mask).
-vec2 eval_streaks(vec2 p, vec2 sz, float cam_dist, float seed) {
+vec2 eval_streaks(vec2 p, vec2 sz, float cam_dist) {
 	vec2 dir = normalize(vec2(1.0, 0.88));       // classic ~41.5 deg cel-animation glass slash
 	vec2 perp = vec2(-dir.y, dir.x);
 	float unit = clamp(min(sz.x, sz.y), 0.32, 1.35);
@@ -82,7 +87,7 @@ vec2 eval_streaks(vec2 p, vec2 sz, float cam_dist, float seed) {
 	float core_r = 0.0046 + clamp(cam_dist * 0.00065, 0.0, 0.0065);
 	float ink_t  = 0.0034 + clamp(cam_dist * 0.00055, 0.0, 0.0050);
 	float aa     = 0.0018 + clamp(cam_dist * 0.00040, 0.0, 0.0032);
-	vec2 jitter = vec2(sin(seed * 7.13), cos(seed * 5.71)) * (0.025 * unit);
+	vec2 jitter = v_jitter * unit;
 
 	float d = 1e5;
 	if (sz.x >= 1.10) {
@@ -122,6 +127,8 @@ vec2 eval_streaks(vec2 p, vec2 sz, float cam_dist, float seed) {
 		d = min(d, seg_sdf(p, c3 - dir * l3, c3 + dir * l3));
 	}
 
+	// One square root for the nearest of the four or five strokes.
+	d = sqrt(d);
 	// Keep streaks cleanly inset from the outer window trim.
 	vec2 border = sz * 0.5 - abs(p);
 	float inside = smoothstep(0.02, 0.055, min(border.x, border.y));
@@ -201,15 +208,17 @@ vec3 trace_interior(vec3 ro_glass, vec3 rd, float cam_dist) {
 
 // Lays a colour `c` with coverage `ca` over what is there (col with coverage a).
 void over(inout vec3 col, inout float a, vec3 c, float ca) {
-	float out_a = ca + a * (1.0 - ca);
-	col = (c * ca + col * a * (1.0 - ca)) / max(out_a, 1e-4);
-	a = out_a;
+	// Keep intermediate layers premultiplied. Only divide at the end.
+	col = mix(col, c, ca);
+	a = ca + a * (1.0 - ca);
 }
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 	v_local_xy = VERTEX.xy;
+	v_jitter = vec2(sin(streak_seed * 7.13), cos(streak_seed * 5.71)) * 0.025;
+	out_side = dot(INV_VIEW_MATRIX[3].xyz - pane_center, pane_outward);
 	// Worked out here, four times a pane, not for every pixel: it only depends on where the eye is. It eases in
 	// over the first 0.4 m in front of the screen; RoomView draws the room from just in front of it (> 0 m).
 	float facing = dot(INV_VIEW_MATRIX[3].xyz, screen_plane.xyz) - screen_plane.w;
@@ -224,9 +233,7 @@ void fragment() {
 	float cam_dist = length(to_frag);
 	vec3 rd = to_frag / max(cam_dist, 1e-4);
 
-	// True only when viewing the window from OUTSIDE looking IN.
-	float out_side = dot(cam - pane_center, pane_outward);
-	float cos_inc = abs(dot(rd, normalize(v_world_normal)));
+	float cos_inc = abs(dot(rd, v_world_normal));
 
 	float interior_a = 0.0;
 	if (has_interior > 0.5 && out_side > 0.04) {
@@ -247,14 +254,25 @@ void fragment() {
 	// Subtle cool-glass tint + sash perimeter depth vignette + grazing Fresnel sheen, in that light.
 	vec2 border = pane_size * 0.5 - abs(v_local_xy);
 	float sash_rim = 1.0 - smoothstep(0.0, 0.045, min(border.x, border.y));
-	float fresnel = pow(clamp(1.0 - cos_inc, 0.0, 1.0), 3.2);
+	float grazing = clamp(1.0 - cos_inc, 0.0, 1.0);
+	float fresnel = grazing * grazing * grazing;
 	vec3 glass_sheen_col = mix(vec3(0.84, 0.93, 1.0), vec3(0.96, 0.99, 1.0), fresnel) * near_light;
 	float glass_a = clamp(0.045 + sash_rim * 0.075 + fresnel * 0.14, 0.0, 0.30);
 	// A cool patch of sky in daylight from the street. Stay clear up
 	// close, looking out, and wherever a live screen needs to be legible.
 	float daylight = smoothstep(0.30, 0.88, outdoor.g);
 	float reflection = out_side > 0.0 ? daylight * smoothstep(1.6, 5.6, cam_dist) * (1.0 - v_live) : 0.0;
-	vec3 sky = mix(vec3(0.16, 0.58, 0.68), vec3(0.37, 0.80, 0.85), smoothstep(-0.6, 0.6, v_local_xy.y));
+	// The horizon lines up across the sashes and moves with the eye.
+	// Outdoor light turns amber as the sun drops. Keep indoor light
+	// visible through the cooler upper part of the reflection.
+	float height = smoothstep(-0.12, 0.58, rd.y);
+	float sunset = smoothstep(0.045, 0.28, outdoor.r - outdoor.b);
+	vec3 sky = mix(vec3(0.43, 0.80, 0.89), vec3(0.12, 0.51, 0.70), height);
+	sky = mix(sky, mix(vec3(1.0, 0.76, 0.65), vec3(0.44, 0.40, 0.72), height), sunset);
+	if (smoked_glass) {
+		sky = mix(vec3(0.040, 0.25, 0.34), vec3(0.009, 0.055, 0.088), height);
+		sky = mix(sky, mix(vec3(0.49, 0.26, 0.19), vec3(0.081, 0.047, 0.15), height), sunset);
+	}
 	glass_sheen_col = mix(glass_sheen_col, sky * outdoor.rgb, reflection);
 	glass_a = mix(glass_a, storm ? 0.48 : 0.82, reflection);
 
@@ -266,6 +284,7 @@ void fragment() {
 		alpha = interior_a;
 	}
 	vec3 background = col;
+	col *= alpha;
 	// The glow lies fully over the painted room far off, but only lightly over the real room drawn close up (or far
 	// off behind a live TV), so its ink and colours still read through it. A pane with no painted room (the back
 	// door's porthole) goes by distance alone: past fade_end the room behind it isn't drawn either, and the glow
@@ -277,10 +296,21 @@ void fragment() {
 	over(col, alpha, glass_sheen_col, mix(glass_a, min(glass_a * 0.55, 0.22), interior_a * (1.0 - reflection)));
 
 	float streak_w = clamp(max(draw_streaks, interior_a), 0.0, 1.0);
-	if (streak_w > 0.01) {
+	if (sash_glints) { streak_w = .47; }
+	if (streak_w > 0.01 && (!smoked_glass || sash_glints)) {
 		// Mirror X when viewed from the indoor side so cel-animation streaks always slash bottom-left to top-right (/).
 		vec2 streak_p = vec2(out_side < 0.0 ? -v_local_xy.x : v_local_xy.x, v_local_xy.y);
-		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist, streak_seed) * streak_w;
+		vec2 sm = eval_streaks(streak_p, pane_size, cam_dist);
+		if (sash_glints && lift > .0) {
+			// The upper light is fixed. Its lower neighbour slides behind
+			// it, carrying the glint on that half up with the handle.
+			vec2 lower = streak_p - vec2(.0, lift);
+			sm *= step(.0, streak_p.y);
+			if (lower.y < .0) {
+				sm = max(sm, eval_streaks(lower, pane_size, cam_dist));
+			}
+		}
+		sm *= streak_w;
 		// A glint is light caught, so it is no brighter than the light: moonlight on a dark window, but pale
 		// over a window glowing from inside.
 		vec3 glint_light = out_side > 0.0 ? mix(outdoor.rgb, vec3(1.0), clamp(glow.a * 1.5, 0.0, 1.0)) : inside_light;
@@ -297,6 +327,6 @@ void fragment() {
 	// Keep the distant room behind an open sash. No streak or reflection
 	// may bridge the opening, even where the room has faded out.
 	bool open = v_local_xy.y + pane_size.y * 0.5 < lift;
-	ALBEDO = open ? background : col;
+	ALBEDO = open ? background : col / max(alpha, 1e-4);
 	ALPHA = open ? interior_a : clamp(alpha, 0.0, 1.0);
 }

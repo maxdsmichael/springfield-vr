@@ -22,6 +22,7 @@ var _green: Array[Color] = []
 var _autumn: Array[Color] = []
 var _ranges := []
 var _house: House
+var _season := "summer"
 
 
 static func material() -> ShaderMaterial:
@@ -85,14 +86,18 @@ func crown(room: String, tree: String, palette: int) -> void:
 	if crown_mesh.get_meta("batched", false):
 		var batch := root.get_node("StaticBatch") as MeshInstance3D
 		# In the untextured batch only RGBA8 colours live in the attribute
-		# buffer. Pack both choices once so a season change needs no rebuild.
+		# buffer. Pack the colours once so a season change needs no rebuild.
 		# One [surface, spans] entry for each batch surface that holds crowns.
 		for surface: Array in batch.mesh.get_meta("crowns", []):
 			for span: Array in surface[1]:
 				if span[0] == tree:
 					var autumn: Color = PALETTE[palette][span[1] % 3]
-					_ranges.append([batch.mesh, surface[0], span[2] * 4,
-							_swatch(span[3], span[4]), _swatch(span[3], autumn)])
+					var row := [batch.mesh, surface[0], span[2] * 4,
+							_swatch(span[3], span[4]), _swatch(span[3], autumn)]
+					if Settings.pc_detail:
+						row.append(_swatch(span[3], _foliage(span[4], "spring")))
+						row.append(_swatch(span[3], _foliage(span[4], "winter")))
+					_ranges.append(row)
 		return
 	for i in crown_mesh.get_surface_override_material_count():
 		var shared := crown_mesh.get_surface_override_material(i) as BaseMaterial3D
@@ -112,13 +117,29 @@ func _swatch(count: int, colour: Color) -> PackedByteArray:
 	return pixels.to_byte_array()
 
 
-func season(autumn: bool) -> void:
+func _foliage(base: Color, season_name: String) -> Color:
+	# Keep the painted light and shade. New growth leans yellow-green
+	# while winter takes a little of the colour out of the canopy.
+	if season_name == "spring":
+		return base.lerp(Color("#C6E958"), .31)
+	if season_name == "winter":
+		return base.lerp(Color("#658A99"), .45)
+	return base
+
+
+func season(chosen: String) -> void:
+	if not Settings.pc_detail and chosen != "autumn":
+		chosen = "summer"
+	if chosen == _season:
+		return
+	_season = chosen
+	var index := 4 if chosen == "autumn" else 5 if chosen == "spring" else 6 if chosen == "winter" else 3
 	for span: Array in _ranges:
 		var batch: ArrayMesh = span[0]
-		batch.surface_update_attribute_region(span[1], span[2], span[4] if autumn else span[3])
+		batch.surface_update_attribute_region(span[1], span[2], span[index])
 	var tint: Color = _house._palette_for_hour(_house.solar_hour).yard
 	for i in _paints.size():
-		var base := _autumn[i] if autumn else _green[i]
+		var base := _autumn[i] if chosen == "autumn" else _foliage(_green[i], chosen)
 		_paints[i].set_meta("lit", base)
 		_paints[i].albedo_color = base * tint
 

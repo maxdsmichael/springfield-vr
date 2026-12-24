@@ -36,6 +36,8 @@ var _active := 0      # which outlets currently use a physical stream
 var _blocked := 0     # items left under an outlet, including a cup on the grate
 var _batch := 0       # water at the outlets this step, before the buried line
 var _probe := PhysicsRayQueryParameters3D.new()
+var windows: Node
+var basement: WaterDrain
 
 
 func setup(app: Node, weather: Node) -> void:
@@ -52,10 +54,21 @@ func setup(app: Node, weather: Node) -> void:
 	FluidTrail.for_house(app.house, app)
 	_sources.assign(get_tree().get_nodes_in_group(Fire.GROUP))
 	_fit_pipes(app.house)
+	if Settings.pc_detail:
+		windows = preload("res://lib/window_rain.gd").new()
+		add_child(windows)
+		windows.setup(app.house, weather.cover)
+		var laundry := app.house.get_node_or_null("basement/laundry sink") as MeshInstance3D
+		if laundry and street:
+			basement = preload("res://lib/basement_sump.gd").new()
+			laundry.get_parent().add_child(basement)
+			basement.setup(app.house, laundry)
 
 
 func set_rain(mm_per_hour: float) -> void:
 	_rate = maxf(0.0, mm_per_hour)
+	if windows and _weather.mode != "hurricane":
+		windows.clear()
 	if _rate > 0.0 and not is_physics_processing():
 		set_physics_process(true)
 
@@ -72,6 +85,8 @@ func _physics_process(dt: float) -> void:
 	if _depth > 0.0:
 		_collect(_depth)
 		_cool(_depth)
+		if windows and _weather.mode == "hurricane":
+			windows.advance(_depth, STEP)
 	if street:
 		_route(_depth * roof_area)
 		# A physics tick can straddle two batches. Deliver the fraction from
@@ -133,7 +148,12 @@ func _cool(depth: float) -> void:
 
 func _route(litres: float) -> void:
 	WaterDrain.roof_rain_litres += litres
-	_waiting += _line[_next]
+	# Only divert what made it past the downspouts and through the buried pipe.
+	# The same litre cannot land in a bucket, the sump and the street.
+	var arrived := _line[_next]
+	if basement and arrived > 0.0 and _weather.mode == "hurricane":
+		arrived -= basement.backflow(arrived, roof_area, STEP)
+	_waiting += arrived
 	_line[_next] = litres
 	_batch = (_next + BURIED) % TRANSIT
 	flow_lps = _line[_batch] / STEP

@@ -36,6 +36,7 @@ var lights_room := false   # a ceiling lamp: it is the room's light
 var plugged := true
 var switches: Array[PushButton] = []
 var glows: Array[MeshInstance3D] = []
+var _pulls: Array[Node3D] = []
 
 var _glow_mats: Array[Array] = []   # per-glow-mesh array of ShaderMaterial/null (by surface)
 var _off_mats: Array[Array] = []    # per-glow-mesh array of original override Material
@@ -114,6 +115,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		var cord := button.part.get_parent().find_child(String(button.part.name) + " cord", false, false)
 		if cord:   # the chain rides on its ball
 			cord.reparent(button.part)
+			if Settings.pc_detail and button.by_grab and cord is MeshInstance3D:
+				var pull := preload("res://lib/pull_chain.gd").new()
+				pull.attach(button, cord)
+				_pulls.append(pull)
 
 	_carried = prop.get_meta("carried") as Carried if prop.has_meta("carried") else null
 	for h: Hinge in prop.find_children("*", "Hinge", true, false):
@@ -162,6 +167,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 
 	_starts_on = lights_room
 	_show(_starts_on, false)
+	if Settings.pc_detail:
+		app.house.mains_changed.connect(func(_powered: bool):
+			if on:
+				_show(true, false))
 	if lights_room:   # the room's light switch switches it too: off with the room, on with it
 		app.house.lit.connect(func(where: Node3D, lights_on: bool):
 			if where == room and lights_on != on:
@@ -271,6 +280,30 @@ func _add_halo(target: MeshInstance3D, box: AABB) -> void:
 	halo.visible = false
 	target.add_child(halo)
 	_halos.append(halo)
+	if not Settings.pc_detail and room and app.house._yards.has(String(room.name)):
+		# Only the outdoor static batch catches this light. A short,
+		# shadowless bulb can then sit against the wall without spilling
+		# through it onto the hall or the TV room.
+		var pool := OmniLight3D.new()
+		pool.name = "LanternLight"
+		pool.light_color = Color("#ffb15d")
+		pool.light_cull_mask = House.YARD_SURFACE
+		pool.light_specular = 0.0
+		pool.omni_range = 3.4
+		pool.omni_attenuation = 1.15
+		pool.distance_fade_enabled = true
+		pool.distance_fade_begin = 11.0
+		pool.distance_fade_length = 3.0
+		halo.add_child(pool)
+		pool.global_position.y -= 0.12
+		app.house.daylight_changed.connect(_lantern.bind(pool))
+		_lantern(app.house.solar_hour, pool)
+
+
+func _lantern(hour: float, pool: OmniLight3D) -> void:
+	var day := smoothstep(5.4, 7.2, hour) * (1.0 - smoothstep(17.3, 19.0, hour))
+	pool.light_energy = 1.85 * (1.0 - day)
+	pool.visible = pool.light_energy > 0.02
 
 
 # The desk lamp stays put. Its foot sits on the worktop and its reflector points
@@ -315,8 +348,20 @@ static func halo_paint() -> ShaderMaterial:
 	return _halo_paint
 
 
+# A PC drawing combines the shade, lining and dark rim into one surface.
+# Keep the switch, power cable and room dimmer on the same path as before.
+func replace_finish(part: MeshInstance3D, off: Material, lit: Material) -> void:
+	var i := glows.find(part)
+	if i >= 0:
+		_off_mats[i] = [off]
+		_glow_mats[i] = [lit]
+		part.material_override = lit if on else off
+
+
 func _show(lit: bool, refresh_room := true) -> void:
-	on = lit
+	on = lit   # the switch stays where the player left it during an outage
+	if Settings.pc_detail:
+		lit = lit and app.house.mains_on
 	for i in glows.size():
 		var mi := glows[i]
 		if not is_instance_valid(mi) or mi.mesh == null:
@@ -422,6 +467,8 @@ func _stir() -> void:
 func tidy() -> void:
 	for button in switches:
 		button.stays = false
+	for pull in _pulls:
+		pull.reset()
 	if _carried != null:   # its body was put back where it started: its arms and cord go with it
 		_carried.looks.global_transform = _carried.body.global_transform   # now, not when the body's follower catches up: the cord measures from it
 		_stir()

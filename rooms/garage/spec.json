@@ -1,5 +1,26 @@
 {
   "room": "garage",
+  "pc_meshes": {
+    "marges car": "washer-tank",
+    "ceiling bulb glass": "bulb",
+    "moving pull chain": "pull",
+    "moving pull chain cord": "chain"
+  },
+  "pc_edges_mm": {
+    "garage door opener": 3,
+    "marges car": 5,
+    "workbench": 5,
+    "pegboard": 3,
+    "level": 1,
+    "garden tool rack": 2,
+    "leaf blower": 3,
+    "snow blower": 3,
+    "spice rack": 2,
+    "socket set": 2,
+    "trash can": 4,
+    "workshop clock": 2,
+    "floor drain": 1
+  },
   "about": "Garage: concrete floor with a recessed slotted floor drain, plain grey walls, the big door in the south wall that rolls up from a button by the house door and opens on the driveway (rooms/front-porch), Marge's car, a workbench and a pegboard of tools, shelves, a garden-tool rack, and a bare bulb on a pull chain. West to the kitchen hallway. Format: docs/room-spec.md.",
   "size": [5.6, 5.84],
   "offset": [11.12, -3.64],

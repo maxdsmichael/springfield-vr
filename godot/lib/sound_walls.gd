@@ -28,6 +28,14 @@ class_name SoundWalls
 extends Node
 
 const GROUP := &"sound_walls"
+const RoomReverb := preload("res://lib/room_reverb.gd")
+
+var profiles := {}  # room surveys from the build, absent on old builds and outdoors
+var responses := {}  # room name -> RoomReverb
+var _filter_slot := PackedInt32Array()
+var _leaks: Array[Array] = []  # per door: response on each side and the area of the passage
+var _apertures := PackedFloat32Array()
+var _changing: Array[RoomReverb] = []
 
 # What each step between two rooms takes away: x decibels quieter, y octaves duller (the low-pass comes
 # down from 20 kHz by that many halvings). Along a way they add up.
@@ -136,6 +144,10 @@ func begin(the_view: RoomView) -> void:
 		_ears = _ears_now()
 		for d in _doors.size():
 			_look_at_door(d)
+		for response: RoomReverb in responses.values():
+			response.aperture = response.target
+			response.apply()
+		_changing.clear()
 		_ways(_ears)
 		_local_room = int(_number[_ears[0]]) if _ears.size() == 1 else -1
 		for r in _buses.size():
@@ -158,21 +170,30 @@ func _make_buses() -> void:
 		yard_bus = StringName(PREFIX + destinations[-1])
 	for room in destinations:
 		var bus := StringName(PREFIX + room)
-		if AudioServer.get_bus_index(bus) < 0:   # not left from an earlier house (the app built again)
+		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus(at)
 			AudioServer.set_bus_name(at, bus)
-			var cut := AudioEffectLowPassFilter.new()
-			cut.db = AudioEffectFilter.FILTER_12DB
-			AudioServer.add_bus_effect(at, cut)
 		var i := AudioServer.get_bus_index(bus)
-		if AudioServer.get_bus_effect_count(i) < 2:   # also on a bus left by an app built before the volume was an effect
-			AudioServer.add_bus_effect(i, AudioEffectAmplify.new(), 1)
+		# These buses outlive a scene. Clear the previous room's delay lines
+		# on reload. Reflections travel through the same wall as the direct hit.
+		while AudioServer.get_bus_effect_count(i) > 0:
+			AudioServer.remove_bus_effect(i, 0)
+		if profiles.has(room) and not view._yards.has(room):
+			var response := RoomReverb.new(profiles[room], Settings.pc_detail)
+			responses[room] = response
+			response.install(i)
+		var cut := AudioEffectLowPassFilter.new()
+		cut.db = AudioEffectFilter.FILTER_12DB
+		var amp := AudioEffectAmplify.new()
+		_filter_slot.append(AudioServer.get_bus_effect_count(i))
+		AudioServer.add_bus_effect(i, cut)
+		AudioServer.add_bus_effect(i, amp)
 		AudioServer.set_bus_send(i, "Master")
 		AudioServer.set_bus_volume_db(i, 0.0)   # the Amplify effect turns it down
 		_buses.append(bus)
-		_filters.append(AudioServer.get_bus_effect(i, 0))
-		_filter_on.append(int(AudioServer.is_bus_effect_enabled(i, 0)))
-		_amps.append(AudioServer.get_bus_effect(i, 1))
+		_filters.append(cut)
+		_filter_on.append(1)
+		_amps.append(amp)
 		at = i + 1
 	for room in _names:   # a partition's bus for every room's, now, not the first time a sound is behind one in play
 		_local_bus(StringName(PREFIX + room))
@@ -227,6 +248,9 @@ func _make_edges() -> void:
 		var door := -1
 		if leaf:   # what it costs is worked out from how open it is (_ways); open, at least what the opening costs
 			door = _add_door(leaf, Vector2(maxf(cost.x, DOOR_OPEN.x), maxf(cost.y, DOOR_OPEN.y)))
+		if not p.get("missing_barrier", false):
+			for name: String in p.rooms:
+				_opening(name, box.size, door)
 		var a: int = _number[p.rooms[0]]
 		var b: int = _number[p.rooms[1]]
 		_edges[a].append([b, cost, door])
@@ -242,11 +266,26 @@ func _make_edges() -> void:
 	for h in hung:   # any non-entrance exterior wall doors
 		if not h.entrance and h not in _doors:
 			var r: int = _number[room_of(h.body.global_transform * h._box.get_center())]
-			_outside_doors[r].append(_add_door(h, DOOR_OPEN))
+			var index := _add_door(h, DOOR_OPEN)
+			_outside_doors[r].append(index)
+			_opening(_names[r], h._box.size, index)
+
+
+func _opening(room: String, size: Vector3, door: int) -> void:
+	var response: RoomReverb = responses.get(room)
+	if response == null:
+		return
+	var area := maxf(size.x * size.z, maxf(size.x, size.z) * size.y)
+	if door < 0:
+		response.target += area
+	else:
+		_leaks[door].append([response, area])
 
 
 func _add_door(door: Node, wide: Vector2) -> int:
 	_doors.append(door)
+	_leaks.append([])
+	_apertures.append(0.0)
 	_open.append(-1)
 	_wide.append(wide)
 	return _doors.size() - 1
@@ -342,6 +381,11 @@ func _process(dt: float) -> void:
 			_local_path(p, _at[p])
 	if not _settling.is_empty():
 		_glide(dt)
+	var index := _changing.size()
+	while index > 0:
+		index -= 1
+		if _changing[index].step(dt):
+			_changing.remove_at(index)
 	_spent += Time.get_ticks_usec() - start
 	cost_us = _spent
 	slowest_us = maxi(slowest_us, _spent)
@@ -351,7 +395,19 @@ func _process(dt: float) -> void:
 # Whether a door or roll-up shutter has opened or shut a step since it was last looked at.
 func _look_at_door(d: int) -> bool:
 	var node: Node = _doors[d]
-	var share := clampf(absf((node as Door).angle()) / AJAR, 0.0, 1.0) if node is Door else clampf(float(node.get("opening")) / 0.15, 0.0, 1.0)
+	var angle := absf((node as Door).angle()) if node is Door else float(node.get("opening"))
+	# Direct transmission saturates early. The area available for sound
+	# to escape keeps growing all the way to a right angle.
+	var fraction := sin(minf(angle, PI / 2.0)) if node is Door else clampf(angle, 0.0, 1.0)
+	var change := fraction - _apertures[d]
+	if absf(change) > 0.003 or (change != 0.0 and fraction == 0.0):
+		_apertures[d] = fraction
+		for opening: Array in _leaks[d]:
+			var response: RoomReverb = opening[0]
+			response.target += change * opening[1]
+			if response not in _changing:
+				_changing.append(response)
+	var share := clampf(angle / (AJAR if node is Door else 0.15), 0.0, 1.0)
 	var open := roundi(share * STEPS)
 	if open == _open[d]:
 		return false
@@ -486,7 +542,7 @@ func _apply(r: int, v: Vector2) -> void:
 	# The effect has to change state only at the start or end of a glide.
 	if _filter_on[r] != int(enabled):
 		_filter_on[r] = int(enabled)
-		AudioServer.set_bus_effect_enabled(_bus_at[r], 0, enabled)
+		AudioServer.set_bus_effect_enabled(_bus_at[r], _filter_slot[r], enabled)
 
 
 # Find the room a sound is in again, and send it through that room's walls if it has changed. Only once
@@ -649,8 +705,9 @@ func through(p: AudioStreamPlayer3D) -> Vector2:
 		if AudioServer.get_bus_name(i).begins_with(LOCAL_PREFIX):
 			partition = PARTITION
 		if AudioServer.get_bus_name(i).begins_with(PREFIX):
-			var cut: AudioEffectLowPassFilter = AudioServer.get_bus_effect(i, 0)
-			var hz := cut.cutoff_hz if AudioServer.is_bus_effect_enabled(i, 0) else BRIGHT
+			var slot := AudioServer.get_bus_effect_count(i) - 2
+			var cut: AudioEffectLowPassFilter = AudioServer.get_bus_effect(i, slot)
+			var hz := cut.cutoff_hz if AudioServer.is_bus_effect_enabled(i, slot) else BRIGHT
 			return Vector2(partition.x - _bus_db(i), minf(hz, BRIGHT / pow(2.0, partition.y)))
 		i = AudioServer.get_bus_index(AudioServer.get_bus_send(i))
 	return Vector2(0.0, BRIGHT)
@@ -690,5 +747,5 @@ func heard_db(p: AudioStreamPlayer3D) -> float:
 func _bus_db(i: int) -> float:
 	var db := AudioServer.get_bus_volume_db(i)
 	if AudioServer.get_bus_name(i).begins_with(PREFIX) and AudioServer.get_bus_effect_count(i) > 1:
-		db += (AudioServer.get_bus_effect(i, 1) as AudioEffectAmplify).volume_db
+		db += (AudioServer.get_bus_effect(i, AudioServer.get_bus_effect_count(i) - 1) as AudioEffectAmplify).volume_db
 	return db

@@ -120,7 +120,7 @@ func _physics_process(dt: float) -> void:
 			Sounds.play("lamp_click", light.global_position)
 		_trigger_was = pressed
 	elif hanging:
-		if prop.layers == 0:
+		if (prop.layers & ~RoomView.PARKED) == 0:
 			return  # RoomView has put the yard away.
 		# A slow cross breeze and a smaller drift. Rotate around the clip, never the fuel tank.
 		_phase += dt

@@ -101,6 +101,7 @@ var held := {}               # controller -> {kind: "item" / "slide" / "edge" / 
 var _lead := 0.0             # a head start for the next thing taken out of a pocket, metres
 var _lid_mount: Vector3
 var _stop_fade: Tween
+var _powered := true
 var volume_knob: Knob        # null for a player without one
 var _next_track: Media.Ahead # the next track, read on a worker thread while this one plays
 var _readouts_seen := -1     # the menu's readouts choice, as last looked at
@@ -143,6 +144,8 @@ func setup(prop: Node3D, main: Node) -> void:
 	_make_album(folder, _discs(folder))
 	_holdables()
 	tidy()
+	if Settings.pc_detail:
+		supply_changed(app.house.appliances_on)
 	if FileAccess.file_exists(Media.folder("music") + "/autostart") and not discs.is_empty():
 		_leave(discs[0])
 		_put_on_platter(discs[0])
@@ -544,6 +547,22 @@ func _put_on_platter(disc: Dictionary) -> void:
 
 # ---------- the needle and the music ----------
 
+# The needle stays in its groove. Even a brief interruption needs another press
+# of Play, which resumes the same recording without opening the file again.
+func supply_changed(powered: bool) -> void:
+	_powered = powered
+	if powered:
+		return
+	readout.text = ""
+	if needle:
+		paused = true
+		for p: AudioStreamPlayer in players:
+			p.stream_paused = true
+	elif _stop_fade and _stop_fade.is_running():
+		_stop_fade.kill()
+		_stop_players()
+
+
 func _stylus(s: float) -> Vector3:
 	return _at(PIVOT) + Basis(Vector3.UP, -s) * (STYLUS - PIVOT)
 
@@ -560,7 +579,10 @@ func _drop_needle() -> void:
 	swing = clampf(swing, swing_first, swing_last)
 	var count: int = on_platter.tracks.size()
 	track = mini(int((swing - swing_first) / (swing_last - swing_first) * count), count - 1)
-	_play()
+	if _powered:
+		_play()
+	else:
+		paused = true   # a hand can still lower the arm onto a stationary disc
 
 
 func _lift_needle() -> void:
@@ -609,10 +631,15 @@ func _play() -> void:
 		p.stream_paused = false
 		p.play()
 	feed.wake()
+	_show_title()
+	Media.detail("RECORDS playing %s" % path.get_file())
+
+
+func _show_title() -> void:
+	var path: String = on_platter.tracks[track]
 	# "1-first.mp3", "03 Second Song.ogg": the display drops the numbering and says which track it is.
 	var title := RegEx.create_from_string("^[\\d\\s._-]*").sub(path.get_file().get_basename(), "").replace("_", " ")
 	readout.text = "%d %s" % [track + 1, title]
-	Media.detail("RECORDS playing %s" % path.get_file())
 
 
 func _exit_tree() -> void:
@@ -622,7 +649,7 @@ func _exit_tree() -> void:
 
 
 func _track_ended() -> void:   # the next track, or the end of the disc
-	if not needle:
+	if not needle or paused or not _powered:
 		return
 	track += 1
 	if track >= on_platter.tracks.size():
@@ -896,14 +923,20 @@ func _physics_process(_dt: float) -> void:
 # One of the four buttons on the front was pushed home (lib/interact/push_button.gd).
 func _pressed(key: String) -> void:
 	click.play()
+	if not _powered:
+		return
 	match key:
 		"play":   # playing: pause or carry on. Not playing: the arm goes to the start of the record by itself
-			if needle:
+			if needle and paused and not players[0].stream_paused:
+				_play()   # the needle was lowered by hand while the power was out
+			elif needle:
 				paused = not paused
 				for p: AudioStreamPlayer in players:
 					p.stream_paused = paused
 				if not paused:
 					feed.wake()
+					if readout.text.is_empty():
+						_show_title()
 			elif on_platter and not _in_hand("arm"):
 				swing = swing_first
 				_drop_needle()

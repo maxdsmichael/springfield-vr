@@ -12,6 +12,8 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 |---|---|---|
 | `room` | yes | the folder name, e.g. `"tv-room"` |
 | `about` | | a sentence for readers |
+| `pc_meshes` | | Optional map from a prop or moving part to a drawing in `models/pc_fittings.glb`. For instance, `"tv screen": "glass"` keeps the moving screen and its picture. The drawing uses the part's local origin. On either car, `"washer-tank"` adds the bottle, level and cap inside the car's own frame. The painted body and its dirt stay in place. In the kitchen, `"toaster"` and `"toast-lever"` keep the original push target, with a dial on the case and a lift on the lever. |
+| `pc_edges_mm` | | Optional map from prop name to edge radius in millimetres. Blender rounds suitable solid corners on a separate PC copy. Trim, doors and fitted cabinets get a small radius too. Thin faces keep their shape. |
 | `size` | yes | `[width east-west, depth north-south]` of the inside of the room |
 | `ceiling` | yes | ceiling height |
 | `wall_thickness` | yes | usually `0.12` |
@@ -19,6 +21,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
 | `floor_surface` | | What hands and loose objects hear on the floor and its thresholds. Defaults to wood. |
+| `wall_surface` | | Wall finish used for room reflections. Defaults to painted plaster. Use a surface such as `ceramic` for tile. Furnishings in front of the wall contribute their own materials. |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `floor_joints` | | `{"x": [...], "y": [...], "width": 0.014, "apron": 0.14}`: poured-concrete saw-cut expansion joints in `joint` and an optional south doorway apron in `apron` across a monolithic `floor` slab |
 | `floor_picture` | | a picture laid across the whole floor, its top edge north: a patterned carpet. A file in the room folder, drawn by a script of ours (`tools/draw_rumpus_carpet.py`). Never the game's or the show's own |
@@ -148,6 +151,7 @@ A `hammocks` entry gives a `name`, two 3D tie points in `ends`, the fabric's `wi
 | `source` | where the geometry comes from. `{"game": [boxes], "min_span": m}`: every loose part of the game house whose centre is inside one of the boxes (game coordinates, `[[low x, y, z], [high x, y, z]]`); `min_span` skips parts smaller than that. Or `{"model": "sofa", "keep": ratio}`: a model from `models/models.json` (`CC0` or `CC BY 4.0`), optionally thinned to that share of its faces. Models with `"coloured": true` in `models/models.json` keep their own multi-material palette unless `"colour"` overrides it |
 | `fit` | target size in metres along `x`, `y` and/or `z`, measured before `rot`. One axis keeps proportions; several stretch to each, and any axis not given takes their average scale |
 | `rot` | degrees anticlockwise, seen from above |
+| `silhouette` | `true` keeps the outer ink outline and skips sharp edge lines. Use it when the triangles of a smooth curved prop leave streaks on its surface. |
 | `at` | placement of the prop's bottom centre. `x`, `y` in room metres; `"flush": "<wall>"` pushes it against that wall instead (2 cm short of it for floor-standing things). `z` is `"floor"` (default), `"ceiling"`, `{"bottom": m}` or `{"centre": m}` |
 | `colour` | paint the whole prop one colour. Required for models, which have no textures |
 | `solid` | `false` for flat things you walk over, like rugs: no body collision |
@@ -174,6 +178,8 @@ A behaviour often needs part of a prop as its own object: a knob that turns, a l
 
 A part takes the faces that match: `box` (room metres, faces wholly inside), `swatch` (the UV spot of the palette colour the faces use), or both. `"any": [{...}, {...}]` takes faces matching any one of several such choices. `"pieces": true` makes the box take whole loose pieces whose centre is inside it instead, for a part that sits among others (the phone's handset lies between the prongs of its cradle). `"pieces": "whole"` takes only pieces that lie wholly inside, and both work with `any` of several boxes. **A part whose name starts with `moving ` is something the app moves**: it gets its own outline, which travels with it, and its own collision for hands. Its origin is its centre, which is the axis a knob turns on. **`hinge` makes a moving part a door or a lid** that hands and thrown things can swing: `"hinge": {"line": [[x,y,z],[x,y,z]], "max": 115}`. `line` is two points on the hinge, in room metres. The part opens by turning counter-clockwise about the line, looking from the second point back to the first (so for a line going up: counter-clockwise seen from above). To open the other way, swap the two points. `max` is how far it opens, in degrees; `min` (default 0) lets it go the other way too. **`knob` makes a moving part a knob** that clicks from position to position when a hand twists it: `"knob": {"axis": [1, 0, 0]}`. `axis` is the direction it turns about, in room axes; `detent` (default 30) is the degrees between positions. `project` lays a picture flat across the part (used for the TV screen), and `colour` repaints it.
 
+A split part can have its own `grow`. This runs after the split and before `cap`. In the china cabinets it draws the two meeting edges apart by a few millimetres without moving the other door or the shelves.
+
 For a sloping panel, give its `hinge` a `tilt` in degrees around the room's east axis. For example, the wagon's rear window leans forward at `-20`. This aligns the face a hand pushes with the glass. The mesh and hinge line stay in their original closed positions.
 
 **`slide` makes a moving part a drawer or a sliding door** that runs in a straight line: `"slide": {"axis": [0, -1, 0], "max": 0.3}`. `axis` is the way it opens, in room axes; `max` is how far, in metres. A hand takes it anywhere on it and it follows the hand along that line only; nearly shut, it closes itself. `inside` (default 0) is how many metres of it, along the axis, are hidden in the furniture while it is shut: hands take only what shows, so a hand on top of a dresser doesn't grab the drawer under it. Hands and loose things feel each loose piece of the part as a box of its own (up to 12 pieces; more, and one box round it all), so a drawer made of a front, two sides, a back and a bottom is open at the top and things can lie in it. A loose thing lying in it when the room loads rides along until a hand takes it out. A sliding closet door is a flat part with a sideways `axis` and `max` about its own width. For drawers in built-in furniture, use `drawers` on a cupboard instead (below).
@@ -193,7 +199,7 @@ Three more things a part can be (one of them, or a hinge, a slide, a spin, or a 
 
 Smaller things a part can have:
 
-- **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes; `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). The prop's behaviour says what a press does.
+- **`"button": {"push": [x, y, z]}`** makes a moving part a button a fingertip pushes in. `push` is the way it goes in, in room axes. `travel` is how far, in metres (default 0.012). A long travel makes a lever (the toaster's is 0.04). To swing a handle around a fixed collar, give the part a `pivot` point in room coordinates. Travel is measured at the centre of the handle. The prop's behaviour says what a press does.
 - **`"turns": [0, 90]`** inside a `knob` gives it two stops, in degrees either side of where it starts: a tap handle. Between them it turns with the hand, and stays where you leave it. Without `turns` a knob clicks round from position to position.
 - **`"ticks": 10`** inside a `knob` with `turns` makes it tick softly each time it passes one of that many even steps between its stops, and buzz the hand a little. It still turns smoothly in between. A volume knob has it.
 - **`"on": "<part name>"`** on cloth hangs it on another moving part of the prop, so it goes where that part goes: the rag on the oven door. On any other part (not one that swings) it names a part with a `hinge`, a `slide`, a `spin` or a `knob` listed before it, and the part rides on that one: a knob on a door, a handle on a drawer, a lever blade on a tap hub.
@@ -334,6 +340,8 @@ For one up a flight of stairs, start the foot at the floor where the flight star
 `"drawers": n` gives a cupboard that many rows from the top. Each row has one drawer by default. The rows fill the face unless the cupboard also has doors. With doors, each row is 16 cm tall and the doors fill the space below. Each drawer has a front in the `door` colour, a pull in `knob` and an open box in `cabinet`. The box runs as deep as the carcass allows, up to 50 cm. It slides out three quarters of its depth and closes itself when pushed nearly shut.
 
 Give every visible drawer its own hollow and slide. Match the fronts and pulls in the furnished room, including drawers painted on the source model. Check the texture as well as the clay views.
+
+For a single drawer with its original pulls, set `"drawers": 1` and name the split part in `drawer_front`. Include the pulls in that part. Align the back of its front board with the cupboard face to within 2 mm. The builder sizes the tray and cuts the opening to fit. An optional `surround` names the separate flat panel behind it. Its single palette colour carries over to the rim of the opening. See the kitchen's `display base`.
 
 Use `"drawer_bars": true` for workshop pulls. Each bar has two posts and a 32 mm gap for fingers. All three pieces move with the drawer. Choose one style of pull per cupboard.
 

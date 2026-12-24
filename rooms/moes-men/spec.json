@@ -1,0 +1,37 @@
+{
+  "room": "moes-men",
+  "size": [3.4, 2.64],
+  "offset": [-5.18, 1.1],
+  "ceiling": 2.55,
+  "wall_thickness": 0.06,
+  "skirting": {"height": 0.10, "depth": 0.015},
+  "wall_surface": "ceramic",
+  "floor_surface": "ceramic",
+  "floor_tiles": 0.335,
+  "colours": {
+    "wall": "#819B9B", "skirting": "#593842", "floor": "#6A8182", "floor2": "#A9BAB0",
+    "ceiling": "#90A19E", "sky": "#8FC9F0", "beyond": "#52352C", "door": "#367659", "frame": "#582736", "knob": "#DDA858"
+  },
+  "openings": [
+    {"name": "landing", "wall": "east", "type": "square", "from": 1.328, "width": 0.944, "height": 2.04, "open": true,
+     "door": {"hinge": "north", "opens": "in", "max": 88, "lock": true}}
+  ],
+  "props": [
+    {"name": "near urinal", "tag": "fixed", "behaviour": "urinal", "material": "ceramic", "silhouette": true,
+     "source": {"model": "urinal"}, "fit": {"y": 0.451}, "rot": 180,
+     "at": {"x": 1.962, "flush": "south", "z": {"bottom": 0.35}},
+     "split": [{"name": "moving near flush lever", "surface": "metal", "pieces": true,
+                "any": [{"box": [[1.81, 0.08, 1.30], [1.906, 0.14, 1.37]]},
+                        {"box": [[1.9135, 0.09, 1.32], [1.9145, 0.11, 1.33]]}],
+                "pivot": [1.914, 0.101, 1.325], "button": {"push": [0, 0, -1], "travel": 0.032}}]},
+    {"name": "far urinal", "tag": "fixed", "behaviour": "urinal", "material": "ceramic", "silhouette": true,
+     "source": {"model": "urinal"}, "fit": {"y": 0.451}, "rot": 180,
+     "at": {"x": 0.923, "flush": "south", "z": {"bottom": 0.35}},
+     "split": [{"name": "moving far flush lever", "surface": "metal", "pieces": true,
+                "any": [{"box": [[0.77, 0.08, 1.30], [0.867, 0.14, 1.37]]},
+                        {"box": [[0.8745, 0.09, 1.32], [0.8755, 0.11, 1.33]]}],
+                "pivot": [0.875, 0.101, 1.325], "button": {"push": [0, 0, -1], "travel": 0.032}}]}
+  ],
+  "cameras": [{"name": "entrance", "eye": [3.25, 1.32, 1.6], "look": [0.1, 1.32, 1.15]}],
+  "checks": {"ceiling": [2.54, 2.56], "tops": {"near urinal": [1.40, 1.41], "far urinal": [1.40, 1.41]}}
+}

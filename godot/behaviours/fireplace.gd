@@ -33,6 +33,7 @@ var _fire_light: OmniLight3D
 var _crackle: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
+var _cook_cd := 0.0
 var _poke_cd := 0.0
 var _burn_heat := 0.0
 var _seen: Array[MeshInstance3D] = []   # the coals, and logs it made itself: drawn with no shape for the physics (fluid_hit)
@@ -365,6 +366,10 @@ func _physics_process(dt: float) -> void:
 		var night_boost := 1.55 if (app != null and "house" in app and app.house != null and app.house.time_of_day in ["night", "twilight"]) else 1.0
 		_fire_light.light_energy = (0.90 + 0.24 * sin(_flicker_t * 2.7)) * clampf(_burn_heat, 0.3, 1.0) * night_boost
 
+	_cook_cd -= dt
+	if _cook_cd <= 0.0:
+		_cook_cd = 0.20
+		Fire.scorch_above(get_world_3d(), c, 0.22, 0.33, _cook_cd * _burn_heat)
 	_smoke_cd -= dt
 	if _smoke_cd <= 0.0:
 		_smoke_cd = 0.55

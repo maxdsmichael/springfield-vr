@@ -91,4 +91,4 @@ None yet.
 
 - `toy_chest_creak`: the toy box lid's old hinge creaking as it lifts. Now a Kenney recording (`godot/sounds/CREDITS.md`).
 - `toy_chest_thud`: the lid landing shut, a hollow wooden thud and toys rattling inside. Now a Kenney recording (`godot/sounds/CREDITS.md`).
-- `skateboard_roll`: a short loop of hard little wheels rumbling over the floor, played over and over while the board rolls. Made by `tools/sounds/barts-room.py`.
+- `skateboard_roll`: a short loop of hard little wheels rumbling over the floor, played over and over while the board rolls. See the [wheel recording](../../godot/sounds/CREDITS.md#household-recordings).

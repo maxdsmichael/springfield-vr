@@ -38,9 +38,11 @@ var prop: Node3D
 var dials: Array[Knob] = []
 var burner_levels: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var burner_roots: Array[Node3D] = []
+var _ring_lights: Array[OmniLight3D] = []
 var oven_dial: Knob
 var oven_door: Hinge
 var oven_on := false
+var _reset_oven := false
 var oven_heat := 0.0   # 0 cold, 1 as hot as it gets
 var _oven_liner: Node3D   # the oven's heating element: where its heat and its sound are
 var _oven_mat: StandardMaterial3D
@@ -49,6 +51,7 @@ var _boil_loop: AudioStreamPlayer3D
 var _pulse_t := 0.0
 var _steam_cd := 0.0
 var _scorch_cd := 0.0
+var _cook_time := 0.0
 var _boil_hot := false
 var _glows := {}   # source -> the glow House was last told (_glow)
 
@@ -64,6 +67,17 @@ func setup(p: Node3D, main: Node) -> void:
 		dials.append(knob)
 		var root := _build_burner_crown(BURNER_OFFSETS[i])
 		burner_roots.append(root)
+		if Settings.pc_detail:
+			# In a blackout the blue reflection on a pan still follows the gas dial.
+			var glow := OmniLight3D.new()
+			glow.name = "Gas ring"
+			glow.omni_range = 0.43
+			glow.light_color = Color("#69bcff")
+			glow.shadow_enabled = false
+			glow.position = BURNER_OFFSETS[i] + Vector3.UP * 0.046
+			glow.visible = false
+			prop.add_child(glow)
+			_ring_lights.append(glow)
 		Carried.add_seat(prop, BURNER_OFFSETS[i], SEAT_ACROSS)
 		if knob:
 			knob.turned.connect(_on_burner_dial.bind(i))
@@ -370,12 +384,28 @@ func set_burner(idx: int, level: float) -> void:
 	_update_active_state()
 
 
+func supply_changed(powered: bool) -> void:
+	if not powered and oven_on:
+		_reset_oven = true   # return the dial to off before reheating
+		oven_on = false
+		_refresh_element()   # residual heat still cools down, gas rings are independent
+
+
 func _on_oven_dial(_steps: int) -> void:
-	var power := _knob_power(oven_dial)
-	var next_on := power > 0.0
+	var next_on := _knob_power(oven_dial) > 0.0
+	if not next_on:
+		_reset_oven = false
+	elif not app.house.appliances_on:
+		_reset_oven = true
+	if _reset_oven:
+		return
 	if next_on != oven_on:
 		oven_on = next_on
 		Sounds.play("stove_ignite" if oven_on else "knob_click", _oven_liner.global_position, 0.8)
+	_refresh_element()
+
+
+func _refresh_element() -> void:
 	_oven_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if oven_on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_oven_mat.albedo_color = Color(1.0, 0.52, 0.16) if oven_on else ELEMENT_COLD
 	_refresh_oven_glow()
@@ -433,8 +463,12 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 
 
 func _update_active_state() -> void:
-	var active := _any_burner_lit() or oven_on or oven_heat > 0.0
-	if _any_burner_lit():
+	for i in _ring_lights.size():
+		_ring_lights[i].visible = burner_levels[i] > 0.0
+		_ring_lights[i].light_energy = 0.16 * burner_levels[i]
+	var lit := _any_burner_lit()
+	var active := lit or oven_on or oven_heat > 0.0
+	if lit:
 		var hottest := 0.0
 		var position_sum := Vector3.ZERO
 		var total := 0.0
@@ -450,7 +484,7 @@ func _update_active_state() -> void:
 	else:
 		_burn_loop.stop()
 		_boil_loop.stop()
-	_glow("stove_burners", Color(0.08, 0.10, 0.16) if _any_burner_lit() else Color.BLACK)
+	_glow("stove_burners", Color(0.08, 0.10, 0.16) if lit else Color.BLACK)
 	Fire.changed()   # a burner lit or went out
 	set_physics_process(active)
 
@@ -463,10 +497,10 @@ func _physics_process(dt: float) -> void:
 	var boiling_at := Vector3.INF
 	var hottest_boil := 0.0
 	var now_ms := Time.get_ticks_msec()
-	# Asked once a tick, not once for each lit burner: where the hands are, what holds water, what burns.
-	var tree := get_tree()
-	var vessels := tree.get_nodes_in_group(Vessel.GROUP)
-	var flammables: Array = Fire.flammables(tree)   # untyped: a thing freed this frame is skipped, not an error
+	_cook_time += dt
+	var cook := _cook_time if _cook_time >= 0.125 else 0.0
+	_cook_time -= cook
+	var vessels := Water.vessels
 	var hand_points: Array = []   # for each hand: its grip, its fingertip, and the hand you see
 	if _any_burner_lit():
 		for hand: XRController3D in app.hands:
@@ -501,9 +535,7 @@ func _physics_process(dt: float) -> void:
 				continue
 			var v_pos := v.global_position
 			if Vector2(v_pos.x - b_pos.x, v_pos.z - b_pos.z).length() < PROP_RADIUS and absf(v_pos.y - b_pos.y) < 0.20:
-				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.52 * lvl, 0.0, 1.0)
-				v.set_meta("water_temp", temp)
-				v.set_meta("heated_ms", now_ms)
+				var temp := v.warm(dt * 0.52 * lvl, now_ms)
 				if temp >= 0.45:
 					var top_pt := v.surface() + Vector3(0.0, 0.012, 0.0)
 					if temp > hottest_boil:
@@ -519,17 +551,12 @@ func _physics_process(dt: float) -> void:
 									Color(0.96, 0.98, 1.0), lerpf(0.020, 0.036, intense) * clampf(v.mouth.x / 0.055, 0.85, 1.35),
 									lerpf(0.28, 0.48, intense), lerpf(0.85, 1.20, intense), false)
 
-		# 3. Scorch flammable loose props left on a lit burner!
-		for thing in flammables:
-			if not is_instance_valid(thing):
-				continue
-			var c := thing as Carried
-			var c_pos := c.body.global_transform * c.box.get_center()
-			if Vector2(c_pos.x - b_pos.x, c_pos.z - b_pos.z).length() < PROP_RADIUS and c_pos.y >= b_pos.y - 0.03 and c_pos.y <= b_pos.y + 0.18:
-				var charred := Fire.scorch_carried(c, dt * 0.42 * lvl)
-				if charred > 0.08 and _scorch_cd <= 0.0:
-					_scorch_cd = 0.22
-					Fire.spawn_puff(self, b_pos + Vector3(0, 0.07, 0), Color(0.28, 0.27, 0.29), 0.032, 0.36, 1.1)
+		# 3. Char the underside in contact with this flame.
+		if cook > 0.0:
+			var heat := Fire.scorch_above(get_world_3d(), b_pos, PROP_RADIUS, 0.18, cook * lvl)
+			if heat > 0.08 and _scorch_cd <= 0.0:
+				_scorch_cd = 0.22
+				Fire.spawn_puff(self, b_pos + Vector3(0, 0.07, 0), Color(0.28, 0.27, 0.29), 0.032, 0.36, 1.1)
 
 	# 4. The oven: it warms up while on and cools once off, and what is inside gets as hot as it is.
 	oven_heat = move_toward(oven_heat, 1.0 if oven_on else 0.0, dt / (OVEN_WARMS if oven_on else OVEN_COOLS))
@@ -538,9 +565,7 @@ func _physics_process(dt: float) -> void:
 		for v_node in vessels:
 			var v := v_node as Vessel
 			if v.water > 0.01 and in_oven(v.global_position):
-				var temp := clampf(float(v.get_meta("water_temp", 0.0)) + dt * 0.3 * oven_heat, 0.0, 1.0)
-				v.set_meta("water_temp", temp)
-				v.set_meta("heated_ms", now_ms)
+				var temp := v.warm(dt * 0.3 * oven_heat, now_ms)
 				if temp >= 0.55:
 					var top_pt := v.surface() + Vector3(0.0, 0.012, 0.0)
 					if temp > hottest_boil:
@@ -550,9 +575,11 @@ func _physics_process(dt: float) -> void:
 						_steam_cd = 0.16
 						Fire.spawn_puff(self, top_pt, Color(0.95, 0.97, 1.0), 0.028, 0.22, 1.05, false)
 		if oven_heat > OVEN_SCORCHES:
-			for thing in flammables:
-				if is_instance_valid(thing) and in_oven(thing.body.global_transform * thing.box.get_center()):
-					Fire.scorch_carried(thing, dt * 0.18 * oven_heat)
+			if cook > 0.0:
+				var centre := element + Vector3.UP * OVEN_HALF.y
+				for thing in Fire.over_heat(get_world_3d(), centre, OVEN_HALF):
+					if Matter.KINDS.find_key(thing.kind) in Fire.FLAMMABLE_KINDS and in_oven(thing.body.global_transform * thing.box.get_center()):
+						Fire.scorch_carried(thing, cook * 0.18 * oven_heat)
 			for hand: XRController3D in app.hands:   # a hand laid on the hot element
 				var tip := Hands.fingertip(hand) - element
 				if absf(tip.x) < OVEN_HALF.x and absf(tip.z) < OVEN_HALF.z and absf(tip.y) < 0.05:
@@ -578,7 +605,10 @@ func in_oven(at: Vector3) -> bool:
 
 
 func tidy() -> void:
+	_reset_oven = false
 	oven_heat = 0.0
+	for glow in _ring_lights:
+		glow.visible = false
 	for i in 4:
 		burner_levels[i] = 0.0
 		burner_roots[i].visible = false

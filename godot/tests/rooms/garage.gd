@@ -465,6 +465,8 @@ func _big_door(t: Node) -> void:
 		t.check("the flying tape woke the garage", not view.on or (view.awake.has(ROOM) and button.can_process()))
 		await t.get_tree().create_timer(0.5).timeout
 		t.check("and the button comes back out", not button.down)
+		t.check("one thrown object cannot stop the door again as it falls past the plate",
+				opener.presses == presses + 1 and opener.heading == -1)
 	await t.get_tree().create_timer(0.3).timeout
 
 	# Tidying shuts it at once, silent.

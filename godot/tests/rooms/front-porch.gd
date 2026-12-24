@@ -395,7 +395,7 @@ func _from_the_street() -> void:
 	var street_panes := 0
 	for r: String in behind:
 		for pmi: MeshInstance3D in t.app.house.get_node(r).find_children("pane_surface", "MeshInstance3D", true, false):
-			if pmi.is_visible_in_tree() and pmi.layers != 0:
+			if pmi.is_visible_in_tree() and (pmi.layers & camera.cull_mask) != 0:
 				street_panes += 1
 	t.check("from the street (> 8.5 m), 0 interior rooms draw in 3D while all 5 front windows stay visible via 1-quad 3D Interior Mapping (rooms=%s, impostors=%d, panes=%d)" % [
 		", ".join(rooms), view.impostor_rooms.size(), street_panes],
@@ -452,7 +452,7 @@ func _mailbox_and_birdbath() -> void:
 			heard.get(post) == "door_knock" and heard.get(hood) == "knock_metal")
 	var bath_found := false
 	for v: Vessel in t.get_tree().get_nodes_in_group(Vessel.GROUP):
-		if t._in_room(v, ROOM):
+		if t._in_room(v, ROOM) and v.get_parent().name == &"birdbath":
 			bath_found = true
 			v.water = 0.15
 			await t._frames(2)

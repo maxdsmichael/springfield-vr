@@ -13,6 +13,8 @@
 # The water itself is lib/water.gd, the basins are lib/vessel.gd.
 extends Node3D
 
+signal steam_changed
+
 const DRAINS := 1.0   # the share of a basin's water that runs away each second, with no plug in
 const BRIM := 0.85    # a bath full on settles at this share of full: its overflow keeps it from spilling
 const NEARLY := 0.75  # ...and is this full after its "fills" seconds
@@ -33,9 +35,20 @@ var _has_shower := false
 var _diverted := false
 var _shower_spray: Node3D
 var _shower_jets: Array[MeshInstance3D] = []
+var _hot: Knob
+var _mix := 0.0
+var _pipe := 0.0
+var _last_hot := 0
+var _steam := 0.0
+var _thermal: Timer
+var _fan: Node
+var _mist: Node
+var _stopper: Holdable
+var _grate: MeshInstance3D
+var sink_stop: Node3D
 
 
-func setup(prop: Node3D, _main: Node) -> void:
+func setup(prop: Node3D, main: Node) -> void:
 	var info: Dictionary = House.extras(prop)
 	var t: Array = info.tap   # the spout, then each basin's two corners: the prop's frame, Blender's axes (z up)
 	water = Water.new()
@@ -75,9 +88,17 @@ func setup(prop: Node3D, _main: Node) -> void:
 		for basin in basins:
 			basin.drains = _drains
 			basin.fit_strainer()
+		if Settings.pc_detail and basins.size() == 1 and basins[0].round:
+			sink_stop = preload("res://lib/sink_stop.gd").new()
+			basins[0].add_child(sink_stop)
+			sink_stop.fit(basins[0], main, _spout_pos)
+	if OS.has_feature("android") and not spout and basins.size() == 1:
+		water.fixed_tap(main.player, basins[0])
 	for part in prop.find_children("moving tap*", "", true, false):
 		var knob: Knob = part.find_children("*", "Knob", false, false)[0]
 		handles.append(knob)
+		if Settings.pc_detail and "hot" in String(part.name).to_lower():
+			_hot = knob
 		knob.turned.connect(func(_steps: int): _set_flow())
 	var lever := prop.find_child("moving drain*", true, false)
 	if lever:
@@ -96,6 +117,16 @@ func setup(prop: Node3D, _main: Node) -> void:
 		diverter.opened.connect(func(): set_process(true); _sync_shower(true))
 		diverter.shut.connect(func(): _sync_shower(true))
 		diverter.taken.connect(func(_c): set_process(true))
+	if _hot:
+		_thermal = Timer.new()
+		_thermal.wait_time = .1
+		_thermal.process_callback = Timer.TIMER_PROCESS_PHYSICS
+		_thermal.timeout.connect(_warm_line)
+		add_child(_thermal)
+		if _has_shower:
+			basins[0].level_changed.connect(_heat_changed)
+			if not drain:
+				_fit_stopper()
 	set_process(false)
 
 
@@ -107,6 +138,11 @@ func setup(prop: Node3D, _main: Node) -> void:
 func _plug(basin: Vessel, fills: float) -> void:
 	overflows = -log(1.0 - NEARLY / BRIM) / fills
 	basin.gain = BRIM * basin.holds * overflows / Water.FULL
+	if Settings.pc_detail:
+		# Below the overflow a bath fills linearly. Keep the spec's
+		# seconds to three quarters full even without an early drain.
+		basin.gain = NEARLY * basin.holds / (Water.FULL * fills)
+		basin.overflow_at = BRIM * basin.holds
 	basin.drains = SEEPS
 
 
@@ -118,10 +154,58 @@ func _set_flow() -> void:
 	if (water.flow > 0.001) != (open > 0.001):
 		PerfHud.mark_event("tap_on" if open > 0.001 else "tap_off")
 	water.flow = clampf(open, 0.0, 1.0)
+	if _thermal:
+		var share := (_hot.angle / _hot.high) / open if open > 0.0 else 0.0
+		if share > 0.0 and _mix == 0.0:
+			# Water in the hot line stays warm between quick turns.
+			_pipe = maxf(0.0, _pipe - (Time.get_ticks_msec() - _last_hot) / 45000.0)
+		elif share == 0.0 and _mix > 0.0:
+			_last_hot = Time.get_ticks_msec()
+		_mix = share
+		_heat_changed()
 	if diverter != null and water.flow <= 0.001 and diverter.holder == null and diverter.offset() > diverter.shut_within:
 		diverter.set_offset(0.0)   # water pressure drops when both taps shut: the spout diverter pin falls back down
 	_sync_shower(true)
 	_set_drains()
+
+
+func steam_output() -> float:
+	return _steam
+
+
+func _warm_line() -> void:
+	# A trickle takes longer to flush the cold water from the pipe.
+	_pipe = minf(1.0, _pipe + water.flow * _mix * _thermal.wait_time * .5)
+	_heat_changed()
+	if _has_shower and _steam > 0.0:
+		var tub := basins[0]
+		var heat := float(tub.get_meta("water_temp", 0.0)) / Water.HOT_TAP
+		var lost := minf(tub.water / tub.gain, .00012 * _thermal.wait_time * _steam * heat)
+		tub.water -= lost * tub.gain
+		WaterDrain.record_evaporation(lost)
+
+
+func _heat_changed() -> void:
+	var warmth := _mix * smoothstep(.16, 1.0, _pipe)
+	water.temperature = warmth * Water.HOT_TAP
+	var vapour := smoothstep(.35, .93, warmth) * water.flow
+	var above_bath := 0.0
+	if _has_shower:
+		var tub := basins[0]
+		var heat := float(tub.get_meta("water_temp", 0.0)) / Water.HOT_TAP
+		above_bath = .45 * smoothstep(.34, .87, heat) * smoothstep(0.0, .12, tub.water / tub.holds)
+	var output := maxf(above_bath, vapour * (1.0 if _diverted else .68 if _has_shower else .30))
+	var old := _steam
+	_steam = output if output > .002 else 0.0
+	if _mist:
+		_mist.update_heat(_steam, _diverted, basins[0].surface())
+	if (_steam > 0.0) != (old > 0.0):
+		steam_changed.emit()
+	if _steam > 0.0 or (_mix > 0.0 and _pipe < 1.0):
+		if _thermal.is_stopped():
+			_thermal.start()
+	else:
+		_thermal.stop()
 
 
 func showering() -> bool:
@@ -134,6 +218,13 @@ func _build_shower_spray(prop: Node3D) -> void:
 	_shower_spray.visible = false
 	prop.add_child(_shower_spray)
 	_shower_spray.position = _shower_pos
+	if Settings.pc_detail:
+		_fan = preload("res://lib/bath_spray.gd").new()
+		_shower_spray.add_child(_fan)
+		var panel := (get_meta("room") as Node).find_child("moving shower curtain", true, false)
+		_fan.fit(basins[0], panel)
+		_mist = _fan.mist
+		return
 	var tub_mid := basins[0].position if not basins.is_empty() else _spout_pos
 	var spray_len := maxf(_shower_pos.y - (tub_mid.y + 0.14), 0.75)
 	var aim := Vector3(clampf((tub_mid.x - _shower_pos.x) * 0.42, -0.34, 0.34), -1.0, clampf((tub_mid.z - _shower_pos.z) * 0.35, -0.18, 0.18)).normalized()
@@ -171,18 +262,24 @@ func _sync_shower(sound: bool) -> void:
 	var now := showering()
 	if now != _diverted:
 		_diverted = now
+		if _thermal:
+			_heat_changed()
 		if sound:
 			Sounds.play("drain_lever", diverter.part.global_position, -7.0, 1.38 if now else 1.12)
 			if diverter.holder:
 				Haptics.thump(diverter.holder, 0.48)
 	if water.get_parent() == _shower_spray.get_parent():
-		if now:
+		if _fan:
+			water.position = _shower_pos if now else _spout_pos
+			water.spray = _fan if now else null
+			_fan.pressure(water.flow if now else 0.0)
+		elif now:
 			var tub_mid := basins[0].position if not basins.is_empty() else _spout_pos
 			water.position = Vector3(lerpf(_shower_pos.x, tub_mid.x, 0.24), _shower_pos.y - 0.02, lerpf(_shower_pos.z, tub_mid.z, 0.15))
 		else:
 			water.position = _spout_pos
 	_shower_spray.visible = now and water.flow > 0.001
-	if _shower_spray.visible:
+	if _shower_spray.visible and not _fan:
 		var jet_w := lerpf(0.55, 1.15, clampf(water.flow, 0.0, 1.0))
 		for mi in _shower_jets:
 			var len_y := mi.transform.basis.y.length()
@@ -194,9 +291,42 @@ func _process(_dt: float) -> void:
 	if diverter == null:
 		set_process(false)
 		return
+	if _fan and not diverter.holder and water.flow <= .001 and diverter.offset() > diverter.shut_within:
+		diverter.set_offset(0.0)
 	_sync_shower(true)
 	if diverter.holder == null and diverter.body.freeze:
 		set_process(false)
+
+
+# The little bathroom has no lever. Use its existing metal plug as a
+# click stopper, with the strainer showing through when it's open.
+func _fit_stopper() -> void:
+	var plate := (get_meta("room") as Node).find_child("tub drain", true, false) as MeshInstance3D
+	if not plate or not plate.mesh:
+		return
+	_drains = .28
+	_stopper = Holdable.new()
+	_stopper.within = .055
+	_stopper.locks_hand = false
+	plate.add_child(_stopper)
+	_grate = MeshInstance3D.new()
+	var disc := PlaneMesh.new()
+	disc.size = Vector2(.074, .074)
+	_grate.mesh = disc
+	_grate.material_override = Water.drain_paint()
+	_grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_grate.set_meta("no_ink", true)
+	_grate.hide()
+	basins[0].add_child(_grate)
+	var box := plate.global_transform * plate.mesh.get_aabb()
+	_grate.global_position = Vector3(box.get_center().x, box.end.y + .001, box.get_center().z)
+	_stopper.taken.connect(_click_plug)
+
+
+func _click_plug(hand: XRController3D) -> void:
+	_grate.visible = not _open
+	_set_drain(true)
+	Haptics.thump(hand, .32)
 
 
 # How fast the basins drain: always, with no plug (a sink); with the plug out, at the spec's `drain`;
@@ -206,21 +336,25 @@ func _set_drains() -> void:
 	if overflows == 0.0:
 		return   # a basin with no plug: Vessel.basin() set it draining
 	for basin in basins:
-		basin.drains = _drains if draining() else maxf(SEEPS, overflows * water.flow)
+		if basin.overflow_at > 0.0:
+			basin.drains = _drains if draining() else SEEPS
+		else:
+			basin.drains = _drains if draining() else maxf(SEEPS, overflows * water.flow)
 
 
-# Whether its basins are draining freely: a basin with no plug always is; a bath, only with its drain
-# lever turned over.
+# A washbasin starts open. The bath starts with its plug in.
 func draining() -> bool:
-	return overflows == 0.0 or (drain != null and drain.angle > drain.high / 2.0)
+	if sink_stop:
+		return not sink_stop.closed
+	return overflows == 0.0 or (drain != null and drain.angle > drain.high / 2.0) or (_grate != null and _grate.visible)
 
 
 # The drain lever turned by a hand: the plug comes out or goes in. Turned over: a clunk, and a gurgle if
 # there is water to go.
 func _set_drain(sound: bool) -> void:
-	var now := drain != null and drain.angle > drain.high / 2.0
+	var now := overflows > 0.0 and draining()
 	if sound and now != _open:
-		Sounds.play("drain_lever", drain.part.global_position)
+		Sounds.play("drain_lever", drain.part.global_position if drain else _grate.global_position)
 		if now and basins.size() > 0 and basins[0].water > 1.0:
 			Sounds.play("drain_gurgle", basins[0].global_position)
 	_open = now
@@ -236,6 +370,10 @@ func run(on: bool) -> void:
 
 # "Tidy the room": the tap is shut, and so is a bath's drain lever (its water is gone: every vessel empties).
 func tidy() -> void:
+	if sink_stop:
+		sink_stop.tidy()
+	if _grate:
+		_grate.hide()
 	if drain:
 		drain.turn_to(0.0)
 	if diverter:
@@ -243,3 +381,7 @@ func tidy() -> void:
 	_set_drain(false)
 	run(false)
 	_sync_shower(false)
+	if _thermal:
+		_pipe = 0.0
+		_last_hot = 0
+		_heat_changed()

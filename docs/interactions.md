@@ -108,6 +108,10 @@ A kind of holdable that can leave its room says so, so it is drawn where it is a
 
 **Buttons** are not held, so they are not holdables. `PushButton` (`godot/lib/interact/push_button.gd`) is a part a fingertip pushes in: a hand coming near points its finger by itself, the button goes in as far as your real finger pushes, and it clicks once when nearly home. A spec switches one on with `"button"`. The fingertips are worked out once a frame for every button and touch point (`PushButton.tips()`), and a button with no fingertip or moving thing near it does nothing that frame. A behaviour finds it with `PushButton.on(part)`, listens to `pressed` and `let_up`, and sets `stays` for one that stays in (the TV's ON, the toaster's lever).
 
+For a button you press again to release, set `push_to_release` as well. Both range hood switches work this way. The cap rests halfway in. Lifting the finger clear lets the next press reach the catch. Holding your finger there cannot cause a second click.
+
+The garage door button also responds to a knock on its wide plate. Both contacts use `knock` so a single tumbling object cannot start the motor and immediately stop it again. For half a second the button ignores repeat hits from that object. Another object or your finger can press as soon as the spring returns.
+
 **Anything can press anything pressable.** This is one rule, in `PushButton`, and no prop has a case of its own. A button reads what is on its face, never who or what it is:
 
 - **A loose thing presses with its real shape.** Rays from behind the button's face find the side of the thing that is on it, so a book laid flat over a small button presses it, and a corner beside it does not. Only things in a hand or on the move are asked (`Carried.astir`), so a room full of things at rest costs nothing.
@@ -181,6 +185,7 @@ A door knocks loose whatever it swings into, and pushes it: a chair left in fron
 - **Let go, a door swings on no faster than your hand was going.** A hand that stopped and let go leaves the door where it is.
 - **Through a shut door, the hand you see stays on your side** of it, against it, until your real hand comes back (`Player`, `THROUGH_DOOR`).
 - **What rides on a door** (its knobs, the lock, a cupboard's handle, a dryer's window) is part of its body, so it moves and is solid with the door.
+- **Paired cabinet pulls.** `Hinge.set_pull` gives each glass door its own knob. With the doors shut, a palm on a knob takes its door even if the fingertip crosses the seam or reaches the dishes. The frame is still a handhold. Opening the door returns the dishes to normal reach.
 - **Costs nothing at rest.** Each step the player looks for doors within 30 cm of each hand you see (`Player._feel_hinges`) and tells them (`Hinge.feel`). Only those wake to watch the balls. A door near a hand is never in a resting room (`godot/lib/room_view.gd`): a hand wakes the room it is in and every room next to it, and a door always belongs to one of the two rooms it joins. The garage's test checks this: its house door rests, then a hand comes to the knob and takes it.
 
 A picture on its nail turns about a line that runs out of its face, not along it. It can't be flung, so hands still bump it the old way, on `MOVING`.
@@ -215,12 +220,22 @@ A part with `"spin"` in the spec is a `Spin` (`godot/lib/interact/spin.gd`): a b
 
 ### Water
 
+On PC, lower a fingertip to the wet floor and sweep sideways. The first touch sends out a ring. A faster hand throws up spray and leaves a longer wake. Try dropping a saucepan, dragging it by the handle or rolling the bowling ball across the puddle. The wash follows the moving contact and fades when it stops. Water across the basement grate behaves the same way. The crests and droplets draw water that is still part of the spill. They add no water and carry none to a dry spot.
+
 A spill stays until you wipe it with a torn paper towel or loose rag, use **Tidy the house**, or leave the game. Choose **House → Spills → Dry over time** to let existing and future puddles dry. The game saves this choice.
 
 - **Vessel** measures the opening and the depth. As you tilt it, liquid above the low rim pours out. An open pot can dump in a fraction of a second. A bottle has to let air back in through its neck, so it takes a few seconds. A cap keeps it sealed. Each centimetre of level change tells a floating toy to move.
+- **VesselIce** runs on the detailed PC house. Plain water in a portable dish freezes in the powered, shut freezer or outdoors in winter. A little stored cold protects it when the door opens or the power goes out. Heat melts ice before warming water. The freezer runs on a shorter clock than a real kitchen. A timer checks changing contents five times a second and stops when settled. Moving or filling the dish, moving a fridge door, changing season or losing power wakes it.
+- A vessel owns all its water, including the ice. Only `free_water()` can pour or be drunk. The drain summary reports `frozen_vessel_litres` as part of `active_vessel_litres`. The two have the same weight. The PC mugs and bowls measure each fill against the inside of the Blender model.
+- **Loose ice** is available on PC. Grip the middle of a frozen mug's opening and lift straight up. Stop short and the ice settles back. Grip the side to carry the mug instead. Once clear of the rim, the block can change hands, slide on a table or float in a pan. It melts faster in your hand, in hot water or in a warm oven. Up to eight blocks can be loose at once. Any more stay in their dishes until a slot opens.
+- The drain summary counts detached blocks under `loose_ice_litres`. Drops from them count under `falling_litres` until they land. A dish moved out of the way will miss the drop. Blocks and snow melting on a flame count under `melting_litres` until they turn to steam or run off.
 - **Water** follows the stream past hands and props into the next vessel or onto a surface. A tap at full flow gives 0.42 litres per second. A wide mouth can release much more. The sound at the lip depends on the opening. The impact sound follows the surface it hits.
 - A small stream at one edge can run off there. A larger pool can reach several edges together. Each fall can fill a cup below it. Settled spills stop spreading until disturbed. The water ledger counts what is left and what was wiped, drained or evaporated.
 - Each open sink has a strainer. The last film of water swirls into it as the tap shuts off.
+- In the detailed PC house, a hot line takes about two seconds to warm up at full flow. Open both taps and the water mixes in proportion to their settings. The hot line cools between uses. A mug catches some of the spray and carries its warmth with it. The rest keeps falling into the bath. Each shower samples its 23 jets in turn so it only needs one stream calculation per physics step.
+- The PC baths fill to three quarters in the time given in the room spec. Only water above the overflow opening goes down that pipe. The plug drains faster under a full bath. The ledger measures the actual supply, including the water in a towel under `active_cloth_litres`. Wringing a towel transfers that water back to a bowl, bath or floor. It counts as wiped away only when you tidy up.
+- The three PC washbasins have push stoppers. A closed basin holds water up to the small slot below the taps. The ledger lists its upper drain separately as `sink_overflow`. Hands and towels can use the standing water even with both taps off.
+- On PC each toilet has two vessels, the tank and the bowl. Both count towards `active_vessel_litres`. To balance a flush, compare changes in stored water and drains against `cistern_supply_litres`. That figure only counts fresh water from the valve. A jug pours its own contents into an open tank. Water over the standpipe goes to the bowl, where a blockage can send it over the rim and onto the tiles.
 - **Behaviour `tap`** (`godot/behaviours/tap.gd`) joins them: knobs with stops set the flow from a spout, over basins. A sink, a bath or a garden tap is the same few lines of spec ([room-spec.md](room-spec.md)). A bath's basin has a plug in (`"fills"`): each litre that falls in counts for many (`Vessel.gain`), so it fills in under a minute. While the taps run, its overflow takes more away the fuller it is, so it settles just under the brim; once they are shut the water stays, seeping past the plug only very slowly (`tap.SEEPS`: half in about 12 minutes). A bath may have a drain lever too: turned over, it pulls the plug with a clunk (`drain_lever`) and a gurgle (`drain_gurgle`), and the bath empties (`"drain"`); turned back, the plug is in again.
 
 A stream that could fall into several vessels falls into the smallest: the cup standing in the sink, not the sink.
@@ -238,6 +253,10 @@ A stream that could fall into several vessels falls into the smallest: the cup s
 A TV and a record player each have a volume knob: a Knob with two stops and `ticks`. Each `SpeakerFeed` has a volume on its out bus (`feed.loudness(db)`); at or below `SpeakerFeed.SILENT` (-60 dB) it is muted. `SpeakerFeed.volume_from(knob)` turns a knob into decibels: as the room starts it plays as recorded (0 dB), clockwise to its stop is 6 dB louder, and anticlockwise it fades evenly to silent at its other stop. "Tidy the house" puts it back as recorded.
 
 ### The TV's remote
+
+On PC, grip the remote in either hand. The buttons turn up toward your thumb. Nudge that hand's stick up or down once per channel. Nudge left or right for volume and hold to repeat. Pull the trigger for power after you've picked it up. The matching button sinks and you feel a click. The other hand can still press the keys.
+
+The stick in the hand holding the remote takes a break from walking or turning. The other stick keeps its usual job. You can change channels while seated. Centre the stick after you let go or pass the remote to get movement back. Opening the menu pauses the thumb controls.
 
 `RemoteControl` (`godot/lib/remote_control.gd`) puts buttons on a Carried thing: `RemoteControl.make(thing, layout, house, words)`. Each button is a `PushButton` riding on it, pressed by a fingertip of the other hand, on the button itself (8 mm from its middle). Taking it, holding it and passing it from hand to hand press nothing: the hand that holds it presses none of its buttons, and a finger sliding across it is no press (the rule for all buttons, above). The trigger of the hand holding it presses the first button (power), once per pull, through `app.grabber.pulling_trigger`, but only a pull that starts after the remote has been in that hand for 0.4 s (`SETTLE`): a hand closing on it shuts its grip and then its trigger, and that is taking it. Each press clicks and sends `pressed(key)`. The TV makes one on the `tv remote` lying in its room, with power, channel up and down, and volume up and down. It answers from up to 6 m away, as its own knobs do: a channel button switches it on, or steps the episode; a volume button turns its volume knob by one tick's worth.
 
@@ -281,7 +300,7 @@ Take the camping lantern by its handle. It comes off the ceiling clip with its l
 
 Sounds fall off with distance (`Sounds.REACH`, or `Sounds.CARRY` for the few made to carry), and walls, doors and floors muffle them (`lib/sound_walls.gd`, architecture.md, "Sound through walls"). A behaviour needs to do nothing for that. A 3D sound of its own (an `AudioStreamPlayer3D` it makes) is muffled too; left at Godot's default reach (`unit_size` 10, no falloff in a house) it gets `Sounds.REACH`, and one that sets its own `unit_size` keeps it. On a bus of its own, the bus is sent through the walls of the room the sound is in, so give a bus of your own to one room's sounds. A plain `AudioStreamPlayer` (not 3D) is heard everywhere, as it is.
 
-New sounds are made, not downloaded: `tools/make_sounds.py` makes the shared ones, and a room's own are made by its script in `tools/sounds/` ([tools/sounds/README.md](../tools/sounds/README.md)).
+Use recorded sounds for physical actions. Add the creator, source, licence and edit notes to the [credits](../godot/sounds/CREDITS.md). Only the listed electronic signals can come from the [tone generator](../tools/sounds/README.md).
 
 ### Hits
 
@@ -295,6 +314,8 @@ Anything that strikes something calls `Holdable.strike(body, by, at, speed)` wit
 So a TV that changes channel when shot is one small function in `tv.gd`, with no knowledge of guns.
 
 A bare hand rapping something (a knuckle, a fingertip, the palm) plays the struck surface's knock (`lib/surface_knocks.gd`) and tells no behaviour. A part that sounds for itself sets the meta `voices_contact` (no house knock) and `knocked`, a function taking the point and the speed, which the rap calls: the door chime's tubes (`behaviours/door_chime.gd`).
+
+With PC detail on, a rap on tile feels sharp and a pat on a towel feels soft. A spill or soaked towel leaves the hand or the end of a prop damp for a few seconds. A blow in standing water makes rings where it lands. Tap a mug as you fill it to hear the note drop. Only liquid ripples. Pick up a hot pan of water for a longer low pulse, or a frozen drink or a loose piece of ice for a short high one. The grip stays the same.
 
 Hands pass through loose things so small things stay easy to pick up. Building blocks marked `swattable` are an exception. Sweep an empty hand sideways into a block to knock it loose. Approach slowly to take it. Doors do feel hands: they turn out of their way (above).
 
@@ -316,6 +337,18 @@ The folded umbrella stands by the front door. Take the handle in either hand. Pr
 
 The Grabber holds the pole like any other carried prop. `behaviours/umbrella.gd` follows the trigger edge and swaps the folded shape for the open canopy. Tilt the rim into the wind. Lean out to hear the open rain again. Hold it over a bucket to keep new rain out. Tidying folds it and returns it to its stand.
 
+### Wind through the kitchen window
+
+On PC choose **Hurricane** under **Weather**. This brings lightning flashes and thunder. In the first band, take the rail over the kitchen sink and raise the lower pane. Hold a mug under the spray just inside the sill. Lower the pane to stop the spray. Leave it up through the lull and watch the wind change direction. The front windows now face the rain.
+
+In the back yard, set the empty sand bucket in an open spot. A gust can roll it along the lawn. Try it again with plenty of water in the bucket, or hold it by hand. The three blocks, the dog's bowl and the chew bone can move too. Choose **Clear** to stop the wind. Use **Tidy the house** to put the toys back.
+
+### The basement during a hurricane
+
+On PC, look for the round grate on the floor in front of the laundry sink. Choose **Hurricane**. Watch the water rise behind the slots. The green light turns amber when the pump starts. During a close strike the pump stops. Water can spread over the concrete while the power is out. The lights may blink on briefly. The pump waits for steady power.
+
+Try leaving the laundry basket over the grate once the floor is wet. The pump can empty the well but the puddle stays above it. Lift the basket to let the water run back. **Clear** stops the storm and restores power. **Tidy the house** clears the spill and returns the basket. If the hurricane is still going, the well can fill again.
+
 ### Downpipes
 
 In rain, put a hand in the stream just above a small grate. The water should run off your fingers and pulse the controller. Leave an upright mug there and take your hand away. The mug continues filling. Water that goes into the mug must be deducted from the amount reaching the street drain. Test this with the rain-runoff room check.
@@ -336,6 +369,18 @@ If two props need the same motion, it belongs in a holdable, not in both behavio
 What a behaviour draws itself (a stand, shelves) gets the house's ink with `app.house.outline(mesh)` and `app.house.box_lines(parent, box)`.
 
 A behaviour with a `tidy()` function is told when the menu's "Tidy the house" is used. One with `hit(by, at, speed)` is told when something strikes its prop.
+
+### When the lights go out
+
+With PC detail on, a nearby lightning strike cuts the power for ten seconds. The lights come back briefly and go dark again. The wall switches, dimmers and hood buttons stay where you leave them. Try turning one off during the blackout. The camping lantern still works.
+
+The toaster pops up early. The microwave forgets its cooking time but the door still opens. The bedside clock keeps its alarm setting. The stove's gas rings keep burning and the oven gradually cools. Turn the oven dial to off before starting it again. The blender and coffee maker need a fresh press.
+
+The washer picks up where it stopped if its lid stayed shut. The dishwasher waits for a closed door. Press Start to continue drying. The garage door stops in its tracks and the next press raises it. The doorbell releases its plunger once. You can still tap either chime by hand.
+
+The stereo needle stays in its groove. Press Play after power returns. A tape halfway in or out finishes moving, then waits. The TV stays off.
+
+For room behaviours, add `supply_changed(powered: bool)` to handle a cut and a steady return. The house connects it during setup. Check `app.house.appliances_on` before starting a motor. Lamps follow `mains_changed` so they also catch the brief flicker. Run `python tools/test_godot.py --pc-detail --room power,media-power,house-time` to check both kinds.
 
 ### Adding something new: a checklist
 
@@ -400,6 +445,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - The pot comes out of the coffee maker. Take the coffee maker by its top and the pot rides along; throw it and the pot flies out.
 - A cup dropped on the floor lands dead; walk over it and nothing lifts you. A chair is heavy in the hand: it hangs a little low and lags. The grill in one hand hangs lower and swings round slowly; take it with both hands and it comes up.
 - Look between the two shut fridge doors, including from the side. You should see the frame. Open just the freezer and the lower shelf should stay out of reach.
+- In the detailed PC house put a half-full mug of water in the top compartment and shut it for twelve seconds. Try the same in the lower compartment. Turn both mugs over and look for a stream only from the lower one. Put the frozen one upright indoors and try again after it thaws.
+- Try lifting the frozen block from the top. Pass it between hands, hold it above an empty bowl and move the bowl away before a drop arrives. Put a small piece in a pan of cool water and watch it bob. Try it again in hot water and compare how fast the block shrinks. A hand that has just held melting ice makes a softer tap.
 - Lift the red six-pack by the handle and shut the fridge. Take one bottle by the neck with your other hand. Check that you get the one under your palm, even with a finger on its neighbour. Put it upright in an empty pocket. An occupied pocket should block it. Turn the pack upside down to empty it. Tidy as the bottles land and check that all six return intact.
 - Press a hand on a curtain, open or as a fist: the curtain is knocked back and the hand rests on it. No cloth comes out in front of the hand, and the hand does not go through. The hand carries three balls that only cloth feels (`godot/lib/pusher.gd`), and a curtain keeps them from pinning it against the wall, which would squeeze it out past the hand (`Cloth._keep_off`).
 - Brush a hand along a curtain, or take it and pull: it draws along its rail, gathers, and stays there. "Tidy the house" spreads it again. It never swings through the wall or the window.
@@ -407,9 +454,13 @@ Check these in the headset after changing anything about grabbing. They describe
 - Turn a tap handle, with your hand held any way: water runs, more the further you turn, and turning it back shuts it off. Every sink, tub and shower follows the mirrored US convention: hot (red) on the left turning counter-clockwise, cold (blue) on the right turning clockwise. In the kitchen the handles are wrist levers well to each side of a tall centered straight-ahead spout: a hand on one takes it, never the spout, and a glass or pot fits under the spout with room to spare. Take the spout and swing it left or right: the water goes with it across either basin, and the spout stays where you leave it. Knocking the spout does not move it. It fills the sink, which drains. A glass under it fills briskly, and pours when tipped. Put a hand or any solid thing (a tilted plate, an upside-down cup, an open door) in a falling stream and the water sheets downhill to its edge and runs off; your other hand or another prop held under that run-off deflects it again in a chain (`Water.MAX_DEFLECTIONS`), into an offset mug, the sink, or onto the floor. Tear off a paper towel and wipe up the spill on the floor.
 - Take the glass out of the dish rack: the hand is on the glass, with its fingers round it. A shaker is held tighter than a glass.
 - A glass or a plate thrown hard breaks into chips. Set down gently it doesn't, and neither does one that bumps the counter in your hand. "Tidy the house" makes it whole.
-- Push the toaster's lever down: it stays down, then pops up with a ding. The stove's dials and the microwave's door turn and swing.
+- Push the toaster's lever down. It stays down, then pops up with a ding. On PC, pinch the ridged blue dial and twist clockwise for a longer cycle. There are seven marks. Change it mid-cycle to adjust the remaining time. Look through the slots to see the lift move and the wires warm up. Lift either slice by its crust. Let go above a free slot with the rack up to put it back. Only the bread inside browns. Run a second cycle for darker toast. A power cut leaves each slice as brown as it got. Pick up the warm case for a longer pulse. A power cut releases the lift without the bell and the wires fade to dark.
+- The stove's dials turn and the microwave's door swings.
 
 **Half bath**
+- In PC mode, press the silver cap in the washbasin. Run a tap until water reaches the little overflow under the spout. Turn the tap off, dip a hand or a towel and press the cap again to drain it. A grip on the cap works too.
+- Try the blue valve under the toilet tank. Turn clockwise and flush twice. The first flush empties the tank. The next press clicks. Lift the porcelain cover, turn the valve back and watch the orange float rise. Hold the float up to stop the refill or down to keep water running through the standpipe. Release the cover near the rim to seat it.
+- Drop a short piece of toilet paper through the seat and flush. Now try a folded kitchen paper towel. It can block the trap and send water onto the tiles. Reach into the bowl to pull it out. The level drops and you can wipe the floor. These controls also work in both upstairs bathrooms on PC.
 - Lift the toilet's lid by its front: it stays up. Only then can the seat be taken; lift it, lower it, then the lid. Each clacks shut.
 - Push the flush handle down: a rush, the water swirls and sinks, then fills again with a hiss. Pressing again mid-flush does nothing.
 - Take the end of the paper and pull gently: it comes out and the roll turns. Tug sharply: it tears and the hand holds a loose piece. Spin the roll: paper unrolls.
@@ -424,6 +475,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - Twist a dial: it clicks round. Press the red button with the lid or door shut: the drum turns by itself and rumbles for six seconds, then the buzzer. Open up mid-run and it stops; press it while open and it only buzzes.
 
 **Kids' bathroom**
+- On PC, grip the metal stopper on the floor of the tub. You should see the grate and hear water run out. Grip it again to close it. Let a hot shower run, then turn it cold. Wipe the mist off the cabinet. The mirror next door should still be clear.
 - Turn the tub's mirrored hot (left, counter-clockwise) or cold (right, clockwise) handle (on the west wall over the tub): water runs from the spout and the tub fills, rising a good way in a few seconds and settling just under the brim in about 25 seconds. Pull up the diverter pin on the spout nose to send the stream out of the overhead shower head; shut the taps off and the diverter drops back down while the bath water stays, going down only slowly.
 - Take the shower curtain by its hem and pull it along, or push it aside with a hand: it slides on its rod and its rings rattle. Drawn aside, a hand reaches into the tub.
 - Take the mirror cabinet's door by its edge: it comes off its catch with a click and swings open on the shelves. Bring it back nearly shut: it closes itself and snaps home.
@@ -431,6 +483,8 @@ Check these in the headset after changing anything about grabbing. They describe
 - Flick the red lever on the side of the tank down towards Australia or up towards the USA. You can also grip the tip and move it. The swirl reverses even during a flush. Poking straight in leaves the setting alone.
 
 **Homer and Marge's bathroom**
+- In PC mode, run a hot shower. Hold a mug under one side of the spray. Wipe the mirror with your palm, then try a dry towel. Let the steam fill the patch again. Stop the tap and watch the glass slowly clear as the bath cools.
+- Take the coral or lilac towel by the grip. Dip an end in the tub and lift it clear. The cloth darkens, gets heavier and drips. Squeeze the trigger over the tub to wring it out. Try wiping a large spill with a soaked towel, then wring it out and wipe again. A wet towel leaves more mist on the mirror than a dry one.
 - Draw the shower curtain along its rail by its hem, or brush it aside: its rings rattle and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
 - Turn a mirrored bath tap (hot on the left counter-clockwise, cold on the right clockwise): water runs into the tub (or out of the overhead shower head when the spout's diverter pin is pulled up), which fills in under half a minute, settles just under the brim and keeps its water. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
 - Turn either tap under the mirror. Water runs into the oval sink and drains away. Lift either toothbrush out of its hole. Open the cupboard below and take out the washcloths.
@@ -498,6 +552,9 @@ Check these in the headset after changing anything about grabbing. They describe
 
 **Garage**
 - Open either car's left front door and grab the seat. Press the horn or the light switch. WASH sprays the windshield and runs the wipers twice.
+- On PC each car starts with three washes. Look for the amber LOW light beside WASH. An empty bottle leaves the wipers working. Try that in the rain on the driveway and again in the garage.
+- Lift the hood and twist the blue cap with the white windshield on it. Tip a kitchen mug into the hole and watch the blue strip rise. Look down the neck for the same waterline. Halfway up is 300 mL, enough for five washes. Twist the cap back. A full bottle holds ten washes. Leave a cup under the passenger side to catch the overflow or the next wash. A folded kitchen towel above the cup catches the drops first. Try the paper under melting ice, too.
+- On PC, turn the light switch to see the instrument lights. Turn the vent dial and watch the slats move. Pull down the glove compartment lid and try standing a mug in one of the two rings.
 - Turn the left radio knob for power and volume. Twist the right knob to move the needle. Press a station key to tune in directly. A weak signal hisses. The [garage sheet](../rooms/garage/sheet.md) explains how to load your own music.
 - Lift the chrome lip above either grille or above the sedan's rear plate. Open the garage door before lifting the wagon's rear handle. The shutter stays up until the gate latches. Let go near full height to leave a lid supported. Grip it again and lower it to the catch.
 - Turn on the hose tap and sweep the jet along the paint and glass. Follow the muddy edges. Each clean section sparkles and plays a note. The lamps blink twice when the car is clean. Open the shutter to reach the back of the wagon and the sedan outside.
@@ -534,6 +591,22 @@ Check these in the headset after changing anything about grabbing. They describe
 - The left speaker plays the record's left side and the right speaker its right side. Stand between them, then walk up to one.
 - The strip over the buttons shows the track's number and name, and rolls a long name past.
 - "Tidy the house" in the menu puts everything back.
+
+## Urinals at Moe’s
+
+Press a handle down with a fingertip or grip it and pull down. A full stroke
+opens that bowl’s valve once. Holding the lever down won’t run more water.
+Release it and it springs back. The two bowls work independently.
+
+Each flush sends 1.9 litres under the rim. At load time the urinal traces
+paths down the porcelain to the grate. Water travels along those paths,
+wets fingers in its way and reaches the drain after the bend. The water
+ledger counts it in transit until it arrives. The rinse stops processing
+once the last water drains.
+
+## Pool at Moe’s
+
+The felt, the back of the cue and the movable balls are Holdables. The Grabber gives the hands to the table one at a time. The bridge steadies the aim, and the speed of the back hand sets the stroke. Both grips finish at impact. Buttons at either end and the six pocket rims use PushButton. See [playing pool](pool.md).
 
 ## Testing without a headset
 

@@ -3,7 +3,7 @@ extends Node3D
 
 const REACH := 3.0
 const SPACING := 0.085
-const SOLIDS := Layers.HAND_WORLD | Layers.WORLD | Layers.MOVING | Layers.HINGED | Layers.ITEMS
+const SOLIDS := Layers.HAND_WORLD | Layers.WORLD | Layers.MOVING | Layers.HINGED | Layers.ITEMS | Layers.CLOTH_SOUND
 const BREATH := preload("res://shaders/scorchbug.gdshader")
 const COPIES := 24   # one centre, seven forks, six rolls and ten embers
 
@@ -19,6 +19,9 @@ var _mouth: Vector3
 var _points: Array[Vector3] = []
 var _clock := 0.0
 var _next_rumble := 0.0
+var _fork_time := 0.0
+var _fork := 0
+var _impact := Vector3.ZERO
 var _wet := false
 
 
@@ -41,8 +44,7 @@ func setup(p: Node3D, main: Node) -> void:
 	tube.bottom_radius = 1.0
 	tube.cap_top = false
 	tube.cap_bottom = false
-	# The shader animates every copy. Only the clock and the shared transform
-	# change during play, even for a full burst.
+	# The clock, contact plane and transform are shared by all the tongues.
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = tube
@@ -131,9 +133,14 @@ func _physics_process(dt: float) -> void:
 	plume.transform = Transform3D(Basis(Vector3.UP, Vector3.LEFT * length, Vector3.BACK),
 			_mouth + Vector3.RIGHT * (length * 0.5))
 	_flame_mat.set_shader_parameter("clock", _clock)
+	var normal: Vector3 = hit.get("normal", Vector3.ZERO)
+	if not normal.is_equal_approx(_impact):
+		_impact = normal
+		_flame_mat.set_shader_parameter("impact", normal)
 	_glow.position = plume.position
 	_glow.light_energy = minf(length, 1.0) * (1.25 + 0.14 * sin(19.0 * _clock) + 0.08 * sin(31.0 * _clock))
 	if not plume.visible:
+		Fire.changed()
 		Haptics.thump(hand)
 		_next_rumble = _clock + 0.10
 		_tail.stop()
@@ -149,8 +156,25 @@ func _physics_process(dt: float) -> void:
 	_points.resize(count + 1)
 	for i in count + 1:
 		_points[i] = start + direction * (length * i / count)
+	# The rolling flame widens with distance. Keep the centre on the first
+	# face struck, and sample a fork in turn so a grazing burst can catch a
+	# neighbouring object without projecting the burn through that face.
+	var spread := smoothstep(0.0, 2.7, length)
+	var radius := lerpf(0.065, 0.245, spread)
 	if not hit.is_empty():
-		Fire.scorch_mark(prop.get_world_3d(), hit.position - direction * 0.01, carried.body, dt)
+		Fire.scorch_hit(hit, start, ray.to + direction * 0.004, radius, dt, 3.6)
+	_fork_time += dt
+	if _fork_time >= 0.04 and length > 0.12:
+		var turn := TAU * _fork / 6.0
+		var side := prop.global_basis.y * cos(turn) + prop.global_basis.z * sin(turn)
+		ray.to = start + direction * (length + 0.004) + side * (radius * 0.93)
+		var fork := prop.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not fork.is_empty() and (hit.is_empty() or fork.collider != hit.collider):
+			var reach := start.distance_to(fork.position)
+			var width := lerpf(0.036, 0.12, smoothstep(0.0, 2.7, reach))
+			Fire.scorch_hit(fork, start, ray.to, width, _fork_time, 2.1)
+		_fork = (_fork + 1) % 6
+		_fork_time = 0.0
 
 
 func douse_at(at: Vector3, radius: float, litres: float) -> bool:
@@ -165,7 +189,10 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 
 
 func _stop(release_sound := false) -> void:
+	if not _points.is_empty():
+		Fire.changed()
 	_points.clear()
+	_fork_time = 0.0
 	_clock = 0.0
 	if plume.visible:
 		plume.visible = false

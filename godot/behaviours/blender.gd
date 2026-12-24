@@ -21,6 +21,7 @@ var _motor_sound: AudioStreamPlayer3D
 var _time_left := 0.0
 var _thumb_was := false
 var _pulse_held := false
+var _need_release := false
 var _buzz_cd := 0.0
 
 
@@ -41,6 +42,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			_thumb_was = app.grabber.pressing_thumb(hand)
 			set_physics_process(true))
 		carried.released.connect(func(_hand: XRController3D):
+			_need_release = false
 			if _pulse_held:
 				_pulse_held = false
 				_set_running(false)
@@ -108,7 +110,17 @@ func toggle(hand: Node = null) -> void:
 	_set_running(not running, hand)
 
 
+func supply_changed(powered: bool) -> void:
+	if not powered:
+		_need_release = _pulse_held
+		_pulse_held = false
+		_set_running(false)
+		set_physics_process(carried != null and carried.holder != null)
+
+
 func _set_running(on_now: bool, hand: Node = null) -> void:
+	if on_now and not app.house.appliances_on:
+		return
 	if running == on_now:
 		return
 	running = on_now
@@ -137,7 +149,11 @@ func _physics_process(dt: float) -> void:
 		_thumb_was = thumb_now
 
 		var trig_now: bool = app.grabber.pulling_trigger(holder)
-		if trig_now and not running:
+		if not trig_now:
+			_need_release = false
+		elif not app.house.appliances_on:
+			_need_release = true
+		if trig_now and not _need_release and not running:
 			_pulse_held = true
 			_set_running(true, holder)
 		elif not trig_now and _pulse_held:
@@ -161,6 +177,7 @@ func _physics_process(dt: float) -> void:
 
 
 func tidy() -> void:
+	_need_release = false
 	_pulse_held = false
 	_set_running(false)
 	set_physics_process(false)

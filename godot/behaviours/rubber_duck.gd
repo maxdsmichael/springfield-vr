@@ -199,7 +199,7 @@ func _look_for_water() -> void:
 	for vessel: Vessel in get_tree().get_nodes_in_group(Vessel.GROUP):
 		if _over(vessel):
 			in_one = true
-			if vessel.water > 0.5 and _bottom() < vessel.surface().y + 0.01:
+			if vessel.free_water() > 0.5 and _bottom() < vessel.surface().y + 0.01:
 				_look.stop()
 				_float_on(vessel)
 				return
@@ -234,7 +234,7 @@ func floating() -> bool:
 
 
 func _physics_process(dt: float) -> void:
-	if carried.holder or carried.broken or water.water <= 0.5 or not _over(water):
+	if carried.holder or carried.broken or water.free_water() <= 0.5 or not _over(water):
 		water = null
 		_still = 0.0
 		set_physics_process(false)

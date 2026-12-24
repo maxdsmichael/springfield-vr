@@ -5,9 +5,11 @@ class_name Settings
 extends RefCounted
 
 # The house tests change and reload settings. Give each worker its own file.
-static var file := "user://settings.cfg"
+static var pc_detail := OS.get_name() in ["Windows", "Linux", "macOS"] and "--pc-detail" in OS.get_cmdline_user_args()
+static var file := "user://pc-detail.cfg" if pc_detail else "user://settings.cfg"
 const SNOW_LEVELS := {"flurries": 1, "snow": 2, "blizzard": 3, "snowed_in": 4}
 var welcomed := false
+var start_at_moes := false
 const OPTIONS := [
 	{"key": "turn", "group": "Comfort", "label": "Turning", "help": "Use the right stick to turn.",
 	 "values": ["snap30", "snap45", "smooth"],
@@ -53,8 +55,8 @@ const OPTIONS := [
 	 "values": ["auto", "summer", "autumn", "winter", "spring"],
 	 "names": ["Auto", "Summer", "Autumn", "Winter", "Spring"], "default": 0},
 	{"key": "weather", "group": "House", "label": "Weather", "help": "Storms flash. Snow needs winter.",
-	 "values": ["clear", "cloudy", "rain", "storm", "snow", "blizzard", "flurries", "snowed_in"],
-	 "names": ["Clear", "Cloudy", "Rain", "Storm", "Snow", "Blizzard", "Flurries", "Snowed in"], "default": 0},
+	 "values": ["clear", "cloudy", "rain", "storm", "snow", "blizzard", "flurries", "snowed_in", "hurricane"],
+	 "names": ["Clear", "Cloudy", "Rain", "Storm", "Snow", "Blizzard", "Flurries", "Snowed in", "Hurricane"], "default": 0},
 	# Every door in a doorway swings open, or shut again (lib/doorways.gd). Cupboards and closets stay as they are.
 	{"key": "doors", "group": "House", "label": "Interior doors", "help": "Excludes the front door and closets.",
 	 "values": ["shut", "open"],
@@ -81,12 +83,17 @@ var floor_measured := 0.0  # metres, from "Find my floor"
 func _init() -> void:
 	for o: Dictionary in OPTIONS:
 		chosen[o.key] = o.default
+	if pc_detail:
+		chosen.ink = 0
 	var f := ConfigFile.new()
 	if f.load(file) != OK:
 		return
 	welcomed = f.get_value("settings", "welcomed", false) == true
+	start_at_moes = f.get_value("settings", "start_at_moes", false) == true
 	for o: Dictionary in OPTIONS:
-		chosen[o.key] = clampi(f.get_value("settings", o.key, o.default), 0, o.values.size() - 1)
+		chosen[o.key] = clampi(f.get_value("settings", o.key, chosen[o.key]), 0, o.values.size() - 1)
+	if not pc_detail and value("weather") == "hurricane":
+		reset("weather")
 	floor_measured = clampf(float(f.get_value("settings", "floor_measured", 0.0)), -FLOOR_LIMIT, FLOOR_LIMIT)
 
 
@@ -96,6 +103,7 @@ func save() -> void:
 		f.set_value("settings", key, chosen[key])
 	f.set_value("settings", "floor_measured", floor_measured)
 	f.set_value("settings", "welcomed", welcomed)
+	f.set_value("settings", "start_at_moes", start_at_moes)
 	f.save(file)
 
 
@@ -112,9 +120,14 @@ func step(key: String, by: int) -> void:
 	if key in ["floor", "floor_fine"]:
 		chosen[key] = clampi(chosen[key] + by, 0, _option(key).values.size() - 1)
 		return
-	chosen[key] = wrapi(chosen[key] + by, 0, _option(key).values.size())
+	# Values are saved by index. Append PC weather last, keeping every
+	# existing index and the standalone menu's wrap point unchanged.
+	var count: int = _option(key).values.size()
+	if key == "weather" and not pc_detail:
+		count -= 1
+	chosen[key] = wrapi(chosen[key] + by, 0, count)
 	while key == "weather" and by != 0 and value(key) in SNOW_LEVELS and season() != "winter":
-		chosen[key] = wrapi(chosen[key] + signi(by), 0, _option(key).values.size())
+		chosen[key] = wrapi(chosen[key] + signi(by), 0, count)
 
 
 func reset(key: String) -> void:

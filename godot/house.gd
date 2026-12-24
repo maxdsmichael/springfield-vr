@@ -10,6 +10,7 @@ const RoomOccluder := preload("res://lib/room_occluder.gd")
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
 const YARD_LAMP := 0.6   # how much darker a yard is with its lamp off, times how dark the sky makes it (none by day, a third at night)
+const YARD_SURFACE := 1 << 18   # render layer for the light under the outdoor shades
 const TIME_PALETTES := {
 	"day":      {"lit": Color.WHITE,               "off": LIGHTS_OFF,                "yard": Color.WHITE,               "sky": Color("#8FC9F0")},
 	"twilight": {"lit": Color(1.00, 0.94, 0.86),   "off": Color(0.35, 0.33, 0.52),   "yard": Color(1.00, 0.79, 0.65),   "sky": Color("#E88D67")},
@@ -18,6 +19,10 @@ const TIME_PALETTES := {
 const CYCLE_SECONDS := 900.0   # 15-minute full 24-hour day/night loop when Time of day is "cycle"
 
 signal lit(room: Node3D, on: bool)   # a room's lights went off or on (light()): its switches and ceiling lamps follow
+signal mains_changed(powered: bool)
+signal appliance_power_changed(powered: bool)   # the brief flicker after a trip only lights the lamps
+signal tidying
+signal tv_glow(room: Node3D, colour: Color)
 signal time_set                      # a clock was set (set_time()): every clock shows the new time at once
 signal finished_loading              # every room, portal and sound wall is in place
 signal daylight_changed(hour: float)
@@ -27,10 +32,12 @@ var layout := {}  # The same room, window and roof bounds for sight, sound and w
 var spawn_yaw := 0.0
 var time_of_day := "day"
 var solar_hour := 13.2
+var can_choose_start := false
 var overcast := 0.0
 var sky_shader: Shader
 var window_glass_shader: Shader
 var sky_materials: Array[ShaderMaterial] = []
+var crown_materials: Array[ShaderMaterial] = []
 var _cycle_accum := 0.0
 var _last_paint_hour := -99.0
 var _sky_flash := Color.BLACK
@@ -45,6 +52,9 @@ var walls := SoundWalls.new()   # muffles sounds through walls, doors and floors
 var _solids: Node3D             # collision, kept apart from what you see
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer level
+var mains_on := true
+var appliances_on := true
+var _changing_mains := false
 var _room_glows := {}           # room Node3D -> Dictionary {source_name: Color} of local glows (TV, open fridge, microwave)
 var _yards := {}                # outdoor room names (front-porch)
 var _clock_ahead := 0           # seconds the house's time is ahead of the real time: 0 until a clock is set
@@ -90,19 +100,33 @@ func build(app: Node) -> void:
 		push_error("No built house. Run: python tools/build.py")
 		return
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(manifest_file))
-	# The test room for interactions loads alone, in place of the house: start with "-- --gym" on a PC,
-	# or put a file called "gym" in the app's folder on the headset (like the TV's "autostart").
-	var gym: bool = manifest.has("gym") and ("--gym" in OS.get_cmdline_user_args() or FileAccess.file_exists(Media.QUEST_DIR + "gym"))
-	var start: Dictionary = manifest.gym if gym else manifest
-	layout = {} if gym else manifest.get("layout", {})
+	# Standalone destinations share the player. A dedicated test export can
+	# select its room with a feature tag, without a flag file on the headset.
+	var start := manifest
+	var args := OS.get_cmdline_user_args()
+	can_choose_start = manifest.has("moes") and "front-porch" in manifest.get("rooms", [])
+	for key: String in ["gym", "moes"]:
+		if manifest.has(key) and (OS.has_feature(key) or "--" + key in args
+				or FileAccess.file_exists(Media.quest_dir() + key)):
+			start = manifest[key]
+			can_choose_start = false
+			break
+	# Build one destination only. A saved tavern visit must never redirect
+	# the release tour, house tests or a scripted camera into the bar.
+	if can_choose_start and app.settings.start_at_moes and not ("--bench" in args or "--shot" in args
+			or "--run-shot-script" in args or FileAccess.file_exists(Media.quest_dir() + "bench")):
+		start = manifest.moes
+	var standalone := start.has("room")
+	layout = start.get("layout", {})
+	walls.profiles = manifest.get("acoustics", {})
 	for yard_name: String in layout.get("yards", {}).keys():
 		_yards[yard_name] = true
 	spawn_at = Vector3(start.spawn[0], start.spawn[1], start.spawn[2])
 	spawn_yaw = deg_to_rad(start.spawn_yaw)
-	var all_rooms: Array = [manifest.gym.room] if gym else manifest.rooms
+	var all_rooms: Array = start.rooms if start.has("rooms") else [start.room]
 	for room: String in all_rooms:
 		_load_room(room, app, layout)
-	_finalize_house(app, layout, gym)
+	_finalize_house(app, layout, standalone)
 	print("HOUSE built (%d rooms) in %d ms" % [all_rooms.size(), Time.get_ticks_msec() - boot_ms])
 
 
@@ -112,6 +136,11 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		_no_skies_in_yards(layout)
 	_apply_user_pictures()
 	_setup_window_panes(layout)
+	if Settings.pc_detail and not gym:
+		# Measure all grips, vessels and seats first. Only the drawing changes.
+		var detail: Node = load("res://lib/pc_detail.gd").new()
+		app.add_child(detail)
+		detail.setup(self, app)
 	_auto_ink_subtree(self)
 	_suppress_transparent_ink(self)
 	_apply_distance_lod()
@@ -124,7 +153,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		get_tree().node_removed.connect(_on_tree_node_removed)
 		_tree_hooked = true
 	_ground()
-	view.begin({} if gym else layout, app)
+	view.begin(layout, app)
 	walls.begin(view)
 	_prewarm_shaders()
 	finished_loading.emit()
@@ -328,8 +357,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		Water._stream_shader = Shader.new()
 		Water._stream_shader.code = Water.STREAKS
 	if Water._sheet_shader == null:
-		Water._sheet_shader = Shader.new()
-		Water._sheet_shader.code = Water.SHEET_SHADER
+		Water._sheet_shader = Water.spill_shader(Water.SHEET_SHADER)
 	if HandShadow._shared_shader == null:
 		HandShadow._shared_shader = Shader.new()
 		HandShadow._shared_shader.code = HandShadow.SHADER_CODE
@@ -338,17 +366,26 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		sm.shader = sh
 		out.append(sm)
 	out.append(Water.surface_paint())
+	if Settings.pc_detail:
+		out.append(VesselIce.paint())
+		out.append(_crown_paint())
+		out.append(preload("res://lib/basement_sump.gd").material())
+		var flood := ShaderMaterial.new()
+		flood.shader = preload("res://shaders/sump_water.gdshader")
+		out.append(flood)
 	out.append(Water.drain_paint())
 	out.append(Water.puddle_paint())
-	Fire._mark_shape()   # makes Fire's one scorch-mark material
-	out.append(Fire._mark_paint)
+	if Settings.pc_detail:
+		out.append(Water.spray_paint())
+	out.append(Fire.Patch.paint())
 	var puff := StandardMaterial3D.new()   # as Fire.spawn_puff paints smoke and steam
 	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	out.append(puff)
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
-			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader", "res://shaders/hand_skin.gdshader",
+			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader",
+			"res://shaders/pc_hand.gdshader" if Settings.pc_detail else "res://shaders/hand_skin.gdshader",
 			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
 			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader"]:
 		if ResourceLoader.exists(path):
@@ -396,6 +433,9 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 # Materials drawn as a batch of copies that the game makes later: water drops and a burning trail's flames.
 func _warm_extra_copies() -> Array[Material]:
 	var out: Array[Material] = [Water.paint()]
+	if Settings.pc_detail:
+		out.append_array(preload("res://lib/bath_spray.gd").materials())
+		out.append(preload("res://lib/window_rain.gd").material())
 	var smoke := ShaderMaterial.new()
 	smoke.shader = preload("res://shaders/fireball_smoke.gdshader")
 	out.append(smoke)
@@ -474,6 +514,7 @@ func _apply_user_models(room_name: String, scene: Node3D) -> void:
 						out_mesh.surface_set_material(out_mesh.get_surface_count() - 1, mat)
 			if out_mesh.get_surface_count() > 0:
 				mi.mesh = out_mesh
+				mi.set_meta("user_model", true)
 		imported.free()
 
 
@@ -727,9 +768,33 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 			node.set_meta("behaviour", script)
 			script.set_meta("room", scene)
 			script.setup(node, app)
+			if Settings.pc_detail and script.has_method("supply_changed"):
+				appliance_power_changed.connect(script.supply_changed)
 			behaviours.append(script)
 	_suppress_transparent_ink(scene)
+	if room == "moes" or room.begins_with("moes-"):
+		_tavern_scenery(scene, folder + "tavern.glb")
 	view.add_room(room, [scene, ink] + behaviours.filter(func(b: Node) -> bool: return b.get_meta("room") == scene))
+
+
+# Each section belongs to its own room so a closed door also hides the scenery.
+func _tavern_scenery(room: Node3D, path: String) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var scene: Node3D = load(path).instantiate()
+	room.add_child(scene)
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.vertex_color_use_as_albedo = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for mesh: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		mesh.set_meta("no_ink", true)
+		mesh.material_override = paint
+		var body := StaticBody3D.new()
+		body.collision_layer = Layers.FURNITURE | Layers.HAND_WORLD
+		body.collision_mask = 0
+		mesh.add_child(body)
+		body.add_child(_shape(mesh.mesh.create_trimesh_shape()))
 
 
 # The shared parts a room's spec asks for (docs/interactions.md). The build writes what the spec says
@@ -786,6 +851,9 @@ func _add_interactions(node: Node3D) -> void:
 		var button := PushButton.new()
 		node.add_child(button)
 		button.build(Vector3(b[0], b[2], -b[1]), b[3])
+		if info.has("pivot"):
+			var p: Array = info.pivot
+			button.swing_from(Vector3(p[0], p[2], -p[1]))
 	elif info.has("cloth"):
 		var rail := AABB()
 		if info.has("rail"):   # the bar a rag is folded over: two corners in the part's frame, Blender's axes
@@ -1359,6 +1427,13 @@ func set_distance_lod(scale: float) -> void:
 			(pair[0] as GeometryInstance3D).visibility_range_end = pair[1] * scale
 
 
+func _crown_paint() -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/tree_wind.gdshader")
+	material.set_shader_parameter("tint", Color.WHITE)
+	return material
+
+
 # Each room's still, plain-painted meshes are merged into one StaticBatch: a draw call for each paint, not
 # for each mesh. Things at a doorway go in too. The batch spans its room, so RoomView puts it in every
 # doorway group of the room, and a shut door's doorway draws it whole, hidden behind the door. Keeping
@@ -1401,6 +1476,10 @@ func _batch_static_rooms() -> void:
 				var tex_id := tex.get_instance_id() if tex != null else 0
 				var use_vcol := tex == null or not bm.albedo_color.is_equal_approx(Color.WHITE)
 				var bkey := "%d:%d:%d" % [tex_id, int(bm.cull_mode), 1 if use_vcol else 0]
+				var crown := tex == null and not crowns.is_empty() and crowns.has(String(mi.name))
+				if Settings.pc_detail and (crown or mi.get_meta("pc_canopy", false)):
+					# The hedge and tree tips bend together. Only the trees change paint.
+					bkey = "canopy"
 				if not buckets.has(bkey):
 					buckets[bkey] = {
 						"tex": tex,
@@ -1428,7 +1507,7 @@ func _batch_static_rooms() -> void:
 				var tint_col := bm.albedo_color
 				# Keep just the colour ranges of the trees. The rest of the yard
 				# stays in the same draw when autumn changes their leaves.
-				if tex == null and not crowns.is_empty() and crowns.has(String(mi.name)):
+				if crown:
 					if not bucket.has("crowns"):
 						bucket.crowns = []
 					bucket.crowns.append([String(mi.name), s, base, src_verts.size(), tint_col])
@@ -1454,7 +1533,7 @@ func _batch_static_rooms() -> void:
 		if bucket_order.is_empty():
 			continue
 		var batch_mesh := ArrayMesh.new()
-		var batch_mats: Array[StandardMaterial3D] = []
+		var batch_mats: Array[Material] = []
 		for bkey in bucket_order:
 			var bucket: Dictionary = buckets[bkey]
 			var b_verts: PackedVector3Array = bucket.verts
@@ -1478,6 +1557,11 @@ func _batch_static_rooms() -> void:
 				crown_surfaces.append([batch_mesh.get_surface_count(), bucket.crowns])
 				batch_mesh.set_meta("crowns", crown_surfaces)
 			batch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr, [], {}, flags)
+			if Settings.pc_detail and bucket.has("crowns"):
+				var leaves := _crown_paint()
+				crown_materials.append(leaves)
+				batch_mats.append(leaves)
+				continue
 			var bmat := StandardMaterial3D.new()
 			bmat.albedo_color = Color.WHITE
 			bmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
@@ -1495,8 +1579,11 @@ func _batch_static_rooms() -> void:
 			continue
 		var batch_mi := MeshInstance3D.new()
 		batch_mi.name = "StaticBatch"
+		if _yards.has(String(room_node.name)):
+			batch_mi.layers |= YARD_SURFACE
 		batch_mi.set_meta("no_ink", true)
-		batch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Thin, one-sided walls must block the sun from outside as well as inside.
+		batch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if Settings.pc_detail else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		batch_mi.mesh = batch_mesh
 		for s in batch_mats.size():
 			batch_mi.set_surface_override_material(s, batch_mats[s])
@@ -1842,6 +1929,40 @@ func dim(room: Node3D, level: float) -> void:
 	lit.emit(room, clamped > 0.0)
 
 
+# The supply changes independently of the switch plates and dimmers. A switch
+# turned in the dark still decides what comes back when the storm passes.
+func set_mains(powered: bool, retry := false) -> void:
+	if not Settings.pc_detail:
+		return
+	# Clearing a storm during the flicker restores the motors even though the lights are already on.
+	var stable := powered and not retry
+	var lamps_changed := mains_on != powered
+	var devices_changed := appliances_on != stable
+	if not lamps_changed and not devices_changed:
+		return
+	mains_on = powered
+	appliances_on = stable
+	_changing_mains = true
+	if lamps_changed:
+		mains_changed.emit(powered)
+	if devices_changed:
+		appliance_power_changed.emit(stable)
+	_changing_mains = false
+	# Update visible surfaces together, including the windows of distant rooms.
+	# The normal daylight queue can catch the rest up one room per frame.
+	_repaint_queue.clear()
+	for key: String in view.rooms:
+		var room := get_node_or_null(key) as Node3D
+		if room == null:
+			continue
+		if not view.on or view.drawn.is_empty() or view.drawn.has("room " + key):
+			_refresh_room_light(room)
+		else:
+			if _window_paints.has(room):
+				_refresh_room_light(room, true)
+			_repaint_queue.append(room)
+
+
 # Switches the whole house between Day, Twilight, Night, Local time, 15m cycle, or an explicit numeric hour.
 func set_time_of_day(mode: String, spread_hidden := false) -> Color:
 	if mode.is_valid_float():
@@ -2023,21 +2144,29 @@ func set_glow(room: Node3D, source: String, glow_colour: Color) -> void:
 			return   # the same glow again (a stove dial's every click): the room looks the same
 		sources[source] = glow_colour
 	_room_glows[room] = sources
+	if source == "tv":
+		tv_glow.emit(room, glow_colour)
+	if _changing_mains:
+		return   # paint once when all lamps and screens have responded
 	if _yards.has(String(room.name)):
 		return   # a yard's colour doesn't take glows (_refresh_room_light): the barbecue's flash fades with nothing to repaint
 	_refresh_room_light(room)
 
 
+func _lamp_level(room: Node3D) -> float:
+	return _room_levels.get(room, 1.0) if mains_on else 0.0
+
+
 # How much of a glow shows in a room: all of it with the lights off, a little with them on.
 func glow_share(room: Node3D) -> float:
-	return 1.0 - _room_levels.get(room, 1.0) * 0.85
+	return 1.0 - _lamp_level(room) * 0.85
 
 
 func _refresh_room_light(room: Node3D, panes_only := false) -> void:
 	var pal: Dictionary = TIME_PALETTES[time_of_day] if TIME_PALETTES.has(time_of_day) else _palette_for_hour(solar_hour)
 	var tint: Color
 	var lamps: Color   # the room's light from its lamps alone: what its windows glow with at night
-	var level: float = _room_levels.get(room, 1.0)
+	var level := _lamp_level(room)
 	if _yards.has(String(room.name)):
 		# A yard's lamp (the porch light) lights it after dark: switched off, the yard is moonlight only, a
 		# shade darker. By day the sun outshines it, so it changes nothing.
@@ -2178,6 +2307,7 @@ func _forget_paint_list(node: Node) -> void:
 
 
 func tidy() -> void:
+	tidying.emit()
 	view.tidy()
 	var glow_rooms: Array = _room_glows.keys()
 	_room_glows.clear()

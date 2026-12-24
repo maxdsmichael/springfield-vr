@@ -2,7 +2,7 @@
 # bar on top.
 #
 # How it feels: the figures glow red on the clock's dark face, the house's one time (house.gd time_dict), as
-# "7:05". Push the bar on top and it clicks: the alarm goes off, beep-beep-beep-beep, and the figures
+# "7:05". Push the bar on top and it clicks, the clock beeps and the figures
 # flash. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment,
 # and a minute later it rings again, as a snoozed alarm does. Left ringing, it gives up by itself after a
 # while. Anything thrown at the bar pushes it too. The knob on its side sets the alarm, five minutes a
@@ -80,6 +80,7 @@ func setup(p: Node3D, main: Node) -> void:
 	_beeps = AudioStreamPlayer3D.new()
 	_beeps.stream = Sounds.stream("alarm_clock_buzz")
 	_beeps.unit_size = 1.5
+	_beeps.max_db = 0.0   # no boost when leaning over the clock
 	_beeps.max_distance = 12.0
 	add_child(_beeps)
 	_beeps.global_position = middle
@@ -106,7 +107,21 @@ static func time_text(time: Dictionary) -> String:
 	return House.time_text(time)
 
 
+func supply_changed(powered: bool) -> void:
+	_second.paused = not powered
+	if not powered:
+		_ring.stop()
+		snoozed = false
+		_note_until = 0.0
+		_stop()
+	else:
+		_show_time()
+
+
 func _show_time() -> void:
+	if not app.house.appliances_on:
+		readout.text = ""
+		return
 	var sys: Dictionary = app.house.time_dict()
 	var now_min := int(sys.hour) * 60 + int(sys.minute)
 	if alarm_minutes >= 0 and now_min == alarm_minutes and _last_alarm_fired != now_min and not ringing and not snoozed:
@@ -120,6 +135,8 @@ func _show_time() -> void:
 
 
 func _on_alarm_dial(steps: int) -> void:
+	if not app.house.appliances_on:
+		return
 	if button.down and _finger_on_bar:   # the bar held in: the knob sets the time, to the five minutes
 		if ringing:
 			_stop()
@@ -143,7 +160,9 @@ func _on_alarm_dial(steps: int) -> void:
 
 # The snooze bar is pushed: quiet, it sets the alarm off; ringing, it snoozes.
 func push() -> void:
-	Sounds.play("alarm_clock_click", button.part.global_position)
+	var click := Sounds.play("alarm_clock_click", button.part.global_position, -8.0)
+	if click:
+		click.max_db = -8.0
 	if ringing:
 		snooze()
 	else:
@@ -151,6 +170,8 @@ func push() -> void:
 
 
 func ring() -> void:
+	if not app.house.appliances_on:
+		return
 	ringing = true
 	snoozed = false
 	rings += 1
@@ -161,6 +182,8 @@ func ring() -> void:
 
 
 func snooze() -> void:
+	if not app.house.appliances_on:
+		return
 	_stop()
 	snoozed = true
 	snoozes += 1

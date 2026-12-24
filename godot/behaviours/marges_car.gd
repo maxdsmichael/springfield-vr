@@ -3,6 +3,7 @@
 extends Node3D
 
 const Trim := preload("res://lib/car_trim.gd")
+const Dashboard := preload("res://lib/car_dashboard.gd")
 const CarWash := preload("res://lib/car_wash.gd")
 const Radio := preload("res://lib/car_radio.gd")
 
@@ -26,8 +27,10 @@ var lids: Array[Hinge] = []
 var _gate: Hinge
 var wash := CarWash.new()
 var radio := Radio.new()
+var dashboard: Dashboard
 var frame: Node3D
 var washer_button: PushButton
+var washer_tank: Node
 var _blades: Array[Node3D] = []
 var _wipe_time := 0.0
 var _weather_time := 0.0
@@ -54,7 +57,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_bodywork()
 	_build_lights()
 	_apply_lights()
-	radio.setup(frame, sedan)
+	radio.setup(frame, sedan, dashboard)
 	_build_washers()
 	set_physics_process(false)
 
@@ -249,6 +252,22 @@ func _build_controls() -> void:
 	frame.add_child(firewall)
 	app.house.outline(firewall)
 
+	if Settings.pc_detail:
+		dashboard = Dashboard.new(sedan)
+		dashboard.build(frame)
+		# The deeper dash needs room behind the top of the rim. Keep the
+		# parked wheel upright enough to see all three instruments through it.
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(-11.0))
+		var pad := dashboard.wheel(frame, HORN_LOCAL + Vector3(0,-.014,.049), tilt)
+		Trim.solid(pad)
+		horn_button = PushButton.new()
+		pad.add_child(horn_button)
+		horn_button.build(-tilt.z, .012)
+		horn_button.pressed.connect(honk)
+		headlight_button = Trim.button(dashboard.headlights(frame), .012)
+		headlight_button.pressed.connect(toggle_headlights)
+		return
+
 	var col_mesh := MeshInstance3D.new()
 	col_mesh.name = "steering column"
 	var col_cyl := CylinderMesh.new()
@@ -355,8 +374,12 @@ func _clean() -> void:
 
 
 func _build_washers() -> void:
-	var key := Trim.block(frame, "moving washer", Vector3(-.645,.682,-.498), Vector3(.056,.039,.042), "#455761")
-	Trim.letter(key, "WASH", Vector3(0,0,.0215), .009)
+	var key: MeshInstance3D
+	if dashboard:
+		key = dashboard.washer(frame)
+	else:
+		key = Trim.block(frame, "moving washer", Vector3(-.645,.682,-.498), Vector3(.056,.039,.042), "#455761")
+		Trim.letter(key, "WASH", Vector3(0,0,.0215), .009)
 	washer_button = Trim.button(key, .009)
 	washer_button.pressed.connect(_wash_glass)
 	for i in 2:
@@ -391,8 +414,13 @@ func _find_garage() -> void:
 			_yard = b
 
 
-func _wash_glass(_hand: XRController3D) -> void:
+func _wash_glass(hand: XRController3D) -> void:
+	if washer_tank and _wipe_time > 0.0:
+		return   # the switch starts one complete pair of strokes
 	_wipe_time = 2.4
+	if washer_tank:
+		wash.washer(washer_tank.pump(hand))
+		return
 	wash.washer()
 	Sounds.play("hose_rewind", frame.to_global(Vector3(0,.86,-1)), -14, 1.5)
 
@@ -431,7 +459,7 @@ func _process(dt: float) -> void:
 	# Only the tail of the wagon catches windblown rain under the raised shutter.
 	var exposure := 1.0 if sedan else (float(_opener.opening) if _opener else 0.0)
 	wash.weather(mode, exposure)
-	radio.set_storm(mode == "storm")
+	radio.set_storm(mode == "storm" or mode == "hurricane")
 	if _yard:
 		_yard.set_snow(mode in Settings.SNOW_LEVELS, exposure)
 
@@ -483,13 +511,15 @@ func honk(hand: Node = null) -> void:
 
 func toggle_headlights(hand: Node = null) -> void:
 	headlights_on = not headlights_on
-	Sounds.play("knob_chunk", frame.to_global(SWITCH_LOCAL), -3.0, 1.1 if headlights_on else 0.92)
+	Sounds.play("knob_chunk", headlight_button.part.global_position, -3.0, 1.1 if headlights_on else 0.92)
 	if hand is XRController3D:
 		Haptics.clack(hand, 0.55)
 	_apply_lights()
 
 
 func _apply_lights() -> void:
+	if dashboard:
+		dashboard.paint.set_shader_parameter("powered", headlights_on)
 	if _beam_root:
 		_beam_root.visible = headlights_on
 	_head_lenses.material_override = _lens_on_mat if headlights_on else null   # off, they are as the car is painted
@@ -504,6 +534,8 @@ func tidy() -> void:
 		_flashes.kill()
 	headlights_on = false
 	_apply_lights()
+	if dashboard:
+		dashboard.tidy()
 	radio.tidy()
 	_wipe_time = 0
 	_blade_angle(0.0)

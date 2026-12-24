@@ -36,6 +36,13 @@ CUTS = [
     ('wall_off_2.ogg', 361371, 10.467, 10.67, -6, 0, .06),
     ('lamp_click.wav', 503135, 1.038, 1.285, -9, 0, .07),
     ('lamp_off.ogg', 503135, 3.018, 3.242, -9, 0, .07),
+    # A small detent and a heavier radio selector. Leave the detent short enough
+    # for adjacent steps of a dial and keep the resonance of the radio housing.
+    ('knob_click.wav', 693942, .202, .290, -4, 0, .025),
+    ('knob_chunk.wav', 369964, .872, 1.086, -6, 0, .065),
+    ('alarm_clock_buzz.wav', 185708, 1.10, 2.10, -19.5, 0),
+    ('alarm_clock_click.wav', 218296, 2.669, 2.84, -6, 0, .045),
+    ('mirror_cabinet_open.wav', 509112, .155, .578, -10, 0, .085),
     # Lisa's saxophone (behaviours/saxophone.gd): totalaj's alto sax C4 at concert pitch, from 5 ms before its
     # attack, at its recorded pitch. Her blues line plays it higher and lower, no note for longer than 0.6 s,
     # so 1.5 s of it is plenty. As loud as the made note it replaced would put it above -1.5 dBFS: held there.
@@ -46,6 +53,13 @@ CUTS = [
     ('microwave_ding.wav', 185883, 5.196, 5.95, -9, 0),
     ('microwave_key.wav', 457029, 25.54, 25.89, -13, 0),
     ('microwave_hum.wav', 457029, 8.0, 24.9, -12, .24),
+    # The two latch movements after the last beep, without the dish sliding out.
+    ('microwave_open.wav', 457029, 29.031, 29.64, -8, 0, .095),
+    ('microwave_shut.wav', 457029, 31.663, 32.38, -7, 0, .12),
+    # Three separate splashes. The floor contact provides its own impact.
+    ('puddle_splash_1.ogg', 390006, .376, .975, -5, 0, .12),
+    ('puddle_splash_2.ogg', 390006, 1.229, 2.025, -4, 0, .15),
+    ('puddle_splash_3.ogg', 390006, 7.018, 7.91, -3, 0, .19),
     ('leaf_blower.wav', 594138, 2.35, 9.65, -6, .30),
     ('hood_fan.wav', 214354, 2.5, 22.7, -12, .35),
     ('blender_run.wav', 809281, 5.0, 29.0, -9, .3),
@@ -121,6 +135,10 @@ CUTS = [
     ('toilet_flush.ogg', 400394, .15, 4, -1.5, 0, .4),
     ('toilet_refill.ogg', 348807, 2, 5.6, -7, 0, .5),
     ('drain_gurgle.ogg', 184304, 16.3, 19.3, -1.5, 0, .3),
+    # The steady burble between two gusts in the drain recording.
+    ('sump_inflow.ogg', 841983, 13.25, 27.90, -6, .35),
+    # The intake draws air, then a pair of drops falls down the pipe.
+    ('sump_tail.ogg', 223050, 0, 2.31, -6, 0, 1.97),
     # The washer and dryer play one six-second run (behaviours/laundry.gd), not a loop.
     ('washer_run.ogg', 845412, 6, 12.4, -2.5, 0, .3),
     ('dryer_run.ogg', 117423, 100, 106.4, -7, 0, .3),
@@ -147,6 +165,8 @@ CUTS = [
 # 8 dB, not the 12 it would need: more would flatten the squelch. Up close Godot caps every sound at
 # +3 dB, so there the file's own energy decides: held down 8 dB, the knocker has as much as a knuckle rap.
 SQUEEZE = {
+    'sump_tail.ogg': 2,
+    'knob_click.wav': 4, 'knob_chunk.wav': 1.5,
     'leaf_blower.wav': 3,
     'phone_lift.ogg': 2, 'phone_seat.ogg': 3,
     'wall_on_1.ogg': 2, 'wall_on_2.ogg': 2, 'wall_off_1.ogg': 2, 'wall_off_2.ogg': 2,
@@ -254,8 +274,23 @@ def main():
             continue
         # Eirikr's bell rings over the motor winding down. Keep the metal ring clear.
         highpass = 550 if name == 'microwave_ding.wav' else 28
-        pcm = decoded(args.sources / f'{sound_id}.mp3', start, end - start, highpass_hz=highpass)
-        if name == 'crown_cap_1.ogg':
+        filters = ''
+        if name == 'alarm_clock_buzz.wav':
+            # Keep the clock's 900 Hz tone audible as the sharp 7-10 kHz harmonics fall away.
+            highpass = 145
+            filters = 'lowpass=f=2550,equalizer=f=900:t=q:w=1:g=8'
+        elif name == 'sump_tail.ogg':
+            # Remove the mic rumble and soften the bright tub resonance below the iron grate.
+            highpass = 68
+            filters = 'lowpass=f=3000,afade=t=in:d=0.06'
+        pcm = decoded(args.sources / f'{sound_id}.mp3', start, end - start, highpass_hz=highpass,
+                      more_filters=filters)
+        if name == 'alarm_clock_buzz.wav':
+            # Two real beeps half a second apart. Round both attacks and releases beside the pillow.
+            for i in range(len(pcm)):
+                t = (i % (RATE // 2)) / RATE
+                pcm[i] *= max(0, min(1, t / .065, (.325 - t) / .075))
+        elif name == 'crown_cap_1.ogg':
             # Keep the real puff of air but close the pause before the cap pops.
             cut, resume, join = round(.072 * RATE), round(.184 * RATE), round(.004 * RATE)
             for i in range(join):

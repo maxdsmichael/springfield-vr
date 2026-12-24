@@ -13,6 +13,7 @@ const COLUMNS := 8
 const UPLOAD_INTERVAL := 1.0 / 22.0
 const COMPLETE_SHARE := 0.91
 const PAINT_STEP := 0.04   # seconds of spray on one spot painted as one brush (see Stroke)
+const GLASS_DRY := 1.0 / 0.18   # after the wipers park, give the last rivulets time to drain
 
 class Coat:
 	var mesh: MeshInstance3D
@@ -61,6 +62,13 @@ var _outside := false
 var _weather := Vector2.ZERO
 var _wash_water := 0.0
 var _swept := 0.0
+var _windshield: Array[ShaderMaterial] = []
+var _dose := 0.0
+var _wash_age := GLASS_DRY
+var _blade := 0.0
+var _clean_sweep := 0.0
+var _clean_strength := 0.0
+var _previous_clean := 0.0
 var _car_bounds := AABB()
 var _coats := {}
 var _bodies := {}
@@ -98,6 +106,8 @@ func setup(car: MeshInstance3D, panels: Array, outside: bool) -> void:
 		jobs.append([coat, mesh.mesh.get_faces()])   # a mesh is read here, on the main thread
 		_coats[mesh] = coat
 		apply_panel_materials(mesh)
+	if Settings.pc_detail:
+		_send_wiper()
 	# Finding the cells each panel covers is a lot of GDScript and needs nothing but the coats' own
 	# arrays, so it runs on a worker thread beside the rest of the house's loading. Whatever reads or
 	# paints a mask waits for it first (_masks_ready); nobody can reach the car before it is done.
@@ -124,6 +134,8 @@ func apply_panel_materials(mesh: MeshInstance3D) -> void:
 	var coat: Coat = _coats.get(mesh)
 	if coat == null or mesh.mesh == null:
 		return
+	if mesh == _car:
+		_windshield.clear()
 	coat.materials.clear()
 	for surface in mesh.mesh.get_surface_count():
 		var current := mesh.get_active_material(surface)
@@ -146,6 +158,8 @@ func apply_panel_materials(mesh: MeshInstance3D) -> void:
 		paint.set_shader_parameter("outside", _outside)
 		if is_glass:
 			paint.render_priority = 1
+			if mesh == _car:
+				_windshield.append(paint)
 		mesh.set_surface_override_material(surface, paint)
 		coat.materials.append(paint)
 
@@ -559,7 +573,7 @@ func dry(body: CollisionObject3D, seconds: float) -> void:
 
 
 func weather(mode: String, exposure: float) -> void:
-	var rain := 1.0 if mode == "storm" else (.69 if mode == "rain" else 0.0)
+	var rain := 1.0 if mode == "storm" or mode == "hurricane" else (.69 if mode == "rain" else 0.0)
 	var frost := .45 if mode == "flurries" else 1.0 if mode in Settings.SNOW_LEVELS else 0.0
 	var next := Vector2(rain, frost) * exposure
 	if _weather.is_equal_approx(next):
@@ -570,33 +584,61 @@ func weather(mode: String, exposure: float) -> void:
 			m.set_shader_parameter("weather", next)
 
 
-func _glass(name: String, value: float) -> void:
-	for coat: Coat in _coats.values():
-		if coat.sections == 1:
-			continue
-		for m in coat.materials:
-			if m.shader == GLASS_PAINT:
-				m.set_shader_parameter(name, value)
+func _glass(parameter: StringName, value: Variant) -> void:
+	for paint in _windshield:
+		paint.set_shader_parameter(parameter, value)
 
 
-func washer() -> void:
-	_wash_water = 1.0
+# A new press starts another stroke, even on an empty tank. Keep the
+# clean part of the previous pass when the pump runs dry midway through.
+func washer(strength: float = 1.0) -> void:
+	_dose = clampf(strength, 0.0, 1.0) if Settings.pc_detail else 1.0
+	_wash_water = _dose
 	_swept = 0.0
-	_glass("spritz", 1.0)
+	if Settings.pc_detail:
+		_wash_age = 0.0
+		_blade = 0.0
+		_previous_clean = _clean_strength
+		_glass(&"previous_clean", _previous_clean)
+		_send_wiper()
+	_glass("spritz", _wash_water)
 	_glass("swept", 0.0)
 	set_process(true)
 
 
 func wipe(angle: float) -> void:
+	if Settings.pc_detail and _wash_age < GLASS_DRY:
+		_blade = angle
+		# Rain reaches the parked wagon's tail only. An empty pump on
+		# dry glass moves the rubber without lifting any more dust.
+		var liquid := maxf(_dose, _weather.x if _outside else 0.0)
+		if liquid > 0.0 and angle > 0.0:
+			_clean_sweep = maxf(_clean_sweep, angle)
+			# A partial dose lifts a fraction of the remaining film per
+			# press, independent of how many frames that sweep takes.
+			_clean_strength = maxf(_clean_strength, lerpf(_previous_clean, 1.0, sqrt(liquid)))
 	if angle > _swept:
 		_swept = angle
 		_glass("swept", angle)
+
+
+func _send_wiper() -> void:
+	_glass(&"washer_motion", Vector4(_wash_age, _blade, _clean_sweep, _clean_strength))
 
 
 func reset() -> void:
 	_masks_ready()
 	_wash_water = 0.0
 	_swept = 0.0
+	if Settings.pc_detail:
+		_dose = 0.0
+		_wash_age = GLASS_DRY
+		_blade = 0.0
+		_clean_sweep = 0.0
+		_clean_strength = 0.0
+		_previous_clean = 0.0
+		_glass(&"previous_clean", 0.0)
+		_send_wiper()
 	_glass("spritz", 0.0)
 	_glass("swept", 0.0)
 	panels_completed = 0
@@ -643,7 +685,14 @@ func _process(dt: float) -> void:
 		keep_awake = not WorkerThreadPool.is_task_completed(_masks_task)
 		if not keep_awake:
 			_masks_ready()   # done: this only frees the task
-	if _wash_water > 0.0:
+	if _wash_age < GLASS_DRY:
+		_wash_age = minf(GLASS_DRY, _wash_age + dt)
+		if _wash_water > 0.0:
+			_wash_water = _dose * (1.0 - _wash_age / GLASS_DRY)
+			_glass("spritz", _wash_water)
+		_send_wiper()
+		keep_awake = keep_awake or _wash_age < GLASS_DRY
+	elif _wash_water > 0.0:
 		_wash_water = maxf(0, _wash_water-dt*.18)
 		_glass("spritz", _wash_water)
 		keep_awake = true

@@ -1,5 +1,18 @@
 {
   "room": "maggies-room",
+  "pc_edges_mm": {
+    "star night light": 4,
+    "toy shelf back": 5,
+    "crib": 6,
+    "mobile": 2,
+    "changing table": 6,
+    "xylophone": 3,
+    "pacifier": 2,
+    "xylophone mallet": 1.5
+  },
+  "pc_meshes": {
+    "ceiling lamp": "dome"
+  },
   "about": "The nursery. A music-box mobile hangs over the crib. Seven drawers slide out under the changing pad. The star light above the toy shelf works independently of the ceiling lamp.",
   "size": [2.56, 3.96],
   "offset": [8.92, -5.24, 2.74],

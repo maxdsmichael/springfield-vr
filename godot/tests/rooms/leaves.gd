@@ -24,6 +24,7 @@ func run(t: Node) -> void:
 	var start := leaves.amount
 	t.check("five real tree crowns change colour without colouring the hedges",
 			leaves._trees.size() == 5 and leaves.art._ranges.size() + leaves.art._paints.size() == 15)
+	_canopies(t, t.app.house)
 	var view: RoomView = t.app.house.view
 	var batches := leaves.find_children("*", "MultiMeshInstance3D", false, false)
 	var shared := 0
@@ -207,6 +208,37 @@ func _fire_and_can(t: Node, leaves: Leaves, place: Vector3, start: int) -> void:
 	leaves.tidy()
 	t.check("tidying removes ash, fluid and fire and restores the whole scatter", fire.burnt == 0
 			and not fire._can_ash.visible and leaf.fuel == 0 and leaves.amount == start and _accounted(leaves))
+
+
+func _canopies(t: Node, house: House) -> void:
+	for room in ["front-porch", "back-yard"]:
+		var yard := house.get_node(room)
+		var batch := yard.get_node("StaticBatch") as MeshInstance3D
+		var plants := 0
+		var vertices := 0
+		for part: MeshInstance3D in yard.find_children("*", "MeshInstance3D", true, false):
+			if not part.get_meta("pc_canopy", false):
+				continue
+			plants += 1
+			for i in part.mesh.get_surface_count():
+				vertices += part.mesh.surface_get_array_len(i)
+		if not Settings.pc_detail:
+			t.check(room + " keeps the original garden on standalone", plants == 0 and house.crown_materials.is_empty())
+			continue
+		var surfaces: Array = batch.mesh.get_meta("crowns", [])
+		t.check(room + " has one wind surface for trees and shrubs", surfaces.size() == 1 and plants > 3)
+		if surfaces.size() != 1:
+			continue
+		var index: int = surfaces[0][0]
+		var swatches := 0
+		var trees_only := true
+		for span: Array in surfaces[0][1]:
+			trees_only = trees_only and yard.has_node(span[0] + " trunk")
+			swatches += span[3]
+		t.check(room + " batches every new leaf and keeps the hedges green in autumn",
+				batch.get_surface_override_material(index) in house.crown_materials
+				and batch.mesh.surface_get_array_len(index) == vertices and vertices > swatches
+				and trees_only and swatches > 0)
 
 
 func _accounted(leaves: Leaves) -> bool:

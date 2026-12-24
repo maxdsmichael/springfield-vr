@@ -1,5 +1,20 @@
 {
   "room": "front-hall",
+  "pc_edges_mm": {
+    "mitten rail": 2,
+    "coat rack": 4,
+    "grandfather clock": 5,
+    "side table": 6,
+    "left sneaker": 3,
+    "right sneaker": 3,
+    "house keys": 0.8,
+    "doorbell chime": 3,
+    "under stairs door": 3,
+    "valley picture": 2
+  },
+  "pc_meshes": {
+    "ceiling lamp": "dome"
+  },
   "about": "Front hall and stairs. West to the living room, east to the dining room, south out the front door to the front porch. Coats hang on pegs beside the door, and the doorbell's chime box above it (its bell push is outside, on the porch). A clock and a console stand beside the stair, clear of the closet. Format: docs/room-spec.md.",
   "size": [2.4, 5.0],
   "offset": [4.44, -5.24],

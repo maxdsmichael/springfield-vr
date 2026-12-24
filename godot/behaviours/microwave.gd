@@ -44,12 +44,15 @@ var running := false
 var sparked := false          # true if metal inside tripped the safety cutout
 
 var _cavity_box := AABB()     # world-space interior box where items sit on the turntable
+var _bulb: OmniLight3D
 var _liner_mat: StandardMaterial3D
 # The cavity as it looks lit, never shown. While it lives, Godot keeps the lit cavity's shader; with nothing
 # else using that shader, it was thrown away each time the light went off and built again when it came on.
 var _lit_keeper: StandardMaterial3D
 var _turntable: Node3D
 var _hum: AudioStreamPlayer3D
+var _latch_position: Vector3
+var _unlatched := false
 var _sparks: CPUParticles3D
 var _metal_time := 0.0
 var _key_indicator: MeshInstance3D
@@ -82,6 +85,16 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	var low := Vector3(door_box.end.x + 0.002, door_box.position.y + 0.013, door_box.position.z + 0.018)
 	var high := Vector3(whole.end.x - 0.032, door_box.end.y - 0.014, door_box.end.z - 0.051)
 	_cavity_box = AABB(low, (high - low).max(Vector3(0.14, 0.13, 0.14)))
+	if Settings.pc_detail:
+		_bulb = OmniLight3D.new()
+		_bulb.name = "Microwave bulb"
+		_bulb.omni_range = 0.38
+		_bulb.light_color = Color("#ffe5b3")
+		_bulb.light_energy = 0.11
+		_bulb.shadow_enabled = false
+		_bulb.visible = false
+		prop.add_child(_bulb)
+		_bulb.global_position = Vector3(low.x + 0.04, high.y - 0.025, _cavity_box.get_center().z)
 
 	_turntable = Node3D.new()
 	add_child(_turntable)
@@ -173,6 +186,7 @@ func _fit_door_glass_and_latch(door_node: MeshInstance3D) -> void:
 	latch.material_override = _flat(Color("#34383E"))
 	latch.position = Vector3(dbox.end.x + 0.006, (wy0 + wy1) * 0.5, dbox.end.z - 0.024)
 	door_node.add_child(latch)
+	_latch_position = prop.to_local(latch.global_position)
 	app.house.outline(latch)
 
 
@@ -353,7 +367,6 @@ func _build_flush_control_panel() -> void:
 
 
 func _on_eject_pressed(hand: XRController3D) -> void:
-	Sounds.play("knob_chunk", eject_button.part.global_position, -2.0, 1.05)
 	if hand:
 		Haptics.clack(hand, 0.72)
 	if door and not door_is_open():
@@ -363,6 +376,8 @@ func _on_eject_pressed(hand: XRController3D) -> void:
 
 
 func _press_pad_key(key: String) -> void:
+	if not app.house.appliances_on:
+		return
 	if key == "start":
 		_on_start_pressed(null)
 		return
@@ -419,6 +434,9 @@ func door_is_open() -> bool:
 
 
 func _on_door_opened() -> void:
+	# Both a hand pull and the mechanical release move this latch, even without power.
+	_unlatched = true
+	Sounds.play("microwave_open", prop.to_global(_latch_position))
 	if running:
 		_stop_run(false)
 	_set_light(true)
@@ -427,6 +445,10 @@ func _on_door_opened() -> void:
 
 
 func _on_door_shut() -> void:
+	# A handle released within the hinge's closed range can also emit shut.
+	if _unlatched:
+		_unlatched = false
+		Sounds.play("microwave_shut", prop.to_global(_latch_position))
 	if not running:
 		_set_light(false)
 
@@ -435,6 +457,8 @@ func _on_start_pressed(hand: XRController3D) -> void:
 	Sounds.play("knob_click", start_button.part.global_position, -3.0, 1.35)
 	if hand:
 		Haptics.clack(hand, 0.58)
+	if not app.house.appliances_on:
+		return
 	if not running and typed_digits.length() == 4:
 		_set_clock()
 		return
@@ -503,8 +527,8 @@ func _physics_process(dt: float) -> void:
 		_metal_time += dt
 		if _metal_time >= 0.8:
 			sparked = true
+			_sparks.visible = true
 			_sparks.emitting = true
-			Sounds.play("tv_static", _cavity_box.get_center(), -2.0, 1.6)
 			Sounds.play("microwave_key", _cavity_box.get_center(), -2.0)
 			time_left = 0.0
 			readout.text = "ERR"
@@ -521,7 +545,7 @@ func _physics_process(dt: float) -> void:
 # With no timer set or running, the display is a clock: the house's one time (house.gd time_dict), as
 # every clock in the house shows it.
 func _show_time() -> void:
-	_time_shown = House.time_text(app.house.time_dict())
+	_time_shown = House.time_text(app.house.time_dict()) if app.house.appliances_on else ""
 	readout.text = _time_shown
 	_word_seconds = 0
 
@@ -530,7 +554,7 @@ func _show_time() -> void:
 # say (a time being punched in, a countdown, one stopped part way). END and ERR are said for a few
 # seconds, and then it is a clock again.
 func _keep_time() -> void:
-	if running or typed_digits != "" or time_left > 0.0:
+	if not app.house.appliances_on or running or typed_digits != "" or time_left > 0.0:
 		return
 	if readout.text != _time_shown:
 		_word_seconds += 1
@@ -591,6 +615,9 @@ func _pad_busy() -> bool:
 
 
 func _set_light(on: bool) -> void:
+	on = on and app.house.appliances_on
+	if _bulb:
+		_bulb.visible = on
 	if _liner_mat:
 		_liner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if on else BaseMaterial3D.SHADING_MODE_PER_PIXEL
 		_liner_mat.albedo_color = CAVITY_LIT if on else CAVITY_OFF
@@ -598,16 +625,33 @@ func _set_light(on: bool) -> void:
 		app.house.set_glow(get_meta("room", null), "microwave", Color(0.10, 0.08, 0.04) if on else Color.BLACK)
 
 
-func tidy() -> void:
+func supply_changed(powered: bool) -> void:
+	if not powered:
+		_clear_program()
+	else:
+		_set_light(door_is_open())
+		_show_time()
+
+
+func _clear_program() -> void:
 	time_left = 0.0
 	typed_digits = ""
 	sparked = false
+	_sparks.emitting = false
+	_sparks.visible = false
+	_metal_time = 0.0
+	_key_flash_left = 0.0
 	_stop_run(false)
-	_set_light(false)
 	if _key_indicator:
 		_key_indicator.visible = false
 	if readout:
 		_show_time()
+
+
+func tidy() -> void:
+	_unlatched = false
+	_clear_program()
+	_set_light(false)
 
 
 static func _flat(colour: Color) -> StandardMaterial3D:
