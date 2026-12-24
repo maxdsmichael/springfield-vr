@@ -274,8 +274,9 @@ func _entrance() -> void:
 	_box(0,.034,.192,3.456,.078,.621,TRIM)
 	# A cantilevered porch. The two posts stand outside the door swings.
 	_box(0,3.94,1.036,4.133,.174,2.314,DARK)
-	_box(0,4.043,1.036,4.353,.154,2.494,TILE)
-	_box(0,4.111,1.036,4.443,.052,2.568,Color("e56b3a"))
+	# Its roof ends inside the wall. The plaster of the nave is at z -.169.
+	_box(0,4.043,1.0915,4.353,.154,2.383,TILE)
+	_box(0,4.111,1.105,4.443,.052,2.43,Color("e56b3a"))
 	_box(0,3.948,2.2,3.941,.044,.035,BRASS)
 	for s: int in [-1,1]:
 		var x := s * 1.804

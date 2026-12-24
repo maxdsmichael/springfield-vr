@@ -354,6 +354,19 @@ func run(app: Node) -> void:
 	for p: Vector3 in band.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		astray += int(absf(p.x + 134.66) < .62 and p.z > -4.43)
 	_check(astray == 0, "no foot of the band stands past the edge of its step")
+	# The front wall of the church is 17 cm thick. The porch leans on it from outside and must end inside it, or it hangs
+	# in the nave. Only the frame of the doors, below it, shows on both sides.
+	var into_nave: Transform3D = (app.get_node("Entrances/row-03") as Node3D).global_transform.affine_inverse()
+	var front := into_nave.affine_inverse() * AABB(Vector3(-2.5,3.9,-.4),Vector3(5,2,.8))
+	var through := 0
+	for mesh: MeshInstance3D in app.shells.find_children("*","MeshInstance3D",true,false):
+		if mesh.mesh and front.intersects(mesh.global_transform * mesh.get_aabb()):
+			var points := into_nave * mesh.global_transform * mesh.mesh.get_faces()
+			for i in range(0,points.size(),3):
+				var near := minf(points[i].z,minf(points[i+1].z,points[i+2].z))
+				var far := maxf(points[i].z,maxf(points[i+1].z,points[i+2].z))
+				through += int(near < -.18 and far > .03 and near > -3. and points[i].y > 3.9 and points[i].y < 5.9 and absf(points[i].x) < 2.5)
+	_check(through == 0, "the porch stays out of the church (%d)" % through)
 	_check(not places.has("row-02"), "old street destination retired")
 	for pair: Array in [[KEY_9,"square"],[KEY_0,"row-03"],[KEY_BRACKETLEFT,"music"],
 			[KEY_BRACKETRIGHT,"E3-s2"],[KEY_5,"kwik"]]:
