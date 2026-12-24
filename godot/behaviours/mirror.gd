@@ -20,6 +20,10 @@ const CULL_GROW := 0.1        # metres the glass is grown by when culling what i
                               # head's moves until the next cull (CULL_MOVE) and the headset's late turn of the view
 const CULL_MOVE := 0.03       # metres the eye moves before the reflected room is culled again
 const GLOW := preload("res://shaders/glow.gdshader")   # a lit lamp's shade
+const PANE := preload("res://shaders/window_glass.gdshader")
+const WASH := Color(0.78, 0.90, 0.95)       # the glass's own faint blue
+const LAMPS := 8              # lamps that light the reflected room on the PC: the nearest ones
+const FILL := 0.3             # the least light on you in the glass, so that you find your face and hands in the dark
 
 const REFLECT_SHADER := """
 shader_type spatial;
@@ -40,6 +44,21 @@ uniform vec2 mirror_half = vec2(0.25, 0.32);
 uniform float mirror_round = 0.0;
 // 1: the colour comes from the mesh's vertices too, as on the room's merged StaticBatch; 2: they are sRGB.
 uniform float use_vcol = 0.0;
+uniform vec3 wash : source_color = vec3(0.78, 0.90, 0.95);
+#ifdef LAMPS
+// The PC lights its rooms with lamps. The engine's lamps would fall on the glass, not on the room behind you, so
+// their light is worked out here: each lamp has its own mirror image, and the room's soft light comes on top.
+uniform float shines = 0.0;       // 1: it glows by itself and takes no light. 2: furniture with a lit bulb in it
+uniform float fill = 0.0;         // the least light it is in
+uniform vec3 ambient = vec3(1.0);
+uniform int lamp_count = 0;
+uniform vec4 lamp_at[LAMPS];      // where its image is, and 1 / how far it reaches
+uniform vec4 lamp_light[LAMPS];   // its linear colour, and how fast it fades
+uniform vec4 lamp_way[LAMPS];     // which way a spot light points, and the cosine of its cone. A bulb: 0 0 0 -2
+uniform float lamp_rim[LAMPS];    // how soft the edge of the cone is
+varying vec3 v_world;
+varying vec3 v_normal;
+#endif
 
 varying vec3 v_glass;
 varying float v_clip;
@@ -74,6 +93,10 @@ void vertex() {
 	// Reflecting reverses triangle winding. Test the outward normal instead
 	// of relying on front-face conventions for mirrored and skinned meshes.
 	v_facing = dot(MODEL_NORMAL_MATRIX * NORMAL, ray);
+#ifdef LAMPS
+	v_world = world;
+	v_normal = MODEL_NORMAL_MATRIX * NORMAL;
+#endif
 	// Homogeneous glass coordinates. Divide after interpolation so a wall
 	// crossing the mirror plane clips correctly even on large triangles.
 	vec3 hit = (eye - mirror_origin) * (e + d) + ray * e;
@@ -115,7 +138,7 @@ void fragment() {
 			float blotch = clamp(singe * (0.55 + 0.65 * tip_bias), 0.0, 1.0);
 			col = mix(col, vec3(0.13, 0.10, 0.09), blotch * 0.88);
 		}
-		ALBEDO = mix(col, vec3(0.78, 0.90, 0.95), 0.07);
+		ALBEDO = mix(col, wash, 0.07);
 		if (eye_center.x > 0.0 && v_local_pos.z < 0.0) {
 			// Paint the eyes on the front of the head. The pupils, whites and
 			// ink share one surface even in profile and at the glass.
@@ -129,6 +152,25 @@ void fragment() {
 			ALBEDO = mix(eye, ALBEDO, smoothstep(0.032 - aa, 0.032 + aa, radius));
 		}
 	}
+#ifdef LAMPS
+	if (shines != 1.0) {
+		vec3 side = normalize(v_normal) * (v_facing > 0.0 ? -1.0 : 1.0);   // the side you see
+		vec3 light = ambient;
+		for (int i = 0; i < lamp_count; i++) {   // each fades as the engine's own do
+			vec3 way = lamp_at[i].xyz - v_world;
+			float far = max(length(way), 0.0001);
+			way /= far;
+			float left = max(1.0 - pow(far * lamp_at[i].w, 4.0), 0.0);
+			float edge = (1.0 - max(dot(-way, lamp_way[i].xyz), lamp_way[i].w)) / (1.0 - lamp_way[i].w);
+			light += lamp_light[i].rgb * (left * left * pow(far, -lamp_light[i].w)
+					* (1.0 - pow(max(edge, 0.0001), lamp_rim[i])) * max(dot(side, way), 0.0));
+		}
+		ALBEDO *= max(light, vec3(fill));
+	}
+	if (shines > 1.5) {   // as pc_furniture.gdshader
+		ALBEDO += UV.y * UV.y * (v_col * vec3(1.6, 1.27, 0.89) + vec3(0.12, 0.04, 0.01));
+	}
+#endif
 }
 """
 
@@ -139,6 +181,9 @@ render_mode unshaded, cull_disabled, blend_mix;
 uniform sampler2D fog_tex : filter_linear, repeat_disable;
 uniform float round_mask = 0.0;
 uniform vec2 bath_glass_m = vec2(0.0);
+uniform vec3 veil : source_color = vec3(0.94, 0.97, 0.99);   // all three in the light of the room (MIST)
+uniform vec3 drop : source_color = vec3(0.78, 0.88, 0.96);
+uniform vec3 drop_shine : source_color = vec3(1.0);
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -149,7 +194,7 @@ void fragment() {
 	if (f < 0.015) {
 		discard;
 	}
-	ALBEDO = vec3(0.94, 0.97, 0.99);
+	ALBEDO = veil;
 	ALPHA = clamp(f * 0.78, 0.0, 0.82);
 	if (bath_glass_m.x > 0.0) {
 		// The top clouds over first. Fine beads cling to the glass in
@@ -167,11 +212,13 @@ void fragment() {
 		float shine = 1.0 - smoothstep(.4 * size - aa, .4 * size + aa, length(bead + size * vec2(.28, .48)));
 		float close_up = (1.0 - smoothstep(.08, .24, aa)) * smoothstep(.24, .72, scatter.z);
 		float mist = f * (0.82 - 0.12 * p.y);
-		ALBEDO = mix(vec3(0.78, 0.88, 0.96), vec3(1.0), 0.35 + 0.65 * shine * close_up);
+		ALBEDO = mix(drop, drop_shine, 0.35 + 0.65 * shine * close_up);
 		ALPHA = clamp(mist * (1.0 + close_up * (0.41 * shine - 0.43 * rim)), 0.0, 0.87);
 	}
 }
 """
+
+const MIST := {"veil": Color(0.94, 0.97, 0.99), "drop": Color(0.78, 0.88, 0.96), "drop_shine": Color.WHITE}
 
 # Shared by every mirror, so each shader is compiled once (shaders() below).
 static var _reflect_shader: Shader
@@ -217,6 +264,19 @@ var _room_carried: Array[Carried] = []
 var _room_built := false
 var _my_room_name := ""
 var _last_refl := Transform3D(Basis.IDENTITY, Vector3.INF)
+var _room: Node3D
+var _light := [Color.WHITE, Color("#8FC9F0")]   # what the reflection is painted in, as House.room_light has it
+var _plain := {}                          # each reflection material of the room's things -> its colour in white light
+var _sky_mat: ShaderMaterial              # a window in the glass
+var _lamp_pairs := PackedInt32Array()     # the pairs that are lamps: they change paint when they are switched
+# PC only. The lamps of the room and what the shader was last told of them.
+var _lamps: Array[Light3D] = []
+var _probe: ReflectionProbe
+var _ambient := Vector3.ONE
+var _lamp_at := PackedVector4Array()
+var _lamp_light := PackedVector4Array()
+var _lamp_way := PackedVector4Array()
+var _lamp_rim := PackedFloat32Array()
 var _mat_cache := {}                      # texture id -> {colour and flags as one int -> ShaderMaterial}
 var _all_mats: Array[ShaderMaterial] = []
 var _off_for := 0                         # frames the reflection has not been wanted while still on
@@ -248,8 +308,8 @@ var _stroke_room := 0                      # vertices the drawn mesh has room fo
 func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
 	prop = the_prop
-	var my_room := _room_root(prop)
-	_my_room_name = String(my_room.name) if my_room != null else ""
+	_room = _room_root(prop) as Node3D
+	_my_room_name = String(_room.name) if _room != null else ""
 	add_to_group(GROUP)
 	_bootstrap_vcr_if_needed()
 	_find_glass_surface()
@@ -259,12 +319,20 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		return
 
 	_shader = shaders()[0]
+	for lamp_list: Variant in [_lamp_at, _lamp_light, _lamp_way, _lamp_rim]:
+		lamp_list.resize(LAMPS)
 	_shared_ink_mat = _make_refl_mat(Color.BLACK, true)
 
 	_build_reflected_avatars()
+	if Settings.pc_detail:
+		for m in _all_mats:   # you, so far. The PC's hands are not painted in the room's light either
+			m.set_shader_parameter("fill", FILL)
+	_sky_mat = _make_refl_mat(_light[1])
+	_sky_mat.set_shader_parameter("shines", 1.0)
 	# The shader projects these meshes onto the glass from behind the wall.
 	for reflected: MeshInstance3D in _refl_root.find_children("*", "MeshInstance3D", true, false):
 		reflected.ignore_occlusion_culling = true
+		reflected.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_build_fog_and_strokes()
 	_update_mirror_plane()
 	_sync_uniforms()
@@ -284,6 +352,9 @@ static func shaders() -> Array[Shader]:
 		_reflect_shader.code = REFLECT_SHADER
 		_fog_shader = Shader.new()
 		_fog_shader.code = FOG_SHADER
+		if Settings.pc_detail:
+			_reflect_shader.code = REFLECT_SHADER.replace("shader_type spatial;", "shader_type spatial;\n#define LAMPS %d" % LAMPS)
+			_fog_shader.code = FOG_SHADER.replace("unshaded", "specular_disabled")   # the steam is on the glass: lamps fall on it
 	return [_reflect_shader, _fog_shader]
 
 
@@ -411,6 +482,7 @@ func _make_refl_mat(colour: Color, outline := false, tex: Texture2D = null, vcol
 	m.set_shader_parameter("base_color", colour)
 	m.set_shader_parameter("is_outline", 1.0 if outline else 0.0)
 	m.set_shader_parameter("use_vcol", float(vcol))
+	m.set_shader_parameter("wash", WASH * (_light[0] as Color))
 	if tex != null and not outline:
 		m.set_shader_parameter("albedo_tex", tex)
 		m.set_shader_parameter("has_tex", 1.0)
@@ -420,10 +492,17 @@ func _make_refl_mat(colour: Color, outline := false, tex: Texture2D = null, vcol
 	return m
 
 
+# A reflection material for a thing of the room, which stands in the room's light.
+func _room_mat(colour: Color, tex: Texture2D = null, vcol := 0) -> ShaderMaterial:
+	var m := _make_refl_mat(colour * (_light[0] as Color), false, tex, vcol)
+	_plain[m] = colour
+	return m
+
+
 # The PC paints its parts with shaders (lib/pc_detail.gd). Their colour is a dye, or it is in the mesh itself,
-# or it is lamplight. False: this shader does not say (a flame, moving water, a halo).
+# or it is lamplight, or the sky. False: this shader does not say (a flame, moving water, a halo).
 static func _shader_tells(paint: ShaderMaterial, mesh: Mesh, s: int) -> bool:
-	return paint.shader == GLOW or paint.get_shader_parameter("dye") is Color or _is_coloured(mesh, s)
+	return paint.shader in [GLOW, PANE] or paint.get_shader_parameter("dye") is Color or _is_coloured(mesh, s)
 
 
 static func _is_coloured(mesh: Mesh, s: int) -> bool:
@@ -439,27 +518,36 @@ func _surface_mat(src: MeshInstance3D, s: int, with_outline: bool) -> ShaderMate
 	var col := Color.WHITE
 	var tex: Texture2D = null
 	var vcol := 0
+	var shines := 0   # as in the shader
 	if paint is BaseMaterial3D:
 		var bmat := paint as BaseMaterial3D
-		col = bmat.albedo_color
+		shines = 1 if bmat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED else 0
+		col = bmat.albedo_color if shines else bmat.get_meta("lit", bmat.albedo_color)   # as House._paint_one
 		tex = bmat.albedo_texture
 		if bmat.vertex_color_use_as_albedo:
 			vcol = 2 if bmat.vertex_color_is_srgb else 1
 	elif paint is ShaderMaterial:
 		var own := paint as ShaderMaterial
+		if own.shader == PANE:
+			return _sky_mat
+		if own.get_shader_parameter("powered") == true:
+			shines = 2
 		if own.shader == GLOW:
+			shines = 1
 			col = own.get_shader_parameter("light")
 		else:
 			var dye: Variant = own.get_shader_parameter("dye")
 			col = dye if dye is Color else Color.WHITE
 			vcol = 1 if _is_coloured(src.mesh, s) else 0
 	var tex_id := tex.get_instance_id() if tex != null else 0
-	var key := (col.to_rgba32() << 3) | (vcol << 1) | (1 if with_outline else 0)
+	var key := (col.to_rgba32() << 5) | (shines << 3) | (vcol << 1) | (1 if with_outline else 0)
 	var by_tex: Dictionary = _mat_cache.get(tex_id, {})
 	var sm: ShaderMaterial = by_tex.get(key)
 	if sm != null:
 		return sm
-	sm = _make_refl_mat(col, false, tex, vcol)
+	sm = _make_refl_mat(col, false, tex, vcol) if shines == 1 else _room_mat(col, tex, vcol)
+	if shines:
+		sm.set_shader_parameter("shines", float(shines))
 	if with_outline and _shared_ink_mat != null:
 		sm.next_pass = _shared_ink_mat
 	by_tex[key] = sm
@@ -512,7 +600,7 @@ func _is_auxiliary_visual(mi: MeshInstance3D) -> bool:
 		var sh: Shader = (mi.material_override as ShaderMaterial).shader
 		if sh != null and (sh.resource_path.ends_with("ink.gdshader") or sh.resource_path.ends_with("line.gdshader")):
 			return true
-	# A flame, a halo or a window's pane has no paint that could be told: left out, or it would be a white block.
+	# A flame or a halo has no paint that could be told: left out, or it would be a white block.
 	if mi.mesh != null and mi.mesh.get_surface_count() > 0 and not mi.has_meta("reflection_colour"):
 		var paint := mi.get_active_material(0) as ShaderMaterial
 		if paint != null and not _shader_tells(paint, mi.mesh, 0) and mi.mesh.surface_get_material(0) == null:
@@ -540,12 +628,15 @@ func _ensure_room_reflection() -> void:
 		if fingers and fingers.mitten:
 			var mitten := fingers.mitten
 			var wool := _surface_mat(mitten, 0, true)
+			wool.set_shader_parameter("fill", FILL)
 			var change := _dress_reflection.bind(pair, pair.source, mitten, wool)
 			mitten.visibility_changed.connect(change)
 			change.call()
-	var room := _room_root(prop)
+	var room := _room
 	if room == null:
 		return
+	if Settings.pc_detail:
+		_find_lamps()
 	_room_carried.clear()
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
 		if h is Carried and (h as Carried).body != null:
@@ -563,11 +654,12 @@ func _ensure_room_reflection() -> void:
 			continue
 		var clone := MeshInstance3D.new()
 		clone.ignore_occlusion_culling = true
+		clone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # it stands in the next room, behind the wall
 		clone.name = "refl_room_" + String(mi.name)
 		# A surface with an animated shader can supply its base colour.
 		if mi.has_meta("reflection_colour"):
 			clone.mesh = mi.mesh
-			clone.material_override = _make_refl_mat(mi.get_meta("reflection_colour"))
+			clone.material_override = _room_mat(mi.get_meta("reflection_colour"))
 		else:
 			_apply_refl_materials(clone, mi, false)
 		_refl_room_root.add_child(clone)
@@ -575,6 +667,9 @@ func _ensure_room_reflection() -> void:
 			var cloth := mi.get_meta("holdable") as Cloth
 			if cloth != null:
 				cloth.rehung.connect(_replace_cloth.bind(_pair_src.size()))
+		var part := String(mi.name).to_lower()
+		if "shade" in part or "bulb" in part or "lamp" in part or "light" in part:   # as lamp.gd finds what glows
+			_lamp_pairs.append(_pair_src.size())
 		_pair_src.append(mi)
 		_pair_dst.append(clone)
 		_pair_moving.append(1 if _belongs_to_moving(mi) else 0)
@@ -582,6 +677,85 @@ func _ensure_room_reflection() -> void:
 		_pair_seen.append(1)
 	_last_refl = Transform3D(Basis.IDENTITY, Vector3.INF)
 	_sync_uniforms()
+
+
+# Once, when everything stands: the lamps in this mirror's room, and the box of soft light it is in (town/sky/daylight.gd).
+func _find_lamps() -> void:
+	var glass := _mirror_origin + _mirror_normal * 0.2
+	var box: AABB = (app.house.view.rooms.get(_my_room_name, AABB(glass, Vector3.ZERO)) as AABB).grow(0.3)
+	var found := _room.find_children("*", "Light3D", true, false)
+	if app.get("accents") != null:
+		found += app.accents.get_children()
+	for lamp: Node in found:
+		if (lamp is OmniLight3D or lamp is SpotLight3D) and box.has_point(lamp.global_position):
+			_lamps.append(lamp)
+	_lamps.sort_custom(func(a: Light3D, b: Light3D) -> bool:
+		return a.global_position.distance_squared_to(glass) < b.global_position.distance_squared_to(glass))
+	_lamps.resize(mini(_lamps.size(), LAMPS))
+	if app.get("light") != null:
+		for probe: ReflectionProbe in app.light._rooms:
+			if AABB(probe.global_position - probe.size * 0.5, probe.size).has_point(glass):
+				_probe = probe
+
+
+# While it reflects: the hour, a switch, a dimmer or lightning changed the light, so the room in the glass follows.
+func _sync_light(refl: Transform3D) -> void:
+	var now: Array = app.house.room_light.get(_room, _light)
+	var changed := now != _light
+	if changed:
+		_light = now
+		var tint: Color = now[0]
+		for m: ShaderMaterial in _plain:
+			m.set_shader_parameter("base_color", (_plain[m] as Color) * tint)
+		for m in _all_mats:
+			m.set_shader_parameter("wash", WASH * tint)
+		_sky_mat.set_shader_parameter("base_color", now[1])
+		for part: String in MIST:
+			(_fog_quad.material_override as ShaderMaterial).set_shader_parameter(part, (MIST[part] as Color) * tint)
+	if Settings.pc_detail and _lamps_changed(refl):
+		changed = true
+		for m in _all_mats:
+			_shade(m)
+	if changed:
+		for i in _lamp_pairs:
+			if is_instance_valid(_pair_src[i]):
+				_apply_refl_materials(_pair_dst[i], _pair_src[i], false)
+
+
+# What the engine would do with each lamp, for its image behind the glass.
+func _lamps_changed(refl: Transform3D) -> bool:
+	var from: Color = _probe.ambient_color if _probe else app._env.ambient_light_color
+	var soft: Color = from.srgb_to_linear() * (_probe.ambient_color_energy if _probe else app._env.ambient_light_energy)
+	var changed := _ambient != Vector3(soft.r, soft.g, soft.b)
+	_ambient = Vector3(soft.r, soft.g, soft.b)
+	for i in _lamps.size():
+		var lamp := _lamps[i]
+		var spot := lamp as SpotLight3D
+		var bulb := lamp as OmniLight3D
+		var c := lamp.light_color.srgb_to_linear() * (lamp.light_energy if lamp.is_visible_in_tree() else 0.0)
+		var light := Vector4(c.r, c.g, c.b, spot.spot_attenuation if spot else bulb.omni_attenuation)
+		var p := refl * lamp.global_position
+		var at := Vector4(p.x, p.y, p.z, 1.0 / maxf(spot.spot_range if spot else bulb.omni_range, 0.01))
+		var way := Vector4(0.0, 0.0, 0.0, -2.0)
+		if spot:
+			var ahead := refl.basis * -lamp.global_basis.z.normalized()
+			way = Vector4(ahead.x, ahead.y, ahead.z, cos(deg_to_rad(spot.spot_angle)))
+		if light != _lamp_light[i] or at != _lamp_at[i] or way != _lamp_way[i]:
+			changed = true
+			_lamp_light[i] = light
+			_lamp_at[i] = at
+			_lamp_way[i] = way
+			_lamp_rim[i] = 1.0 / maxf(spot.spot_angle_attenuation, 0.01) if spot else 1000.0
+	return changed
+
+
+func _shade(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("ambient", _ambient)
+	m.set_shader_parameter("lamp_count", _lamps.size())
+	m.set_shader_parameter("lamp_at", _lamp_at)
+	m.set_shader_parameter("lamp_light", _lamp_light)
+	m.set_shader_parameter("lamp_way", _lamp_way)
+	m.set_shader_parameter("lamp_rim", _lamp_rim)
 
 
 # Hanging a towel back creates a new soft body. Keep its reflection in the same slot.
@@ -825,6 +999,8 @@ func _sync_uniforms() -> void:
 			if i >= _uniform_count:   # these two never change
 				m.set_shader_parameter("mirror_half", half_size)
 				m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
+				if Settings.pc_detail:
+					_shade(m)
 	_uniform_transform = pose
 	_uniform_count = _all_mats.size()
 
@@ -1272,6 +1448,7 @@ func _sync_reflection_poses() -> void:
 		reflection.global_transform = refl * source.global_transform
 
 	_sync_dynamic_props(refl)
+	_sync_light(refl)
 	if refl_dirty or _uniform_count < _all_mats.size():
 		_sync_uniforms()
 

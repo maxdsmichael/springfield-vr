@@ -67,6 +67,7 @@ var _flat_mats := {}
 var _paint_lists := {}          # room Node3D -> [its meshes to paint, what each is (PAINT_* bits)]: see _paint
 var _user_models := -1          # whether Media.folder("models") holds any .glb: -1 not looked yet, 0 no, 1 yes
 var _repaint_queue := []           # rooms still to repaint for a change of sky, one a frame
+var room_light := {}               # room Node3D -> [the tint its paints wear now, the sky's colour]: its mirrors show the same
 var _window_paints := {}          # panes seen from outside even when their room is not drawn
 const BayWindow := preload("res://lib/bay_window.gd")
 var bays: Array[BayWindow] = []
@@ -432,13 +433,15 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	# Shaders a behaviour makes for itself, from code, when it first needs them (a lighter-fluid trail on its
 	# first pour). A copy with the same code: Godot's shader cache then has the program ready on disk.
 	var codes: Array[String] = [FluidTrail.WET_TRAIL_SHADER]
-	for script_path: String in ["res://behaviours/mirror.gd", "res://behaviours/barbecue.gd", "res://behaviours/toilet.gd",
+	for shader: Shader in load("res://behaviours/mirror.gd").shaders():   # the PC's differ from the Quest's
+		codes.append(shader.code)
+	for script_path: String in ["res://behaviours/barbecue.gd", "res://behaviours/toilet.gd",
 			"res://behaviours/lamp.gd", "res://behaviours/tape_measure.gd", "res://behaviours/lighter_fluid.gd"]:
 		var script: GDScript = load(script_path)
 		if script == null:
 			continue
 		var consts := script.get_script_constant_map()
-		for c: String in ["REFLECT_SHADER", "FOG_SHADER", "WET_SHEEN_SHADER", "WHIRL_SHADER", "RIM_WASH_SHADER",
+		for c: String in ["WET_SHEEN_SHADER", "WHIRL_SHADER", "RIM_WASH_SHADER",
 				"HALO_SHADER", "BLADE_SHADER", "FLUID_STREAM_SHADER"]:
 			if consts.has(c):
 				codes.append(consts[c])
@@ -2404,6 +2407,7 @@ func _refresh_room_light(room: Node3D, panes_only := false) -> void:
 		for pane: ShaderMaterial in _window_paints[room]:
 			_paint_one(pane, 0, tint, lamps, pal.sky, pal.yard, done)
 	else:
+		room_light[room] = [tint, pal.sky]
 		_paint(room, tint, lamps, pal.sky, pal.yard)
 
 

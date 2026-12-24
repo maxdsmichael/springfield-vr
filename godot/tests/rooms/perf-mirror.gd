@@ -40,6 +40,8 @@ func run(t: Node) -> void:
 		print("PERF MIRROR %s sync_us=%.1f clones=%d culled=%d glass=%.2f,%.2f,%.2f eye=%.2f,%.2f,%.2f" % [room, sync_us, clones,
 				culled, glass.x, -glass.z, glass.y, eye.x, -eye.z, eye.y])
 
+		await _follows_the_light(t, m)
+
 		# At 9 cm the old nose, smile and pupils passed through the glass.
 		# Check the actual mesh bounds against the reflected eye.
 		await _look(t, origin, glass + out * 0.09, glass)
@@ -111,9 +113,56 @@ func _blank(m: Node) -> PackedStringArray:
 		for s in part.mesh.get_surface_count():
 			var shown: ShaderMaterial = m._pair_dst[i].get_active_material(s)
 			if part.get_active_material(s) is ShaderMaterial and shown.get_shader_parameter("use_vcol") == 0.0 \
-					and shown.get_shader_parameter("base_color") == Color.WHITE:
+					and m._plain.get(shown, Color.GRAY) == Color.WHITE:
 				out.append(String(part.name))
 	return out
+
+
+# At night, with the lights off or half down, the room in the glass wears the same colours as the room itself.
+# You keep yours, so you find your face and hands in the dark.
+func _follows_the_light(t: Node, m: Node) -> void:
+	var house: House = t.app.house
+	var hour: String = house.time_of_day
+	var face: ShaderMaterial = m._refl_head.get_node("Face").material_override
+	var skin: Color = face.get_shader_parameter("base_color")
+	house.set_time_of_day("night")
+	for level: float in [1.0, 0.4, 0.0]:
+		house.dim(m._room, level)
+		house._refresh_room_light(m._room)   # a lamp that was just put out wears its older paint until the next one
+		await t._frames(3)
+		var wrong := PackedStringArray()
+		var compared := 0
+		for i in m._pair_src.size():
+			var part: Variant = m._pair_src[i]
+			if not is_instance_valid(part) or part.has_meta("reflection_colour"):
+				continue
+			for s in part.mesh.get_surface_count():
+				var paint: BaseMaterial3D = part.get_active_material(s) as BaseMaterial3D
+				if paint == null or paint.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or not paint.has_meta("lit"):
+					continue
+				compared += 1
+				if not (m._pair_dst[i].get_active_material(s).get_shader_parameter("base_color") as Color).is_equal_approx(paint.albedo_color):
+					wrong.append(String(part.name))
+		t.check("at night with its lights at %.1f, the %s mirror shows the room's own colours (%d compared, wrong: %s)" % [level,
+				m._my_room_name, compared, ", ".join(wrong)], compared > 0 and wrong.is_empty())
+	t.check("your face in the %s mirror keeps its colour in the dark" % m._my_room_name, face.get_shader_parameter("base_color") == skin
+			and (not Settings.pc_detail or face.get_shader_parameter("fill") > 0.2))
+	if Settings.pc_detail:
+		var dark := _lamplight(m)
+		house.light(m._room, true)
+		await t._frames(3)
+		t.check("on the PC the lamps of its room light the %s mirror's picture (%.2f, off %.2f)" % [m._my_room_name, _lamplight(m), dark],
+				_lamplight(m) > dark + 0.5)
+	house.light(m._room, true)
+	house.set_time_of_day(hour)
+	await t._frames(3)
+
+
+func _lamplight(m: Node) -> float:
+	var sum := 0.0
+	for lamp: Vector4 in (m._all_mats[-1] as ShaderMaterial).get_shader_parameter("lamp_light"):
+		sum += lamp.x + lamp.y + lamp.z
+	return sum
 
 
 # Puts the head at `eye`, turned to face `look` (level, as bench.gd does), and lets a few frames go by.
