@@ -25,7 +25,7 @@ var _seat: Transform3D
 var _stood := 0.0          # metres from your feet up to your origin, before you got in
 var _look: Basis
 var _side := -1.0
-var _model := Coachwork.new()
+var _model: Coachwork = load("res://town/vehicle/red_car.gd").new() if Settings.pc_detail else Coachwork.new()
 var _marks: Node    # none in the test yard
 var _body := StaticBody3D.new()
 var _axle := 0.0

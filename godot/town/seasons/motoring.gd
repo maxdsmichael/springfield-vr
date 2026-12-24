@@ -10,6 +10,7 @@ var _beams: Array[Node3D] = []
 var _night := false
 var _ignition := false
 var _wet := false
+var _red: RefCounted      # the red car as the PC draws it: its own lamps glow, and its wipers have a place to rest
 
 
 func setup(town: Node) -> void:
@@ -17,6 +18,8 @@ func setup(town: Node) -> void:
 	_lamps.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lamps.vertex_color_use_as_albedo = true
 	_lamps.vertex_color_is_srgb = true
+	if town.car._model.has_method("running"):
+		_red = town.car._model
 	_mount(town.car._model.sprung, false)   # they lean with the body
 	_mount(town.opening._drive._saloon.body, true)
 	_mount(town.opening._drive._wagon.body, true)
@@ -48,7 +51,7 @@ func _mount(body: Node3D, picture: bool) -> void:
 		if picture:
 			_disc(lenses, Vector3(side*.656,.664,-2.243), .115)
 			_disc(lenses, Vector3(side*.692,.593,2.207), .082)
-		else:
+		elif _red == null:
 			for dx in [-.09, .09]:
 				_disc(lenses, Vector3(side*.632+dx,.66,-2.214), .078)
 			lenses.panel(side*.633, .671, 2.206, .36, .094, Color("ff2819"))
@@ -101,3 +104,5 @@ func _update() -> void:
 		var running := i > 0 or _ignition
 		_screens[i].visible = running and _wet
 		_beams[i].visible = running and (_night or _wet)
+	if _red:
+		_red.running(_beams[0].visible, _screens[0].visible)

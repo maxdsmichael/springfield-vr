@@ -267,6 +267,9 @@ class Hull extends Sheet:
 	var arcs := 20                         # steps round a wheel, and round a corner
 	var bends := 6
 	var hood := Vector2(1.07, .62)         # how long the crown of the bonnet is, and that of the boot
+	var hems := 1                          # how many rows of points press() adds round a panel
+	var slit := .0055                      # the gap beside a door, and half of the one across the nose
+	var rip := .0025
 	var coat: Color
 	var sunk: Color                        # the same paint down in a gap
 	var dark: Color
@@ -304,9 +307,9 @@ class Hull extends Sheet:
 		var first := _points.size()
 		press(rows, tint, foot_turns, head_turns)
 		if not foot_turns:
-			_share(side, columns, heights[0], first + 1)
+			_share(side, columns, heights[0], first + hems)
 		if not head_turns:
-			_share(side, columns, heights[-1], _points.size() - columns.size() - 1)
+			_share(side, columns, heights[-1], _points.size() - columns.size() - hems)
 
 	# Where one panel goes on in the next, both take the light of the skin itself along that row, or a crease would show.
 	func _share(side: int, columns: Array, y: float, first: int) -> void:
@@ -461,8 +464,8 @@ class Hull extends Sheet:
 		var first: Array = doors[0]
 		var last: Array = doors[-1]
 		for side: int in [-1, 1]:
-			side_of(side, wing(last[1].x + .0055, last[1].y + .0055, end - .0025), sill, true)
-			side_of(side, behind(wing(-first[0].x + .0055, -first[0].y + .0055, end - .0025)), sill, true)
+			side_of(side, wing(last[1].x + slit, last[1].y + slit, end - rip), sill, true)
+			side_of(side, behind(wing(-first[0].x + slit, -first[0].y + slit, end - rip)), sill, true)
 			for door: Array in doors:
 				side_of(side, leaf(door[0], door[1]), sill)
 				gap(side, door[1].x + .003, door[1].y + .003)
@@ -473,7 +476,7 @@ class Hull extends Sheet:
 			panel_of(side, [-run, -run * .5, 0., run * .5, run].map(func(s: float) -> Vector3: return Vector3(s, foot, s)), [foot, foot + .025, sill - .007], sunk)
 			for ahead: int in [-1, 1]:
 				housing(side, ahead)
-		for line: Array in [across(join - .0025), behind(across(join - .0025))]:
+		for line: Array in [across(join - rip), behind(across(join - rip))]:
 			panel_of(1, line, [foot] + skirt.slice(1) + shoulder.slice(1), coat)
 
 	# A strip of trim along the skin. Its edges and its ends run down to the paint.
