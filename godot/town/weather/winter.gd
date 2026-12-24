@@ -9,6 +9,9 @@ const PIECE := 3.0         # metres of bank in one copy
 const OFF := 3.32          # middle of the bank from the centre line: over the pan and the kerb
 const CORNER := 7.4        # keep crossings clear
 const CLUSTER := 1.5       # metres of gutter one bunch of icicles hangs from
+# The opening looks along the kerb from here at the height of a hubcap (opening/drive.gd, _steering). A bank
+# would swallow the camera, so the plough leaves this stretch open.
+const LOW_SHOT := Rect2(82.0, 11.5, 6.0, 4.0)
 
 var paint := ShaderMaterial.new()
 
@@ -22,6 +25,7 @@ func setup(town: Node) -> void:
 	# The street crew keeps the storm drains clear, or the thaw would have nowhere to go.
 	for inlet: RefCounted in Drains.of(land, town.lots).inlets:
 		gaps.append(Rect2(inlet.at, Vector2.ZERO).grow(Drains.APRON - .2))
+	gaps.append(LOW_SHOT)
 	var bank := _bank()
 	for j in land.zs.size():
 		_line(bank, land, true, land.zs[j], land.xs[0], land.xs[-1], land.xs, gaps)

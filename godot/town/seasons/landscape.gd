@@ -465,6 +465,11 @@ func set_night(share: float) -> void:
 	_tell("lamplight", share)
 
 
+# Dead leaves lie in the streets.
+func littered() -> bool:
+	return _season == "autumn"
+
+
 func set_climate(season: String, mode: String) -> void:
 	if season == _season and mode == _mode:
 		return

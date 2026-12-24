@@ -100,8 +100,9 @@ Click **Seasons** or press **F10** on desktop. You can also start with `python t
 
 Try these trips.
 
-- Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The faint ruts in the lanes are scenery. The tracks behind your own wheels are real and new snow fills them. You can still shovel snow at home.
-- Drive through a puddle in **Spring** or a **Hurricane**. The faster you go, the wider the splash. After the rain the street dries slowly, and your tyres still throw spray. Roll the skateboard along the wet front walk and it leaves a thinner line.
+- Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The faint ruts in the lanes are scenery. The tracks behind your own wheels are real and new snow fills them. The iron lids in the street stay bare, because it is warm below. You can still shovel snow at home.
+- Drive through the same street in **Autumn** with some speed. The dead leaves fly up behind the wheels and sink back to the road. A slow car leaves them alone.
+- Drive through a puddle in **Spring** or a **Hurricane**. The faster you go, the wider the splash. The water leaves the tyre as a sheet and tears into drops. After the rain the street dries slowly, and your tyres still throw spray. Roll the skateboard along the wet front walk and it leaves a thinner line.
 - Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
 - Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Festive** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
 - Look for signs of life. In spring and summer butterflies and bees visit the flowers, and on summer nights fireflies light up over the lawns. Sparrows sit on the wires, dark flocks wheel over the roofs and pigeons peck on the square. Walk up to a squirrel and it winds its way up the nearest oak. Chimneys smoke on cold mornings, leaves gather at the kerbs in autumn and the washing comes in before it gets wet. In the evening the porch lamps and the windows light up one by one.
@@ -134,7 +135,7 @@ Play Intro and F9 start with the current season, hour, weather and holiday. The 
 
 ### On a wide monitor
 
-The film keeps its height and shows more at the sides, up to 32:9. A 16:9 frame hides mistakes there, so check the sides when you change a shot. Things must drive, roll or float into the frame and out of it. Nothing may appear or vanish inside a shot. While the film runs, the front windows show the house's real rooms from across the street (`"film"` in `WINDOW_TIERS`, `godot/lib/room_view.gd`).
+The film keeps its height and shows more at the sides, up to 32:9. A 16:9 frame hides mistakes there, so check the sides when you change a shot. Things must drive, roll or float into the frame and out of it. Nothing may appear or vanish inside a shot. A low camera needs open ground: the plough leaves a gap in the snowbank where the film looks along the kerb (`LOW_SHOT` in `godot/town/weather/winter.gd`). Move the gap if you move that shot. While the film runs, the front windows show the house's real rooms from across the street (`"film"` in `WINDOW_TIERS`, `godot/lib/room_view.gd`).
 
 ### In a headset
 
@@ -211,7 +212,7 @@ Rain and snow lie on the roofs, the doors, the letter box, the treehouse and the
 
 Walls get wet from the rain that hits them. The wind drives it at one side of a house, and the far side stays dry until the wind turns. The water runs down from the eaves in drips. The longer it rains, the more drips there are and the longer they get. Every shower draws its own. A light rain never soaks a wall through.
 
-The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders. The crown of a road, the middle of a crossing and iron lids stay clear of them.
+The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders. The film uses it too. Each puddle a wheel hits there is seen and heard, in every showing at the same moment. The crown of a road, the middle of a crossing and iron lids stay clear of them.
 
 ## The hills
 

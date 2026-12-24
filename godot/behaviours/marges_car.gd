@@ -7,6 +7,7 @@ const Trim := preload("res://lib/car_trim.gd")
 const Dashboard := preload("res://lib/car_dashboard.gd")
 const CarWash := preload("res://lib/car_wash.gd")
 const Radio := preload("res://lib/car_radio.gd")
+const Shade := preload("res://lib/car_shade.gd")
 
 const DRIVER_EYE_LOCAL := Vector3(-0.42, 1.10, -0.08)
 const DRIVER_STAND_LOCAL := Vector3(-1.28, 0.0, -0.22)
@@ -81,6 +82,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_driver_seat()
 	_build_controls()
 	_build_bodywork()
+	if Settings.pc_detail:
+		Shade.under(frame)
 	_build_lights()
 	_apply_lights()
 	radio.setup(frame, sedan, dashboard)

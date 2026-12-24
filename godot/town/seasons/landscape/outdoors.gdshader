@@ -300,6 +300,8 @@ void fragment() {
 				NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0., 1., 0., 0.)).xyz, buried));
 			}
 			cover *= 1. - water * .9;
+			// The iron lids (.94) in a street are warm from below: steam rises from them in the cold (life.gd).
+			cover *= 1. - .9 * float(ground && min(offset.x, offset.y) < 3.1 && abs(tag - .94) < .005);
 			paint = mix(paint, powder, cover);
 #ifdef STUFF
 			NORMAL = normalize(mix(NORMAL, smoothed, cover));

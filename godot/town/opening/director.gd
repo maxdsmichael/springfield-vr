@@ -304,7 +304,7 @@ func _ride(frame: float, t: float, start: int, u: float) -> void:
 # frame shows just the tracks and the spray there were at that moment, in whatever order frames are asked for.
 # False when they lie there already. After true the caller poses its frame again.
 func lay_tracks() -> bool:
-	var ground: Array = _app.landscape.ground.keep()
+	var ground: Array = _app.landscape.ground.keep() + [_app.landscape.littered()]
 	if ground == _laid_on:
 		return false
 	_laid_on = ground
