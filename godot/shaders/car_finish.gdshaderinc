@@ -43,6 +43,12 @@ vec3 town_seen(vec3 ray, float dull, float rain) {
 	return seen * mix(vec3(0.030, 0.034, 0.055), vec3(1.0), daylight);
 }
 
+// On a thin bead the whole street lies within a few pixels, and its line of houses would break into dashes that crawl with
+// every move of the head. So a thing sees it at least this dull: its edges are then as soft as one pixel is wide.
+float pixel_dull(vec3 ray) {
+	return 2.2 * fwidth(ray.y);
+}
+
 vec3 street(vec3 ray, float dull) {
 	return town_seen(ray, dull, weather.x);
 }
@@ -80,7 +86,8 @@ vec3 runs(vec2 at, float share) {
 	vec2 d = vec2(side, (up - 0.12) * 7.0) / (0.09 + 0.07 * own_way);
 	float head = 1.0 - smoothstep(0.75, 1.0, length(d));
 	float thin = 0.055 * (1.0 - 0.6 * up);
-	float trail = (1.0 - smoothstep(thin * 0.5, thin, abs(side))) * smoothstep(0.10, 0.17, up) * (1.0 - smoothstep(0.35, 0.95, up));
+	float wide = max(thin, fwidth(at.x) * 17.0);       // a trail under a pixel wide gets paler, or it would break into dots
+	float trail = thin / wide * (1.0 - smoothstep(wide * 0.5, wide, abs(side))) * smoothstep(0.10, 0.17, up) * (1.0 - smoothstep(0.35, 0.95, up));
 	float here = step(speck(vec2(lane, floor(down))), share) * (1.0 - smoothstep(0.3, 0.8, fwidth(at.x) * 17.0));
 	return vec3(head > trail ? d : vec2(side / thin, 0.0), max(head, trail * 0.55) * here);
 }

@@ -129,7 +129,7 @@ void fragment() {
 	}
 	float along = pow(1.0 - clamp(dot(normal, VIEW), 0.0, 1.0), 5.0);
 	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normal);
-	float dull = mix(lacquer_dull(film), rough * 0.5, metal);
+	float dull = max(mix(lacquer_dull(film), rough * 0.5, metal), pixel_dull(ray));
 	vec3 seen = indoors ? cabin(ray, dull) : town_seen(ray, dull, rain);
 	float steady = 1.0 - smoothstep(0.25, 0.8, length(fwidth(n)));    // an edge under a pixel wide would sparkle
 	coat *= steady;

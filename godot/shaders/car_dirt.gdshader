@@ -119,7 +119,7 @@ void fragment() {
 	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normal);
 	float along = pow(1.0 - clamp(dot(normal, VIEW), 0.0, 1.0), 5.0);
 	// Lacquer sees the street softly: a sharp line of roofs in it reads as a fold in the metal. Chrome sees it as it is.
-	vec3 seen = around(ray, mix(lacquer_dull(film), feel.rough * 0.5, metal), car_point);
+	vec3 seen = around(ray, max(mix(lacquer_dull(film), feel.rough * 0.5, metal), pixel_dull(ray)), car_point);
 	float lacquer = feel.coat * (1.0 - metal);
 	vec3 mirrored = seen * lacquer * lacquer_mirrors(along, film) + mix(vec3(dot(seen, vec3(0.3, 0.55, 0.15))), seen, 0.55) * plain * metal * (0.80 + 0.35 * along);
 	// Paint gives up what the lacquer over it mirrors. Metal has no colour of its own but a dull rest.
