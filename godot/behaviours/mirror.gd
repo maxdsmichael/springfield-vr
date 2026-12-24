@@ -5,6 +5,8 @@ extends Node3D
 
 const GROUP := "mirrors"
 const ACTIVE_RANGE := 3.6
+const BOARD_SKIN := 0.018      # how far the painted streaks and the trim stand out from a tavern's mirror (hang_on_boards)
+const BOARD_AHEAD := Vector2(0.005, 0.0005)   # the crack in the men's room stands out 7 mm, and must stay in sight
 const FOG_RES := 48
 const FOG_STEP := 0.10
 const WIPE_STEP := 1.0 / 36.0
@@ -42,6 +44,8 @@ uniform vec4 scalp = vec4(0.0);
 uniform mat4 mirror_frame = mat4(1.0);
 uniform vec2 mirror_half = vec2(0.25, 0.32);
 uniform float mirror_round = 0.0;
+uniform float skin = 0.003;       // what is nearer to the glass than this belongs to it, and is not reflected
+uniform vec2 ahead = vec2(0.0096, 0.0035);   // how far before the glass the nearest and the farthest thing are drawn
 // 1: the colour comes from the mesh's vertices too, as on the room's merged StaticBatch; 2: they are sRGB.
 uniform float use_vcol = 0.0;
 uniform vec3 wash : source_color = vec3(0.78, 0.90, 0.95);
@@ -82,7 +86,7 @@ void vertex() {
 	vec3 ray = world - eye;
 	float e = max(dot(eye - mirror_origin, mirror_normal), 0.015);
 	float d = dot(mirror_origin - world, mirror_normal);
-	v_clip = d - 0.003;
+	v_clip = d - skin;
 	// The glass compresses depth. Clip buried hair against the rounded
 	// scalp too, so a distant mirror never draws it over the forehead.
 	if (scalp.w > 0.0) {
@@ -105,7 +109,7 @@ void vertex() {
 	// Put the whole scene ahead of the glass's baked lines (3 mm) and
 	// behind the steam. This projective map preserves depth order even
 	// across long triangles. Its clip W also keeps textures in perspective.
-	float inv_t = e / (e - 0.0096) + d / (e - 0.0035);
+	float inv_t = e / (e - ahead.x) + d / (e - ahead.y);
 	inv_t -= is_outline * 0.000014 / (e * e);
 	vec4 mapped = vec4(eye * inv_t + ray, inv_t);
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * mapped);
@@ -230,6 +234,7 @@ var prop: Node3D
 var glass_mesh: MeshInstance3D
 var is_round := false
 var half_size := Vector2(0.24, 0.32)
+var reach := ACTIVE_RANGE      # how near you must be for it to reflect. A wide glass is looked into from further off
 var steam_level := 0.0
 var active_reflection := false
 var stroke_points_count := 0
@@ -318,6 +323,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		set_process(false)
 		return
 
+	reach = maxf(ACTIVE_RANGE, half_size.x * 5.0)
 	_shader = shaders()[0]
 	for lamp_list: Variant in [_lamp_at, _lamp_light, _lamp_way, _lamp_rim]:
 		lamp_list.resize(LAMPS)
@@ -342,6 +348,42 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		load("res://lib/pc_shapes/housefittings.gd").mirror_frame(frame, app.house)
 	app.house.finished_loading.connect(_find_room_taps, CONNECT_ONE_SHOT)
 	_ensure_room_reflection.call_deferred()
+
+
+# The PC's tavern has painted boards where mirrors hang: the parts of its model named "... Mirror". Each gets this
+# mirror, on a sheet of glass a hair before the board, so its painted streaks, a crack and the trim stay in front of it.
+static func hang_on_boards(model: MeshInstance3D, room: Node3D, app: Node) -> void:
+	var names: Array = House.extras(model).get("names", [])
+	var arrays := model.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in names.size():
+		var tag := Vector2(i, 1.0)   # every point of the model carries the number of its part
+		var first := uvs.find(tag) if String(names[i]).ends_with(" Mirror") else -1
+		if first < 0:
+			continue
+		var box := AABB(verts[first], Vector3.ZERO)
+		for v in range(first, uvs.rfind(tag) + 1):
+			if uvs[v] == tag:
+				box = box.expand(verts[v])
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = Color("7698b8")   # the board's own blue, without its shine: a lamp was a white ball in it
+		paint.metallic_specular = 0.0
+		var glass := MeshInstance3D.new()
+		glass.name = "mirror " + String(names[i])
+		glass.mesh = BoxMesh.new()
+		glass.mesh.size = box.size + Vector3.ONE * 0.001
+		glass.material_override = paint
+		glass.position = box.get_center()
+		glass.set_meta("board", true)
+		glass.set_meta("no_ink", true)
+		model.add_child(glass)
+		var mirror := new()
+		mirror.name = "mirror (%s)" % glass.name
+		app.house.add_child(mirror)
+		mirror.set_meta("room", room)
+		mirror.setup(glass, app)
+		app.house.behaviours.append(mirror)
 
 
 # The reflection's and the steam's shaders, made once for every mirror. The house's shader warm-up
@@ -401,6 +443,10 @@ func _find_glass_surface() -> void:
 
 	var outer_su := absf(box.size.dot(_local_u.abs())) * 0.5
 	var outer_sv := absf(box.size.dot(_local_v.abs())) * 0.5
+
+	if glass_mesh.has_meta("board"):   # all of it is glass
+		half_size = Vector2(outer_su, outer_sv)
+		return
 
 	# Measure the inner blue mirror-glass vertices so wooden frames & bezels never receive reflection, fog or lipstick!
 	var g_min := Vector2(INF, INF)
@@ -996,8 +1042,11 @@ func _sync_uniforms() -> void:
 		var m := _all_mats[i]
 		if moved or i >= _uniform_count:
 			m.set_shader_parameter("mirror_frame", frame)
-			if i >= _uniform_count:   # these two never change
+			if i >= _uniform_count:   # these never change
 				m.set_shader_parameter("mirror_half", half_size)
+				if glass_mesh.has_meta("board"):
+					m.set_shader_parameter("skin", BOARD_SKIN)
+					m.set_shader_parameter("ahead", BOARD_AHEAD)
 				m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
 				if Settings.pc_detail:
 					_shade(m)
@@ -1337,7 +1386,7 @@ func _sync_dynamic_props(refl: Transform3D) -> void:
 			continue
 		var rel := pos - _mirror_origin
 		var dist := rel.length()
-		if dist > ACTIVE_RANGE or rel.dot(_mirror_normal) < -0.15:
+		if dist > reach or rel.dot(_mirror_normal) < -0.15:
 			continue
 		var prio := dist
 		if c.holder != null:
@@ -1498,7 +1547,7 @@ func _wanted(view: RoomView, cam: Camera3D) -> bool:
 			return false
 	var eye_rel: Vector3 = eye - _mirror_origin
 	var slack := 1.0 if active_reflection else 0.0
-	if eye_rel.dot(_mirror_normal) <= 0.04 or eye_rel.length() > ACTIVE_RANGE + SLACK_M * slack:
+	if eye_rel.dot(_mirror_normal) <= 0.04 or eye_rel.length() > reach + SLACK_M * slack:
 		return false
 	# The glass in view: seen as RoomView sees (from a little behind the eye, so both eyes are covered,
 	# with the headset's wide view), and grown a little for the eyes' own late turn. It is out of view

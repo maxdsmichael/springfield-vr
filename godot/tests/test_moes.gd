@@ -66,6 +66,7 @@ func run(main: Node) -> void:
 	var right: XRController3D = app.player.right
 	check(not app.house.has_node("kitchen"), "isolated room")
 	await acoustics()
+	await mirrors()
 	check_urinals()
 	app.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return down.has(c)
 	await flush_urinals()
@@ -157,6 +158,36 @@ func run(main: Node) -> void:
 		OS.delay_msec(4)
 		await get_tree().process_frame
 	print("MOES tests complete, failures=", failures)
+
+
+# The PC hangs the house's mirror on the boards that are painted as mirrors. The Quest keeps the boards.
+func mirrors() -> void:
+	var hung := get_tree().get_nodes_in_group("mirrors")
+	if not Settings.pc_detail:
+		check(hung.is_empty(), "painted mirrors stay painted on the Quest")
+		return
+	var rooms := hung.map(func(m: Node) -> String: return m._my_room_name)
+	rooms.sort()
+	check(rooms == ["moes", "moes-men", "moes-office"], "a mirror over the bar, one in the men's room and one in the office, not " + str(rooms))
+	var origin: Node3D = app.player.head.get_parent()
+	var was := origin.global_transform
+	for m: Node in hung:
+		var room: String = m._my_room_name
+		var out: Vector3 = m._mirror_normal
+		check((app.house.view.rooms[room] as AABB).has_point(m._mirror_origin + out * 0.5), "the mirror faces the room " + room)
+		await look(origin, m._mirror_origin + out * (6.0 if room == "moes" else 1.0), -out)
+		check(m.active_reflection and m._pair_seen.count(1) > 0, "the mirror reflects the room " + room)
+		await look(origin, m._mirror_origin + out, out)
+		check(not m.active_reflection, "and rests behind your back in " + room)
+	origin.global_transform = was
+	await frames(4)
+
+
+func look(origin: Node3D, eye: Vector3, way: Vector3) -> void:
+	origin.global_basis = Basis.looking_at(way)
+	origin.global_position += eye - app.player.head.global_position
+	for i in 30:
+		await get_tree().process_frame
 
 
 # The hand shuts on the grip, and holds on for so many frames. It takes 317 to a verdict.

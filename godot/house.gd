@@ -854,12 +854,12 @@ func _load_room(room: String, app: Node, layout: Dictionary = {}) -> void:
 			behaviours.append(script)
 	_suppress_transparent_ink(scene)
 	if room == "moes" or room.begins_with("moes-"):
-		_tavern_scenery(scene, folder + "tavern.glb")
+		_tavern_scenery(scene, folder + "tavern.glb", app)
 	view.add_room(room, [scene, ink] + behaviours.filter(func(b: Node) -> bool: return b.get_meta("room") == scene))
 
 
 # Each section belongs to its own room so a closed door also hides the scenery.
-func _tavern_scenery(room: Node3D, path: String) -> void:
+func _tavern_scenery(room: Node3D, path: String, app: Node) -> void:
 	if not ResourceLoader.exists(path):
 		return
 	# The PC has a copy that knows what things are made of. It stands in the light of the room, except its own lamps.
@@ -880,6 +880,7 @@ func _tavern_scenery(room: Node3D, path: String) -> void:
 		mesh.set_meta("no_ink", true)
 		if dressed and mesh.name == &"Tavern":
 			mesh.set_surface_override_material(0, lit)     # Stuff.dress lays the grain over it
+			load("res://behaviours/mirror.gd").hang_on_boards(mesh, room, app)
 		else:
 			mesh.material_override = paint
 		var body := StaticBody3D.new()
