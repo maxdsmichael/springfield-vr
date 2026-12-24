@@ -552,7 +552,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `lighter_click_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_3.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lisa_book_shelve.wav` | Keep. Previously credited recording or layered recording. |
-| `lisa_book_slide.ogg` | Not heard yet. A book dragged over wood. CC0. |
+| `lisa_book_slide.ogg` | Keep. A book dragged over wood. It was far too loud. At arm's length it is now 10 dB softer, and 16 dB softer when drawn slowly. CC0. |
 | `lisa_globe_tick.wav` | Keep. Previously credited recording or layered recording. |
 | `microwave_ding.wav` | Recorded Freesound edit. CC0. |
 | `microwave_hum.wav` | Recorded Freesound edit. CC0. |

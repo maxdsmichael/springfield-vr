@@ -87,7 +87,7 @@ New sounds. `sax_note` is a recording of an alto saxophone and `lisa_book_slide`
 | Sound | What it is |
 |---|---|
 | `sax_note` | the saxophone's note, an alto sax's C4; the behaviour plays its blues line from it |
-| `lisa_book_slide` | a book drawn along a shelf: a soft papery scrape |
+| `lisa_book_slide` | a book drawn along a shelf: a soft papery scrape, softer when drawn slowly |
 | `lisa_book_shelve` | a loose book put back in its gap: a short scrape and a soft knock |
 | `lisa_globe_tick` | the globe's axle ticking as it turns, softer than the shared ratchet |
 

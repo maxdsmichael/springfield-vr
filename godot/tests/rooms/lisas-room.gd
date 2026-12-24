@@ -8,6 +8,7 @@ const ROOM := "lisas-room"
 const Spoken := preload("res://tests/spoken.gd")
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
+var loud := {}                  # how loud each was the last time, in decibels
 
 
 func run(t: Node) -> void:
@@ -15,6 +16,7 @@ func run(t: Node) -> void:
 	var listen := func(node: Node):
 		if node is AudioStreamPlayer3D and node.stream:
 			heard.append(node.stream.resource_path.get_file().get_basename())
+			loud[heard.back()] = node.volume_db
 	t.get_tree().node_added.connect(listen)
 	await _door(t)
 	await _sliding_book(t)
@@ -108,6 +110,14 @@ func _sliding_book(t: Node) -> void:
 	await t._grip(t.left, false)
 	await t._frames(40)
 	t.check("pushed back, it goes home (%.3f m)" % book.offset(), book.offset() < 0.003)
+	var quick: float = loud.lisa_book_slide
+	await t._go(t.left, spine)
+	await t._grip(t.left, true)
+	await t._go(t.left, spine + book._axis * 0.03, 40)
+	await t._grip(t.left, false)
+	t.check("drawn slowly it is softer (%.0f against %.0f dB), and both are soft" % [loud.lisa_book_slide, quick],
+			_played("lisa_book_slide", since) == 2 and loud.lisa_book_slide < quick - 2.0 and quick < -15.0)
+	await t._frames(40)
 	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.2, 0))
 
 
