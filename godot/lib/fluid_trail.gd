@@ -494,6 +494,7 @@ func _rebuild_wet_mesh() -> void:
 
 func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
 	var vis := 0
+	var biggest := 0.0
 	var centroid := Vector3.ZERO
 	var active_rooms := {}
 	for i in nodes.size():
@@ -506,6 +507,7 @@ func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
 		var ramp_in := clampf(float(nd.age) / 0.16, 0.15, 1.0)
 		var ramp_out := clampf(bt / 0.85, 0.0, 1.0)
 		var s := minf(ramp_in, ramp_out)
+		biggest = maxf(biggest, s)
 		var pulse := s * (0.86 + 0.28 * sin(_flicker_t + float(i) * 1.7))
 		var pos: Vector3 = nd.pos
 		centroid += pos
@@ -545,7 +547,7 @@ func _update_burning_fx(_unused_indices: Array[int], _dt: float) -> void:
 	if house != null and house.time_of_day in ["night", "twilight"]:
 		night_boost = 1.65
 	_fire_light.global_position = centroid + Vector3(0.0, 0.24, 0.0)
-	_fire_light.light_energy = (0.78 + 0.22 * sin(_flicker_t * 1.3)) * clampf(float(vis) / 4.0, 0.45, 1.35) * night_boost
+	_fire_light.light_energy = (0.78 + 0.22 * sin(_flicker_t * 1.3)) * clampf(float(vis) / 4.0, 0.45, 1.35) * night_boost * biggest   # it goes down with the last flames
 	_fire_light.visible = true
 
 	if _smoke_cd <= 0.0 and is_inside_tree():
