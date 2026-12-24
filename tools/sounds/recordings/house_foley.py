@@ -195,16 +195,18 @@ CUTS = [
     ('spin_click_3.ogg', 417637, 73.0715, 73.161, -2.1, 0, .05),
     ('spin_click_4.ogg', 417637, 73.6905, 73.780, -2.6, 0, .05),
     ('spin_click_5.ogg', 417637, 74.3656, 74.455, -2.1, 0, .05),
-    # The tick, then the tock that followed it.
-    ('mantel_clock_tick_1.ogg', 27086, 7.5201, 7.65, -7, 0, .07),
-    ('mantel_clock_tick_2.ogg', 27086, 7.8649, 8.01, -7.5, 0, .08),
+    # Of its 38 beats, the tick and the tock with the least boom and noise. Short: after 0.08 s only the room is left.
+    ('mantel_clock_tick_1.ogg', 27086, 3.1015, 3.1765, -7, 0, .045),
+    ('mantel_clock_tick_2.ogg', 27086, 4.1785, 4.2580, -7.5, 0, .05),
 ]
 
 # High-pass and more filters for each of those recordings: rumble, a lamp's hum, or one microphone of a pair that
 # stood apart. They are short, dry and heard alone, so they are also saved at the higher quality.
 CLEAN = {
     110972: (40, ''), 683413: (80, ''), 521218: (300, 'highpass=f=300,pan=mono|c0=c0'), 655239: (300, 'highpass=f=300'),
-    452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'), 27086: (130, 'pan=mono|c0=c1'),
+    452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'),
+    # This recording booms at 180 to 260 Hz.
+    27086: (130, 'pan=mono|c0=c1,equalizer=f=222:t=h:w=80:g=-14'),
 }
 
 # Real squelches, squeaks and plops are far peakier than the made sounds they replaced. These are held
