@@ -69,12 +69,12 @@ func setup(app: Node) -> void:
 	_tablet(app, "motto", PI)
 
 
-# The box round the die stops a hand 12 cm in front of the letters, so the plate reaches from there to the stone.
+# The plate lies on the letters, where the box round the die stops the hand that you see.
 func _tablet(app: Node, group: String, turn: float) -> void:
 	var way := Basis(Vector3.UP, turn)
 	var plate := Plate.new()
 	add_child(plate)
-	plate.transform = Transform3D(way, CENTER + way * Vector3(0, 1.6, 1.15))
+	plate.transform = Transform3D(way, CENTER + way * Vector3(0, 1.6, 1.04))
 	# Not on the plate: that sleeps as soon as you step back, and would take the voice with it.
 	var voice: ShowVoice = ShowVoice.on(self, "town-square/" + group, plate.position)
 	voice.player.unit_size = 4.0   # out of doors, and people step back to look up at him
@@ -185,7 +185,8 @@ func _pedestal() -> void:
 	_mesh.frame = saved
 	_solid(Vector3(0, 0.24, 0), Vector3(3.4, 0.52, 3.4))
 	_solid(Vector3(0, 0.66, 0), Vector3(2.75, 0.36, 2.75))
-	_solid(Vector3(0, 1.67, 0), Vector3(2.3, 1.74, 2.3))
+	_solid(Vector3(0, 1.55, 0), Vector3(2.08, 1.5, 2.08))   # out to the letters, where a hand lies on them
+	_solid(Vector3(0, 2.41, 0), Vector3(2.3, 0.26, 2.3))
 	# One box stops thrown things at the bronze itself, high over any hand.
 	_solid(Vector3(0, 4.57, 0.1), Vector3(1.78, 3.94, 1.8))
 
