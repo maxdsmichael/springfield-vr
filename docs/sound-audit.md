@@ -266,10 +266,10 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_window_crank_2.ogg` | Not heard yet. A second piece of the same rub. CC BY 4.0. |
 | `car_window_crank_3.ogg` | Not heard yet. A third piece of the same rub. CC BY 4.0. |
 | `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
-| `car_wiper_dry_back.ogg` | Heard: good for dry glass, and only for that. The blades rub back and turn with a thump. CC0. |
-| `car_wiper_dry_out.ogg` | Heard: good for dry glass, and only for that. The blades rub up. CC0. |
-| `car_wiper_wet_back.ogg` | Heard: good for wet glass. The same blades as the dry pair without their treble, and a softer turn. CC0. |
-| `car_wiper_wet_out.ogg` | Heard: good for wet glass. The same, the other way. CC0. |
+| `car_wiper_dry_back.ogg` | Heard: good for dry glass, and only for that. It was played 10 dB louder than in the game. The blades rub back and turn with a thump. Which way is which is a guess. CC0. |
+| `car_wiper_dry_out.ogg` | Heard: good for dry glass, and only for that. It was played 10 dB louder than in the game. CC0. |
+| `car_wiper_wet_back.ogg` | Heard: good for wet glass. It was played 10 dB louder than in the game. The same blades as the dry pair without their treble, and a softer turn. CC0. |
+| `car_wiper_wet_out.ogg` | Heard: good for wet glass. It was played 10 dB louder than in the game. The same, the other way. Listen with the engine on whether the rubbing is loud enough. CC0. |
 | `chandelier_knock_1.ogg` | Heard: good. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
 | `chandelier_knock_2.ogg` | Not heard by itself. Made like `chandelier_knock_1`, which is good. CC0. |
 | `chandelier_knock_3.ogg` | Not heard by itself. Made like `chandelier_knock_1`, which is good. CC0. |
@@ -279,10 +279,10 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `chandelier_sway_3.ogg` | Heard: good. The short rattle of a lamp, 0.3 s after the knock. CC0. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
-| `curtain_ring_clink_1.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
-| `curtain_ring_clink_2.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
-| `curtain_ring_clink_3.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
-| `curtain_ring_clink_4.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
+| `curtain_ring_clink_1.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_clink_2.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_clink_3.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_clink_4.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
 | `curtain_ring_scrape.wav` | Heard: good. The soft scrape between the ticks of the same drag, as a loop. CC0. |
 | `curtain_ring_slide_1.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
 | `curtain_ring_slide_2.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
@@ -462,8 +462,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `knock_plastic_3.ogg` | Recorded Freesound edit. CC0. |
 | `lamp_click.wav` | Keep. Recorded lamp switch engaging. Also stands in for the push buttons on both sides of the garage. |
 | `lamp_off.ogg` | Keep. The return stroke on the same switch. |
-| `mantel_clock_tick_1.ogg` | Heard: good. An antique clock's tick. CC BY 4.0. |
-| `mantel_clock_tick_2.ogg` | Heard: good. The same clock's tock. CC BY 4.0. |
+| `mantel_clock_tick_1.ogg` | Heard: good. It was played 10 dB louder than in the game. An antique clock's tick. CC BY 4.0. |
+| `mantel_clock_tick_2.ogg` | Heard: good. It was played 10 dB louder than in the game. The same clock's tock. CC BY 4.0. |
 | `mitten_rub.wav` | Recorded cloth rub. Check for one swish at the peg when putting on or returning a mitten. CC0. |
 | `monument_palm_1.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
 | `monument_palm_2.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
@@ -530,7 +530,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `skateboard_push_2.ogg` | Heard: good. A second push from the same ride. CC0. |
 | `skateboard_push_3.ogg` | Heard: good. A push from another ride, on a street. The weight comes back onto the board near its end. CC0. |
 | `skateboard_push_4.ogg` | Heard: good. A second push from that ride. CC0. |
-| `skateboard_roll_carpet.wav` | Heard: good. A stand-in for a board on carpet and rugs: the wheels of a suitcase on a real carpet. CC0. |
+| `skateboard_roll_carpet.wav` | Heard: good. It was played 6 dB louder than in the game. A stand-in for a board on carpet and rugs: the wheels of a suitcase on a real carpet. CC0. |
 | `skateboard_roll_street.wav` | Not heard yet. Wheels on a street. Short, so listen for its return. CC0. |
 | `skateboard_roll_wood.wav` | Heard, and good. A board rolls over the planks of a bridge. For real wooden floors: the music shop and the office in town. Listen for its return after five seconds. CC0. |
 | `skateboard_scrape_1.ogg` | Not heard yet. A long drag. It rattles more than it hisses. CC0. |
