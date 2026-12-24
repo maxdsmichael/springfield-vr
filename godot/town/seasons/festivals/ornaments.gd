@@ -8,11 +8,15 @@ const GOLD := Color("ffcc4a")
 const RED := Color("d92946")
 const BLUE := Color("285fbf")
 const PEARL := Color("fff2d4")
+const MINT := Color("5cf5b4")
+const LIT_MINT := Color("14c47e")    # a bulb washes out, so it starts deeper than paper
+const AMBER := Color("ffa51e")
 const BULBS := {
 	"christmas": [Color("ff2327"), GOLD, Color("32eb76"), Color("6babff"), Color("ff526b"), GOLD],
 	"hanukkah": [BLUE, PEARL, Color("4bcfff"), PEARL, BLUE, PEARL],
 	"halloween": [Color("ff7411"), Color("c359ff"), Color("7cdb51")],
 	"july4": [Color("ff2f31"), PEARL, Color("377eff")],
+	"newyear": [AMBER, LIT_MINT],
 }
 const SPAN := 2.4
 
@@ -31,12 +35,14 @@ func build(id: String, shape: String, paint: Material) -> ArrayMesh:
 				"hanukkah": _star_of_david()
 				"halloween": _bat()
 				"july4": _bunting()
+				"newyear": _midnight()
 		"Display":
 			match id:
 				"christmas": _fir()
 				"hanukkah": _menorah()
 				"halloween": _pumpkin()
 				"july4": _pennant()
+				"newyear": _toast()
 	return commit(paint)
 
 
@@ -233,27 +239,28 @@ func _pumpkin() -> void:
 func _bunting() -> void:
 	_box(Vector3(0, .229, .065), Vector3(1.145, .035, .151), BRASS)
 	var origin := Vector3(0, .228, .124)
-	var colours := [BLUE, PEARL, RED, PEARL, RED]
-	for i in 20:
-		var a := Vector3.LEFT.rotated(Vector3.BACK, PI * i / 20)
-		var b := Vector3.LEFT.rotated(Vector3.BACK, PI * (i + 1) / 20)
+	_pleats(origin, PI, 20, [.028, .206, .295, .384, .473, .562], [BLUE, PEARL, RED, PEARL, RED], .18)
+	_star(origin + Vector3(0, -.054, .064), .133, _lamp(PEARL), .077)
+
+
+# Folded paper around a point, from the left and underneath. Each colour is one band.
+func _pleats(origin: Vector3, turn: float, folds: int, radii: Array, colours: Array, glow: float) -> void:
+	for i in folds:
+		var a := Vector3.LEFT.rotated(Vector3.BACK, turn * i / folds)
+		var b := Vector3.LEFT.rotated(Vector3.BACK, turn * (i + 1) / folds)
 		a.z = .12 if i % 2 == 0 else .012
 		b.z = .012 if i % 2 == 0 else .12
-		var r := .028
 		for band in colours.size():
-			var outer := .206 + band * .089
 			var colour: Color = colours[band]
 			if i % 2 == 0:
 				colour = colour.darkened(.094)
-			var tint := _lamp(colour, .18)
-			var p := origin + a * r
-			var q := origin + b * r
-			var s := origin + b * outer
-			var t := origin + a * outer
+			var tint := _lamp(colour, glow)
+			var p: Vector3 = origin + a * radii[band]
+			var q: Vector3 = origin + b * radii[band]
+			var s: Vector3 = origin + b * radii[band + 1]
+			var t: Vector3 = origin + a * radii[band + 1]
 			add_flat_quad(p, q, s, t, Vector3.BACK, tint)
 			add_flat_quad(p, q, s, t, Vector3.FORWARD, tint)
-			r = outer
-	_star(origin + Vector3(0, -.054, .064), .133, _lamp(PEARL), .077)
 
 
 func _pennant() -> void:
@@ -264,3 +271,48 @@ func _pennant() -> void:
 		_tube([Vector3.UP * .089, tip], .033, BRASS)
 		_star(tip + Vector3.BACK * .065, .523, _lamp(shade, .57), .13)
 		_star(tip + Vector3.BACK * .084, .312, _lamp(GOLD, .85))
+
+
+# A paper rosette with two ribbons. The lit clock in the middle stands at twelve.
+func _midnight() -> void:
+	for side: int in [-1, 1]:
+		_cutout(Vector3(0, -.33, .03 + .02 * side), [Vector2(side * .02, 0), Vector2(side * .19, -.02),
+				Vector2(side * .29, -.33), Vector2(side * .2, -.28), Vector2(side * .13, -.36)],
+				.02, _lamp(MINT if side > 0 else AMBER, .3))
+	_pleats(Vector3.BACK * .05, TAU, 24, [.25, .4, .53], [AMBER, MINT], .34)
+	_cutout(Vector3.BACK * .15, _round(.285, 24), .07, _lamp(PEARL, .4))
+	for i in 12:
+		var out := Vector3.UP.rotated(Vector3.BACK, TAU * i / 12)
+		_lathe(out * .285 + Vector3.BACK * .155, [[-.04, 0], [0, .04], [.04, 0]], _lamp(GOLD), 6)
+	# The long hand covers the short one. Only its two shoulders show.
+	_cutout(Vector3.BACK * .172, [Vector2(-.022, -.09), Vector2(.022, -.09), Vector2(.022, .07), Vector2(.056, .12),
+			Vector2(.018, .18), Vector2(0, .255), Vector2(-.018, .18), Vector2(-.056, .12), Vector2(-.022, .07)],
+			.02, EDGE)
+	_cutout(Vector3.BACK * .18, _round(.044, 10), .02, _lamp(AMBER, .5))
+
+
+func _round(radius: float, sides: int) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in sides:
+		points.append(Vector2.RIGHT.rotated(TAU * i / sides) * radius)
+	return points
+
+
+# One tall glass of something fizzy. The bubbles climb out of it on fine wires.
+func _toast() -> void:
+	var stem := _lamp(PEARL, .16)
+	_lathe(Vector3.ZERO, [[0, .36], [.05, .36], [.1, .12], [.18, .045], [.66, .04], [.76, .09]], stem, 12)
+	_lathe(Vector3.UP * .76, [[0, .09, _lamp(Color("ff8d12"), .18)], [.16, .24, _lamp(Color("ff9d18"), .22)],
+			[.5, .33, _lamp(AMBER, .27)], [1.1, .34, _lamp(GOLD, .33)]], AMBER, 14)
+	_lathe(Vector3.UP * 1.86, [[0, .34], [.24, .315]], _lamp(PEARL, .3), 14)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 18841    # this throw keeps the bubbles apart
+	for i in 14:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, dice.randf() * TAU)
+		var size := dice.randf_range(.045, .105)
+		var at := out * .325 + Vector3.UP * dice.randf_range(1.06, 1.72)
+		if i >= 7:
+			at = out * dice.randf_range(.15, .4) + Vector3.UP * dice.randf_range(2.25, 2.85)
+			_tube([Vector3.UP * 2.0 + out * .1, at], .01, BRASS, 4)
+		_lathe(at, [[-size, 0], [-.7 * size, .7 * size], [0, size], [.7 * size, .7 * size], [size, 0]],
+				_lamp([LIT_MINT, PEARL, GOLD][dice.randi() % 3]), 8)

@@ -3,12 +3,15 @@ extends PanelContainer
 
 const Badge := preload("res://town/seasons/badge.gd")
 const FIELDS := {"season": "Season", "weather": "Weather", "time": "Time", "holiday": "Decor"}
+# The seasons, the holidays and the specials. A row shares out its width, so the fifth
+# holiday takes no height from any of the layouts.
 const ROWS := [
-	["Seasons", "spring", "summer", "fall", "winter"],
-	["Holidays", "halloween", "christmas", "hanukkah", "july4"],
-	["Specials", "holidays", "night", "blizzard", "hurricane"]
+	["spring", "summer", "fall", "winter"],
+	["halloween", "christmas", "hanukkah", "july4", "newyear"],
+	["holidays", "night", "blizzard", "hurricane"]
 ]
 var _buttons := {}
+var _count: Button
 var _active: Label
 var _done: Button
 var _values := {}
@@ -41,20 +44,13 @@ func setup(calendar: Node, desktop := false, film := Callable()) -> void:
 		page.add_child(note)
 	else:
 		heading.add_child(note)
-	var grid := GridContainer.new()
-	grid.columns = 4 if narrow else 5
-	grid.add_theme_constant_override("h_separation", 17)
-	grid.add_theme_constant_override("v_separation", 16)
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_child(grid)
+	var line: HBoxContainer
 	for row: Array in ROWS:
-		if not narrow:
-			var category := _label(row[0], 31)
-			category.add_theme_color_override("font_color", Menu.SUBTEXT)
-			category.custom_minimum_size.x = 157
-			grid.add_child(category)
-		for i in range(1, row.size()):
-			var id: String = row[i]
+		line = HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		page.add_child(line)
+		for id: String in row:
 			var name_tag: String = calendar.PRESETS[id][0]
 			var choice := _button("", calendar.choose.bind(id))
 			choice.accessibility_name = name_tag
@@ -64,7 +60,7 @@ func setup(calendar: Node, desktop := false, film := Callable()) -> void:
 			badge.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 			badge.offset_left = 7
 			badge.offset_right = 83
-			var caption := _label(name_tag, 28 if name_tag.length() > 9 else 31)
+			var caption := _label(name_tag, 28 if narrow else 30)
 			caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			choice.add_child(caption)
 			caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -81,8 +77,7 @@ func setup(calendar: Node, desktop := false, film := Callable()) -> void:
 				caption.offset_left = 2
 				caption.offset_right = -2
 				caption.offset_top = 74
-			choice.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			grid.add_child(choice)
+			line.add_child(choice)
 			_buttons[id] = choice
 	var divider := ColorRect.new()
 	divider.color = Menu.INK
@@ -125,6 +120,10 @@ func setup(calendar: Node, desktop := false, film := Callable()) -> void:
 		_done = _button("Done", film)
 		actions.add_child(_done)
 		return
+	# Under New Year, at the end of the last row. A film has nothing to start.
+	_count = _button("Count down", calendar.count_down)
+	_count.add_theme_font_size_override("font_size", 34)
+	line.add_child(_count)
 	var classic := _button("Classic intro", calendar.play.bind(true))
 	classic.theme_type_variation = "TabButton"
 	actions.add_child(classic)
@@ -169,6 +168,8 @@ func refresh(settings: Settings, chosen: String, holiday: String) -> void:
 	_active.text = _buttons[chosen].accessibility_name if _buttons.has(chosen) else "Custom"
 	if settings.season() == "summer" and settings.value("weather") == "clear" and settings.value("time") == "day" and holiday == "None":
 		_active.text = "Clear day"
+	if _count:
+		_count.visible = holiday == "New Year"
 	for key: String in _values:
 		if key == "holiday":
 			_values[key].text = holiday

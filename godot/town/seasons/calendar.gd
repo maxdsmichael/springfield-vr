@@ -5,7 +5,7 @@ extends Node
 const Picker := preload("res://town/seasons/picker.gd")
 const HOLIDAYS := {
 	"none": "None", "halloween": "Halloween", "christmas": "Christmas",
-	"hanukkah": "Hanukkah", "holidays": "Holidays", "july4": "July 4th"
+	"hanukkah": "Hanukkah", "holidays": "Holidays", "newyear": "New Year", "july4": "July 4th"
 }
 # A starting point for the four dials. Decorations can stay up in any weather.
 const PRESETS := {
@@ -17,6 +17,7 @@ const PRESETS := {
 	"christmas": ["Christmas", "winter", "snow", "night", "christmas"],
 	"hanukkah": ["Hanukkah", "winter", "clear", "night", "hanukkah"],
 	"holidays": ["Festive", "winter", "flurries", "twilight", "holidays"],
+	"newyear": ["New Year", "winter", "flurries", "night", "newyear"],
 	"july4": ["July 4th", "summer", "clear", "night", "july4"],
 	"night": ["Night", "summer", "clear", "night", "none"],
 	"blizzard": ["Blizzard", "winter", "blizzard", "day", "none"],
@@ -106,6 +107,15 @@ func explore() -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+# The panel goes first. Nobody travels while it is open or the laser is out.
+func count_down() -> void:
+	explore()
+	_town.travel.jump_to(_town.travel.KEYS.find("square"))
+	var show: Node3D = _town.get("new_year")
+	if show:
+		show.start()
+
+
 func play(classic: bool) -> void:
 	_town.opening.playback.start(classic)
 
@@ -171,8 +181,13 @@ func _scene(time: String, season: String, weather: String) -> void:
 func _set_event(id: String) -> void:
 	if _filming:
 		_event = id
-	else:
-		holiday = id
+		return
+	# The show at Town Hall follows the street's own holiday, never one borrowed for the film.
+	var was_dressed := holiday == "newyear"
+	holiday = id
+	var show: Node3D = _town.get("new_year")
+	if show and was_dressed != (id == "newyear"):
+		show.dress(not was_dressed)
 
 
 func step(key: String, direction: int) -> void:
@@ -231,6 +246,9 @@ func _refresh() -> void:
 func _decorate(season: String, mode: String, event: String) -> void:
 	_town.festivals.set_holiday(event)
 	_town.storefronts.announce(season, mode, event)
+	var show: Node3D = _town.get("new_year")
+	if show:
+		show.visible = event == "newyear"
 
 
 func dress(season: String, mode: String, event: String) -> void:

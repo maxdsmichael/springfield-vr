@@ -132,7 +132,7 @@ func set_sky(hour: float, cover: float, season: String, mode: String, holiday: S
 	_back.set_shader_parameter("rain", mode in ["rain", "storm", "hurricane"])
 	_back.set_shader_parameter("gale", mode in ["hurricane", "blizzard"])
 	_back.set_shader_parameter("halloween", holiday == "halloween")
-	_back.set_shader_parameter("lights", ["christmas", "hanukkah", "holidays", "july4"].find(holiday) + 1)
+	_back.set_shader_parameter("lights", ["christmas", "hanukkah", "holidays", "july4", "newyear"].find(holiday) + 1)
 
 
 func _disc(b: RefCounted, p: Vector3, w: float, h: float, tint: Color) -> void:

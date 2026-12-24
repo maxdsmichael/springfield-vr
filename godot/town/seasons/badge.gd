@@ -78,6 +78,18 @@ func _draw() -> void:
 				draw_line(a, b, INK, 10, true)
 				draw_line(a, b, RED if i%2 else BLUE, 5, true)
 			_disc(48,48,11,GOLD)
+		"newyear":
+			# Both hands straight up, with sparks flying off the case.
+			for a: float in [-2.62, -2.1, -.52, 0, .52, 2.1, 2.62, PI]:
+				var ray := Vector2.UP.rotated(a)
+				draw_line(Vector2(48,50) + ray * 36, Vector2(48,50) + ray * 46, INK, 10, true)
+				draw_line(Vector2(48,50) + ray * 37, Vector2(48,50) + ray * 45, GREEN, 5, true)
+			_disc(48,50,34,GOLD)
+			_disc(48,50,26,PAPER)
+			for i in range(1, 12):
+				var ray := Vector2.UP.rotated(i * TAU / 12.0)
+				draw_line(Vector2(48,50) + ray * 16, Vector2(48,50) + ray * 19, INK, 3, true)
+			_line([48,53,48,30], INK, 7)
 
 
 func _flake(at: Vector2, reach: float) -> void:

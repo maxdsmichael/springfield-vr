@@ -89,9 +89,11 @@ func _visit(id: String) -> void:
 	_check(kit._beams[1].visible == (wet or _app._night), id + " film running lights")
 	_check(_app.panel.values.weather.text == _mix._window._values.weather.text, id + " House page agrees")
 	_check(_mix._panel._buttons[id].theme_type_variation == "SelectedTab", id + " selected on laser panel")
+	_check(_mix._window._count.visible == (preset[4] == "newyear") and _mix._panel._count.visible == (preset[4] == "newyear"),
+			id + " offers Count down only for New Year")
 	if id == "fall":
 		await _picture("season-picker")
-	if id == "holidays":
+	if id == "newyear":    # the fullest page, with Count down on it
 		_app.panel.show_tab("Seasons")
 		await _frames(4)
 		var panel: Control = _app.panel
@@ -201,6 +203,79 @@ func _live_edit() -> void:
 	_check(_app.squalls._mode == "snow" and _app.weather.fall.visible and drive.visible, "original precipitation restored")
 
 
+# The show at Town Hall follows the street's own holiday. A film only borrows the look.
+func _new_year() -> void:
+	var show: Node3D = _app.get("new_year")
+	_mix.choose("spring")
+	_mix.step("holiday", _mix.HOLIDAYS.keys().find("newyear"))
+	_check(_mix.holiday == "newyear" and _app.festivals.holiday == "newyear" and _app.storefronts.notice == "newyear",
+			"New Year as Decor alone")
+	_check(_app.weather.season == "spring" and _app.weather.mode == "rain" and _app.house.time_of_day == "day",
+			"Decor leaves the wet spring day alone")
+	_mix.play(false)
+	await _rolling()
+	_mix.choose("july4")
+	_check(_mix.holiday == "newyear" and _app.festivals.holiday == "july4" and _app.festivals._fireworks.visible,
+			"another holiday on film leaves the street's own")
+	if show:
+		_check(show.state == "ready" and not show.visible, "the show waits out of sight")
+	_play.stop()
+	_check(_app.festivals.holiday == "newyear" and not _app.festivals._fireworks.visible, "New Year is back after the film")
+	if show:
+		_check(show.state == "ready" and show.visible, "so is the show")
+	_mix.choose("winter")
+	_mix.play(false)
+	await _rolling()
+	_mix.choose("newyear")
+	_check(_mix.holiday == "none" and _app.festivals.holiday == "newyear", "New Year on film is only borrowed")
+	_check(_play._picker._count == null, "a film has nothing to count down")
+	if show:
+		_check(show.state == "off" and show.visible, "the film shows the stage and starts nothing")
+	_play.stop()
+	_check(_mix.holiday == "none" and _app.festivals.holiday == "none", "an ordinary winter after the film")
+	if show:
+		_check(show.state == "off" and not show.visible, "no show in an ordinary winter")
+	_press(KEY_F10)
+	await _frames(2)
+	_click(_mix._window._buttons.newyear)
+	await _count_down(_click.bind(_mix._window._count))
+	if show:
+		_mix.time_of_day("twilight")
+		_mix.choose("newyear")
+		_check(show.state == "count", "neither the hour nor the same choice again stops it")
+		show.reset()
+	_app._show_menu(true)
+	await _frames(4)
+	_click(_app.panel.tabs.Seasons)
+	await _count_down(_unsaved.bind(_click.bind(_mix._panel._count)))
+	_mix.choose("christmas")
+	_check(not _mix._window._count.visible and (show == null or show.state == "off" and not show.visible),
+			"another holiday puts it all away")
+
+
+# From home, by the button in the desktop window or by the one on the laser page.
+func _count_down(press: Callable) -> void:
+	_app.player.spawn(_app.destinations.home, 0.0)
+	await _frames(4)
+	press.call()
+	_check(not _mix.is_open() and not _app.menu.visible, "Count down closes its own page")
+	await _frames(60)
+	var off: Vector3 = _app.head.global_position - _app.destinations.square
+	_check(Vector2(off.x, off.z).length() < 1.0, "Count down takes you to the square")
+	var show: Node3D = _app.get("new_year")
+	if show:
+		_check(show.state == "count", "and starts the show")
+
+
+# Closing settings writes a profile. Leave the player's saved weather alone.
+func _unsaved(close: Callable) -> void:
+	var profile := Settings.file
+	Settings.file = "user://season-check-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	close.call()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
+	Settings.file = profile
+
+
 func run(app: Node) -> void:
 	_app = app
 	_play = app.opening.playback
@@ -247,12 +322,7 @@ func run(app: Node) -> void:
 	_check(app.panel.current == "Seasons" and _mix._panel.visible, "pointer reaches Seasons in settings")
 	_click(_mix._panel._buttons.christmas)
 	_check(_mix.current_preset() == "christmas", "laser panel selects a preset")
-	# Closing settings writes a profile. Leave the player's saved weather alone.
-	var profile := Settings.file
-	Settings.file = "user://season-check-%d-%d.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
-	app._show_menu(false)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
-	Settings.file = profile
+	_unsaved(app._show_menu.bind(false))
 	_mix.step("time", -1)
 	_mix.step("weather", 1)
 	_check(app.weather.mode == "blizzard" and app.house.time_of_day == "twilight" and _mix.holiday == "christmas",
@@ -310,6 +380,7 @@ func run(app: Node) -> void:
 	_press(KEY_E)
 	await _frames(6)
 	_check(not app.car.driving and not _mix.motoring._beams[0].visible, "parked car lights out")
+	await _new_year()
 	_mix.choose("clear")
 	_check(app.weather.mode == "clear" and not app.squalls.is_processing() and not app.festivals._fireworks.visible,
 			"clear day switches off the effects")

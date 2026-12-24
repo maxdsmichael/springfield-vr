@@ -3,14 +3,18 @@ extends Node3D
 ## and displays as the individual holidays, with a different choice per site.
 const Ornaments := preload("res://town/seasons/festivals/ornaments.gd")
 const Mounts := preload("res://town/seasons/festivals/mounts.gd")
-const THEMES := ["christmas", "hanukkah", "halloween", "july4"]
+const THEMES := ["christmas", "hanukkah", "halloween", "july4", "newyear"]
 const GLOW := {
 	"christmas": [Color("ffd084"), Color("ff8c82")],
 	"hanukkah": [Color("9bd2ff"), Color("f7e3ba")],
 	"holidays": [Color("ffbc71"), Color("b4d4ff")],
 	"halloween": [Color("ff8b38"), Color("c08aff")],
 	"july4": [Color("ff8179"), Color("89b6ff")],
+	"newyear": [Color("ffd084"), Color("a4f7cf")],
 }
+# A ripple is gone after four seconds, so four fit when one leaves each second.
+const RIPPLE_SPEED := 42.0
+const RIPPLE_REACH := 168.0
 
 var holiday := "none"
 var _paint := ShaderMaterial.new()
@@ -25,6 +29,9 @@ var _sets := {}      # holiday -> two groups of interleaved households
 var _fireworks := preload("res://town/seasons/festivals/fireworks.gd").new()
 var _evening := -1.0
 var _dark := false
+var _ripples := Vector4(-99, -99, -99, -99)    # how far out each has run. -99 is none
+var _runs: Array[Tween] = [null, null, null, null]
+var _lane := 0
 
 
 func setup(town: Node) -> void:
@@ -120,6 +127,28 @@ func set_power(block: String, on: bool) -> void:
 	_paint.set_shader_parameter("circuits", _circuits)
 	if block == _home or block == _square:
 		_spill()
+
+
+# One wave of brighter bulbs, outwards from here. The shader draws it, and the tween
+# only says how far it is. It waits with a paused town and ends by itself. The bulbs keep
+# their own circuits, so a dark block stays dark while the wave goes by.
+func ripple(from: Vector3) -> void:
+	# No bulb brightens more than three times in a second (decision T10).
+	if absf(_ripples[_lane]) < RIPPLE_SPEED * .36:
+		return
+	_lane = (_lane + 1) % 4
+	if _runs[_lane]:
+		_runs[_lane].kill()
+	_paint.set_shader_parameter("ripple_from", Vector2(from.x, from.z))
+	_spread(0.0, _lane)
+	_runs[_lane] = create_tween()
+	_runs[_lane].tween_method(_spread.bind(_lane), 0.0, RIPPLE_REACH, RIPPLE_REACH / RIPPLE_SPEED)
+	_runs[_lane].tween_callback(_spread.bind(-99.0, _lane))
+
+
+func _spread(reach: float, lane: int) -> void:
+	_ripples[lane] = reach
+	_paint.set_shader_parameter("ripples", _ripples)
 
 
 # Short-range lights near the porch, garage and town square. The rest

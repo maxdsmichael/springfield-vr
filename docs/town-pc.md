@@ -18,6 +18,7 @@ The first load builds the city and prepares the room materials. Start outside nu
 | 6 | Moe’s Tavern and King Toot’s | Play pool on the left or walk along the storefront to the right and try the alto sax inside King Toot’s. |
 | 7 | Power plant | Match the green columns to yellow with the three dials, press Start and take the runner to the office. |
 | 8 | Burns Manor | Walk through the gallery and lift a cup in the reception room. |
+| 9 | Town Square | Choose **New Year** in Seasons, press **START** on the stand and look up. |
 | 0 | First Church | Read the sign to the right of the front walk. Press O to play the organ. |
 
 ## Behind number 744
@@ -99,8 +100,9 @@ Try these trips.
 - Take the sedan down a tree-lined street in **Autumn**. Switch to **Winter** for bare branches, snowy roofs and tyre tracks. The tracks are scenery. You can still shovel snow at home.
 - Look at the school sign on **Halloween**. Try a **Blizzard** and read it again. In a **Hurricane**, watch the wind change, then check the street drains. Storms have lightning flashes.
 - Walk from the porch to the square at dusk. **Christmas** brings firs, **Hanukkah** brings nine lights and **Festive** mixes the two. Switch a district off and its lights go out. Look above the shops after dark on **July 4th**.
+- See in the **New Year** on a winter night with a few flakes in the air. The streets glow gold and mint, and a ball of bulbs waits on a mast at Town Hall. Press **START** on the stand in the square, or choose **Count down** in Seasons. Count down closes the panel, takes you to the square and leaves you time to look up. If the numbers get stuck, pull the red handle or wait. The fireworks also show from outside number 742. Midnight comes when you ask for it, whatever the real date and time.
 - Look for signs of life. In spring and summer butterflies and bees visit the flowers, and on summer nights fireflies light up over the lawns. Sparrows sit on the wires, dark flocks wheel over the roofs and pigeons peck on the square. Walk up to a squirrel and it winds its way up the nearest oak. Chimneys smoke on cold mornings, leaves gather at the kerbs in autumn and the washing comes in before it gets wet. In the evening the porch lamps and the windows light up one by one.
-- Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. The holiday selection lasts for the session.
+- Mix the four controls freely. Choose winter to unlock snow. Decorations stay up when the weather changes. New Year under **Decor** brings the ball and the stand to any season. The holiday selection lasts for the session.
 
 ## Play Intro
 
@@ -140,7 +142,7 @@ The clouds are our own drawings. The town's sky, the opening and the cinema use 
 
 ### Music for a remix
 
-For a different recording on a particular preset, put a file such as `halloween.ogg` beside the regular one. The names are `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `hanukkah`, `holidays`, `july4`, `night`, `blizzard` and `hurricane`. All three file types work. Custom combinations and presets without a recording use `intro`, then `soundtrack` if needed. Only one recording plays.
+For a different recording on a particular preset, put a file such as `halloween.ogg` beside the regular one. The names are `spring`, `summer`, `fall`, `winter`, `halloween`, `christmas`, `hanukkah`, `holidays`, `newyear`, `july4`, `night`, `blizzard` and `hurricane`. All three file types work. Custom combinations and presets without a recording use `intro`, then `soundtrack` if needed. Only one recording plays.
 
 ## Desktop
 
@@ -243,10 +245,10 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
 | `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
 | `recital.gd` | | MIDI timing, damaged files and a quiet startup. Add `--organ-play --media "<private folder>"` with a score in `organ/recital.mid` to test both pages, playing along, the pews and the final release. |
-| `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
+| `seasons.gd` | | All thirteen presets, the desktop and laser menus, Count down, decorations on film that leave the street's own alone, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |
 | `life.gd` | | Which creatures are out in each season, hour and weather, how many, none inside a building, and nothing running when they have gone |
-| `festivals.gd` | | Decorations, mounting points, lights and power |
+| `festivals.gd` | | Decorations, mounting points, lights and power, the ripple of light that runs out from Town Hall, and a midnight sky that ends by itself |
 | `daylight.gd` | | The sun and moon never jump while they shine, no hour or weather is black, every room keeps its own light, and lightning gives the light back |
 | `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |

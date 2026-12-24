@@ -17,9 +17,10 @@ On PC, pour the same stream onto tile from one inch, ten inches and ten feet. Li
 The film uses the existing outdoor recordings, including rain, winter wind
 and thunder. The wipers are silent until we have a wet windscreen recording.
 
-The sky bursts are silent. A distant outdoor fireworks recording with a
-clear licence is still needed. Listen from the square and behind closed
-windows once one is available.
+The sky bursts on July 4th and at New Year are silent. A distant outdoor
+fireworks recording with a clear licence is still needed, and one would do
+for both. Listen from the square and behind closed windows once one is
+available.
 
 ## The parks
 

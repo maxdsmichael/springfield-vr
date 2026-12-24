@@ -14,7 +14,7 @@ uniform bool rain = false;
 uniform bool gale = false;
 uniform bool fall = false;
 uniform bool halloween = false;
-uniform int lights = 0; // fir, blue and gold, mixed, July
+uniform int lights = 0; // fir, blue and gold, mixed, July, New Year
 
 varying flat vec3 weights;
 varying vec2 point;
@@ -67,6 +67,8 @@ vec3 string_lights(vec3 sky, vec2 p) {
 		lamp = blue;
 	} else if (lights == 4) {
 		lamp = k < 1.0 ? red : (k < 2.0 ? vec3(1.6) : blue);
+	} else if (lights == 5) {
+		lamp = mod(k, 2.0) < 1.0 ? gold : vec3(0.42, 1.9, 1.12);
 	}
 	float r = length((q + vec2(0.0, 0.45)) * vec2(1.14, 0.81));
 	sky = mix(sky, ink, 1.0 - smoothstep(0.24, 0.28, r));
