@@ -1,8 +1,9 @@
 # What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter, no gutter inside the works,
-# no two window rooms in one plane, no two painted ends in one plane and no daylight behind a gutter.
+# no two window rooms in one plane, no two painted ends in one plane, no daylight behind a gutter and no long bare wall.
 extends Node
 
 const Grammar := preload("res://town/exteriors/grammar.gd")
+const Exterior := preload("res://town/exteriors/exteriors.gd")
 const Winter := preload("res://town/weather/winter.gd")
 
 var _app: Node
@@ -17,6 +18,7 @@ func run(app: Node) -> void:
 	_window_rooms()
 	_painted_ends()
 	_daylight()
+	_bare_walls()
 	print("WALLS failures=", _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -151,3 +153,32 @@ func _daylight() -> void:
 							near[i], near[i + 1], near[i + 2]) != null
 				if not shut:
 					_failure("The sun shines down behind the gutter of %s, %.2f m from the wall" % [lot.id, out])
+
+
+# Nobody finds a door, a window or a vent for more than seven metres on none of these walls.
+func _bare_walls() -> void:
+	for id: String in Exterior.BACKS:
+		var lot := _lot(id)
+		var faces := _faces("Trim " + String(lot.block))
+		for normal: Vector3 in Exterior.BACKS[id]:
+			var along := Vector3.UP.cross(normal)
+			var middle := Vector3(lot.rect.get_center().x, lot.floor, lot.rect.get_center().y)
+			var size := Vector3(lot.rect.size.x, 0, lot.rect.size.y)
+			var half := absf(along.dot(size)) / 2
+			var reach := absf(normal.dot(size)) / 2
+			var found: Array[float] = [-half, half]
+			for p in faces:
+				var to := p - middle
+				var off := normal.dot(to) - reach
+				if off > .035 and off < .3 and absf(along.dot(to)) < half - .4 and to.y > .6 and to.y < lot.height - .6:
+					found.append(along.dot(to))
+			# Where the building next door stands against the wall, there is nothing to see.
+			for i in floori(half * 2):
+				var spot := middle + along * (i + .5 - half) + normal * (reach + .3)
+				for other: Dictionary in _app.lots:
+					if other.id != id and other.rect.has_point(Vector2(spot.x, spot.z)):
+						found.append(i + .5 - half)
+			found.sort()
+			for i in range(1, found.size()):
+				if found[i] - found[i - 1] > 7.0:
+					_failure("%.1f m of bare wall on %s, side %s" % [found[i] - found[i - 1], id, normal])

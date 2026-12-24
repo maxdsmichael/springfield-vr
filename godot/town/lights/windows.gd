@@ -145,6 +145,14 @@ func _open(tint: Color) -> Color:
 	return Color(tint, (240 + posmod(_seed, 10)) / 255.0)
 
 
+# A window on a real room that knows nothing of it: the blind is down, close behind the pane.
+func shut(frame: Transform3D, x: float, y: float, w: float, h: float, z: float) -> void:
+	recess(frame, x, y, w, h, z, .04)
+	var drop := h * (.78 + .05 * (posmod(hash(_inside.frame.origin), 5)))
+	_inside.panel(0, (h - drop) * .5, -.022, w, drop, Color("d8b887"))
+	_inside.panel(0, h * .5 - drop, -.018, w, .034, Color("705456"))
+
+
 # Real, shallow spaces for the buildings that have no walkable floor plan.
 # The reveal flares out behind the sill so both eyes can look past the frame. `spread`: how far, at most. Windows that
 # stand side by side without a wall between them pass 0, or the back walls of two neighbours lie in one plane and flicker.

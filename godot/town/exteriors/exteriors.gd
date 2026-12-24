@@ -43,6 +43,26 @@ const SHOP_PANE := ["e8c27a", "8e9aa8", "e5b84e", "d8c9a0", "cfe8ee", "e3b24c", 
 const TIMBER := Color("#8a6148")
 const BRICK := Color("#ad5745")
 const PLAIN := ["shop", "office", "apartment", "warehouse"]
+# The sides and backs of the buildings one can enter. Nobody goes in here and the rooms behind have no openings, so every
+# door is shut and every blind is down. Each part stands `x` to the right of the middle, as seen from outside:
+# ["door", x], ["shutter", x, width], ["window", x, y, width, height] or ["vent", x, y, width, height].
+const BACKS := {
+	"kwik": {Vector3.FORWARD: [["door", -4.45], ["vent", -1.35, 2.46, 1.2, .5], ["shutter", 1.9, 2.7],
+			["vent", 5.05, 2.46, 1.2, .5]]},      # the stockroom has its door here, too
+	"moes": {Vector3.FORWARD: [["door", -2.5], ["window", .35, 2.15, 1.05, .95], ["window", 2.35, 2.15, 1.05, .95]],
+			Vector3.LEFT: [["window", -5.6, 1.73, 1.45, 1.28], ["window", -2.75, 1.73, 1.45, 1.28]]},
+	"king-toots": {Vector3.FORWARD: [["window", -2.45, 1.9, 1.45, 1.28], ["window", .55, 1.9, 1.45, 1.28],
+			["vent", 3.1, 2.75, .9, .45]],
+			Vector3.RIGHT: [["window", -3.1, 1.9, 1.45, 1.28], ["window", -.3, 1.9, 1.45, 1.28], ["door", 3.25]]},
+	"mansion": {Vector3.RIGHT: [["window", -3.63, 2.71, 1.38, 3.06], ["window", -.27, 2.71, 1.38, 3.06],
+			["window", 6.46, 2.71, 1.38, 3.06]],
+			Vector3.LEFT: [["window", -3.38, 2.71, 1.38, 3.06], ["window", .46, 2.71, 1.38, 3.06]]},
+	"plant": {Vector3.FORWARD: [["shutter", 8.2, 3.2], ["door", 11.9]]},
+	"E3-s2": {Vector3.FORWARD: [["door", -5.29], ["shutter", 0, 3.1], ["shutter", 5.29, 3.1], ["vent", -5.29, 4.75, 1.5, .62],
+			["vent", 0, 4.75, 1.5, .62], ["vent", 5.29, 4.75, 1.5, .62]],
+			Vector3.LEFT: [["vent", -2.9, 4.75, 1.5, .62], ["vent", 2.9, 4.75, 1.5, .62]],
+			Vector3.RIGHT: [["vent", -2.9, 4.75, 1.5, .62], ["vent", 2.9, 4.75, 1.5, .62]]},
+}
 # What the colours are painted on (docs/materials.md). Walls, roofs and signboards stay plain.
 # Every lot picks its own trim, so _joinery() makes the table for that.
 const MADE_ROOFTOP := {METAL: "galvanised", TIMBER: "timber/y", INK: "painted_metal", GOLD: "brass", Fittings.PANE: "glass"}
@@ -72,6 +92,7 @@ var _shop := 0      # which business a plain shop lot is, index into SHOPS
 var _style := 0     # which storefront construction that shop uses
 var _spout: float = INF   # downspout x in the current facade's frame, INF elsewhere
 var _pillar := 0.0        # how high the pilaster behind the downspout is, 0 where it stands before a plain wall
+var _lived := false       # real rooms stand behind these walls
 
 
 func setup(app: Node, lots: Array, windows: Array = []) -> void:
@@ -130,6 +151,7 @@ func _build(lot: Dictionary) -> void:
 	_shop = _rng.randi() % SHOPS.size()
 	_style = _rng.randi() % 3
 	_pillar = 0.0
+	_lived = lot.special or BACKS.has(lot.id)
 	var rect: Rect2 = lot.rect
 	var center := Vector3(rect.get_center().x, lot.floor, rect.get_center().y)
 	var h: float = lot.height
@@ -149,6 +171,8 @@ func _build(lot: Dictionary) -> void:
 		_shell.frame = Transform3D(Basis(Vector3.UP.cross(front), Vector3.UP, front), center + front*d*.5)
 		_detail.frame = _shell.frame
 		LANDMARKS[lot.id].new().build(_shell, _detail, lights, lot)
+		if BACKS.has(lot.id):
+			_plain_walls(lot.id, center, w, h, d)
 		_shell.frame = Transform3D(Basis.IDENTITY, center)
 		_detail.frame = _shell.frame
 		_drain(lot.outlet - center, h, lot.id in FLUSH)
@@ -313,13 +337,61 @@ func _room_side(id: String, span: float, h: float, opening: bool, door: float) -
 			_window((i - 1) * span * .292, 4.15, 1.36, 1.29, true)
 	if id == "plant-office" and _shell.frame.basis.z == Vector3.FORWARD and _holes.is_empty():
 		_sign("EXECUTIVE OFFICE", 0, 3, 5, 0.78, _roof, CREAM)
+	var parts: Array = BACKS.get(id, {}).get(side, [])
+	_fill(parts, span)
+	if parts and _kind != "plant" and _kind != "mansion":     # these two have roofs and storeys of their own
+		_cornice(span, h, .45, 1)
 	_skin(span, h, opening, door)
+
+
+# The grocery draws its own walls (opening/grocery.gd). Its sides and its back get what a warehouse in town has: a dark foot,
+# a line between the storeys, and pillars above it.
+func _plain_walls(id: String, center: Vector3, w: float, h: float, d: float) -> void:
+	const Grocery := preload("res://town/opening/grocery.gd")
+	_kind = "warehouse"
+	_wall = Grocery.PEACH
+	_roof = Grocery.TEAL.darkened(.25)
+	_made(_joinery())
+	_spout = INF
+	var top := h - .46     # the foot of its teal band
+	for normal: Vector3 in BACKS[id]:
+		var span := w if normal.x == 0 else d
+		_shell.frame = Transform3D(Basis(Vector3.UP.cross(normal), Vector3.UP, normal), center + normal * (d if normal.x == 0 else w) * .5)
+		_detail.frame = _shell.frame
+		_holes.clear()
+		_fill(BACKS[id][normal], span)
+		var bays := 3 if normal.x == 0 else 2
+		for b in range(1, bays):
+			_shell.box(Vector3(span * (float(b) / bays - .5), (3.415 + top) / 2, .016), Vector3(.3, top - 3.415, .05), _wall.darkened(.12))
+		_shell.panel(0, 3.35, .026, span, .13, _roof)
+		_bands(span, top)
+
+
+func _fill(parts: Array, span: float) -> void:
+	for part: Array in parts:
+		var x: float = part[1]
+		match part[0]:
+			"door":
+				_entry(x, false, span)
+			"shutter":
+				_shutter(x, part[2])
+			"window":
+				_window(x, part[2], part[3], part[4], false, false, true)
+			"vent":
+				var size := Vector2(part[3], part[4])
+				_shell.box(Vector3(x, part[2], .015), Vector3(size.x + .09, size.y + .09, .03), METAL.darkened(.2))
+				_put(_detail, Vector3(x, part[2], 0), &"_louvres", [Rect2(-size / 2, size), .032, roundi(size.y / .09), METAL])
 
 
 func _skin(span: float, h: float, opening: bool, door: float) -> void:
 	if opening:
 		_holes.append(Rect2(door - 1, 0, 2, 2.3))
 	_shell.pierced(0, h * .5, 0, span, h, _wall, _holes)
+	_bands(span, h)
+
+
+# The dark foot of a wall, the shade under its roof and the boards at its corners.
+func _bands(span: float, h: float) -> void:
 	_shell.pierced(0, .17, .012, span, .34, _wall.darkened(.32), _holes)
 	_detail.pierced(0, .35, .017, span, .03, _line, _holes)
 	if _kind not in Grammar.HOMES:
@@ -393,13 +465,16 @@ func _facade(span: float, h: float, opening: bool, street: bool, door: float, ho
 
 # A recessed light, not a blue plate. The original goods were drawn on
 # the street side of the window. Put the entire display behind the glass.
-func _window(x: float, y: float, w: float, h: float, house: bool, display := false) -> void:
+func _window(x: float, y: float, w: float, h: float, house: bool, display := false, shut := false) -> void:
 	var hole := Rect2(x - w / 2 + .11, y - h / 2 + .11, w - .22, h - .22)
 	# The painted room widens behind its pane. The wall stays clear of it, under the frame.
 	_holes.append(hole.grow(.03))
 	var shop := display and _kind == "shop" and w > 1.1
 	var depth := 1.26 if shop else minf(1.06, w * .68)
-	lights.recess(_shell.frame, x, y, hole.size.x, hole.size.y, .027, depth, shop, _shop == 0)
+	if shut:
+		lights.shut(_shell.frame, x, y, hole.size.x, hole.size.y, .027)
+	else:
+		lights.recess(_shell.frame, x, y, hole.size.x, hole.size.y, .027, depth, shop, _shop == 0)
 	_surround(hole, false)
 	if house:
 		for side: float in [-1.0, 1.0]:
@@ -421,7 +496,7 @@ func _surround(hole: Rect2, real_room: bool) -> void:
 	var y := hole.get_center().y
 	var w := hole.size.x
 	var h := hole.size.y
-	var slim := real_room or _kind in Grammar.HOMES
+	var slim := real_room or _lived or _kind in Grammar.HOMES
 	var rim := Grammar.trim(_roof) if slim else INK
 	var ledge := METAL.lightened(.3) if _kind in ["plant", "plant-office"] else CREAM
 	# The two neighbours have dark sashes in front, as number 742 does, so their other sides match.
@@ -485,9 +560,8 @@ func _door(x: float, half: float, tall: float, pane: Rect2, fields: Array, gap: 
 	_holes.append(cuts[0])
 	_shell.pierced(x, tall / 2, .045, half * 2, tall, gap, [cuts[0]])
 	_shell.pierced(x, tall / 2 - .01, .054, half * 2 - .062, tall - .042, leaf, cuts)
-	# A painted room would stand in the wing's real kitchen.
-	lights.recess(_shell.frame, x, pane.get_center().y, pane.size.x, pane.size.y, .063,
-			.04 if _kind == "school-commons" else .76)
+	# A painted room would stand in the real one.
+	lights.recess(_shell.frame, x, pane.get_center().y, pane.size.x, pane.size.y, .063, .04 if _lived else .76)
 	_put(_detail, Vector3(x, 0, 0), &"door", [half, tall, pane, fields, leaf, _roof, sheltered])
 
 
@@ -671,11 +745,15 @@ func _canopy(ha: float, trim: Color) -> void:
 
 
 # A projecting cap on close brackets crowns every plain street building. The last bracket stays `clear` of the corner.
-func _cornice(span: float, h: float, clear: float) -> void:
+# `ends` as in moulding(): where the wall round the corner has no cap to meet, a block closes this one.
+func _cornice(span: float, h: float, clear: float, ends := 0) -> void:
 	var cap := _wall.darkened(0.38)
-	_shell.moulding(Vector3(-span / 2, h - .22, 0), span, Fittings.CROWN, cap, 0)
+	_shell.moulding(Vector3(-span / 2, h - .22, 0), span, Fittings.CROWN, cap, ends)
+	if ends:
+		for side: float in [-1.0, 1.0]:
+			_shell.box(Vector3(side * span / 2, h - .271, 0), Vector3(.27, .13, .27), cap)
 	_detail.pierced(0, h - 0.345, 0.02, span - 0.1, 0.035, INK, _holes)
-	if _kind == "warehouse":
+	if _kind in ["warehouse", "kwik"]:
 		return
 	var step := 0.62 if _kind == "office" else (1.6 if _kind == "apartment" else 1.15)
 	var size := Vector3(0.09, 0.12, 0.1) if _kind == "office" else Vector3(0.16, 0.2, 0.11)
