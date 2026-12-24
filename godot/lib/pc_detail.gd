@@ -124,6 +124,7 @@ func setup(home: House, app: Node) -> void:
 	house.daylight_changed.connect(_sunlight.unbind(1))
 	app.weather.cloud_cover_changed.connect(_sunlight)
 	app.weather.lightning_changed.connect(_lightning)
+	_lids()
 	_sunlight()
 	print("PC DETAIL %d props, %d windows, %d ceiling groups" % [count, _windows.size(), _ceiling.size()])
 
@@ -308,6 +309,29 @@ func _limit_range(light: Light3D) -> void:
 	light.distance_fade_shadow = 5.5
 	light.distance_fade_begin = 14.0
 	light.distance_fade_length = 3.5
+# The sun's shadow begins a few centimetres past what throws it (shadow_bias), and a ceiling is a sheet without
+# thickness: the sun shone on the top of every wall as a bright line. A second sheet, unseen, a hand's breadth
+# higher in the floor or the loft, stops it. It has the holes for the stairs, too.
+func _lids() -> void:
+	var made := SurfaceTool.new()
+	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh and House.extras(part).get("kind", "") == "ceiling":
+			var box := part.global_transform * part.get_aabb()
+			var mid := box.get_center()
+			var wider := Vector3(1.0 + .10 / box.size.x, 1.0, 1.0 + .10 / box.size.z)   # over the walls, for the corners
+			for i in part.mesh.get_surface_count():
+				made.append_from(part.mesh, i, Transform3D(Basis.from_scale(wider), mid - mid * wider + Vector3.UP * .10) * part.global_transform)
+	var lids := MeshInstance3D.new()
+	lids.name = "Sun lids"
+	lids.mesh = made.commit()
+	var paint := StandardMaterial3D.new()
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lids.material_override = paint
+	lids.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	house.add_child(lids)
+
+
 # The half-bath is so narrow that its lights would shine through its west wall and its back wall, onto the
 # patio and the lawn. An unseen sheet inside each stops them. A shadow of everything near costs 0.3 ms.
 func _keep_in(light: SpotLight3D) -> void:
