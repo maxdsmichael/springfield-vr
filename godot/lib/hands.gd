@@ -158,7 +158,7 @@ static func hold_on(c: XRController3D, part: Node3D, owner: Node, at := Transfor
 	var anchor := Node3D.new()
 	part.add_child(anchor)
 	anchor.global_transform = hand.global_transform if at == Transform3D.IDENTITY else at   # `at`: somewhere a little off, chosen by the thing
-	if not part.has_meta("carried"):       # where it came from, on the thing: there nothing was in its way (let_go)
+	if not part is RigidBody3D:       # fixed (a loose thing's part is its body): where it came from, on the thing. There nothing was in its way (let_go)
 		anchor.set_meta("came", anchor.global_transform.affine_inverse() * hand.global_transform)
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.TELEPORT  # held on the part, not pushed off it
 	hand.add_target_override(anchor, 10)
