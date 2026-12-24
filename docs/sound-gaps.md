@@ -15,6 +15,7 @@ Follow the [recording guide](../CONTRIBUTING.md#contributing-a-recording) and [r
 | `slush_pour`, and `knob_click` on its valve | A soda fountain slowed down, with a rotary switch for the paddle | Frozen drink folding into a cup, and the lever springing back | `slush machine dispense` or `slushie pour` |
 | `knob_chunk` in the love tester at Moe's | An old radio's selector for the grip | A sprung handle squeezed on an old fairground machine | `strength tester machine` or `hand grip squeak` |
 | `skateboard_scrape_1` to `skateboard_scrape_3` | Three separate drags of the tail, half a second to a little over a second long | One long even drag of three seconds or more, which could loop | `skateboard tail drag` |
+| `skateboard_push_1` to `skateboard_push_4` | Pushes cut out of two rides, with their wheels under them | Single pushes of a slowly rolling board, the microphone at the foot, so that the shoe and the weight stand far above the wheels | `skateboard push foot` |
 | `skateboard_roll_carpet` | The roll on a street, softer and without its treble | A skateboard rolling over a carpet in a room, close, for ten seconds or more, without pushes or voices | `skateboard on carpet` or `wheels rolling on carpet` |
 | `skateboard_grass_1` to `skateboard_grass_3` | Hands running through grass, over the soft bumps of a rolling lawn mower | A skateboard or a scooter that rolls from pavement onto short grass and stops within a metre or two, close, without voices | `skateboard grass` or `scooter wheels on lawn` |
 

@@ -952,7 +952,7 @@ func stroke(by: XRController3D = null) -> void:
 	if not riding or _stroke < 1.0 or player.pointer.enabled:
 		return
 	_stroke = 0.0
-	_say("skateboard_push", -5.0, 2.0, randf_range(.94, 1.06))
+	_say("skateboard_push", -15.0 if board.on_pile() else -5.0, 2.0, randf_range(.94, 1.06))   # as much softer as its wheels are
 	Haptics.tap(by, .5)
 
 

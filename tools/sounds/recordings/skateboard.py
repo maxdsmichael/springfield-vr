@@ -20,14 +20,21 @@ else:
 # adding them would hollow out just the tones that tell a shoe from a wheel.
 LEFT = 'pan=mono|c0=c0'
 
+# A push: the shoe comes down, scrapes back while the board runs on, and the weight comes back onto the board. A shoe
+# on its own is a short "tsh" without a body, so these are whole pushes with the wheels under them. In 540777 the
+# microphone is at the board, 478165 is a rider in a street. The filters hold the hum of the wheels down, between 300
+# Hz and 1 kHz, and lift the shoe above it and the weight below it. Their gain makes the loudest twentieth of a second
+# of all four equally loud, about 6 dB over the wheels at 2 m/s.
+PUSH_NEAR = LEFT + ',equalizer=f=500:t=o:w=2:g=-6,treble=g=14:f=1500,bass=g=5:f=150,afade=t=in:d=0.05'
+PUSH_FAR = LEFT + ',equalizer=f=700:t=o:w=2.2:g=-14,treble=g=5:f=2000,bass=g=6:f=150,afade=t=in:d=0.05'
+
 # Name, source ID, in/out in seconds, sample peak, squeeze, tail in seconds, high-pass, more filters.
-# Every cut starts 4.5 ms before its attack, so save()'s short fade-in is over by then.
+# All the others start 4.5 ms before their attack, so save()'s short fade-in is over by then.
 CUES = [
-    # A shoe alone on concrete, whole strokes. The third fades out before the other foot comes down, at 4.79 s.
-    ('skateboard_push_1', 329514, 5.2270, 5.425, -13, 0, .02, 80, LEFT),
-    ('skateboard_push_2', 329514, 5.9255, 6.120, -7.4, 0, .02, 80, LEFT),
-    ('skateboard_push_3', 329514, 4.5372, 4.785, -13.4, 0, .14, 80, LEFT),
-    ('skateboard_push_4', 329514, 3.1870, 3.325, -11, 0, .02, 80, LEFT),
+    ('skateboard_push_1', 540777, 3.41, 3.98, -11.2, 2, .20, 45, PUSH_NEAR),
+    ('skateboard_push_2', 540777, 4.69, 5.16, -9.2, 2, .15, 45, PUSH_NEAR),
+    ('skateboard_push_3', 478165, 22.34, 22.95, -7.5, 2, .20, 45, PUSH_FAR),
+    ('skateboard_push_4', 478165, 9.41, 10.00, -10.7, 2, .20, 45, PUSH_FAR),
     # Single hits of one axle, so the code can time the second axle by the speed. The long fade lets them sink
     # into the rolling that they were recorded with.
     ('skateboard_joint_1', 737439, 3.4285, 3.560, -6, 0, .115, 140, LEFT),
