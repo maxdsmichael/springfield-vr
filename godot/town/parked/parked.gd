@@ -98,7 +98,12 @@ func setup(app: Node, _roads: Dictionary, lots: Array) -> void:
 		for part: GeometryInstance3D in [shell, far]:
 			part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_detail.bake(_body, "Brightwork", paint, 30)
+		_detail.bake(_body, "Brightwork", paint, NEAR)
+		# The bumpers stay as long as the body they are on. The far copy has bumpers of its own.
+		var bright: GeometryInstance3D = _body.get_child(-1)
+		bright.visibility_range_end = shell.visibility_range_end
+		bright.visibility_range_end_margin = 0
+		bright.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		_ground.bake(_body, "Pads", plain, 194)
 	_shell = null
 	_detail = null

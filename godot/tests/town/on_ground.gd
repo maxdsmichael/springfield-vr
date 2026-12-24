@@ -123,6 +123,11 @@ func _parked() -> void:
 				func(solid: Node) -> Vector3: return solid.global_position)
 		var gaps := hubs.map(func(hub: Vector3) -> float: return _gap(hub, TYRE))
 		_check(gaps.size() >= 4 and absf(_furthest(gaps)) < NEAR, "%s: the wheels are %s mm over what you see" % [lot.name, _told(gaps)])
+		# The body gives way to its far copy in one step, and the bumpers go with it.
+		var body: GeometryInstance3D = lot.get_node("Coachwork")
+		var bright: GeometryInstance3D = lot.get_node("Brightwork")
+		_check(is_equal_approx(bright.visibility_range_end, body.visibility_range_end) and bright.visibility_range_end_margin == 0.0
+				and bright.visibility_range_fade_mode == body.visibility_range_fade_mode, "%s: the bumpers stay as long as the body" % lot.name)
 		for i in range(0, hubs.size(), 4):   # the first two wheels are on one side of it
 			await _picture("%s %d" % [lot.name, i / 4], hubs[i] + Vector3.DOWN * TYRE, (hubs[i] - hubs[i + 2]).normalized())
 
