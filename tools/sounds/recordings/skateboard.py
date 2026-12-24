@@ -81,10 +81,13 @@ ALSO = {
 # that the street changes a little from one end of the cut to the other.
 # On the planks of a wooden bridge, with nobody on it. It gets .9 dB softer each
 # second as it slows down, and that is taken out again.
+# There is no recording of a board on carpet yet. A pile swallows the hiss and the clatter and leaves a dull rumble,
+# so until there is one it is the street's roll without its treble, and 10 dB softer.
 # Name, source ID, in/out, sample peak, overlap, high-pass, more filters.
 ROLLS = [
     ('skateboard_roll_street', 478165, 67.65, 72.70, -15, .8, 80, LEFT),
     ('skateboard_roll_wood', 243762, 47.00, 53.00, -12, .8, 80, "pan=mono|c0=c1,volume='pow(10,.045*t)':eval=frame"),
+    ('skateboard_roll_carpet', 478165, 67.65, 72.70, -24, .8, 60, LEFT + ',lowpass=f=400,lowpass=f=400'),
 ]
 
 

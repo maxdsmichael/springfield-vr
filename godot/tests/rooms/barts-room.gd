@@ -233,7 +233,7 @@ func _skateboard(t: Node) -> void:
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.5, 0.3), 10)
 	t.check("let go mid-swing, it leaves the hand moving west (%.2f m/s)" % speed_at_let_go, board.holder == null and speed_at_let_go > 0.4)
 	await t._frames(15)
-	var rumbled: bool = sk.on_wheels() and sk._rumble.playing
+	var rumbled: bool = sk.on_wheels() and sk._pile.playing
 	await t._frames(300)
 	var after := let_go.x - board.body.global_position.x
 	t.check("it lands on its wheels and rolls on west by itself (%.2f m past where it was let go), rumbling, then stops" % after,
@@ -244,14 +244,14 @@ func _skateboard(t: Node) -> void:
 	await t._frames(10)
 	_push(board, Vector3(-0.8, 0, 0))
 	await t._frames(20)
-	t.check("set rolling along its length on its wheels, it rolls and its wheels rumble", sk.on_wheels() and sk._rumble.playing)
+	t.check("set rolling along its length on its wheels, it rolls and its wheels rumble", sk.on_wheels() and sk._pile.playing)
 	var off := _wheels_off(t, board)
 	t.check("each wheel is on the floor you see, or on the rug (%.1f mm off)" % off, off < 1.0)
 	await t._frames(300)
 	var rolled := start.distance_to(board.body.global_position)
 	var off_line := absf(board.body.global_position.z - start.z)
 	t.check("it rolls on along its length (%.2f m), keeps to its line (%.2f m off it) and stops quietly" % [rolled, off_line],
-			rolled > 0.6 and off_line < 0.05 and board.body.linear_velocity.length() < 0.02 and not sk._rumble.playing)
+			rolled > 0.6 and off_line < 0.05 and board.body.linear_velocity.length() < 0.02 and not sk._pile.playing)
 	t.check("come to rest, it does no work each frame", not sk.is_physics_processing())
 
 	# Pushed across its length just as hard, its wheels grip and it hardly moves.

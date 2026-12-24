@@ -85,6 +85,8 @@ var _tar: AudioStreamPlayer3D   # the same on the asphalt of a street,
 var _on_tar := 0.0           # 0 to 1, as the one sound goes over into the other
 var _planks: AudioStreamPlayer3D   # and on a wooden floor
 var _on_planks := 0.0
+var _pile: AudioStreamPlayer3D   # and on carpet and rugs
+var _on_pile := 0.0
 var _on_hard := 1.0          # and down to 0 as its wheels go into the grass
 var _grass: AudioStreamPlayer3D   # there this is heard, once
 var _hushing: Tween
@@ -103,7 +105,7 @@ var turf: StaticBody3D       # those of its lawns that it does not draw UNDER th
 var lawn: RID                # and its land. What is not paved there is grass
 var _firm := true            # the body stands on the paving itself, as on any other thing. Rolling it does not: _wade()
 var soft := 0.0              # of the ground that tread() was last asked about: 1 is grass, sand, gravel or earth, 0 all else
-var wooden := false          # and whether that is a wooden floor
+var made := ""               # and what that is made of indoors: "wood", "carpet"...
 var _blades := false         # the last soft ground it found was grass
 var held := 0.0              # how much of the board is in something soft, 0 to 1. The ride tells it too
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -186,6 +188,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_rumble = _rolling("skateboard_roll")
 	_tar = _rolling("skateboard_roll_street")
 	_planks = _rolling("skateboard_roll_wood")
+	_pile = _rolling("skateboard_roll_carpet")
 	_grass = AudioStreamPlayer3D.new()
 	body.add_child(_grass)
 
@@ -500,7 +503,7 @@ func _plane(x: float, z: float, at: Vector3, up: Vector3) -> float:
 func _is_lawn(at: Vector3) -> bool:
 	var was := soft   # tread() is asked for a wheel, and here it is none
 	var were := _blades
-	var planks := wooden
+	var floor_was := made
 	soft = 0.0
 	var met := _below(at)
 	if met:
@@ -508,7 +511,7 @@ func _is_lawn(at: Vector3) -> bool:
 	var lawns := soft > 0.0 and _blades
 	soft = was
 	_blades = were
-	wooden = planks
+	made = floor_was
 	return lawns
 
 
@@ -534,7 +537,7 @@ func _stand_on_paving(on: bool) -> void:
 # comes to lie. In the house a rug or a threshold may lie over the floor that the ray met.
 func tread(met: Dictionary) -> float:
 	soft = 0.0
-	wooden = false
+	made = ""
 	var high: float = met.position.y
 	if met.collider == paving or met.collider == lids:
 		return high
@@ -562,13 +565,17 @@ func tread(met: Dictionary) -> float:
 	var over := body.get_world_3d().direct_space_state.intersect_ray(_ray)
 	if over.is_empty():
 		return high
-	var made := Matter.surface(over.collider, over.shape, over.position)
-	wooden = made == "wood"
+	made = Matter.surface(over.collider, over.shape, over.position)
 	if made == "grass":
 		soft = 1.0
 		_blades = true
 		return over.position.y - SINK
 	return maxf(high, over.position.y)
+
+
+# Its wheels are on carpet or a rug.
+func on_pile() -> bool:
+	return made == "carpet" or made == "cloth"
 
 
 # An axle comes onto something soft, or off it: how soft it is there now, and in how many seconds the board will stand if
@@ -1058,8 +1065,8 @@ func snow_drag(at: Vector3) -> float:
 	return SNOW_DRAG * app.house.wheel_marks.snow_at(at) if "house" in app and app.house else 0.0
 
 
-# From nothing at RUMBLE up to LOUD it gets louder and higher. On a street it is the sound of asphalt, and on a wooden floor that
-# of planks. In grass nothing rolls, and whatever creeps through it is silent.
+# From nothing at RUMBLE up to LOUD it gets louder and higher. On a street it is the sound of asphalt, on a wooden floor that
+# of planks, and on carpet a dull one. In grass nothing rolls, and whatever creeps through it is silent.
 func _rumbling(speed: float, dt: float, part := 1.0) -> void:
 	_on_hard = move_toward(_on_hard, 1.0 - held, dt / .06)
 	if speed <= RUMBLE or held == 0.0:
@@ -1070,14 +1077,17 @@ func _rumbling(speed: float, dt: float, part := 1.0) -> void:
 	var land: RefCounted = app.get("terrain")
 	var at := body.global_position
 	var tar := float(land != null and land.on_road(at.x, at.z))
-	var planks := float(wooden and tar == 0.0)
-	var goes_on := _rumble.playing or _tar.playing or _planks.playing
+	var planks := float(made == "wood" and tar == 0.0)
+	var pile := float(on_pile() and tar == 0.0)
+	var goes_on := _rumble.playing or _tar.playing or _planks.playing or _pile.playing
 	_on_tar = move_toward(_on_tar, tar, dt / .2) if goes_on else tar   # from silence it begins with the right one
 	_on_planks = move_toward(_on_planks, planks, dt / .2) if goes_on else planks
+	_on_pile = move_toward(_on_pile, pile, dt / .2) if goes_on else pile
 	var loud := loud_at(speed) * _on_hard * part
-	_roll_on(_rumble, loud * sqrt(maxf(1.0 - _on_tar - _on_planks, 0.0)), .7 + minf(speed, LOUD) * .155)
+	_roll_on(_rumble, loud * sqrt(maxf(1.0 - _on_tar - _on_planks - _on_pile, 0.0)), .7 + minf(speed, LOUD) * .155)
 	_roll_on(_tar, loud * sqrt(_on_tar), .7 + minf(speed, LOUD) * .1)
 	_roll_on(_planks, loud * sqrt(_on_planks), .7 + minf(speed, LOUD) * .155)
+	_roll_on(_pile, loud * sqrt(_on_pile), .7 + minf(speed, LOUD) * .1)
 
 
 static func loud_at(speed: float) -> float:
@@ -1095,7 +1105,7 @@ func _roll_on(rolling: AudioStreamPlayer3D, loud: float, pitch: float) -> void:
 
 
 func _quiet() -> void:
-	for rolling: AudioStreamPlayer3D in [_rumble, _tar, _planks]:
+	for rolling: AudioStreamPlayer3D in [_rumble, _tar, _planks, _pile]:
 		if rolling and rolling.playing:
 			rolling.stop()
 

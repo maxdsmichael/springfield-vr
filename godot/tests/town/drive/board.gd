@@ -2628,11 +2628,11 @@ func _touch(gap: Vector2, within := 1.0) -> bool:   # of all four wheels, to a m
 
 # The loops of its wheels that sound just now.
 func _loops() -> Array:
-	return [board._rumble, board._tar, board._planks].filter(func(one: AudioStreamPlayer3D) -> bool: return one.playing)
+	return [board._rumble, board._tar, board._planks, board._pile].filter(func(one: AudioStreamPlayer3D) -> bool: return one.playing)
 
 
 # Alone and with you on it, standing and rolling: every wheel is on the ground that is drawn, not in it and not over it. And on
-# the wooden floor of the hall it sounds of planks, on the runner over it and on concrete it does not.
+# the carpet of the hallway and on rugs it is dull, on concrete it is not.
 func _contact() -> void:
 	app.doorways.set_all(true, true)
 	_open_entrances()
@@ -2647,7 +2647,7 @@ func _contact() -> void:
 			["the round of a corner", _on_land(x - 4.6, z - 4.6), .8], ["up a hill", hill[0], slope], ["down a hill", hill[1], slope + PI],
 			["across a hill", (hill[0] + hill[1]) * .5, slope + PI / 2], ["aslant on a hill", (hill[0] + hill[1]) * .5, slope + .7],
 			["our own drive", Vector3(15.3, -.2, 9.6), 0.0], ["the front walk", Vector3(5.7, -.34, 9.5), PI],
-			["the garage floor", Vector3(14.6, 0, 2.2), 0.0], ["the hall's floor", Vector3(6.0, 0, 3.0), 0.0]]
+			["the garage floor", Vector3(14.6, 0, 2.2), 0.0], ["the hallway's floor", Vector3(9.98, 0, -2.4), 0.0]]
 	for rug: Array in [["tv-room", "rug"], ["dining-room", "rug"], ["front-hall", "hall runner"]]:
 		var box := _find_in(rug[0], rug[1])
 		places.append(["the %s of the %s" % [rug[1], rug[0]], Vector3(box.get_center().x, 0, box.get_center().z), 0.0 if box.size.z > box.size.x else -PI / 2])
@@ -2674,7 +2674,7 @@ func _contact() -> void:
 			await _tick()
 			await get_tree().process_frame   # as it is drawn
 			rolls = _wider(rolls, _gaps())
-		var sounds: Array = [board._planks if place[0] == "the hall's floor" else board._tar if place[0] == "the street" else board._rumble]
+		var sounds: Array = [board._pile if on_rug or place[0] == "the hallway's floor" else board._tar if place[0] == "the street" else board._rumble]
 		var indoors: bool = on_rug or "floor" in place[0]
 		if indoors or place[0] == "the street":
 			_check(_loops() == sounds, "%s, alone: it is heard rolling on that" % place[0])

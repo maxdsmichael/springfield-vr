@@ -49,7 +49,7 @@ bump against a car's body.
 
 These sounds were chosen by measuring them and looking at pictures of them. Only some of them have been heard. The board plays its own, and `godot/town/vehicle/engine_voice.gd` plays the engine. The other sounds of the car wait for their code.
 
-Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps, both wipers, the gear lever, the horn, the four strokes of the shoe and `skateboard_roll_wood`. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
+Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps, both wipers, the gear lever, the horn, the four strokes of the shoe and `skateboard_roll_carpet`. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
 
 ## School and church signs
 
@@ -513,8 +513,9 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `skateboard_push_2.ogg` | Not heard yet. A second stroke. CC0. |
 | `skateboard_push_3.ogg` | Not heard yet. A third, the longest. It fades out before the other foot comes down. CC0. |
 | `skateboard_push_4.ogg` | Not heard yet. A fourth, the shortest. CC0. |
+| `skateboard_roll_carpet.wav` | Not heard yet. A stand-in for carpet and rugs: the roll on the street, 10 dB softer and dull. A real board on carpet is still wanted. CC0. |
 | `skateboard_roll_street.wav` | Not heard yet. Wheels on a street. Short, so listen for its return. CC0. |
-| `skateboard_roll_wood.wav` | Not heard yet. A board rolls over the planks of a bridge. For the wooden floors of the house. Listen for its return after five seconds. CC0. |
+| `skateboard_roll_wood.wav` | Heard, and good. A board rolls over the planks of a bridge. For real wooden floors: the music shop and the office in town. Listen for its return after five seconds. CC0. |
 | `skateboard_scrape_1.ogg` | Not heard yet. A long drag. It rattles more than it hisses. CC0. |
 | `skateboard_scrape_2.ogg` | Not heard yet. A middle drag with a clear knock in it. CC0. |
 | `skateboard_scrape_3.ogg` | Not heard yet. A short, even drag. CC0. |
