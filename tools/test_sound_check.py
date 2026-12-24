@@ -87,13 +87,6 @@ class SoundCheck(unittest.TestCase):
         flags = check.scan(self.root)['findings']
         self.assertTrue(any(r['issue'] == 'takes' and 'tap_take3' in r['note'] for r in flags))
 
-    def test_held_sound_needs_two_strong_matching_regions(self):
-        wave_data, rate = self.write('held', cycle(.31))
-        self.assertGreater(check.held_region(wave_data, rate)['correlation'], .99)
-        short = np.r_[np.zeros(1000), cycle(.08), np.zeros(1000)]
-        wave_data, rate = self.write('brief', short)
-        self.assertLess(check.held_region(wave_data, rate)['correlation'], .97)
-
     def test_code_paths_and_unavailable_take(self):
         self.script('''# Sounds.play("idle", pos)
 Sounds.play("missing", pos)

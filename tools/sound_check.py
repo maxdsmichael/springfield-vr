@@ -94,42 +94,6 @@ def loop_metrics(x, rate, start=0, end=None):
                 median_db=float(np.median(levels)), levels_db=levels.tolist())
 
 
-def held_region(x, rate):
-    """Can a one-shot sustain a horn without a conspicuous repeated attack?
-
-    Match 40 ms of waveform centred on potential joins at least 100 ms apart.
-    Check the second position at sample resolution, since even a one-sample
-    shift can make an otherwise smooth join click. Don't match two silences.
-    """
-    width = round(rate * .04)
-    gap = round(rate * .1)
-    best = dict(correlation=0., first_ms=None, second_ms=None)
-    if len(x) < width + gap:
-        return best
-    y = x.astype(np.float64)
-    energy = np.r_[0., np.cumsum(np.sum(y*y, axis=1))]
-    power = energy[width:] - energy[:-width]
-    floor = max(power.max() * .1, 1e-9)
-    size = 1 << (len(y) + width - 2).bit_length()
-    spectrum = np.fft.rfft(y, n=size, axis=0)
-    ratio = 10 ** .1  # power ratio at 1 dB
-    for a in range(0, len(power)-gap, max(1, round(rate * .005))):
-        if power[a] < floor:
-            continue
-        b = np.flatnonzero((power[a+gap:] >= max(floor, power[a]/ratio))
-                           & (power[a+gap:] <= power[a]*ratio)) + a + gap
-        if not b.size:
-            continue
-        kernel = np.fft.rfft(y[a:a+width], n=size, axis=0)
-        dots = np.fft.irfft((spectrum * kernel.conj()).sum(axis=1), n=size)
-        match = dots[b] / np.sqrt(power[a] * power[b])
-        j = int(match.argmax())
-        if match[j] > best['correlation']:
-            best = dict(correlation=float(match[j]), first_ms=(a+width/2)*1000/rate,
-                        second_ms=(int(b[j])+width/2)*1000/rate)
-    return best
-
-
 def read_wav(path):
     with wave.open(str(path), 'rb') as f:
         width, rate, channels = f.getsampwidth(), f.getframerate(), f.getnchannels()
@@ -518,7 +482,6 @@ def motion(calls):
 # steady motor. Keep the level data even for deliberate on/off cadences.
 AMBIENCE = ('wind_', 'suburb_', 'rain_', 'water_', 'fire_', 'leaf_burn',
             'sump_inflow', 'pour_', 'slush_pour', 'crickets')
-HOLD = {'car_horn'}  # design requirement: can we hold this existing one-shot?
 
 
 def inspect_loop(name, m):
@@ -588,7 +551,7 @@ def scan(root=ROOT):
     used, loops, missing, groups, unknown, calls = references(scripts, spec_cues(root), library)
     regions = loop_ranges(scripts)
     offsets = offsets_in_seconds(scripts)
-    skipped, metrics, repeats, findings, holds = {}, {}, {}, [], {}
+    skipped, metrics, repeats, findings = {}, {}, {}, []
 
     def add(name, issues):
         for score, label, note in issues:
@@ -623,14 +586,6 @@ def scan(root=ROOT):
                 metrics[name].setdefault('sections', {})[key] = waveform(x[first:first+size], rate)
                 add(key, inspect_sound(key, metrics[name]['sections'][key]))
             groups[name] = keys
-        if name in HOLD:
-            h = held_region(x, rate)
-            power = windows(x, max(1, round(.02*rate)))
-            h['strong_seconds'] = min(len(x)/rate, .02*int((power >= power.max()*.1).sum()))
-            holds[name] = h
-            if h['correlation'] < .97:
-                add(path.name, [(89, 'hold', f"{h['strong_seconds']:.2f}s strong, best 40 ms "
-                                             f"match {h['correlation']:.3f}, no steady repeat found")])
         if name in loops:
             start = round(rate * offsets.get(name, 0.))
             spans = regions.get(name, [(start, None)])
@@ -647,7 +602,7 @@ def scan(root=ROOT):
         levels = {k: source[k]['active_db'] for k in family if k in source}
         add(cue, inspect_takes(levels))
     findings.sort(key=lambda item: (-item['score'], item['issue'], item['file'], item['note']))
-    return dict(files=len(files), measured=metrics, skipped=skipped, loops=repeats, holds=holds,
+    return dict(files=len(files), measured=metrics, skipped=skipped, loops=repeats,
                 uses={k: sorted(v) for k, v in used.items()}, groups=groups,
                 findings=findings, positions=list(motion(calls)))
 
