@@ -261,10 +261,10 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 	# School north playground path, stopped short of the interior threshold at z = -10.0.
 	var school_walk: Rect2 = Rect2(-128.0 - 1.375, -22.0, 2.75, 11.94)
 	_grass_holes.append(school_walk)
-	_entry_walk(-128.0, -22.0, -10.06, 2.75, [])
+	_entry_walk(-128.0, -22.0, -10.06, 2.75, [], true)
 	# From the commons' yard doors to the corner of the nearer play pad.
 	_grass_holes.append(Rect2(-109.255, -21.4, 2.75, 7.14))
-	_entry_walk(-107.88, -21.4, -14.26, 2.75, [])
+	_entry_walk(-107.88, -21.4, -14.26, 2.75, [], true)
 	_grass_holes.append(Rect2(-112.0, -21.4, 2.745, 2.75))
 	_slab(_marks, -112.0, -21.4, -109.255, -18.65, SKIRT_LOW, WALK_RISE,
 			_concrete_tint(-111, -20, 71), CURB_SIDE, 3)
@@ -1044,7 +1044,8 @@ func _porch_edge(lot: Dictionary) -> float:
 	return Grammar.PORCH_REACH + Grammar.FACE if lot["special"] else Grammar.PORCH_SHORT
 
 
-func _entry_walk(cx: float, z0: float, z1: float, width: float, holes: Array[Rect2]) -> void:
+# A walk leads from a door to a pavement, and both hide its ends. One that stops in a lawn shows its north end.
+func _entry_walk(cx: float, z0: float, z1: float, width: float, holes: Array[Rect2], in_lawn := false) -> void:
 	var total: float = z1 - z0
 	if total <= 0.02:
 		return
@@ -1061,7 +1062,7 @@ func _entry_walk(cx: float, z0: float, z1: float, width: float, holes: Array[Rec
 		var tint: Color = _concrete_tint(roundi(cx), roundi((sz0 + sz1) * 0.5) + k, 71)
 		for p: Rect2 in _cut_rects(sq, holes):
 			_slab(_marks, p.position.x, p.position.y, p.end.x, p.end.y,
-					SKIRT_LOW, WALK_RISE, tint, CURB_SIDE, 12)
+					SKIRT_LOW, WALK_RISE, tint, CURB_SIDE, 13 if in_lawn and k == 0 else 12)
 		if k < count - 1:
 			var j_rect: Rect2 = Rect2(x0, z0 + float(k + 1) * step_m - g, width, g * 2.0)
 			for jp: Rect2 in _cut_rects(j_rect, holes):

@@ -50,6 +50,8 @@ func run(app: Node) -> void:
 	bad += _check(solids.is_empty(), "solid shapes meet the ground: %d" % solids.size(), solids)
 	var walks := _walks()
 	bad += _check(walks.is_empty(), "front walks can be walked: %d" % walks.size(), walks)
+	var bare := _bare_ends()
+	bad += _check(bare.is_empty(), "the school paths have a side where they end: %d" % bare.size(), bare)
 	var lawns := _lawns()
 	bad += _check(lawns.is_empty(), "no lawn is a cliff: %d" % lawns.size(), lawns)
 	var ends := _ends()
@@ -247,6 +249,25 @@ func _walks() -> Array:
 			z += ahead * 0.5
 		if absf(step) > 0.2 or steep > 0.2:
 			list.append("%s %s step %.2f steepest %.0f%% at (%.0f, %.0f)" % [lot.id, lot.kind, step, steep * 100, lot.entry.x, lot.entry.z])
+	return list
+
+
+# Behind the school two paths end in the middle of the lawn. Without a side there you look under the slab, at the sky.
+func _bare_ends() -> Array:
+	var list := []
+	for end: Vector2 in [Vector2(-128.0, -22.0), Vector2(-107.88, -21.4)]:
+		var sides := 0
+		for mesh: MeshInstance3D in _app.get_node("Roads").find_children("*", "MeshInstance3D", true, false):
+			if not (mesh.global_transform * mesh.get_aabb()).intersects(AABB(Vector3(end.x - 1.0, -9.0, end.y - 0.05), Vector3(2.0, 18.0, 0.1))):
+				continue
+			var points := mesh.global_transform * mesh.mesh.get_faces()
+			for i in range(0, points.size(), 3):
+				var on := true
+				for k in 3:
+					on = on and absf(points[i + k].z - end.y) < 0.004 and absf(points[i + k].x - end.x) < 1.4
+				sides += int(on)
+		if sides < 2:
+			list.append("the path that ends at (%.1f, %.1f)" % [end.x, end.y])
 	return list
 
 
