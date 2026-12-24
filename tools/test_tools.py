@@ -706,6 +706,11 @@ class HouseLayout(unittest.TestCase):
             path.write_text(path.read_text(encoding='utf-8').replace(', "threshold": "beyond"', ''), encoding='utf-8')
             self.assertTrue(laid())
 
+    def test_no_thin_band_crosses_the_back_of_the_house(self):
+        # A 3 cm strip in the wall's own colour is no moulding: from afar it is only a line that breaks up and flickers.
+        spec = json.loads((validate.ROOMS / 'back-yard' / 'spec.json').read_text(encoding='utf-8'))
+        self.assertEqual([b['name'] for b in spec['boxes'] if b['colour'] == 'wall' and b['box'][1][1] - b['box'][0][1] < 0.05], [])
+
     def test_no_roof_reaches_into_a_room(self):
         rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']
         self.assertEqual([p for p in validate.check_neighbours(rooms) if ' roof ' in p], [])

@@ -494,23 +494,6 @@
       "wall": true
     },
     {
-      "name": "back floor band",
-      "box": [
-        [
-          -0.12,
-          0.0,
-          2.96
-        ],
-        [
-          8.84,
-          0.03,
-          3.08
-        ]
-      ],
-      "colour": "wall",
-      "wall": true
-    },
-    {
       "name": "back eave band",
       "box": [
         [
