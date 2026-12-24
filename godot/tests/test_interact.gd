@@ -53,6 +53,7 @@ func _ready() -> void:
 	await _hinge_checks(PI / 2)   # the same door on a prop turned a quarter: nothing may depend on which way it faces
 
 	await _carried_checks()
+	await _landing_checks()
 	await _cloth_checks()
 	await _button_checks()
 	await _press_rule_checks()
@@ -329,6 +330,109 @@ func _carried_checks() -> void:
 	_squeeze(right_hand, Vector3(2, 1, 0), false, 0.02)
 	check("letting go with the remaining hand releases it", bench_c.holder == null)
 	bench.free()
+
+
+# A little grill, a steel foot with a rubber wheel 3 cm beside it, lands. The physics names its touches in any
+# order and leaves some out, so they are named here by hand, each way round: what is heard must be the same.
+func _landing_checks() -> void:
+	var patio := Vector3(-45, 2, -45)
+	var stone := _ground(patio, 0.0, "concrete")
+	var lawn := _ground(patio, -0.013, "grass")   # goes on under the patio, as the town's does
+	var rug := _ground(patio, 0.006, "cloth", Vector3(0, 0, -0.7), Vector2(0.6, 0.5))
+	var garden := _ground(patio, 0.0, "grass", Vector3(3, 0, 0))
+	var grill := RigidBody3D.new()
+	var wheel := Node3D.new()
+	wheel.set_meta("extras", {"surface": "rubber"})
+	grill.add_child(wheel)
+	for x: float in [0.0, 0.03]:
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = Vector3(0.02, 0.2, 0.02)
+		shape.position = Vector3(x, 0.1, 0)
+		grill.add_child(shape)
+	grill.get_child(2).set_meta("prop", wheel)
+	add_child(grill)
+	var thing := Carried.new()
+	thing.kind = Matter.KINDS.sheet_metal
+	thing.box = AABB(Vector3(-0.01, 0, -0.01), Vector3(0.05, 0.2, 0.02))
+	grill.add_child(thing)
+	await _frames(2)
+
+	# Up in the air it has nothing down beside the touch it is told of: only the touches themselves count.
+	var beside := patio + Vector3(0.03, 0, 0)
+	grill.global_position = patio + Vector3.UP
+	await _frames(2)
+	for order: Array in [[[stone, beside, 1], [stone, patio, 0]], [[stone, patio, 0], [stone, beside, 1]]]:
+		var heard := _touch(thing, order)
+		check("a steel foot and a rubber wheel on the patio give one clang, %s first (heard %s)" % ["wheel" if order[0][2] == 1 else "foot", heard], heard == ["land_sheet_metal"])
+	for on: Array in [[lawn, 1], [lawn, 0], [garden, 1]]:
+		var soft: Vector3 = patio + Vector3(3, 0, 0) if on[0] == garden else patio + Vector3.DOWN * 0.013
+		var heard := _touch(thing, [[on[0], soft, on[1]]])
+		check("%s is heard for what it is (heard %s)" % ["the lawn under the patio" if on[0] == lawn else "a wheel on the grass", heard],
+				heard == ["land_sheet_metal" if on == [lawn, 0] else "land_soft"])
+	var on_rug := patio + Vector3(0, 0.006, -0.7)
+	for order: Array in [[[rug, on_rug, 0], [stone, on_rug + Vector3.DOWN * 0.006, 0]], [[stone, on_rug + Vector3.DOWN * 0.006, 0], [rug, on_rug, 0]]]:
+		var heard := _touch(thing, order)
+		check("a rug hushes the stone under it, whichever is named first (heard %s)" % [heard], heard == ["knock_cloth"])
+	var heard := _touch(thing, [[stone, patio, 0], [stone, patio + Vector3(0.5, 0, 0), 0], [stone, patio, 0]])
+	check("two feet that come down together ring once (heard %s)" % [heard], heard == ["land_sheet_metal"])
+	var far_foot := patio + Vector3(0.5, 0, 0)
+	heard = _touch(thing, [[stone, beside, 1], [stone, far_foot, 0], [stone, patio, 0], [stone, beside, 1]])
+	check("and leave no thud of the first one's wheel (heard %s)" % [heard], heard == ["land_sheet_metal"])
+	heard = _touch(thing, [[stone, beside, 1], [stone, patio, 0]], [2.0, 0.7])
+	check("a faint clink does not take the place of a heavy thud (heard %s)" % [heard], heard == ["land_soft"])
+
+	# The foot is named up to two steps after the wheel: still one hit. After that it is a new one.
+	for steps: int in [1, 2, 3]:
+		heard = _touch(thing, [[stone, beside, 1]], [], false)
+		await _frames(steps)
+		heard = _touch(thing, [[stone, patio, 0]])
+		check("a foot named %d steps after the wheel is heard (%s)" % [steps, heard], heard == (["land_sheet_metal"] if steps < 3 else ["land_soft", "land_sheet_metal"]))
+
+	# It stands on the patio, and only the wheel is named: the foot beside it is asked for.
+	grill.global_position = patio
+	await _frames(2)
+	for on: StaticBody3D in [stone, lawn]:
+		heard = _touch(thing, [[on, beside + (Vector3.DOWN * 0.013 if on == lawn else Vector3.ZERO), 1]])
+		check("a foot that the physics leaves out is heard too (heard %s)" % [heard], heard == ["land_sheet_metal"])
+	grill.global_position = patio + Vector3(3, 0, 0)
+	await _frames(2)
+	heard = _touch(thing, [[garden, grill.global_position + Vector3(0.03, 0, 0), 1], [garden, grill.global_position, 0]])
+	check("on the grass foot and wheel land softly, once (heard %s)" % [heard], heard == ["land_soft"])
+
+	# What does not ring keeps the sound of the touch named first.
+	thing.kind = Matter.KINDS.wood
+	heard = _touch(thing, [[stone, beside, 1], [stone, patio, 0], [stone, beside, 1]])
+	check("a wooden thing on a rubber wheel sounds as before (heard %s)" % [heard], heard == ["land_soft"])
+	heard = _touch(thing, [[stone, patio, 0], [stone, patio + Vector3(0.5, 0, 0), 0], [stone, patio, 0]])
+	check("and its two ends sound once each (heard %s)" % [heard], heard == ["knock_concrete", "knock_concrete"])
+	for gone: Node in [grill, stone, lawn, rug, garden]:
+		gone.free()
+
+
+# Ground whose top is `high` over `at`.
+func _ground(at: Vector3, high: float, surface: String, aside := Vector3.ZERO, across := Vector2(2, 2)) -> StaticBody3D:
+	var thick := 0.006 if surface == "cloth" else 0.1
+	var ground := _fixed_box(at + aside + Vector3.UP * (high - thick * 0.5), Vector3(across.x, thick, across.y), Layers.HAND_WORLD)
+	ground.set_meta("surface", surface)
+	return ground
+
+
+# Tells a loose thing of touches, [[what it touched, where, which of its shapes], ...], all in this step, at 2 metres a
+# second or at `speeds`. Gives what is then heard of it, but not what was cut off. `done`: that hit is over.
+func _touch(thing: Carried, touches: Array, speeds := [], done := true) -> Array:
+	for i in touches.size():
+		thing.sound_impact(touches[i][0], touches[i][1], speeds[i] if speeds else 2.0, 0, touches[i][2])
+	var heard := []
+	var take := RegEx.create_from_string("_(?:take)?\\d+$")
+	for node in get_children():
+		if node is AudioStreamPlayer3D and not node.is_queued_for_deletion() and node.global_position.distance_to(touches[0][1]) < 1.0:
+			heard.append(take.sub(node.stream.resource_path.get_file().get_basename(), ""))
+			if done:
+				node.queue_free()
+	if done:
+		thing._hits.clear()
+	return heard
 
 
 # A curtain 0.5 m wide and 1.2 m long, facing +z, with a wall 10 cm behind it.

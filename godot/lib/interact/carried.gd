@@ -52,6 +52,8 @@ const BIG := 0.4             # metres: taller loose things stop the walking body
 const SEAT_TILT := 0.75      # set down on a seat tipped further than this (the cosine: about 40 degrees), it is being poured or dropped, not put down
 const SEAT_ABOVE := 0.1      # metres: let go with its underside this far above a seat or less (or a little into it), it is put down on it
 const SEAT_SPEED := 1.0      # metres a second: let go moving faster than this, it is thrown, not put down
+const SAME_HIT := 2          # physics steps: touches this soon after one another
+const SAME_SPOT := 0.18      # metres: and this near one another are one hit, with one sound (sound_impact)
 
 static var astir := {}       # the loose things in a hand or on the move, as keys: what can press a button now (PushButton)
 static var seats := []       # [[what it is on, where on that, how far across], ...] (add_seat)
@@ -87,8 +89,7 @@ var _grip_p1_local := Vector3.ZERO
 var _grip_p2_local := Vector3.ZERO
 var _home: Transform3D
 var _spin_before_hit := Vector3.ZERO
-var _last_impact_at := Vector3.INF
-var _last_impact_frame := -1000
+var _hits: Array[Dictionary] = []   # the last touches heard: where, in which step, how fast, whether soft or ringing, and its player (sound_impact)
 var _grip_shapes := Vector2i(-1, -1)
 var _wet_spot := Vector3.ZERO
 var _wet_until_ms := 0
@@ -99,6 +100,7 @@ var _hand_speed_was := 0.0   # and the step before: two physics steps can share 
 var _strain_clock := 0.0     # throttles low-frequency weight-strain haptics on heavy lifts
 static var _probe := PhysicsShapeQueryParameters3D.new()   # a ball that asks the physics what is at a point (touches)
 static var _balls := {}                                     # its sizes: radius -> a ball kept, not resized each ask (that rebuilds it in the physics)
+static var _spot: CylinderShape3D                           # a flat disc, asked the same way: what is down on the ground round a point (_ringing_part)
 
 
 func _init() -> void:
@@ -779,29 +781,79 @@ func wet_at(at: Vector3) -> bool:
 	return _wet_until_ms > Time.get_ticks_msec() and body.to_local(at).distance_squared_to(_wet_spot) < 0.12 * 0.12
 
 
+# One hit has one sound, that of the touch named first. But steel or glass on something hard is not lost under
+# the thud of a soft touch named just before it: it takes the place of that thud, unless the soft touch was much
+# the harder one. And a thing rings as a whole: feet that come down in the same step give one ring.
+# The physics names only a few of a body's touches (max_contacts_reported), in no fixed order, and names
+# what is up to 2 cm off as well. So for a thing that rings, the touch it names is only where to look: the
+# sound comes from what is there. Else a grill on the patio would thud or clang by chance.
 func sound_impact(other: Node, at: Vector3, speed: float, other_shape := -1, local_shape := -1) -> void:
-	if other.has_meta("safety_ground"):
+	var can_ring: bool = kind.get("rings", false)
+	var step := Engine.get_physics_frames()
+	var rang := false   # in this step, anywhere on it
+	for i in range(_hits.size() - 1, -1, -1):
+		var hit := _hits[i]
+		if step - hit.step > SAME_HIT:
+			_hits.remove_at(i)
+		elif at.distance_to(hit.at) < SAME_SPOT and not (can_ring and hit.soft):
+			return   # heard already, and nothing takes the place of that sound: the physics is asked nothing more
+		elif hit.rings and hit.step == step:
+			rang = true
+	var slab := other.has_meta("safety_ground")
+	var top := {}
+	if slab or can_ring:
 		# The safety slab coincides with the ground floor. Find the real floor or rug over it.
-		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.04, at + Vector3.DOWN * 0.04, Layers.HAND_WORLD)
-		var floor_hit := body.get_world_3d().direct_space_state.intersect_ray(query)
-		if floor_hit:
-			other = floor_hit.collider
-			other_shape = floor_hit.shape
+		# Glass is not heard on the boards below a rug, nor steel on the lawn below the paving.
+		var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.04, at + Vector3.DOWN * 0.04, Layers.HAND_WORLD | (Layers.PAVING if can_ring else 0))
+		top = body.get_world_3d().direct_space_state.intersect_ray(query)
+		if top and (slab or top.position.y > at.y + 0.001):
+			other = top.collider
+			other_shape = top.shape
 	var striker := Matter.surface(body, local_shape, at)
 	var cue := Matter.knock_on(other, other_shape, striker, at)
+	if can_ring and top and top.normal.y > 0.7 and Matter.cushioned(cue) and not Matter.rings(striker):
+		var ringing := _ringing_part(top.position, top.normal)   # the steel leg beside the rubber wheel
+		if ringing:
+			striker = ringing
+			cue = Matter.knock_on(other, other_shape, striker, at)
 	if striker == "glass" and cue == "land_glass" and speed >= 1.8:
 		cue = "drop_glass"
 	if cue.is_empty():
 		return
-	var frame := Engine.get_physics_frames()
-	if frame - _last_impact_frame <= 2 and at.distance_to(_last_impact_at) < 0.18:
+	var soft := Matter.cushioned(cue)
+	var rings := can_ring and not soft and Matter.rings(striker)
+	for i in range(_hits.size() - 1, -1, -1):
+		var thud := _hits[i]   # what is left near it is soft
+		if at.distance_to(thud.at) < SAME_SPOT:
+			if not rings or speed <= thud.speed * 0.5:
+				return
+			if is_instance_valid(thud.player):
+				thud.player.queue_free()
+			_hits.remove_at(i)
+	var hit := {"at": at, "step": step, "speed": speed, "soft": soft, "rings": rings, "player": null}
+	_hits.append(hit)
+	if rings and rang:
 		return
-	_last_impact_frame = frame
-	_last_impact_at = at
 	# Contact points can be a fraction below the kitchen tile, which sends
 	# the whole hit through the basement bus. Stay on the incoming side.
 	var source := at.move_toward(body.global_transform * box.get_center(), 0.015)
-	Matter.play_contact(cue, other, self, at, source, linear_to_db(clampf(speed / 4.0, 0.07, 1.0)), striker)
+	hit.player = Matter.play_contact(cue, other, self, at, source, linear_to_db(clampf(speed / 4.0, 0.07, 1.0)), striker)
+
+
+# What rings among its parts that are down at this spot too, "" when none does. `up` is away from the ground.
+func _ringing_part(at: Vector3, up: Vector3) -> String:
+	if _spot == null:
+		_spot = CylinderShape3D.new()
+		_spot.radius = SAME_SPOT
+		_spot.height = 0.04   # from 2 cm off, the physics calls it a touch
+	_probe.shape = _spot
+	_probe.transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), at)
+	_probe.collision_mask = body.collision_layer
+	for found: Dictionary in body.get_world_3d().direct_space_state.intersect_shape(_probe):
+		var surface := Matter.surface(body, found.shape, at) if found.collider == body else ""
+		if Matter.rings(surface):
+			return surface
+	return ""
 
 
 # Where it met `other`: the point of its own shape that touched, so a key or a button under that

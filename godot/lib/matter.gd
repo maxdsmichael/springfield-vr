@@ -101,7 +101,7 @@ static func contact_cue(target: String, striker := "") -> String:
 		return "land_soft"
 	if target == "paper" or striker == "paper":
 		return "paper_rustle"
-	if KINDS.get(striker, {}).get("rings", false):
+	if rings(striker):
 		return "land_" + KINDS[striker].sound
 	match target:
 		"wood": return "door_knock"
@@ -112,6 +112,11 @@ static func contact_cue(target: String, striker := "") -> String:
 		"plastic": return "knock_plastic"
 		"glass": return "land_glass"
 	return ""
+
+
+# Steel and glass are heard on anything hard.
+static func rings(material: String) -> bool:
+	return KINDS.get(material, {}).get("rings", false)
 
 
 # Door faces, hanging frames, the bag and musical keys have a dedicated contact voice.
@@ -143,14 +148,14 @@ static func _light(cue: String, loud: float) -> float:
 
 # Sample the spill at the contact itself. The sound source can sit above it on the
 # listener's side of a thin floor. One impact owns the sound even when both objects ring.
-static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, source: Vector3, loud: float, material := "") -> void:
+# Gives back its player, or null when the target answered in a voice of its own.
+static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, source: Vector3, loud: float, material := "") -> AudioStreamPlayer3D:
 	# A closed container can sound different at each point along its wall.
 	# Still use the usual impact strength, wet-hand damping and haptics.
 	var custom := target.has_meta(&"contact_voice") and not cushioned(cue)
 	var pitch := randf_range(0.97, 1.03)
 	if not Settings.pc_detail and not custom:
-		Sounds.play(cue, source, _light(cue, loud), pitch)
-		return
+		return Sounds.play(cue, source, _light(cue, loud), pitch)
 	var struck := Holdable.of(target)
 	var saturation: float = struck.dampness() if struck is Cloth else 0.0
 	var strike_db := loud
@@ -200,8 +205,8 @@ static func play_contact(cue: String, target: Node, striker: Node, at: Vector3, 
 		loud -= 4.0 * smoothstep(0.0, 0.75, saturation)
 	if custom:
 		target.get_meta(&"contact_voice").call(at, source, loud)
-	else:
-		Sounds.play(cue, source, loud, pitch)
+		return null
+	return Sounds.play(cue, source, loud, pitch)
 
 
 static func _shake(cup: Vessel, at: Vector3) -> float:

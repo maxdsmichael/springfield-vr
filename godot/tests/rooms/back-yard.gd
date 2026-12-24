@@ -355,7 +355,8 @@ func _barbecue_weight_and_clang(t: Node) -> void:
 			heard.append(take_re.sub(node.stream.resource_path.get_file().get_basename(), ""))
 	t.get_tree().node_added.connect(listen)
 	# The lid comes off and falls half a metre onto the patio, west of the grill; then the grill itself
-	# is lifted a little and let fall.
+	# is lifted a little and let fall. The lid is held still by then: it wobbles for more than a second,
+	# and its ringing beside the grill once hid that the grill itself only thudded.
 	for drop: Array in [[lid, at(5.8, 1.6, 0.5)], [bbq, bbq.body.global_position + Vector3(0, 0.3, 0)]]:
 		var thing: Carried = drop[0]
 		thing.hit.emit(thing.body, thing.body.global_position, 0.0)   # knocked loose, off its seat
@@ -365,10 +366,11 @@ func _barbecue_weight_and_clang(t: Node) -> void:
 		thing.body.angular_velocity = Vector3.ZERO
 		if thing == bbq:
 			thing.body.rotate_x(0.15)   # its metal legs first: its wheels are rubber, and land softly
+			lid.body.freeze = true
 		heard.clear()
 		await t._frames(70)
 		t.check("the %s dropped on the patio clangs like sheet metal (heard %s)" % [thing.looks.name, heard],
-				heard.has("land_sheet_metal") and not heard.has("knock_concrete"))
+				heard.has("land_sheet_metal") and not heard.has("knock_concrete") and not heard.has("land_soft"))
 	t.get_tree().node_added.disconnect(listen)
 	t.app.house.tidy()
 	await t._frames(4)

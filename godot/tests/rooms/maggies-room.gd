@@ -482,7 +482,7 @@ func _pacifier(t: Node) -> void:
 	t.check("at rest the pacifier is silent and idle", not squeaky.is_physics_processing()
 			and not squeaky._player.playing and squeaky.mouth_sucks == count + 1)
 	t.check("the dropped pacifier makes contact without a toy squeak", dummy.holder == null
-			and dummy._last_impact_frame >= dropped and squeaky.squeaks == before and not heard.has(squeaky.sound))
+			and not dummy._hits.is_empty() and dummy._hits[-1].step >= dropped and squeaky.squeaks == before and not heard.has(squeaky.sound))
 	await t._go(t.left, t.left.global_position + Vector3(0, 0.3, 0))
 
 
