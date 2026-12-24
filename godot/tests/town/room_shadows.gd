@@ -37,13 +37,58 @@ func _casters(room: String) -> Array:
 		return thing != null and thing.cast_shadow == CAST)
 
 
-# The sun's shadow starts a few centimetres late. A lid above each ceiling keeps it off the tops of the walls.
-func _lids() -> void:
-	var lids := app.house.get_node_or_null("Sun lids") as MeshInstance3D
+# In the upstairs hall the rooms beside it are out of view, and the sun leaves those out. The shell of the house throws
+# the shadow of their walls and floors, and of the outside of the house, or the evening sun would shine in through them.
+func _shell() -> void:
+	var shell := app.house.get_node_or_null("Sun shell") as MeshInstance3D
 	if not Settings.pc_detail:
-		_check(lids == null, "the light look has no lids to draw")
+		_check(shell == null, "the light look has no shell to draw")
 		return
-	var sheet := lids.mesh.generate_triangle_mesh()
+	camera.look_at_from_position(Vector3(7.0, 4.2, .95), Vector3(7.5, 3.8, -.4))
+	view.look(camera)
+	view.settle()
+	_check(not view.drawn.has("room parents-bedroom") and app.house.get_node("parents-bedroom/StaticBatch").layers == RoomView.PARKED
+			and shell.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			and shell.layers & camera.cull_mask & app.sun.shadow_caster_mask != 0, "in the upstairs hall the bedroom is put away, and the shell still casts")
+	var sheet := shell.mesh.generate_triangle_mesh()
+	var parts := 0
+	var open := []
+	for part: MeshInstance3D in app.house.find_children("*", "MeshInstance3D", true, false):
+		var room := String(app.house.get_path_to(part).get_name(0))
+		if part.mesh == null or not part.visible or view._town_boxes.has(room) or not House.extras(part).get("kind", "") in ["wall", "floor"] \
+				or view._yards.has(room) or part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		parts += 1
+		var faces := part.global_transform * part.mesh.get_faces()
+		var middle := Vector3.ZERO      # of its largest triangle
+		var out := Vector3.ZERO
+		for i in range(0, faces.size(), 3):
+			var way := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+			if way.length_squared() > out.length_squared():
+				out = way
+				middle = (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		out = out.normalized() * .01
+		if sheet.intersect_segment(middle - out, middle + out).is_empty():
+			open.append("%s/%s" % [room, part.name])
+	_check(parts > 100 and open.is_empty(), "it has all %d walls and floors of the house: %s" % [parts, open])
+	for roof: String in ["front-porch/roof", "front-porch/garage roof", "front-porch/porch roof", "back-yard/house back roof", "back-yard/rumpus wing roof"]:
+		var box: AABB = app.house.get_node(roof).global_transform * app.house.get_node(roof).get_aabb()
+		var over := Vector3(box.get_center().x + .3, box.end.y + .1, box.get_center().z + .3)
+		_check(not sheet.intersect_segment(over, over + Vector3.DOWN * (box.size.y + .2)).is_empty(), "and the %s" % roof.get_file())
+	var door: MeshInstance3D = app.house.get_node("front-hall/front door")
+	var shade: MeshInstance3D = app.house.get_node("Front door shade")
+	var shut := door.transform
+	door.rotate_y(1.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(shade.global_transform.is_equal_approx(door.global_transform) and not shut.is_equal_approx(door.transform)
+			and shade.layers & camera.cull_mask & app.sun.shadow_caster_mask != 0, "the shade of the front door swings with it")
+	door.transform = shut
+	_lids(sheet)
+
+
+# The sun's shadow starts a few centimetres late. A lid above each ceiling keeps it off the tops of the walls.
+func _lids(sheet: TriangleMesh) -> void:
 	var ceilings := 0
 	var bare := []
 	for part: MeshInstance3D in app.house.find_children("*", "MeshInstance3D", true, false):
@@ -57,12 +102,13 @@ func _lids() -> void:
 				bare.append("%s/%s" % [part.owner.name if part.owner else &"?", part.name])
 	_check(ceilings > 20 and bare.is_empty(), "each of the %d ceilings has a lid up to its corners: %s" % [ceilings, bare])
 
+
 func run(the_app: Node) -> void:
 	app = the_app
 	view = app.house.view
 	add_child(camera)
 	camera.make_current()
-	_lids()
+	await _shell()
 	var box: AABB = view.rooms[ROOM]
 	var inside := box.get_center()
 

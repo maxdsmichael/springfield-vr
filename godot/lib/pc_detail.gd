@@ -124,7 +124,7 @@ func setup(home: House, app: Node) -> void:
 	house.daylight_changed.connect(_sunlight.unbind(1))
 	app.weather.cloud_cover_changed.connect(_sunlight)
 	app.weather.lightning_changed.connect(_lightning)
-	_lids()
+	_sun_shell()
 	_sunlight()
 	print("PC DETAIL %d props, %d windows, %d ceiling groups" % [count, _windows.size(), _ceiling.size()])
 
@@ -309,27 +309,86 @@ func _limit_range(light: Light3D) -> void:
 	light.distance_fade_shadow = 5.5
 	light.distance_fade_begin = 14.0
 	light.distance_fade_length = 3.5
-# The sun's shadow begins a few centimetres past what throws it (shadow_bias), and a ceiling is a sheet without
-# thickness: the sun shone on the top of every wall as a bright line. A second sheet, unseen, a hand's breadth
-# higher in the floor or the loft, stops it. It has the holes for the stairs, too.
-func _lids() -> void:
-	var made := SurfaceTool.new()
-	made.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+
+# What keeps the sun out of the house, drawn or not, as one unseen mesh: a draw for each step of its shadow.
+#
+# A room out of view waits on a layer that the sun leaves out too (room_view.gd). Its walls let the evening sun
+# through into the room you stood in, and the patches went when you turned your head. So the walls and floors of the
+# house throw their shadow from here as well, always, with their own holes. So does what stands fast in the yards
+# within a few steps of a window: the outside of the house, the eaves, the porch. The town's other rooms need none
+# of it: their walls are drawn from everywhere.
+func _sun_shell() -> void:
+	var town: Array = house.layout.get("town_rooms", [])
+	var close: Array[AABB] = []
+	for room: String in house.layout.get("rooms", {}):
+		if not house._yards.has(room) and not room in town:
+			var b: Array = house.layout.rooms[room]
+			close.append(AABB(Vector3(b[0][0], b[0][1], b[0][2]), Vector3(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2])).grow(2.5))
+	var faces := PackedVector3Array()
 	for part: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
-		if part.mesh and House.extras(part).get("kind", "") == "ceiling":
+		if part.mesh == null:
+			continue
+		var room := String(house.get_path_to(part).get_name(0))
+		var kind: String = House.extras(part).get("kind", "")
+		if kind == "ceiling":
+			faces.append_array(_lid(part, .05))
+		elif room in town or not part.visible or part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		elif house._yards.has(room):
+			var info := House.extras(part)
 			var box := part.global_transform * part.get_aabb()
-			var mid := box.get_center()
-			var wider := Vector3(1.0 + .10 / box.size.x, 1.0, 1.0 + .10 / box.size.z)   # over the walls, for the corners
-			for i in part.mesh.get_surface_count():
-				made.append_from(part.mesh, i, Transform3D(Basis.from_scale(wider), mid - mid * wider + Vector3.UP * .10) * part.global_transform)
-	var lids := MeshInstance3D.new()
-	lids.name = "Sun lids"
-	lids.mesh = made.commit()
+			# The bushes sway, and lose their leaves in the autumn.
+			if part.get_parent() == house.get_node(room) and info.get("tag", "fixed") == "fixed" \
+					and not info.has("behaviour") and not part.has_meta("pc_canopy") \
+					and close.any(func(near: AABB) -> bool: return near.intersects(box)):
+				faces.append_array(part.global_transform * part.mesh.get_faces())
+		elif kind in ["wall", "floor"]:
+			faces.append_array(part.global_transform * part.mesh.get_faces())
+	_shade("Sun shell", faces)
+	# The front door swings, so it has a shade of its own that goes along. The other doors to the outside face away
+	# from the sun, and the garage lets no light into the rooms.
+	var door := house.get_node_or_null("front-hall/front door") as MeshInstance3D
+	if door:
+		var along := RemoteTransform3D.new()
+		door.add_child(along)
+		along.remote_path = along.get_path_to(_shade("Front door shade", door.mesh.get_faces()))
+
+
+# Something unseen that throws a shadow. It hangs on the house and not in a room, or it would be put away with the room.
+func _shade(title: String, faces: PackedVector3Array) -> MeshInstance3D:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = faces
+	var made := SurfaceTool.new()
+	made.create_from_arrays(arrays)
+	made.index()
+	var shade := MeshInstance3D.new()
+	shade.name = title
+	shade.set_meta("no_ink", true)
+	shade.mesh = made.commit()
 	var paint := StandardMaterial3D.new()
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	lids.material_override = paint
-	lids.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	house.add_child(lids)
+	shade.material_override = paint
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	house.add_child(shade)
+	return shade
+
+
+# The sun's shadow begins a few centimetres past what throws it (shadow_bias), and a ceiling is a sheet without
+# thickness: the sun shone on the top of every wall as a bright line. A second sheet, unseen, a hand's breadth
+# higher in the floor or the loft, stops it. It reaches a little further than the ceiling, and has its holes for the
+# stairs.
+func _lid(ceiling: MeshInstance3D, reach: float) -> PackedVector3Array:
+	var faces := ceiling.global_transform * ceiling.mesh.get_faces()
+	var box := ceiling.global_transform * ceiling.get_aabb()
+	for i in faces.size():
+		var p := faces[i]
+		for axis: int in [0, 2]:
+			if absf(p[axis] - box.get_center()[axis]) > box.size[axis] * .5 - .01:
+				p[axis] += reach * signf(p[axis] - box.get_center()[axis])
+		faces[i] = p + Vector3.UP * .10
+	return faces
 
 
 # The half-bath is so narrow that its lights would shine through its west wall and its back wall, onto the
