@@ -86,6 +86,7 @@ var _glass_material: StandardMaterial3D
 
 var _pole_shape: CylinderShape3D
 var _lamp_shape: CylinderShape3D
+var _mailbox_shape: CylinderShape3D
 var _tree_slim_shape: CylinderShape3D
 var _tree_wide_shape: CylinderShape3D
 
@@ -248,6 +249,10 @@ func _ensure_shared_resources() -> void:
 		_lamp_shape = CylinderShape3D.new()
 		_lamp_shape.radius = 0.14
 		_lamp_shape.height = 2.8
+	if _mailbox_shape == null:
+		_mailbox_shape = CylinderShape3D.new()
+		_mailbox_shape.radius = 0.06
+		_mailbox_shape.height = 0.96
 	if _tree_slim_shape == null:
 		_tree_slim_shape = CylinderShape3D.new()
 		_tree_slim_shape.radius = 0.18
@@ -760,6 +765,7 @@ func _build_block(ix: int, iz: int, lots_in_block: Array, flags: Dictionary) -> 
 					TactileProps.add_tactile_mailbox(block_root, mb, m_xf, mb_col, flag_up, _opaque_material, m_label)
 				else:
 					StreetProps.add_rural_mailbox_static(mb, m_xf, mb_col, flag_up)
+				_add_trunk_or_pole_collider(collider_body, mx, mb_z - l_dir.z * 0.06, _mailbox_shape)   # its post: a car stops there
 				placed.append([Vector2(mx, mb_z), 0.85])
 				block_mailboxes_placed += 1
 				break

@@ -8,6 +8,7 @@ extends XROrigin3D
 
 signal floor_countdown(seconds: int)
 signal floor_found(message: String, measured: bool)
+signal placed                # you were put somewhere else at once: spawn, sit, stand, reseat. In the black, where there is one
 
 const XRT := "res://addons/godot-xr-tools/"
 const HAND_COLOR := Color(1.0, 0.85, 0.06)   # cartoon yellow
@@ -17,6 +18,7 @@ const THROUGH_DOOR := 0.6                    # ...but not through a shut door it
 const EYE_HEIGHT := 1.6                       # metres: a standing eye, before the headset tracks one
 const CONTROLLER_REST := 0.03                # a Quest controller lying on the floor tracks about 3 cm above it
 const SIT_FADE := 0.3                        # seconds the view takes to fade out as you sit or stand, and again to fade in
+const QUICK_FADE := 0.1                      # and when you recentred the headset in a seat
 const STAND_STICK := 0.5                     # sitting, the stick pushed this far stands you up
 const STAND_WALKED := 0.65                   # sitting, your head this far (across the floor) from where you sat: you walked off, so you stand
 const RESEAT_DROP := 0.25                    # sitting, your eyes this much lower or higher than the seat's...
@@ -58,6 +60,14 @@ var _reserved := {}   # hand -> true while in use, false until the stick returns
 static var moved_at := -100   # the physics step you were last moved by the house, not your legs (spawn, sit, stand, a ladder): what you hold comes along, walls or none (Carried)
 var seated := false           # sitting on a seat (sit()): the body is switched off and your view is lowered
 var seat_eye := Vector3.INF   # where your eyes went when you sat
+var seat_yaw := 0.0           # which way the seat faces
+var ride_on := false          # the seat is moving: leaning away or a changed head height does nothing now
+static var carrier: Node      # the car you sit in: a thing you let go there is offered to its keep(thing), and its wheel knows that you ride along (Turner)
+static var ride_speed := Vector3.ZERO   # how fast you were carried in the step rode_at: ask carried_speed()
+static var rode_at := -10
+var _view: Transform3D        # the frame you ride in, as it was in the last step
+var _in: Transform3D          # your origin in that frame
+var _left_at: Transform3D     # where ride() put the origin
 var _seat_stand: Vector3      # where you stand up to
 var _stand_height := 0.0      # how far you were above the floor under your feet, standing, before you sat
 var _changing := false        # fading to sit or stand
@@ -217,9 +227,22 @@ func spawn(at: Vector3, yaw: float) -> void:
 		if _fading:
 			_fading.kill()
 		_set_fade(0.0)
+		# The body was off and stayed behind, and teleport keeps the way from it to the origin. So it
+		# goes under your head first, with you as high above its feet as before you sat.
+		body.global_transform = global_transform * under_head(_stand_height)
 	climber.stop()
 	body.teleport(Transform3D(Basis(Vector3.UP, yaw), at))
 	moved_at = Engine.get_physics_frames()
+	placed.emit()
+
+
+# Where your body stands in your real room now, as XR Tools has it: under your head and facing its way, a little behind
+# your eyes. `high`: metres from its feet up to your origin.
+func under_head(high: float) -> Transform3D:
+	var ahead := -head.basis.z
+	var facing := Basis(Vector3.UP, atan2(-ahead.x, -ahead.z))
+	var at := head.position + facing.z * body.eye_forward_offset * body.player_radius
+	return Transform3D(facing, Vector3(at.x, -high, at.z))
 
 
 # Sitting down (a couch: behaviours/couch.gd), decision R8. The view fades out, and fades in with your
@@ -228,7 +251,7 @@ func spawn(at: Vector3, yaw: float) -> void:
 # as you sit, from how high the headset is: the seat lowers a standing player's view, and hardly moves
 # a sitting one's. If you then sit down (or get up) for real, your head ends up well below (or above)
 # the seat's eyes and stays there: after RESEAT_STILL seconds of that, with your head still over the
-# seat, the view fades and is set again (_reseat). Leaning out to the arm or a table doesn't count, nor
+# seat, the view fades and is set again (reseat). Leaning out to the arm or a table doesn't count, nor
 # does a quick duck. While you sit, the body is switched off, so the seat and the furniture round it
 # can't push you about; your real head still moves the view, so you can lean to a side table. Push the
 # stick, or walk away from the seat in your real room, and you stand up at `stand_at`, on the floor.
@@ -244,13 +267,13 @@ func sit(eye: Vector3, yaw: float, stand_at: Vector3) -> void:
 		return
 	seated = true
 	seat_eye = eye
+	seat_yaw = yaw
 	_seat_stand = stand_at
 	_held_for = 0.0
 	body.enabled = false
-	var ahead := -head.transform.basis.z   # which way your head faces in your real room
-	var turn := yaw - atan2(-ahead.x, -ahead.z)
-	global_transform = Transform3D(Basis(Vector3.UP, turn), eye - Basis(Vector3.UP, turn) * head.position)
+	_face_seat()
 	moved_at = Engine.get_physics_frames()
+	placed.emit()
 	await _fade_to(0.0)
 	if mine != _turn:
 		return
@@ -274,6 +297,7 @@ func stand() -> void:
 	global_position += Vector3(_seat_stand.x - head_at.x, 0.0, _seat_stand.z - head_at.z)
 	global_position.y = _floor_under(_seat_stand) + _stand_height   # the ground may not be level with where you sat down
 	moved_at = Engine.get_physics_frames()
+	placed.emit()
 	body.velocity = Vector3.ZERO
 	body.enabled = true
 	await _fade_to(0.0)
@@ -288,11 +312,67 @@ func _floor_under(at: Vector3) -> float:
 	return get_world_3d().direct_space_state.intersect_ray(ray).get("position", at).y
 
 
-func _fade_to(level: float) -> void:
+# Where stand() puts your feet, when the seat has gone somewhere else since you sat down.
+func stand_where(at: Vector3) -> void:
+	_seat_stand = at
+
+
+# Your eyes at the seat's, facing its way, however you hold your head in your real room.
+func _face_seat() -> void:
+	var ahead := -head.transform.basis.z   # which way your head faces in your real room
+	var turn := Basis(Vector3.UP, seat_yaw - atan2(-ahead.x, -ahead.z))
+	global_transform = Transform3D(turn, seat_eye - turn * head.position)
+
+
+# A seat that moves (a car's), or a board under your feet. Whoever moves you calls ride_from once, when
+# the ride begins, and ride() in each physics step after that: where his frame and the seat's eye are
+# now. Your origin is worked out from the frame, never added up, so 10,000 steps do not drift.
+func ride_from(view: Transform3D) -> void:
+	_view = view
+	_left_at = global_transform
+	_in = view.affine_inverse() * global_transform
+
+
+func ride(view: Transform3D, eye: Vector3) -> void:
+	if not global_transform.is_equal_approx(_left_at):   # a reseat came between
+		_in = _view.affine_inverse() * global_transform
+	var d := view * _view.affine_inverse()
+	var was := global_position
+	_view = view
+	_left_at = view * _in
+	global_transform = _left_at
+	body.global_transform = (d * body.global_transform).orthonormalized()   # this one is added up, so it may not grow
+	seat_eye = eye
+	seat_yaw = view.basis.get_euler().y
+	for c in hands:   # the hands you see too, or an empty one sticks to what it lies on
+		var seen := Hands.collision_hand(c)
+		seen.global_transform = d * seen.global_transform
+		seen.force_update_transform()
+	carry_held(d, (global_position - was) * Engine.physics_ticks_per_second)
+
+
+# What you hold comes along, by the move `d`, at `speed` metres a second. For a board this is all there
+# is to do: XR Tools moves the origin and the hands itself.
+func carry_held(d: Transform3D, speed: Vector3) -> void:
+	moved_at = Engine.get_physics_frames()
+	rode_at = moved_at
+	ride_speed = speed
+	for c in hands:
+		var thing := grabber.held(c) as Carried
+		if thing and thing.holder == c:   # in two hands: once
+			thing.ride(d)
+
+
+# How fast you are carried now. moved_at cannot tell: a ladder and a chair write that too.
+static func carried_speed() -> Vector3:
+	return ride_speed if Engine.get_physics_frames() - rode_at <= 1 else Vector3.ZERO
+
+
+func _fade_to(level: float, whole := SIT_FADE) -> void:
 	if _fading:
 		_fading.kill()
 	_fading = create_tween()
-	_fading.tween_method(_set_fade, _fade, level, maxf(SIT_FADE * absf(level - _fade), 0.01))
+	_fading.tween_method(_set_fade, _fade, level, maxf(whole * absf(level - _fade), 0.01))
 	await _fading.finished
 
 
@@ -304,7 +384,7 @@ func _set_fade(level: float) -> void:
 # Sitting: the stick, or walking away from the seat in your real room, stands you up. Your head held
 # well above or below the seat's eyes, right over the seat, sets the view again.
 func _seated_step(dt: float) -> void:
-	if _changing:
+	if _changing or ride_on:
 		return
 	var head_at := global_transform * head.position
 	var across := Vector2(head_at.x - seat_eye.x, head_at.z - seat_eye.z).length()
@@ -320,21 +400,29 @@ func _seated_step(dt: float) -> void:
 		return
 	_held_for += dt
 	if _held_for >= RESEAT_STILL:
-		_reseat()
+		reseat(false, false)
 
 
-# Sitting, you sat down or got up for real: the view fades, and in again with your eyes back at the
-# seat's, facing the way you face.
-func _reseat() -> void:
+# Sitting, the view fades, and in again with your eyes back at the seat's. You recentred the headset
+# (`quick`): facing the seat's way too. You sat down or got up for real: facing the way you face.
+func reseat(quick := false, face := true) -> void:
+	if not seated:
+		return
+	_turn += 1   # a sit or stand still fading gives up
 	_changing = true
 	_held_for = 0.0
 	var mine := _turn
-	await _fade_to(1.0)
+	var whole := QUICK_FADE if quick else SIT_FADE
+	await _fade_to(1.0, whole)
 	if mine != _turn:
 		return
-	global_position += seat_eye - global_transform * head.position
+	if face:
+		_face_seat()
+	else:
+		global_position += seat_eye - global_transform * head.position
 	moved_at = Engine.get_physics_frames()
-	await _fade_to(0.0)
+	placed.emit()
+	await _fade_to(0.0, whole)
 	if mine != _turn:
 		return
 	_changing = false

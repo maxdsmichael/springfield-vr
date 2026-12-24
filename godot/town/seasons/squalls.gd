@@ -8,6 +8,7 @@ const Fall := preload("res://lib/precipitation.gd")
 const CHANGE := 4.0     # seconds for the air and the drops of one weather to give way to the next
 const SNOW_HAZE := [0.0, 0.12, 0.44, 0.96, 0.77]
 var _town: Node
+var _driver: Node      # knows which car you sit in
 var _weather: Weather
 var _fall: Fall
 var _env: Environment
@@ -44,6 +45,7 @@ var _shower := false   # the wet came from rain, not from melting snow
 
 func setup(town: Node) -> void:
 	_town = town
+	_driver = town.get_meta("town_driver")
 	_weather = town.weather
 	_fall = _weather.fall
 	_env = town._env
@@ -268,7 +270,7 @@ func _process(dt: float) -> void:
 		_surroundings(_fall.drops.global_position)
 	_blow(_weather.wind, _fall._travel)
 	var eye := _fall.drops.global_position
-	_cars(eye, _town.car, null)
+	_cars(eye, _driver.dry_sedan(eye), _driver.wagon.prop)
 	var density: float = _shown.density if _blend < 1.0 else _haze(_weather.gust, eye)
 	if absf(density - _env.fog_density) > 0.00005:
 		_env.fog_density = density

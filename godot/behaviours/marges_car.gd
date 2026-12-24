@@ -1,5 +1,6 @@
 # The station wagon and the sedan share their controls and their wash. Cabin measurements are
-# relative to the car floor. Both models inherit their parking angle from the room.
+# relative to the car floor. Both models inherit their parking angle from the room. In the town
+# they can drive: town/vehicle/family_car.gd. In the house app they stay parked.
 extends Node3D
 
 const Trim := preload("res://lib/car_trim.gd")
@@ -10,7 +11,16 @@ const Radio := preload("res://lib/car_radio.gd")
 const DRIVER_EYE_LOCAL := Vector3(-0.42, 1.10, -0.08)
 const DRIVER_STAND_LOCAL := Vector3(-1.28, 0.0, -0.22)
 const SEAT_GRAB_LOCAL := Vector3(-0.58, 0.84, -0.22)
+const SAT_NEAR := 0.1       # metres: your seat is this one. It leans a little on its springs
+const SAT_ASIDE := 0.1      # metres
 const HORN_LOCAL := Vector3(-0.42, 0.827, -0.43)
+const GATE_SWEEP := AABB(Vector3(-.69, .41, 1.96), Vector3(1.38, 1.39, .99))   # shut, open and on its way, the liftgate stays in there
+const REMOTE_REACH := 25.0   # metres from the garage door
+# At these moments of _wipe_time the wipers set off or turn. The thump of the way back comes .09 s into its recording.
+const STROKES := {2.4: "car_wiper_out", 1.89: "car_wiper_back", 1.2: "car_wiper_out", .69: "car_wiper_back"}
+const WIPES := {"rain": 2.4, "storm": 0.0, "hurricane": 0.0}     # in this weather they sweep by themselves, and rest so many seconds after each pair of strokes
+const SOAKS := .4           # a second: a car of the town that comes out into the rain is wet all over in 2.5 s,
+const DRIES := .02          # and under a roof it dries in 50
 const SWITCH_LOCAL := Vector3(-0.626, 0.751, -0.496)
 const HEADLIGHTS_LOCAL := [Vector3(-0.697, 0.594, -2.388), Vector3(0.697, 0.594, -2.388)]   # the middles of the two headlight lenses
 
@@ -20,7 +30,9 @@ var prop: MeshInstance3D
 var driver_seat: Holdable
 var horn_button: PushButton
 var headlight_button: PushButton
+var garage_button: PushButton   # on the visor. PC detail only
 var headlights_on := false
+var braking := false
 var honks := 0
 var doors: Array[Door] = []
 var lids: Array[Hinge] = []
@@ -29,12 +41,19 @@ var wash := CarWash.new()
 var radio := Radio.new()
 var dashboard: Dashboard
 var frame: Node3D
+var car: Node3D             # what drives it. None in the house app
 var washer_button: PushButton
 var washer_tank: Node
 var _blades: Array[Node3D] = []
 var _wipe_time := 0.0
+var _wipe_rest := 0.0
+var _for_rain := false      # these strokes began by themselves,
+var _wash_next := false     # and WASH was pressed in the middle of them
+var _wet := 0.0             # how much of the rain falls on it, 0 to 1. In the town only
 var _weather_time := 0.0
-var _opener: Node
+var _mode := ""             # the weather where there is no weather node: what --weather says
+var _opener: Node           # the garage door,
+var _bulb: Node             # and the lamp in there
 var _weather: Node
 var _flashes: Tween
 var _yard: Node
@@ -44,6 +63,7 @@ var _head_lenses: MeshInstance3D   # the car's own lenses: parts of the prop
 var _tail_lenses: MeshInstance3D
 var _lens_on_mat: StandardMaterial3D
 var _tail_on_mat: StandardMaterial3D
+var _brake_mat: StandardMaterial3D
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -52,6 +72,12 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	frame = prop
 	if "weather" in app:
 		_weather = app.weather
+		_weather.climate_changed.connect(look_out)
+	else:
+		var args := OS.get_cmdline_user_args()
+		var i := args.find("--weather")
+		if i >= 0 and i+1 < args.size():
+			_mode = args[i+1]
 	_build_driver_seat()
 	_build_controls()
 	_build_bodywork()
@@ -59,6 +85,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_apply_lights()
 	radio.setup(frame, sedan, dashboard)
 	_build_washers()
+	if app.has_meta("town"):
+		car = load("res://town/vehicle/family_car.gd").new()   # the house app has no such file
+		add_child(car)
+		car.fit(self)
 	set_physics_process(false)
 
 
@@ -125,10 +155,11 @@ func _build_bodywork() -> void:
 			# Both may move through the same space. A descending shutter
 			# owns it until it is parked overhead and the motor has stopped.
 			lid.allowed = func(_hand: XRController3D) -> bool:
-				return _opener != null and _opener.opening >= 1.0 and _opener.heading == 0
+				return _opener != null and (_opener.opening >= 1.0 and _opener.heading == 0 or not gate_meets(_opener.doorway()))
 	for panel: MeshInstance3D in panels:
 		_panel_paint(panel)
 	add_child(wash)
+	wash.roams = app.has_meta("town")
 	wash.setup(prop, panels, sedan)
 	wash.finished.connect(_clean)
 	for door in doors:
@@ -150,13 +181,34 @@ func _lid_feedback(lid: Hinge, panel: MeshInstance3D) -> void:
 	if panel.name == &"moving car liftgate":
 		latch = panel.transform.affine_inverse() * Vector3(0,.71,2.287)
 	lid.opened.connect(func():
-		Sounds.play("toaster_pop", panel.to_global(latch), -5, .88)
+		if car:
+			car.lid_opened(lid, panel.to_global(latch))
+		else:
+			Sounds.play("toaster_pop", panel.to_global(latch), -5, .88)
 		if lid.holder:
 			Haptics.clack(lid.holder, .42))
 	lid.shut.connect(func():
 		var weight := clampf((lid.closing_speed - Hinge.CLOSING) / 4.0, 0, 1)
+		if car:
+			car.lid_shut(lid, panel.to_global(latch), weight)
+			return
 		var take := "garage_door_clunk" if weight > .55 else "laundry_shut"
 		Sounds.play(take, panel.to_global(latch), lerpf(-7,-1,weight), .92))
+
+
+func gate_open() -> bool:
+	return _gate.holder != null or not _gate.body.freeze or absf(_gate.angle()) > Hinge.LATCHED
+
+
+# As the wagon stands now, its liftgate would swing through this doorway. Out in the street, or parked deep in the garage,
+# it is free.
+func gate_meets(doorway: AABB) -> bool:
+	return doorway.intersects(frame.global_transform * GATE_SWEEP)
+
+
+# Out of its place at home, somewhere in the town.
+func away() -> bool:
+	return car != null and car.away
 
 
 func _build_driver_seat() -> void:
@@ -165,22 +217,36 @@ func _build_driver_seat() -> void:
 	spot.position = SEAT_GRAB_LOCAL
 	frame.add_child(spot)
 
-	var eye := frame.to_global(DRIVER_EYE_LOCAL)
-	var stand := frame.to_global(DRIVER_STAND_LOCAL)
-
 	driver_seat = Holdable.new()
 	driver_seat.locks_hand = false
 	driver_seat.priority = -1
 	driver_seat.within = 0.24
 	driver_seat.measure = func(p: Vector3) -> float:
-		var box := AABB(frame.to_global(SEAT_GRAB_LOCAL) - Vector3(0.38, 0.28, 0.34), Vector3(0.76, 0.56, 0.68))
-		return p.distance_to(p.clamp(box.position, box.end))
-	driver_seat.allowed = func(_hand: XRController3D) -> bool:
-		return not eye.is_equal_approx(app.player.seat_eye) and _driver_door_open()
+		var box := AABB(SEAT_GRAB_LOCAL - Vector3(0.38, 0.28, 0.34), Vector3(0.76, 0.56, 0.68))
+		var at := frame.to_local(p)
+		return at.distance_to(at.clamp(box.position, box.end))
+	# Sitting in it, and with your head somewhere else than the seat's: a squeeze sets your view again.
+	driver_seat.allowed = func(hand: XRController3D) -> bool:
+		if not _sat_in():
+			return _driver_door_open()
+		return car != null and not car.rolling and hand.get_has_tracking_data() \
+				and app.player.head.global_position.distance_to(app.player.seat_eye) > SAT_ASIDE
 	driver_seat.taken.connect(func(_hand: XRController3D):
-		app.player.sit(eye, 0.0, stand))
+		if _sat_in():
+			app.player.reseat(true)
+		else:
+			sit())
 	spot.add_child(driver_seat)
 	spot.add_to_group("seats")
+
+
+# Behind its wheel, wherever it stands now.
+func sit() -> void:
+	app.player.sit(frame.to_global(DRIVER_EYE_LOCAL), frame.global_rotation.y, frame.to_global(DRIVER_STAND_LOCAL))
+
+
+func _sat_in() -> bool:
+	return frame.to_global(DRIVER_EYE_LOCAL).distance_to(app.player.seat_eye) < SAT_NEAR
 
 
 func _driver_door_open() -> bool:
@@ -266,13 +332,12 @@ func _build_controls() -> void:
 		# parked wheel upright enough to see all three instruments through it.
 		var tilt := Basis(Vector3.RIGHT, deg_to_rad(-11.0))
 		var pad := dashboard.wheel(frame, HORN_LOCAL + Vector3(0,-.014,.049), tilt)
-		Trim.solid(pad)
-		horn_button = PushButton.new()
-		pad.add_child(horn_button)
-		horn_button.build(-tilt.z, .012)
+		horn_button = Trim.button(pad, .012)   # it turns with the wheel, so it goes in along the wheel's own line
 		horn_button.pressed.connect(honk)
 		headlight_button = Trim.button(dashboard.headlights(frame), .012)
 		headlight_button.pressed.connect(toggle_headlights)
+		garage_button = Trim.button(dashboard.remote(frame), .005)
+		garage_button.pressed.connect(_call_door)
 		return
 
 	var col_mesh := MeshInstance3D.new()
@@ -408,25 +473,72 @@ func _build_washers() -> void:
 			plate.bar(Vector3(x,.388,2.475),Vector3(.011,.007,.004),Color("#766975"))
 		plate.finish(frame, "tailgate plate", "painted_metal")
 		Trim.letter(frame, "S I M P", Vector3(0,.342,2.475), .067, Color("#3B3344"))
-		_find_garage.call_deferred()
-	_weather_time = 0
+	_find_garage.call_deferred()
 
 
 func _find_garage() -> void:
 	for b in app.house.behaviours:
-		if b.get_meta("room", null) != get_meta("room"):
-			continue
 		if b.has_method("door_box"):
 			_opener = b
-			_opener.liftgate = _gate
-		if b.has_method("set_snow"):
+		elif b.name == &"lamp (ceiling bulb)":
+			_bulb = b
+		elif not sedan and b.has_method("set_snow") and b.get_meta("room", null) == get_meta("room"):
 			_yard = b
+	if _opener and not sedan:
+		_opener.wagon = self
+		_opener.moved.connect(look_out)
+	if _opener and dashboard:
+		_opener.moved.connect(func() -> void: dashboard.door_moves(_opener.heading != 0))
+	look_out()
+
+
+# The button on the visor. Too far away, or without power, it only says no.
+func _call_door(hand: XRController3D) -> void:
+	Sounds.play("lamp_click", garage_button.part.global_position, -6, 1.07)
+	if _opener and app.house.appliances_on and frame.global_position.distance_to(_opener.closed_center()) < REMOTE_REACH:
+		_opener.press()
+		_light_garage()
+	elif hand:
+		Haptics.play(hand, [[195., .5, .03], [0., 0., .09], [195., .5, .03]])
+
+
+# The car itself wants out, whatever the door does now. False: no power.
+func open_garage() -> bool:
+	if not app.house.appliances_on:
+		return false
+	if _opener.heading < 1:
+		_opener.next_up()
+		_opener.press()
+	_light_garage()
+	return true
+
+
+# After dusk the lamp in there comes on with the door.
+func _light_garage() -> void:
+	var now := House.time_weights(app.house.solar_hour)
+	if _bulb and now.z + now.w > .5:
+		_bulb.set_lights(true)
+
+
+# It stands in the garage, and the door is not up. The way out is 1 ahead or -1 back. Else 0.
+func way_out() -> int:
+	if _opener == null or _opener.opening >= 1.0 or not app.house.view.rooms.garage.has_point(frame.to_global(Vector3(0,.5,0))):
+		return 0
+	return 1 if frame.to_local(_opener.closed_center()).z < 0.0 else -1
+
+
+# Nothing moves the door now, and it is not up.
+func door_waits() -> bool:
+	return _opener.heading == 0
 
 
 func _wash_glass(hand: XRController3D) -> void:
 	if washer_tank and _wipe_time > 0.0:
+		_wash_next = _for_rain
 		return   # the switch starts one complete pair of strokes
+	_for_rain = false
 	_wipe_time = 2.4
+	set_process(true)
 	if washer_tank:
 		wash.washer(washer_tank.pump(hand))
 		return
@@ -449,29 +561,78 @@ func _screen(x: float, up: float) -> Vector3:
 	return Vector3(x, .852 + up*.657, -1.017 + up*.754)
 
 
+# The sky has changed, the garage door starts or stops, or another roof is over the car (family_car.gd). They call
+# this, so a parked car never has to ask.
+func look_out() -> void:
+	_meet_weather()
+	set_process(_busy())
+
+
+# What takes longer than one look: the wipers move or wait for the next stroke, the car gets wet or dries, the garage
+# door runs over the wagon's tail.
+func _busy() -> bool:
+	if _wipe_time > 0.0 or not sedan and _opener != null and _opener.heading != 0:
+		return true
+	return car != null and (_wet != float(car.open) or _rained_on())
+
+
+# Its engine runs and nothing is over it: then the wipers sweep by themselves.
+func _rained_on() -> bool:
+	return car.state == car.READY and car.open and _weather.mode in WIPES
+
+
+# Off as soon as nothing of that goes on (_busy).
 func _process(dt: float) -> void:
 	if _wipe_time > 0:
+		var was := _wipe_time
 		_wipe_time = maxf(0, _wipe_time - dt)
+		if car:
+			for at: float in STROKES:
+				if was >= at and _wipe_time < at:
+					car.say(STROKES[at], -7.5, 1.1)
+			if _wash_next and _wipe_time > 1.2 and _wipe_time - dt <= 1.2:
+				_wipe_time = 0.0         # the blades lie down after the first of the two strokes, too
 		_blade_angle(1.49 * (.5 - .5*cos(TAU * _wipe_time / 1.2)))
+	if car:
+		_wipe_rain(dt)
+		if _wet != float(car.open):
+			_wet = move_toward(_wet, float(car.open), dt * (SOAKS if car.open else DRIES))
+			if car.open:
+				_weather_time = 0
 	_weather_time -= dt
-	if _weather_time > 0:
-		return
-	_weather_time = .4
-	var mode := ""
-	if _weather:
-		mode = _weather.mode
-	else:
-		var args := OS.get_cmdline_user_args()
-		var i := args.find("--weather")
-		if i >= 0 and i+1 < args.size():
-			mode = args[i+1]
+	var busy := _busy()
+	if _weather_time <= 0.0 or not busy:      # and once more at the end, as it is then
+		_weather_time = .4
+		_meet_weather()
+	set_process(busy)
+
+
+func _meet_weather() -> void:
+	var mode: String = _weather.mode if _weather else _mode
+	if car and not mode in WIPES:             # it gets wet and dries slowly, but only where one can see it
+		_wet = float(car.open)
 	# Only the tail of the wagon catches windblown rain under the raised shutter.
-	var exposure := 1.0 if sedan else (float(_opener.opening) if _opener else 0.0)
+	var gap := float(_opener.opening) if _opener else 0.0
 	# In the town every car carries the same snow, and gets it from town/seasons/landscape.gd.
-	wash.weather("" if app.has_meta("town") and mode in Settings.SNOW_LEVELS else mode, exposure)
+	wash.weather("" if app.has_meta("town") and mode in Settings.SNOW_LEVELS else mode, _wet if car else 1.0 if sedan else gap)
 	radio.set_storm(mode == "storm" or mode == "hurricane")
 	if _yard:
-		_yard.set_snow(mode in Settings.SNOW_LEVELS, exposure)
+		_yard.set_snow(mode in Settings.SNOW_LEVELS, gap)
+
+
+# In a storm one pair of strokes runs into the next.
+func _wipe_rain(dt: float) -> void:
+	if _wipe_time > 0.0:
+		return
+	_wipe_rest = _wipe_rest - dt if _rained_on() else 0.0
+	if _wash_next:
+		_wash_next = false
+		_wash_glass(null)
+	elif _rained_on() and _wipe_rest <= 0.0:
+		_for_rain = true
+		_wipe_time = 2.4
+		_wipe_rest = WIPES[_weather.mode]
+		wash.sweep()
 
 
 func _build_lights() -> void:
@@ -482,6 +643,8 @@ func _build_lights() -> void:
 	_tail_on_mat = StandardMaterial3D.new()
 	_tail_on_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tail_on_mat.albedo_color = Color(1.0, 0.18, 0.14)
+	_brake_mat = _tail_on_mat.duplicate()
+	_brake_mat.albedo_color = Color(1.0, 0.32, 0.30)
 
 	_beam_root = Node3D.new()
 	_beam_root.name = "headlight beams"
@@ -514,14 +677,17 @@ func _build_lights() -> void:
 
 func honk(hand: Node = null) -> void:
 	honks += 1
-	Sounds.play("car_horn", frame.to_global(Vector3(0,.65,-2.1)), 2.0, .84 if sedan else 1.0)
+	if car:                       # it sounds as long as the button is in, and drives along
+		car.horn(true)
+	else:
+		Sounds.play("car_horn", frame.to_global(Vector3(0,.65,-2.1)), 2.0, .84 if sedan else 1.0)
 	if hand is XRController3D:
 		Haptics.pulse(hand, 0.82, 0.12, 145.0)
 
 
 func toggle_headlights(hand: Node = null) -> void:
 	headlights_on = not headlights_on
-	Sounds.play("knob_chunk", headlight_button.part.global_position, -3.0, 1.1 if headlights_on else 0.92)
+	Sounds.play("knob_chunk", headlight_button.part.global_position, -18.0, 1.1 if headlights_on else 0.92)
 	if hand is XRController3D:
 		Haptics.clack(hand, 0.55)
 	_apply_lights()
@@ -530,13 +696,19 @@ func toggle_headlights(hand: Node = null) -> void:
 func _apply_lights() -> void:
 	if dashboard:
 		dashboard.paint.set_shader_parameter("powered", headlights_on)
-	if _beam_root:
-		_beam_root.visible = headlights_on
+	if _beam_root:                               # the two cones show it where no light falls on a road
+		_beam_root.visible = headlights_on and not away() and not (car and car.driven)
 	_head_lenses.material_override = _lens_on_mat if headlights_on else null   # off, they are as the car is painted
-	_tail_lenses.material_override = _tail_on_mat if headlights_on else null
+	light_tail()
+	if car:                                      # one light on the road is enough: that of the car you drive
+		car.lamp.visible = headlights_on and car.driven
 	var room: Node3D = get_meta("room", null)
 	if app and app.house and room:
-		app.house.set_glow(room, "car_headlights", Color(0.18, 0.17, 0.13) if headlights_on else Color.BLACK)
+		app.house.set_glow(room, "car_headlights", Color(0.18, 0.17, 0.13) if headlights_on and not away() else Color.BLACK)
+
+
+func light_tail() -> void:
+	_tail_lenses.material_override = _brake_mat if braking else _tail_on_mat if headlights_on else null
 
 
 func tidy() -> void:
@@ -548,6 +720,10 @@ func tidy() -> void:
 		dashboard.tidy()
 	radio.tidy()
 	_wipe_time = 0
+	_wash_next = false
 	_blade_angle(0.0)
+	if car:                                      # it is at home again (house.gd tells the Driver first)
+		_wet = float(car.open)
 	if wash != null:
 		wash.reset()
+	look_out()

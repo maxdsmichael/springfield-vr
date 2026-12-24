@@ -33,7 +33,7 @@ var _tick := 0                   # the step it was last in
 var _strain_step := 0            # how far through STRAIN_STEPS the spring is wound right now
 var _at_stop := false            # already buzzed against a hard stop on this twist
 var _rest: Basis
-var _held: Basis                 # the hand when it took hold, or when the knob last clicked
+var _held: Basis                 # the hand (_hand) when it took hold, or when the knob last clicked
 var _from := 0.0                 # where the knob was when the hand took hold
 
 
@@ -43,7 +43,7 @@ func _ready() -> void:
 	_tick = _step_at(angle)
 	set_process(false)   # it only works while a hand holds it
 	taken.connect(func(c: XRController3D):
-		_held = c.global_basis.orthonormalized()
+		_held = _hand(c)
 		_from = angle
 		_strain_step = 0
 		_at_stop = false
@@ -69,9 +69,15 @@ func _reach_box() -> AABB:   # reach() measures to its middle (Holdable.far_from
 # turn that is about that axis, so it reads the same however the hand is held: level over an upright
 # tap handle, or thumb-up on a dial that faces you.
 func _twist(c: XRController3D) -> float:
-	var along := ((part.get_parent() as Node3D).global_basis * (_rest * axis)).normalized()
-	var turn := (c.global_basis.orthonormalized() * _held.inverse()).get_rotation_quaternion()
+	var along := (_rest * axis).normalized()
+	var turn := (_hand(c) * _held.inverse()).get_rotation_quaternion()
 	return wrapf(2.0 * atan2(Vector3(turn.x, turn.y, turn.z).dot(along), turn.w), -PI, PI)
+
+
+# The hand as what the knob sits on sees it: a car's dashboard and your hand go round a bend together,
+# and that is no twist.
+func _hand(c: XRController3D) -> Basis:
+	return (part.get_parent() as Node3D).global_basis.orthonormalized().inverse() * c.global_basis.orthonormalized()
 
 
 # For a behaviour: put it at a position without a hand.
@@ -133,7 +139,7 @@ func _process(_dt: float) -> void:
 		_show(angle + step * GIVE * STRAIN)
 		return
 	angle += step * detent
-	_held = holder.global_basis.orthonormalized()   # the next position needs a fresh twist
+	_held = _hand(holder)   # the next position needs a fresh twist
 	_strain_step = 0
 	_at_stop = false
 	_show(angle)

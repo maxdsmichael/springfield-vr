@@ -132,7 +132,8 @@ func _gauge(at: Vector3, r: float, angle: float) -> void:
 	bar(at + Vector3.BACK*.004, Vector3(.011,.011,.004), white)
 
 
-# Both cars stay parked. A single soft contact patch follows the actual pitch of the concrete.
+# A single soft contact patch, which lies as flat as the ground under the wheels. In the town it goes with the car
+# and does not lean with its body.
 func contact(frame: Node3D, sedan: bool) -> void:
 	var half_length := 1.965 if sedan else 2.29
 	var shade := Color("#362337", .43)
@@ -194,15 +195,15 @@ func cabin(prop: Node3D, sedan: bool) -> MeshInstance3D:
 		bar(Vector3(side*.111,.617,.126),Vector3(.036,.011,.025),Color("#E65D45"))
 		for row in 2:
 			cushion(Vector3(side*.41,.398,.08+row*.8),Vector3(.55,.075,.45),carpet)
-	for x in [-.49,-.335]:
-		bar(Vector3(x,.51,-.535), Vector3(.021,.18,.054), charcoal)
-		cushion(Vector3(x,.46,-.473), Vector3(.094,.062,.11), charcoal,-.28)
-		for j in range(-2,3):
-			bar(Vector3(x+j*.014,.46,-.415), Vector3(.005,.043,.008),Color("#705A62"))
-	if not sedan:
-		cushion(Vector3(0,.58,-.23), Vector3(.035,.20,.035), Color("#A19AA0"), -.18)
-		cushion(Vector3(0,.68,-.25), Vector3(.08,.055,.055), charcoal)
-	if not Settings.pc_detail:
+	if not Settings.pc_detail:   # there a driver moves them, so lib/pc_shapes/cabins.gd makes them one by one
+		for x in [-.49,-.335]:
+			bar(Vector3(x,.51,-.535), Vector3(.021,.18,.054), charcoal)
+			cushion(Vector3(x,.46,-.473), Vector3(.094,.062,.11), charcoal,-.28)
+			for j in range(-2,3):
+				bar(Vector3(x+j*.014,.46,-.415), Vector3(.005,.043,.008),Color("#705A62"))
+		if not sedan:
+			cushion(Vector3(0,.58,-.23), Vector3(.035,.20,.035), Color("#A19AA0"), -.18)
+			cushion(Vector3(0,.68,-.25), Vector3(.08,.055,.055), charcoal)
 		_instruments(prop, sedan, charcoal)
 	# Thin rear-view mirror, stem, sun visors and a small overhead map light.
 	cushion(Vector3(0,1.206,-.471),Vector3(.032,.124,.036),charcoal)

@@ -24,6 +24,7 @@ func run(t: Node) -> void:
 	await _car_wash_drain_and_glass(t)
 	await _yard_work(t)
 	await _drivers(t)
+	await _parked_cars_rest(t)
 	await _bulb(t)
 	await _car_lids(t)   # finishes outside, behind the sedan
 
@@ -181,6 +182,76 @@ func _drivers(t: Node) -> void:
 	t.app.house.tidy()
 	t.app.player.spawn(at(4.1,3.1,0), 0)
 	await t._frames(4)
+
+
+# A parked car does nothing. The sky and the big door tell it when something changes, and it works only while its wipers
+# move, or while the door runs over the wagon's tail.
+func _parked_cars_rest(t: Node) -> void:
+	var sky: Node = t.app.weather
+	var was := [sky.mode, sky.season]
+	var opener: Node = t._behaviour("garage_door (garage door opener)")
+	var yard: Node = t._behaviour("yard_tools (garden tool rack)")
+	var wagon: Node = t._behaviour("marges_car (marges car)")
+	var cars: Array[Node] = [wagon]
+	if t.app.house.has_node("front-porch"):
+		cars.append(t._behaviour("homers_car (homers car)"))
+	var resting := func() -> bool: return cars.all(func(car: Node) -> bool: return not car.is_processing())
+	# How much rain, and how much snow falls on each: the wagon stands under the roof, the sedan on the drive.
+	var meets := func(what: Vector2, storm: bool) -> bool: return cars.all(func(car: Node) -> bool:
+		return car.wash._weather.is_equal_approx(what if car.sedan else what * opener.opening) and car.radio._storm == storm)
+	sky.configure("clear", "summer")
+	await t._frames(3)
+	t.check("both parked cars rest", resting.call() and meets.call(Vector2.ZERO, false))
+	sky.configure("rain", "summer")
+	t.check("rain falls on the sedan alone, and both rest on", resting.call() and meets.call(Vector2(.69, 0), false))
+	sky.configure("storm", "summer")
+	t.check("a storm is in both radios at once, and both rest on", resting.call() and meets.call(Vector2.RIGHT, true))
+
+	opener.seconds = 2.0
+	opener.press()
+	var began := Time.get_ticks_msec()
+	var most := 0.0
+	var late := 0.0
+	var wet := 0.0
+	var alone := true
+	while opener.heading != 0 and Time.get_ticks_msec() - began < 6000:
+		await t.get_tree().process_frame
+		var now: float = wagon.wash._weather.x
+		most = maxf(most, now - wet)
+		late = maxf(late, opener.opening - now)
+		wet = now
+		alone = alone and (opener.heading == 0 or wagon.is_processing()) and (cars.size() == 1 or not cars[1].is_processing())
+	t.check("while the door runs the rain comes in over the wagon's tail, at most %.2f of it in one step and %.2f behind the door" % [most, late], most < .3 and late < .3)
+	t.check("the wagon works for that, and the sedan does not", alone)
+	await t._frames(1)
+	t.check("the door is up: all the rain, and both rest again", opener.opening == 1.0 and resting.call() and meets.call(Vector2.RIGHT, true))
+	sky.configure("snow", "winter")
+	t.check("snow comes in there too, and lies before the yard tools", resting.call() and meets.call(Vector2.DOWN, false) and yard._snow and yard._opening == 1.0)
+	opener.tidy()
+	t.check("the door is put down: the wagon is dry at once", resting.call() and meets.call(Vector2.DOWN, false) and yard._opening == 0.0)
+	opener.seconds = 8.0
+	sky.configure("clear", "summer")
+
+	for car: Node in cars:
+		var home: Transform3D = car._blades[0].transform
+		car._wash_glass(null)
+		await t._frames(6)
+		t.check(car.prop.name + " works while its wipers move", car.is_processing() and not home.is_equal_approx(car._blades[0].transform))
+		began = Time.get_ticks_msec()
+		while car._wipe_time > 0.0 and Time.get_ticks_msec() - began < 6000:
+			await t.get_tree().process_frame
+		await t.get_tree().process_frame
+		t.check(car.prop.name + " rests as they lie down", resting.call() and home.is_equal_approx(car._blades[0].transform))
+	# Tidy in the middle of all of it: the door half way, the blades up.
+	opener.press()
+	for car: Node in cars:
+		car._wash_glass(null)
+	await t._frames(12)
+	t.app.house.tidy()
+	t.check("and after Tidy both rest", resting.call() and meets.call(Vector2.ZERO, false))
+	await t._frames(3)
+	t.check("for good", resting.call())
+	sky.configure(was[0], was[1])
 
 
 # Cover the parked car from outside with the same physics rays and fan the nozzle uses.
@@ -410,6 +481,9 @@ func _big_door(t: Node) -> void:
 		and shut.position.y <= 0.01 and shut.end.y >= 2.13 and shut.size.z < 0.08 and absf(shut.end.z - doorway.position.z) < 0.01)
 	t.check("the door starts shut and still", opener.opening == 0.0 and opener.heading == 0)
 	opener.seconds = 2.0   # quicker than in the house, so the whole house test fits its time
+	var moves := [0]
+	var count := func() -> void: moves[0] += 1
+	opener.moved.connect(count)
 
 
 	await t._press(outside)
@@ -425,6 +499,8 @@ func _big_door(t: Node) -> void:
 	await t.get_tree().create_timer(part_way * opener.seconds + 1.0).timeout
 	t.check("it comes to rest shut, and the hum stops", opener.opening == 0.0 and opener.heading == 0 and not opener._hum.playing
 		and opener.door_box().is_equal_approx(shut))
+
+	t.check("it said so at each start and each stop (%d times)" % moves[0], moves[0] == 4)
 
 	await t._press(button)
 	await t.get_tree().create_timer(opener.seconds + 1.0).timeout
@@ -470,8 +546,11 @@ func _big_door(t: Node) -> void:
 	await t.get_tree().create_timer(0.3).timeout
 
 	# Tidying shuts it at once, silent.
+	moves[0] = 0
 	t.app.house.tidy()
 	await t._frames(3)
+	t.check("and once when it is put (%d)" % moves[0], moves[0] == 1)
+	opener.moved.disconnect(count)
 	t.check("tidying shuts the door and stops it", opener.opening == 0.0 and opener.heading == 0 and not opener._hum.playing and opener.door_box().is_equal_approx(shut))
 	opener.seconds = 8.0
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)

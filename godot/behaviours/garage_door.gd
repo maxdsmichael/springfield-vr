@@ -6,7 +6,8 @@
 # real sectional garage door does. At the top it stops with a clunk and the hum stops. Press again and
 # it comes back down, and settles on the floor with a thud. Press while it is moving and it stops where
 # it is; the next press sends it the other way. A thrown thing that strikes the button presses it too.
-# The wagon's liftgate must latch before the shutter can come down.
+# The wagon's liftgate must latch before the shutter can come down, while the wagon stands in its way.
+# In the town cars drive in and out here. Coming down, the door turns round over one and goes up again.
 #
 # The doorway leads out onto the driveway (rooms/front-porch). The door stops the body like a wall
 # while any of it hangs in the doorway: a block as big as the shut door rides up with its bottom edge,
@@ -28,18 +29,23 @@
 # It does no work each frame while the door stands still.
 extends Node3D
 
+signal moved                # it starts, stops or stands somewhere else now
+
 var seconds := 8.0          # bottom to top, or top to bottom (a test may make it quicker)
 const CORNER := 0.2         # metres: the radius of the bend where the side tracks meet the ceiling tracks
 const HUM_LOUD := -4.0      # decibels
+const GATHERS := 0.2        # seconds until it runs at full speed, when it starts half way. So long it takes to stop, too
+const OVER_CAR := 0.1       # metres: this far over a car it begins to turn round
 
 var app: Node
 var prop: Node3D
 var button: PushButton
 var outside_button: PushButton
-var liftgate: Hinge
+var wagon: Node             # its liftgate and the door move through the same space (marges_car.gd)
 var sections: Array[MeshInstance3D] = []   # from the bottom up
 var opening := 0.0          # 0 shut, 1 all the way up: how far along its run the door is
 var heading := 0            # +1 going up, -1 coming down, 0 standing still
+var _pace := 0.0            # how fast it runs that way now, -1 to 1
 var presses := 0            # how many times the button was pressed: for the room's test
 var _last := -1             # the way it last moved, so a press after a stop sends it back
 var _shut: Array[Transform3D] = []   # each section's place when shut, in the prop's frame
@@ -113,7 +119,14 @@ func _pushed(_hand: XRController3D, source: PushButton) -> void:
 func supply_changed(powered: bool) -> void:
 	if not powered and heading != 0:
 		_stop("")
-		_last = -1   # the next press raises a door left halfway up
+		next_up()   # a door left halfway up
+
+
+# Whatever it did before, the next press raises it: a car in here wants out.
+func next_up() -> void:
+	if heading < 0:
+		_stop("")
+	_last = -1
 
 
 # The button was pressed: start, stop, or turn round.
@@ -130,16 +143,23 @@ func press() -> void:
 		heading = -1
 	else:
 		heading = -_last
-	if heading < 0 and liftgate and (liftgate.holder or not liftgate.body.freeze or absf(liftgate.angle()) > Hinge.LATCHED):
+	if heading < 0 and wagon and wagon.gate_open() and wagon.gate_meets(doorway()):
 		heading = 0
 		return
 	_last = heading
+	_pace = 0.0 if opening > 0.0 and opening < 1.0 else float(heading)   # from an end it starts gently by itself (_place)
 	_hum.play()
 	set_physics_process(true)
+	moved.emit()
 
 
 func _physics_process(dt: float) -> void:
-	opening = clampf(opening + heading * dt / seconds, 0.0, 1.0)
+	if heading < 0 and _car_at(_wall.position.y - _wall_at.y - OVER_CAR):
+		heading = 1
+		_last = 1
+		moved.emit()
+	_pace = move_toward(_pace, heading, dt / GATHERS)
+	opening = clampf(opening + _pace * dt / seconds, 0.0, 1.0)
 	_place()
 	if opening >= 1.0:
 		_stop("garage_door_clunk")
@@ -153,6 +173,22 @@ func _stop(sound: String) -> void:
 	set_physics_process(false)
 	if sound:
 		Sounds.play(sound, door_box().get_center())
+	moved.emit()
+
+
+# Whether a car of the town is in the doorway, `high` metres over its floor. The house app has none.
+func _car_at(high: float) -> bool:
+	if not app.has_meta("town_driver"):
+		return false
+	var hole := doorway()
+	var from := Vector3(hole.position.x, hole.position.y + high, hole.get_center().z)
+	return app.get_meta("town_driver").car_on(from, from + Vector3(hole.size.x, 0, 0))
+
+
+# The doorway, as thick as the door: a box in the world.
+func doorway() -> AABB:
+	var size: Vector3 = _wall.get_child(0).shape.size
+	return prop.global_transform * AABB(_wall_at - size * 0.5, size)
 
 
 # A point on the track, `along` metres from where the door's foot stands when shut, as metres back
@@ -182,6 +218,8 @@ func _place() -> void:
 		var foot := _feet[0] + Vector3(0, low.y, -low.x)   # north is -z
 		sections[i].transform = Transform3D(Basis(Vector3.RIGHT, -tip), foot) * Transform3D(Basis(), -_feet[i]) * _shut[i]
 		along += tall
+	if heading == 0:   # put there: by Tidy, or by a test
+		moved.emit()
 
 
 # How far the door has tipped at its top, in degrees: 0 standing in the doorway, 90 lying flat overhead.
@@ -221,12 +259,12 @@ func hit(by: Node3D, at: Vector3, _speed: float) -> void:
 	button.knock(by)
 
 
-# "Tidy the room": the door shut and still, the button out.
+# "Tidy the room": the door shut and still, the button out. Never shut on a car: then it is up.
 func tidy() -> void:
 	button.reset_knock()
 	heading = 0
 	_last = -1
-	opening = 0.0
+	opening = 1.0 if _car_at(_height * 0.4) else 0.0
 	_hum.stop()
 	set_physics_process(false)
 	button.stays = false

@@ -1,4 +1,4 @@
-# The same hands, wash and controls as the garage car. The sedan is parked uphill.
+# The same hands, wash and controls as the wagon in the garage. At home the sedan stands on the slope of the drive.
 extends "res://behaviours/marges_car.gd"
 
 

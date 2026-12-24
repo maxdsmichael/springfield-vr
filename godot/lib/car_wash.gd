@@ -13,6 +13,7 @@ const COLUMNS := 8
 const UPLOAD_INTERVAL := 1.0 / 22.0
 const COMPLETE_SHARE := 0.91
 const PAINT_STEP := 0.04   # seconds of spray on one spot painted as one brush (see Stroke)
+const SWEPT := 2.5                # seconds after a wash or a stroke began: the clean arcs still show
 const GLASS_DRY := 1.0 / 0.18   # after the wipers park, give the last rivulets time to drain
 
 class Coat:
@@ -58,6 +59,7 @@ class Stroke:
 	var tick: int                      # the physics tick it was last sprayed on
 
 var _car: Node3D
+var roams := false                 # a car of the town: where it stands decides what gets wet, and then all of it does. Set it before setup()
 var _outside := false
 var _weather := Vector2.ZERO
 var _wash_water := 0.0
@@ -156,12 +158,26 @@ func apply_panel_materials(mesh: MeshInstance3D) -> void:
 		paint.set_shader_parameter("gleam", 0.0)
 		paint.set_shader_parameter("bodywork", coat.sections > 1)
 		paint.set_shader_parameter("outside", _outside)
+		paint.set_shader_parameter("roams", roams)
 		if is_glass:
 			paint.render_priority = 1
 			if mesh == _car:
 				_windshield.append(paint)
 		mesh.set_surface_override_material(surface, paint)
 		coat.materials.append(paint)
+
+
+# A wheel that was cut out of the body, with its middle at `place` in the car's frame. It keeps the dirt it had: its
+# paint is a copy of the body's that reads the same picture. The wheel turns under it, and the dirt turns with the tyre.
+func share_paint(mesh: MeshInstance3D, place: Transform3D) -> void:
+	var coat: Coat = _coats[_car]
+	for i in mesh.get_surface_override_material_count():
+		var paint := mesh.get_surface_override_material(i) as ShaderMaterial
+		if paint in coat.materials:
+			paint = paint.duplicate()
+			paint.set_shader_parameter("rest_pose", coat.rest * place)
+			mesh.set_surface_override_material(i, paint)
+			coat.materials.append(paint)
 
 
 static func _build_surface_mask(coat: Coat, faces: PackedVector3Array) -> void:
@@ -606,12 +622,26 @@ func washer(strength: float = 1.0) -> void:
 	set_process(true)
 
 
+# The wipers sweep for the rain alone. Right after the last strokes the clean arcs stay, and the rain goes on coming back into them.
+func sweep() -> void:
+	if _wash_age > SWEPT:
+		washer(0.0)
+		return
+	_dose = 0.0
+	_wash_water = 0.0
+	_glass(&"spritz", 0.0)
+	_wash_age = 0.0
+	_blade = 0.0
+	_send_wiper()
+	set_process(true)
+
+
 func wipe(angle: float) -> void:
 	if Settings.pc_detail and _wash_age < GLASS_DRY:
 		_blade = angle
-		# Rain reaches the parked wagon's tail only. An empty pump on
+		# Rain reaches the wagon's tail only while it stays parked. An empty pump on
 		# dry glass moves the rubber without lifting any more dust.
-		var liquid := maxf(_dose, _weather.x if _outside else 0.0)
+		var liquid := maxf(_dose, _weather.x if _outside or roams else 0.0)
 		if liquid > 0.0 and angle > 0.0:
 			_clean_sweep = maxf(_clean_sweep, angle)
 			# A partial dose lifts a fraction of the remaining film per

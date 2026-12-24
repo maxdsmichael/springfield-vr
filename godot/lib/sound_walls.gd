@@ -22,6 +22,8 @@
 # last bus on its way to Master is sent through its room's walls instead, so the knob and the walls
 # stack. Such a bus belongs to one room. A plain AudioStreamPlayer (not 3D) is heard everywhere, as is.
 #
+# In a car that you drive all of it comes through the car's own glass and doors as well (cabin).
+#
 # Sounds also fall off with distance indoors. Godot's default reach (unit_size 10) means none inside a
 # house, so a 3D sound left at it gets Sounds.REACH. One that sets its own reach keeps it.
 class_name SoundWalls
@@ -57,6 +59,8 @@ const MOVED := 0.03                    # metres before rechecking an emitter aga
 const OUTDOORS := "outdoors"           # in the ears' rooms: the head is outside every room, by the first one
 const STEPS := 10                      # how finely a door's openness is followed, from shut to AJAR
 const PREFIX := "Walls "
+const CABIN := Vector2(12.0, 3.0)      # what the shut cabin of a car that you sit in takes from all outside it
+const CABIN_TIME := 0.3                # seconds from none of that to all of it
 var yard_bus: StringName       # one continuous mix for wind, rain and distant street sounds
 var audible_yard := ""         # the garden heard most clearly, for individual bird calls
 # The town has one sky. Its streets are nobody's room, but they are as open as the garden at 742, so
@@ -111,6 +115,12 @@ var _next_door := 0
 var _sounds: Array[AudioStreamPlayer3D] = []
 var _at := {}               # sound -> Source
 var _spent := 0             # microseconds spent this frame so far
+var cabin_share := 0.0      # how much of a car is shut round you now, 0 to 1
+var _cabin_wanted := 0.0
+var _car: Node3D            # the one you sit in. What sounds in it goes by no wall:
+var _car_box: AABB
+var _car_room := -1         # it is a room of its own, behind all others in _buses
+var _got_out := false
 
 
 # A child of an emitter receives its movement notifications, including movement inherited from a prop.
@@ -141,6 +151,8 @@ func begin(the_view: RoomView) -> void:
 			_names.append(room)
 			_in_room.append([])
 		_make_buses()
+		_in_room.resize(_buses.size())
+		_in_room[_car_room] = []
 		_target.resize(_buses.size())
 		_now.resize(_buses.size())
 		_make_edges()
@@ -175,6 +187,8 @@ func _make_buses() -> void:
 	if not view._yards.is_empty():
 		destinations.append("garden ambience")
 		yard_bus = StringName(PREFIX + destinations[-1])
+	_car_room = destinations.size()
+	destinations.append("own car")
 	for room in destinations:
 		var bus := StringName(PREFIX + room)
 		if AudioServer.get_bus_index(bus) < 0:
@@ -388,6 +402,12 @@ func _process(dt: float) -> void:
 			_local_path(p, _at[p])
 	if not _settling.is_empty():
 		_glide(dt)
+	if cabin_share != _cabin_wanted:
+		cabin_share = move_toward(cabin_share, _cabin_wanted, dt / CABIN_TIME)
+		for r in _buses.size():
+			_apply(r, _now[r])
+	elif _got_out and _car:   # only now: before, its own sounds would have dropped with the town's and come back
+		_leave_car()
 	var index := _changing.size()
 	while index > 0:
 		index -= 1
@@ -556,6 +576,8 @@ func _glide(dt: float) -> void:
 
 
 func _apply(r: int, v: Vector2) -> void:
+	if r != _car_room:
+		v += CABIN * cabin_share
 	_amps[r].volume_db = -v.x
 	_filters[r].cutoff_hz = maxf(BRIGHT / pow(2.0, v.y), DULLEST)
 	var enabled := v.y > 0.02
@@ -573,8 +595,12 @@ func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
 	if source == null or point.distance_squared_to(source.point) < MOVED * MOVED:
 		return
 	var start := Time.get_ticks_usec()
-	var room := _home_of(point)
 	source.point = point
+	_move_in(p, source, _home_of(point))
+	_spent += Time.get_ticks_usec() - start
+
+
+func _move_in(p: AudioStreamPlayer3D, source: Source, room: int) -> void:
 	if source.room != room:
 		_in_room[source.room].erase(p)
 		p.bus = source.dry_bus
@@ -583,16 +609,43 @@ func _source_moved(p: AudioStreamPlayer3D, point: Vector3) -> void:
 		_route(p, room)
 		source.dry_bus = p.bus
 	_local_path(p, source, true)
-	_spent += Time.get_ticks_usec() - start
-
 
 
 # The room an emitter belongs to. Out in the open town it belongs to the open air, not to the nearest shop.
 func _home_of(point: Vector3) -> int:
+	if _car and _in_car(point):   # first: all that sounds in it moves with every step, and this is quickly said
+		return _car_room
 	var room := room_of(point)
 	if open_air and not audible_yard.is_empty() and view.depth_in(room, point) < -.6:
 		room = audible_yard
 	return _number[room]
+
+
+# You sit in this car, and so much of it is shut, 0 to 1. The rooms and the open air get quieter and duller by that, and
+# what sounds in the car does not. `car` is null when you are out of it.
+func cabin(share: float, car: MeshInstance3D) -> void:
+	if not on:
+		return
+	_cabin_wanted = share
+	_got_out = car == null
+	if _got_out or car == _car:
+		return
+	_leave_car()
+	_car = car
+	_car_box = car.mesh.get_aabb().grow(0.3)
+	for p in _sounds:
+		if _in_car(p.global_position):
+			_move_in(p, _at[p], _car_room)
+
+
+func _leave_car() -> void:
+	_car = null
+	for p: AudioStreamPlayer3D in _in_room[_car_room].duplicate():
+		_move_in(p, _at[p], _home_of(p.global_position))
+
+
+func _in_car(point: Vector3) -> bool:
+	return _car_box.has_point(_car.global_transform.affine_inverse() * point)
 
 
 # Whether the head is under the open sky.
@@ -667,10 +720,11 @@ func _local_path(p: AudioStreamPlayer3D, source: Source, force := false) -> void
 	if not force and _head.distance_squared_to(source.checked_from) < 0.0036:
 		return
 	source.checked_from = _head
-	var room := _names[source.room]
 	var output := source.dry_bus
-	if source.room == _local_room and shells.has(room) and shells[room].blocks(source.point, _head):
-		output = _local_bus(source.dry_bus)
+	if source.room == _local_room:
+		var room := _names[source.room]
+		if shells.has(room) and shells[room].blocks(source.point, _head):
+			output = _local_bus(source.dry_bus)
 	if p.bus != output:
 		p.bus = output
 

@@ -76,6 +76,9 @@ var _doorway := AABB()                       # the garage's big door, shut: the 
 var _in_the_way: Array[Rect2] = []           # seen from above (x and z): the fixed things standing on this room's floor
 var _over_roof := false
 var _car_index := -1
+var _car: Node3D
+var _car_stood: Transform3D                  # where the car was when its box was read. In the town it drives away and comes back,
+var _car_own := AABB()                       # and this is that box in its own frame
 var _car_box := AABB()
 var _roof_heights := {}   # sampled only where a paid-out hose crosses the car
 var _door_panels: Array[MeshInstance3D] = []
@@ -149,6 +152,9 @@ func _find_doorway() -> void:
 			box = box.merge(part.global_transform * part.mesh.get_aabb())
 		if is_car:
 			_car_index = _in_the_way.size()
+			_car = mi
+			_car_stood = mi.global_transform
+			_car_own = _car_stood.affine_inverse() * box
 			_car_box = box
 		_add_obstacle(box)
 	for door in _door_panels:
@@ -161,20 +167,26 @@ func _add_obstacle(box: AABB) -> void:
 	_in_the_way.append(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(_radius + 0.04))
 
 
-# A door can swing against slack hose even if the nozzle hasn't moved.
-func _update_car_doors() -> void:
+func _obstacle_moved(index: int, box: AABB) -> void:
+	_supports[index] = box
+	_in_the_way[index] = Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(_radius + 0.04)
+	_route_for[0] = Vector3.INF
+	_route_is.clear()
+	_roof_heights.clear()
+	_drawn_paid = -1.0
+
+
+# A door can swing against slack hose even if the nozzle hasn't moved. And the car itself may stand somewhere else.
+func _update_car() -> void:
+	if _car and _car.global_transform != _car_stood:
+		_car_stood = _car.global_transform
+		_car_box = _car_stood * _car_own
+		_obstacle_moved(_car_index, _car_box)
 	for i in _door_panels.size():
 		var panel := _door_panels[i]
 		var box := panel.global_transform * panel.get_aabb()
-		var index := _door_indices[i]
-		if _supports[index].is_equal_approx(box):
-			continue
-		_supports[index] = box
-		_in_the_way[index] = Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(_radius + 0.04)
-		_route_for[0] = Vector3.INF
-		_route_is.clear()
-		_roof_heights.clear()
-		_drawn_paid = -1.0
+		if not _supports[_door_indices[i]].is_equal_approx(box):
+			_obstacle_moved(_door_indices[i], box)
 
 
 # A mesh of this behaviour's own, drawn in the world's frame.
@@ -457,7 +469,7 @@ func _update_hose() -> void:
 	var dt := get_physics_process_delta_time()
 	var end := nozzle.body.to_global(_back)
 	if paid > 0.0 or not _hung_up():
-		_update_car_doors()
+		_update_car()
 	if _rewinding:
 		var rate := maxf(REWIND, RETRACT_SPEED) if paid > length else REWIND
 		paid = move_toward(paid, 0.0, rate * dt)

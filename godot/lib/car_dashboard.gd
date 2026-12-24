@@ -1,5 +1,6 @@
-# Both parked cars keep their mechanical instruments. The sedan has
+# Both family cars have mechanical instruments. The sedan has
 # burgundy vinyl and nickel trim, the wagon has tan vinyl and brass trim.
+# What moves when the car drives is a part of its own, with its origin where it turns.
 extends "res://lib/car_panel.gd"
 
 const Trim := preload("res://lib/car_trim.gd")
@@ -9,6 +10,13 @@ const LOW := Vector3(-619, 688, -492)
 const WASH_LIGHT := Vector3(-498, 911, -468)
 const BEAM_LIGHT := Vector3(-350, 911, -468)
 const GLOVE_BOX := Vector3(443, 717, -443)
+const SPEED := Vector3(-424, 866, -468)
+const GEARS := Vector3(-424, 830, -463)
+const STALK := Vector3(34, 8, -50)     # where the right one comes out of the column, in the wheel's plane
+# The driver's visor (lib/pc_shapes/cabins.gd), and the remote on its lower face, near the edge and tipped to your eyes.
+const VISOR := Transform3D(Basis(Vector3.RIGHT, .1), Vector3(-.366, 1.233, -.337))
+const REMOTE := Transform3D(Basis(Vector3.RIGHT, PI / 2 - .3), Vector3(.105, -.013, .046))
+const GREEN := Color("#36E066")
 const FACE := Color("#27384A")
 const MINT := Color("#A9F3E8")
 const WATER := Color("#47C3FC")
@@ -21,6 +29,7 @@ var enamel: Color
 var vent: Knob
 var glove_box: Hinge
 var _louvers: MeshInstance3D
+var _door_lamps: Array[MeshInstance3D] = []
 var _shapes: GDScript = load("res://lib/pc_shapes/cabins.gd")
 var radio_paint := material()
 
@@ -49,6 +58,7 @@ func build(frame: Node3D) -> void:
 	_passenger_side()
 	_console()
 	var body := finish(frame, "dashboard and instruments")
+	_pointers(frame)
 	# Keep hands out of the dashboard. Do not give each printed line
 	# or the inside of each instrument a triangle in the physics world.
 	var fixed := StaticBody3D.new()
@@ -81,7 +91,7 @@ func _cluster(frame: Node3D) -> void:
 		screw(Vector3(-424+side*175,805,-469), side*.48)
 		screw(Vector3(-424+side*175,921,-469), side*1.1)
 	# Recess the three glass faces. The spokes pass just in front.
-	_gauge(frame, Vector3(-424,866,-468), 71, 0)
+	_gauge(frame, SPEED, 71, 0)
 	_gauge(frame, Vector3(-553,863,-468), 48, -1)
 	_gauge(frame, Vector3(-295,863,-468), 48, 1)
 	# The steering wheel can hide the switch lamp from the driver's seat.
@@ -90,10 +100,8 @@ func _cluster(frame: Node3D) -> void:
 		disc(light, 15, 4, SLATE)
 		disc(light + Vector3.BACK, 13, 1, BLACK)
 	_headlamp(BEAM_LIGHT + Vector3.BACK*2, Color("#5CAEAA"))
-	var gear := Vector3(-424,830,-463)
-	panel(gear, 76,13,3,3, BLACK)
-	Trim.letter(frame, "P  R  N  D  2  1", (gear + Vector3.BACK)*.001, .008)
-	panel(gear + Vector3(-29,-5,1), 8,2,.9,1, RED, .4, .8)
+	panel(GEARS, 76,13,3,3, BLACK)
+	Trim.letter(frame, "P  R  N  D  2  1", (GEARS + Vector3.BACK)*.001, .008)
 
 
 func _gauge(frame: Node3D, at: Vector3, r: float, side: int) -> void:
@@ -132,13 +140,22 @@ func _gauge(frame: Node3D, at: Vector3, r: float, side: int) -> void:
 			line(temp, Vector2(0,4+4*i), Vector2(4,4+4*i), 1.4, CREAM, .6)
 			var wave := temp + Vector3.DOWN*(5+3*i)
 			stroke(wave, [Vector2(-9,0),Vector2(-4,1.4),Vector2(0,0),Vector2(4,1.4),Vector2(9,0)], 1.3, CREAM, .6)
-	var angle := 2.16 if side == 0 else (-.44 if side == -1 else 1.14)
-	var arrow := Vector2(0,1).rotated(angle)
-	line(at + Vector3(1,-1,1.8), -arrow*10, arrow*(r-13), 4, BLACK)
-	line(at + Vector3.BACK*2.5, -arrow*10, arrow*(r-13), 3.4, RED, .85)
+	if side != 0:   # the speed has a needle that moves
+		var arrow := Vector2(0,1).rotated(-.44 if side == -1 else 1.14)
+		line(at + Vector3(1,-1,1.8), -arrow*10, arrow*(r-13), 4, BLACK)
+		line(at + Vector3.BACK*2.5, -arrow*10, arrow*(r-13), 3.4, RED, .85)
 	disc(at + Vector3.BACK*3, 7, 3, INK)
 	disc(at + Vector3.BACK*4, 5.3, 1, trim)
 	disc(at + Vector3.BACK*4.6, 3.6, .7, SLATE)
+
+
+# The needle points up at 0 radians and to 0 miles at 2.16. The red bar stands under the P.
+func _pointers(frame: Node3D) -> void:
+	line(Vector3(-1.4,0,1.8), Vector2(0,-10), Vector2(0,58), 4, BLACK)
+	line(Vector3.BACK*2.5, Vector2(0,-10), Vector2(0,58), 3.4, RED, .85)
+	finish(frame, "speed needle", SPEED + Vector3.BACK*2.6).rotation.z = 2.16
+	panel(Vector3.ZERO, 8,2,.9,1, RED, .4, .8)
+	finish(frame, "gear pointer", GEARS + Vector3(-29,-5,1))
 
 
 func _switch_plate(frame: Node3D) -> void:
@@ -217,6 +234,37 @@ func headlights(frame: Node3D) -> MeshInstance3D:
 	take(_shapes.knob(made, trim, 20))
 	_headlamp(Vector3.BACK*12.3, MINT)
 	return finish(frame, "moving car headlights", SWITCH + Vector3.BACK*5)
+
+
+# The opener for the garage, under the driver's visor: a little door on a wide key.
+func remote(frame: Node3D) -> MeshInstance3D:
+	panel(Vector3(0,0,9), 68,50,8,19, SLATE, 2)
+	panel(Vector3(0,0,10), 63,45,6,3, trim, 1)
+	panel(Vector3(0,0,10.6), 59,41,5,2, INK, .6)
+	var box := finish(frame, "garage remote")
+	box.transform = VISOR * REMOTE
+	panel(Vector3(0,0,4), 42,31,5,8, enamel, 1.5)
+	panel(Vector3(0,0,4.5), 36,25,3.5,2, enamel.lightened(.2), .5)
+	stroke(Vector3(0,-1,4.8), [Vector2(-11,-8),Vector2(-11,3),Vector2(0,9),Vector2(11,3),Vector2(11,-8)], 2, CREAM, .5)
+	for i in 3:
+		line(Vector3(0,-1,4.8), Vector2(-7.5,1-i*4), Vector2(7.5,1-i*4), 1.8, CREAM, .5)
+	var button := finish(box, "garage button", Vector3(6,0,14))
+	var glows := material()
+	glows.set_shader_parameter("powered", true)
+	for colour: Color in [RED, GREEN]:
+		disc(Vector3.ZERO, 2.8, 1.5, colour, .95)
+		disc(Vector3(-.8,.9,.1), .8, 0, CREAM, .9)
+		var lamp := finish(box, "garage remote lamp", Vector3(-23,0,12))
+		lamp.material_override = glows
+		_door_lamps.append(lamp)
+	door_moves(false)
+	return button
+
+
+# The lamp of the remote: green while the garage door moves, else red.
+func door_moves(on: bool) -> void:
+	_door_lamps[0].visible = not on
+	_door_lamps[1].visible = on
 
 
 func _headlamp(p: Vector3, colour: Color) -> void:
@@ -353,28 +401,46 @@ func tidy() -> void:
 func wheel(frame: Node3D, hub: Vector3, tilt: Basis) -> MeshInstance3D:
 	# Build in the wheel's plane and tilt the entire assembly onto the
 	# existing steering column.
-	take(_shapes.wheel(made, pad, trim, sedan))
-	for side: int in ([-1,1] if sedan else [-1]):
-		stroke(Vector3(181*side,12,-31.6), [Vector2(-3*side,5),Vector2(3*side,0),Vector2(-3*side,-5)], 2, CREAM)
-	var wheel_part := finish(frame, "steering wheel")
-	wheel_part.transform = Transform3D(tilt, hub)
-	# A convex hull would put an invisible disc in front of the horn.
-	# Match the fixed rim and spokes and leave the gaps open to fingers.
-	var rim_body := StaticBody3D.new()
-	rim_body.collision_layer = Layers.HAND_WORLD
-	rim_body.collision_mask = 0
-	rim_body.set_meta("surface", "plastic")
-	var skin := wheel_part.mesh.create_trimesh_shape()
+	var lies := Transform3D(tilt, hub)
+	take(_shapes.column(made))
+	_stalk(-1, STALK * Vector3(-1,1,1))
+	var column := finish(frame, "steering column")
+	column.transform = lies
+	_touchable(column)
+	if sedan:
+		_stalk(1, Vector3.ZERO)
+		var lever := finish(frame, "gear lever")
+		lever.transform = lies * Transform3D(Basis(), STALK * .001)
+		_touchable(lever)
+	take(_shapes.wheel(made, pad, trim))
+	var rim := finish(frame, "steering wheel")
+	rim.transform = lies
+	_touchable(rim)
+
+	take(_shapes.horn(made, pad, trim, enamel))
+	var horn := finish(rim, "moving car horn")
+	horn.position.z = .022
+	return horn
+
+
+func _stalk(side: int, at: Vector3) -> void:
+	take(_shapes.stalk(made, side, at))
+	stroke(at + Vector3(147*side,4,18.4), [Vector2(-3*side,5),Vector2(3*side,0),Vector2(-3*side,-5)], 2, CREAM)
+
+
+# A convex hull would put an invisible disc in front of the horn.
+# Match the rim and spokes and leave the gaps open to fingers.
+func _touchable(part: MeshInstance3D) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.HAND_WORLD
+	body.collision_mask = 0
+	body.set_meta("surface", "plastic")
+	var skin := part.mesh.create_trimesh_shape()
 	skin.backface_collision = true
 	var contact := CollisionShape3D.new()
 	contact.shape = skin
-	rim_body.add_child(contact)
-	wheel_part.add_child(rim_body)
-
-	take(_shapes.horn(made, pad, trim, enamel))
-	var horn := finish(frame, "moving car horn")
-	horn.transform = Transform3D(tilt, hub + tilt.z * .022)
-	return horn
+	body.add_child(contact)
+	part.add_child(body)
 
 
 func radio_face(radio: Node3D) -> void:
