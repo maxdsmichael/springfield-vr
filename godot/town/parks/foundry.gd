@@ -17,6 +17,7 @@ const MADE_WORKS := {
 }
 const MADE_PLAY := {
 	Color("#d8473f"): "painted_metal", Color("#3f8fd9"): "painted_metal", GOLD: "painted_metal", IRON: "iron",
+	Color("#c23f38"): "rubber", Color("#8b8f9f"): "steel",      # the grips and the axle of the seesaw
 	Color("#5cae5c"): "painted_wood", WOOD: "timber", OAK: "timber",
 	Color("#4f8fd0"): "plastic", Color("#f4dda6"): "soil", Color("#e6c98a"): "soil",      # a bucket and sand
 }
@@ -368,13 +369,72 @@ func _swings(x: float, z: float) -> void:
 	for k in 2:
 		var at := x - 0.85 + 1.7 * k
 		var seat := Solids.new()
-		_slat(seat, Vector3(-0.24, -1.95, 0), Vector3(0.24, -1.95, 0), 0.19, 0.04, Color("#3f8fd9") if k else GOLD)
-		for side: float in [-0.21, 0.21]:
-			for i in 13:      # chain links
-				var y := -0.05 - 0.15 * i
-				seat.rod(Vector3(side, y, 0), Vector3(side, y - 0.13, 0), 0.011 if i % 2 else 0.016, Color("#8b8f9f"), 5)
+		var belt := Solids.flow([Vector3(-0.225, -1.895, 0), Vector3(-0.13, -1.935, 0), Vector3(0, -1.9425, 0), Vector3(0.13, -1.935, 0), Vector3(0.225, -1.895, 0)], 4)
+		swing(seat, 0.05, 0.21, belt, 0.19, Color("#3f8fd9") if k else GOLD, Color("#8b8f9f"), IRON)
+		for side: float in [-0.21, 0.21]:      # a strap round the beam holds each hook
+			seat.turn(Vector3(side - 0.02, 0, 0), Vector3.RIGHT, [Color("#8b8f9f"), Vector2(0.048, 0), Vector2(0.058, 0.005), Vector2(0.058, 0.035), Vector2(0.048, 0.04)], 16)
 		live.solid(seat, Transform3D(Basis.IDENTITY, spot(at, z, TALL)), Lively.SWING, Vector2(1, 0))
 		_solid(_pose(at, z, 0, 0.52), Vector3(0.5, 0.08, 0.2))
+
+
+# One swing under a beam at the origin: a rubber belt on two covered cables, with bare links at both ends. `low` is
+# where the hooks come out, `out` how far apart they are. The school's swings hang the same way (grounds.gd).
+static func swing(shape: Solids, low: float, out: float, belt: PackedVector3Array, wide: float, tint: Color, metal: Color, cover: Color) -> void:
+	const PITCH := 0.0266      # from link to link, each pulling on the next
+	const COVERED := Vector2(0.0125, 0.038)
+	var lines := []
+	for p in belt:      # the corners of the belt are cut round
+		var half := wide * 0.5 - 0.0125 - 0.03 * pow(maxf(0.0, 1.0 - absf(absf(p.x) - absf(belt[0].x)) / 0.07), 2.0)
+		lines.push_back(PackedVector2Array([Vector2(-half, 0), Vector2(half, 0)]))
+	sheet(shape, belt, lines, 0.025, tint, Vector3.FORWARD)
+	for end: Vector3 in [belt[0], belt[-1]]:
+		var hold := Vector3(signf(end.x) * out, -low, 0)
+		shape.pipe(Solids.flow([hold + Vector3(0, 0.01, 0), hold + Vector3(0, -0.012, 0), hold + Vector3(0.0147, -0.0265, 0), hold + Vector3(0.0147, -0.0435, 0),
+				hold + Vector3(0, -0.052, 0), hold + Vector3(-0.0147, -0.0435, 0), hold + Vector3(-0.0147, -0.0265, 0)], 3), 0.006, 0.005, metal, 6)
+		var head := hold + Vector3(0, -0.0593, 0)
+		var up := (head - end).normalized()
+		var side := up.cross(Vector3.FORWARD)
+		# A bent bar holds the belt. The end of the belt is rolled round it.
+		var corner := Vector3(0, 0, wide * 0.5 - 0.008)
+		var foot := end + up * wide * 0.6
+		shape.pipe(Solids.bend([end, end + corner, foot, end - corner, end], [0.014, 0.012, 0.014], 0.6), 0.006, 0.006, metal, 6)
+		shape.turn(end - corner * 0.84, corner, [tint, Vector2.ZERO, Vector2(0.014, 0.002), Vector2(0.019, 0.008),
+				Vector2(0.019, corner.z * 1.68 - 0.008), Vector2(0.014, corner.z * 1.68 - 0.002), Vector2(0, corner.z * 1.68)], 10)
+		var saved := shape.frame
+		for i in 8:
+			var at := head - up * PITCH * i if i < 4 else foot + up * PITCH * (i - 4)
+			shape.frame = saved * Transform3D(Basis(side, up * 1.4, side.cross(up)), at)
+			shape.hoop(Vector3.ZERO, Vector3.BACK if i % 2 == int(i < 4) else Vector3.RIGHT, 0.0135, 0.004, metal, 10, 5)
+		shape.frame = saved
+		var from := head - up * (PITCH * 3.0 + 0.004)
+		var run := from.distance_to(foot) - PITCH * 3.0 - 0.004
+		shape.turn(from, -up, [metal, Vector2.ZERO, Vector2(0.015, 0.001), Vector2(0.0185, 0.006), Vector2(0.0185, 0.034), COVERED, cover, COVERED,
+				Vector2(COVERED.x, run - COVERED.y), metal, Vector2(COVERED.x, run - COVERED.y), Vector2(0.0185, run - 0.034), Vector2(0.0185, run - 0.006), Vector2(0.015, run - 0.001), Vector2(0, run)], 10)
+
+
+# A sheet of one thickness with a round rim, laid along a path. Every point of the path has a line of its own: the
+# sheet's middle from left to right, seen from the far end. sweep() can only follow with a round section.
+static func sheet(shape: Solids, path: PackedVector3Array, lines: Array, thick: float, tint: Color, across: Vector3) -> void:
+	var frames := Solids._frames(path, across)
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	for j in range(-2, path.size() + 2):
+		var i := clampi(j, 0, path.size() - 1)
+		var past := PI * 0.25 * (j - i)      # two smaller rings close either end
+		var at := path[i] + frames[i].z * sin(past) * thick * 0.5
+		var line: PackedVector2Array = lines[i]
+		var last := line.size() - 1
+		var ring := PackedVector3Array()
+		for back in 2:
+			for n in line.size():
+				var k := last - n if back else n
+				var out := (line[mini(k + 1, last)] - line[maxi(k - 1, 0)]).normalized().orthogonal() * (-1.0 if back else 1.0)
+				for turned in (4 if n == last else 1):
+					var q := line[k] + out.rotated(PI * 0.25 * turned) * cos(past) * thick * 0.5
+					ring.push_back(at + frames[i].x * q.x + frames[i].y * q.y)
+		rings.push_back(ring)
+		tints.push_back(tint)
+	shape.skin(rings, tints)
 
 
 func _slide(x: float, z: float) -> void:
@@ -409,13 +469,23 @@ func _slide(x: float, z: float) -> void:
 func _seesaw(x: float, z: float, yaw: float) -> void:
 	var saved := mesh.frame
 	mesh.frame = saved * _pose(x, z, yaw)
-	mesh.turn(Vector3(0, 0, 0), Vector3.UP, [Color("#3f8fd9"), Vector2(0.24, -0.04), Vector2(0.22, 0.08), Vector2(0.09, 0.40), Vector2(0.09, 0.52), Vector2(0.0, 0.52)], 14)
+	mesh.turn(Vector3(0, 0, 0), Vector3.UP, [Color("#3f8fd9"), Vector2(0.24, -0.04), Vector2(0.22, 0.08), Vector2(0.09, 0.40), Vector2(0.09, 0.455), Vector2(0.076, 0.478), Vector2(0.0, 0.488)], 20)
 	mesh.frame = mesh.frame * Transform3D(Basis(Vector3.BACK, 0.19), Vector3(0, 0.54, 0))
+	var board := mesh.frame
 	_slat(mesh, Vector3(-1.75, 0, 0), Vector3(1.75, 0, 0), 0.24, 0.07, Color("#5cae5c"))
 	for side: float in [-1.0, 1.0]:
-		_slat(mesh, Vector3(side * 1.72, 0.055, 0), Vector3(side * 1.36, 0.055, 0), 0.32, 0.05, GOLD)
-		mesh.pipe(PackedVector3Array([Vector3(side * 1.18, 0.02, 0), Vector3(side * 1.18, 0.28, 0)]), 0.022, 0.022, IRON, 6)
-		mesh.rod(Vector3(side * 1.18, 0.28, -0.17), Vector3(side * 1.18, 0.28, 0.17), 0.026, Color("#d8473f"), 7)
+		mesh.frame = board * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(side * 1.54, 0, 0))
+		mesh.raise(Solids.plate(Vector2(0.36, 0.32), 0.09, 5), Vector2.ZERO, [GOLD, Vector2(0.08, 0.034), Vector2(0.0, 0.044), Vector2(0.0, 0.064), Vector2(0.03, 0.075), Vector2(0.10, 0.080), Vector2(1.0, 0.081)])
+		# One of two plates under the board. The axle runs through them and the top of the cone.
+		mesh.frame = board * Transform3D(Basis.IDENTITY, Vector3(-0.0144, -0.075, side * 0.100))
+		mesh.raise(Solids.plate(Vector2(0.15, 0.13), 0.055, 4), Vector2.ZERO, [IRON, Vector2(1.0, -0.007), Vector2(0.05, -0.007), Vector2(0.0, -0.004), Vector2(0.0, 0.004), Vector2(0.05, 0.007), Vector2(1.0, 0.007)])
+		mesh.frame = board
+		mesh.turn(Vector3(-0.0144, -0.075, side * 0.09), Vector3.BACK * side, [Color("#8b8f9f"), Vector2(0.032, 0.0), Vector2(0.032, 0.035), Vector2(0.026, 0.043), Vector2(0.0, 0.047)], 14)
+		mesh.turn(Vector3(side * 1.18, 0.033, 0), Vector3.UP, [IRON, Vector2(0.048, 0.0), Vector2(0.046, 0.008), Vector2(0.026, 0.016), Vector2(0.021, 0.03), Vector2(0.021, 0.25)], 12)
+		mesh.turn(Vector3(side * 1.18, 0.28, -0.05), Vector3.BACK, [IRON, Vector2(0.0, 0.0), Vector2(0.027, 0.004), Vector2(0.027, 0.096), Vector2(0.0, 0.1)], 12)
+		for hand: float in [-1.0, 1.0]:
+			mesh.turn(Vector3(side * 1.18, 0.28, hand * 0.045), Vector3.BACK * hand, [Color("#c23f38"), Vector2(0.027, 0.0), Vector2(0.034, 0.004), Vector2(0.034, 0.012), Vector2(0.025, 0.018),
+					Vector2(0.026, 0.100), Vector2(0.032, 0.108), Vector2(0.031, 0.118), Vector2(0.018, 0.125), Vector2(0.0, 0.127)], 16)
 	mesh.frame = saved
 	_solid(_pose(x, z, yaw, 0.35), Vector3(3.4, 0.5, 0.3))
 
