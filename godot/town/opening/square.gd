@@ -4,11 +4,14 @@ extends Node3D
 ## directly north (-Z) and the courthouse east (+X), so the north walk runs to
 ## the hall steps and the figure faces south over the open square. Everything
 ## is batched into two static surfaces; obstacles and the pedestal carry box
-## collision, the walks none, and nothing runs after setup.
+## collision, the walks none. Only the two tablets of the pedestal wake, when
+## you come near: a hand laid on one tells of the founder.
 
 const Batch := preload("res://town/exteriors/batch.gd")
 const Seasons := preload("res://town/seasons/landscape.gd")
 const Flora := preload("res://town/flora/flora.gd")
+const ShowVoice := preload("res://lib/show_voice.gd")
+const Plate := preload("res://town/touch_plate.gd")
 
 # The square's block in absolute world metres: X -64.7..-45.3, Z 56..85,
 # flat ground at -0.34. The batch frame carries the offset, so every
@@ -40,6 +43,8 @@ var _landscape: Seasons
 var _mesh: Batch
 var _body: StaticBody3D
 var _green: Flora.Planter
+var tablets := {}   # "statue" in front and "motto" behind -> its touch plate
+var voices := {}    # the same -> its clips from the owner's own episodes. Without them it is stone
 
 
 func setup(app: Node) -> void:
@@ -60,6 +65,24 @@ func setup(app: Node) -> void:
 	_greenery()
 	_mesh.bake(self, "Square gardens", _landscape.outdoors, 235)
 	_mesh = null
+	_tablet(app, "statue", 0)
+	_tablet(app, "motto", PI)
+
+
+# The box round the die stops a hand 12 cm in front of the letters, so the plate reaches from there to the stone.
+func _tablet(app: Node, group: String, turn: float) -> void:
+	var way := Basis(Vector3.UP, turn)
+	var plate := Plate.new()
+	add_child(plate)
+	plate.transform = Transform3D(way, CENTER + way * Vector3(0, 1.6, 1.15))
+	# Not on the plate: that sleeps as soon as you step back, and would take the voice with it.
+	var voice: ShowVoice = ShowVoice.on(self, "town-square/" + group, plate.position)
+	voice.player.unit_size = 4.0   # out of doors, and people step back to look up at him
+	plate.setup(Vector3(1.74, 1.14, .2), voice)
+	plate.touched.connect(voice.toggle)   # the hand on the stone is silent until there is a recording of one (docs/sound-audit.md)
+	app.house.tidying.connect(voice.tidy)
+	tablets[group] = plate
+	voices[group] = voice
 
 
 func _start() -> void:

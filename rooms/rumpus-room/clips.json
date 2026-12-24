@@ -1,0 +1,62 @@
+{
+  "about": "The old bear. The sound stays with the owner.",
+  "teddy": [
+    {
+      "episode": "S05E04",
+      "seconds": 3.9,
+      "fingerprint": "8nAfVuIxflbiMb5W4iC8duYgrH/+IGx8yj1+fEkaPhwIGn4cGBrnHAg2pxwIMqQcCCLgGzkRYBopwDA6KZQwOyuNUDhqi9IoyoqSKcqbkCrKvNAq+rBQKvqwETrasBM62jASOtswEjtpEBI4aBZSPOgakjypKoA8ieqBPImqkDWLlpQ3i4P0NpuBbCKZkG5iSbXuYyi0/mEotH7gKaA84DngPOAJYxzg6QIe4Q==",
+      "note": "Burns misses his bear.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E04",
+      "seconds": 2.88,
+      "fingerprint": "rZLYjq3iOIrt4jiOf2IYzxriW80q49rdb6C73O2EuNz8jPjczIw43IyNGdzMrxvczK4K3MSrCn1FqBp/NYwediWMfnZ1hP5+xdB+fs/Qfm7fQD9u7jE9bu4nPG9vJhhtKw4Y7DtO+ewZxr/sCOK97QjivO0M4pxvHWLMfT8zDH0vFQZ8Lg0GfC4IRnQuCMZ0PgnWcQ4ZnnIO2d5SDo1cUs6BGFKugQhyr4EIcg==",
+      "note": "Short plea for the bear.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E04",
+      "seconds": 8.0,
+      "fingerprint": "DaQKIR3gHiM/4B4iLyEfIicxHyImAw8iJg5MJiYahCZmGoQmxhuMJoYfyCaGzUgnhoVKJJaRymynsYpsrbOPbb2ijG1IokxvCKIMbxiiH+045hbsKNoW7ChKduQoS/bs+Av97Ikq/OyKJlTtiiIU7opBEW6qwBZuKsDXairwnWo/sJ1qDKCfagyk3WoIqBxqCOgYaijYG2ooWBpq6Ai6a4sNumiKAu5sjgJpbA==",
+      "note": "Homer on the bear and his own child.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E04",
+      "seconds": 5.6,
+      "fingerprint": "L5Jo0+3CKNKdwirSvEAq0qQ8LNKkGDxxpwh0dIYYt3SGPJZUxiWyVAYishUG4rIXB6LhHTWn4V0kreFdJKlifwSIIn8EiDD+JKQw/iSgEPZ84BB2zBESdtwCFnLtAvZx7gKu4e4mrOBqN6TgOjGk4QoQJPMKdTXySm4Wc8sqBnGZOgVwuQpMMLsKzDC6FZQ0ugCwNJ5AoBSO0KMU1vDiFhakclYCrHJWEqhwFg==",
+      "note": "Burns has it back.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E04",
+      "seconds": 6.8,
+      "fingerprint": "hJg4VISpGlSEqx4UhK8ONoSlDjaEoA421JAGMuXABiLnAAUi5wQMIu8ISSHvC8ogPjqKJB46iyQOOo00Di6MPA4uzDxeLsQd7kfEHJ7HxByG54UdhqOECZajgAmis4BJ4pODSSaTwkk2s0bJN/dXyR7/98sP//bPDfW2zwjVvssIxb7LeMSYy+jM+IvpyHiL6fg4ijt5OIoKOTuKCjcqigojaos6IuqJKiKpiQ==",
+      "note": "The promise he makes every hundred years.",
+      "voice": true,
+      "fade": 0.5
+    },
+    {
+      "episode": "S05E04",
+      "seconds": 4.1,
+      "fingerprint": "IgJ2+EYC9vjOAq/Y7gKt2O4xrNzvLazcaRi83Eg4/NxIqHxcSKk8XUirPl5Iuz5eC4UmXjqAJ14qoCTeKqA03ipgFN5qIUbd+iKO3P4CjpymApqcog64jKMdqIyxLeiMgSwojIFkOIyAZVqNhOXejoTX3o6ET9/OlM9cxvTPNMdklzTEZKc0xBSmN9QEpnfUBaZ13He+ddxm/3bf1t0W3sINNtaSDX/Wsj191g==",
+      "note": "The boy who was still happy.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "teddy-hug": [
+    {
+      "episode": "S03E11",
+      "seconds": 14.5,
+      "fingerprint": "hkTYxIfk2pSlpdqUpKaenKSmn52sjtyfxIpUlQCLNJQAuyTUAOom1CAuJtQhJibUIRIm1GMCItTxASLVwQByVQEgklcBZJNHAKizBwCooVMwqORSAKglUgCIJlJAhC5SwJI/EvCyPxKlcj9SrjI/cr42H3Kmehhypvj4c6aIuGCGjLtghqCqYEWgqmAUgGhgJJAo8CRkKPAkJCjgJCUq4yQSauIkAqriDQKq5w==",
+      "note": "The bear sings his picnic song.",
+      "fade": 0.3
+    }
+  ]
+}

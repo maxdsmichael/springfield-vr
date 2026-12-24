@@ -797,13 +797,25 @@ def check_clips_data(p: Problems, data: object, where: str) -> None:
             cw = f'{gw}[{idx}]'
             if not p.need(isinstance(cue, dict), cw, 'each cue must be an object'):
                 continue
-            check_keys(p, cw, cue, {'episode', 'seconds', 'fingerprint', 'note'}, set())
+            check_keys(p, cw, cue, {'episode', 'seconds', 'fingerprint', 'note'}, {'voice', 'fade', 'piano_end'})
             ep = cue.get('episode')
             p.need(isinstance(ep, str) and EPISODE_RE.fullmatch(ep) is not None, cw, '"episode" must look like "S01E03"')
             sec = cue.get('seconds')
             p.need(is_number(sec) and 0.5 <= sec <= 120.0, cw, '"seconds" must be between 0.5 and 120')
+            p.need(isinstance(cue.get('voice', False), bool), cw, '"voice" must be true or false')
+            fade = cue.get('fade', 0.05)
+            p.need(is_number(fade) and 0.01 <= fade <= 5.0 and (not is_number(sec) or fade <= sec / 2), cw,
+                   '"fade" must be between 0.01 and 5 seconds, and at most half the clip')
             note = cue.get('note')
             p.need(isinstance(note, str) and bool(note.strip()), cw, '"note" must briefly describe the show moment')
+            if 'piano_end' in cue:
+                try:
+                    tail = base64.b64decode(cue['piano_end'], validate=True)
+                except (ValueError, TypeError):
+                    tail = b''
+                p.need(group == 'piano' and idx == 1 and ep == 'S09E04' and sec == 43
+                       and len(tail) == 43 * 4 and len(set(tail)) > 8 and cue['piano_end'] != cue.get('fingerprint'),
+                       cw, 'piano_end needs a distinct eight-second fingerprint for the first piano duet')
             fp = cue.get('fingerprint')
             if p.need(isinstance(fp, str) and len(fp) > 0, cw, '"fingerprint" must be base64 Chromaprint data'):
                 try:
@@ -885,12 +897,23 @@ def check_index(problems: Problems) -> None:
             problems.append(f'{name}: keep builds, private files, media and hosted workflows out of Git')
 
 
+def places_with_only_clips() -> list[str]:
+    """The church and the square have no room sheet, just show clips (rooms/<place>/clips.json)."""
+    return sorted(f.parent.name for f in ROOMS.glob('*/clips.json') if not (f.parent / 'spec.json').exists())
+
+
 def main(rooms: list[str]) -> int:
     problems = Problems()
     check_index(problems)
     check_models(problems)
     models = load_models()
-    rooms = rooms or sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists())
+    clips_only = places_with_only_clips()
+    for place in clips_only:
+        if not rooms or place in rooms:
+            problems.need(safe_name(place), f'rooms/{place}', 'the folder needs a portable name')
+            check_clips_file(problems, ROOMS / place / 'clips.json', f'rooms/{place}/clips.json')
+    rooms = ([room for room in rooms if room not in clips_only] if rooms
+             else sorted(d.name for d in ROOMS.iterdir() if (d / 'spec.json').exists()))
     for room in rooms:
         problems += check_room(room, models)
     problems += check_neighbours(rooms)

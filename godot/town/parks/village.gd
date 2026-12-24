@@ -18,6 +18,7 @@ func lay_out() -> void:
 	wheel(Vector3(35, 0, 0))
 	round_bed(35, 0, 2.75, 1.0, [[-0.4, &"drift", 0.62, 0.72, [Flora.Dye.YELLOW, Flora.Dye.CORAL]], [0.45, &"drift", 0.62, 0.62, [Flora.Dye.CREAM]]])
 	_blossom_bed(0, -20)
+	_rake_return(39.05, -7.52)
 	_furniture()
 
 
@@ -256,3 +257,31 @@ func _blossom_bed(x: float, z: float) -> void:
 	for i in 11:
 		var way := Vector2.from_angle(i * TAU / 11)
 		green.add(&"drift", raised + Vector3(way.x * 1.18, 0, way.y * 1.18), i * 1.9, 0.72, Flora.dyed([Flora.Dye.CREAM, Flora.Dye.YELLOW, Flora.Dye.RED][i % 3], i), Vector3.ONE)
+
+
+# The whole parks department has been here. Every hook is empty.
+func _rake_return(x: float, z: float) -> void:
+	const Rakes := preload("res://town/parks/rakes.gd")
+	var saved := mesh.frame
+	var at := _pose(x + 0.08, z - 3.15, -0.11, 0.34)
+	var rail := Transform3D(at.basis, spot(at.origin.x, at.origin.z, at.origin.y + 0.93))
+	Rakes.lay_out(app, _parent, spot(x, z), rail)
+	mesh.frame = saved * at
+	for side: float in [-0.71, 0.71]:
+		mesh.box(Vector3(side, 0.62, 0), Vector3(0.10, 2.02, 0.10), OAK)
+		mesh.box(Vector3(side, 1.62, 0), Vector3(0.13, 0.05, 0.13), GOLD)
+		_solid(at * _pose(side, 0, 0, 0.63), Vector3(0.10, 1.94, 0.10))
+	mesh.box(Vector3(0, 1.34, 0.07), Vector3(1.67, 0.54, 0.07), IRON)
+	mesh.panel(0, 1.34, 0.108, 1.61, 0.48, GOLD)
+	mesh.panel(0, 1.34, 0.111, 1.57, 0.44, COPPER)
+	mesh.lettering("SPRINGFIELD PARKS", Vector3(0, 1.465, 0.118), 1.20, 0.073, IVORY)
+	mesh.lettering("RAKE RETURN", Vector3(0, 1.281, 0.118), 1.40, 0.165, IVORY)
+	mesh.box(Vector3(0, 0.93, 0.07), Vector3(1.58, 0.14, 0.06), WOOD)
+	for slot: float in Rakes.SLOTS:
+		for side: float in [-0.055, 0.055]:
+			var pin := Vector3(slot + side, 0.93, 0.09)
+			var end := pin + Vector3(0, 0, 0.13)
+			mesh.pipe(PackedVector3Array([pin, end, end + Vector3(0, 0.05, 0.018)]), 0.017, 0.017, IRON, 8)
+			mesh.ball(end + Vector3(0, 0.05, 0.018), Vector3.ONE * 0.022, BRICK, 8, 4)
+	mesh.frame = saved
+	_solid(at * _pose(0, 0.07, 0, 1.23), Vector3(1.67, 0.75, 0.09))

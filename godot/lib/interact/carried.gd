@@ -115,6 +115,8 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 		_add_hollow_container_shapes(b, mesh, size, info)
 	elif Settings.pc_detail and info.get("has_place", false) and mesh.name in [&"flat screwdriver", &"cross screwdriver"]:
 		_driver_shapes(b, size)
+	elif Settings.pc_detail and info.get("behaviour") == "microphone" and mesh.name == &"microphone":
+		_office_mic_shapes(b, size)
 	else:
 		var shape := CollisionShape3D.new()
 		shape.shape = mesh.mesh.create_convex_shape(true, false) if _corners(mesh.mesh) > 360 else mesh.mesh.create_convex_shape()
@@ -148,6 +150,28 @@ static func make(mesh: MeshInstance3D, solids: Node3D, info := {}) -> Carried:
 	if carried.kind.has("breaks"):   # once the room is done painting it
 		carried._remember_colour.call_deferred()
 	return carried
+
+
+# The PA mic has a narrow handle between its grille and its foot. One hull across
+# all three leaves the fingers closing on air. GripFit can follow the shaft itself.
+static func _office_mic_shapes(on: RigidBody3D, size: AABB) -> void:
+	var base := BoxShape3D.new()
+	base.size = Vector3(size.size.x, .021, size.size.z)
+	var handle := CylinderShape3D.new()
+	handle.height = .184
+	handle.radius = .012
+	var grille := CylinderShape3D.new()
+	grille.height = size.size.y - base.size.y - handle.height
+	grille.radius = .031
+	var centre := size.get_center()
+	var y := size.position.y
+	for part: Shape3D in [base, handle, grille]:
+		var height: float = part.size.y if part is BoxShape3D else part.height
+		var shape := CollisionShape3D.new()
+		shape.shape = part
+		shape.position = Vector3(centre.x, y + height * .5, centre.z)
+		on.add_child(shape)
+		y += height
 
 
 # On the pegboard only the slim shaft fits through the fork. A single

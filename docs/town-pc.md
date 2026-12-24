@@ -44,6 +44,8 @@ Walk under the porch and the oak doors swing open. Go down the centre aisle and 
 
 Try a night visit. The sign, porch and hanging lamps go dark together when the district loses power. Press F8 again to bring them back.
 
+With [clips from your own episodes](audio-and-clips.md), lay a hand on the open book on the pulpit to hear a piece of a sermon. Touch it again to end it. On desktop, aim at the page and click or press **Q**. It also ends when you leave the church. The founder's monument in Town Square works the same way. The tablet in front and the one behind it each have their own story.
+
 ### Play the pipe organ
 
 Run `python tools/play_town.py --organ` to start seated. Add `--vr` to start beside the bench in PC VR.
@@ -70,6 +72,8 @@ The four numbered buttons below the manuals recall combinations from quiet to fu
 
 Put a Standard MIDI File named `recital.mid` in the `organ` folder of your private media library. On Windows the default is `%APPDATA%\SpringfieldTownPC\organ\recital.mid`. Restart the town to load a new file. The book shows the title when a playable score is present. You can always play the organ by hand.
 
+With clips of your own in `clips/church/organ`, a hymn sheet stands above the book. Touch it and the congregation joins in from the pews. Touch it again, press any key or touch the stop page to end the hymn. The sheet stops the recital first, and nobody sings while the wind is off.
+
 Run `python tools/play_town.py --organ-play` for an automatic performance. Add `--vr` for PC VR. On an ordinary visit, sit at the console and press **Enter** or the right controller's **A** button to start, pause or resume. You can also click or grip the left page. The right page stops the music. **Backspace** stops it and releases your own notes too.
 
 Play along or stand up to listen from the pews. The music pauses in the settings panel and during the intro. At the end, or when you stop or leave the church, the stops and expression return to their previous settings.
@@ -88,7 +92,7 @@ The rehearsal and saxophone solo in the opening take place in this room.
 
 From the front doors, turn right and walk around the yellow end of the counter. Enter a price in cents. The customer and clerk displays show the same amount. Press CASH to release the drawer. Push it back in until it catches. The next number starts a new sale. CLEAR resets the amount. The cash insert stays in the drawer.
 
-The frozen drink machine is on the customer side, on the island between the checkout and the coolers. Hold one of the two mugs beside it, or the one on the checkout, upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was.
+The frozen drink machine is on the customer side, on the island between the checkout and the coolers. Hold one of the two mugs beside it, or the one on the checkout, upright under a spout and push the rim gently against its paddle. Pull back to stop. Try the second flavour before the first reaches the fill line. Both spouts draw on the shop meter. F8 cuts power to the register and dispenser. It leaves the tray where it was. With clips of your own, the clerk speaks after the till has rung.
 
 ## Seasons
 
@@ -213,6 +217,8 @@ The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` t
 
 The town rises and falls by up to about five metres. No street is steeper than nine in a hundred. Evergreen Terrace, the school, the square, the shops on Walnut Street, the plant and the manor stay level, because the intro is filmed there and because their doors, yards and cars were measured on the flat.
 
+Follow the path east from the Market Square bandstand. Just beyond the flower bed with the wheel, look left for the white birch and the empty RAKE RETURN rack. Walk across the grass towards it. You can carry the rakes away, or hold one upright and let go with its collar between the hooks. There is room for four. **Tidy the house** puts all seventeen back on the grass. The knocks work without episodes. The groans use the same optional clips as the garage rakes.
+
 Each park has a script of its own in `godot/town/parks/`: `village.gd` for Market Square, `roses.gd` for the Rose Gardens, `foundry.gd` for Foundry Park and `hall.gd` for the lawns beside the Town Square. They are laid out with the walks, borders, seats and lamps in `garden.gd`. Fountains, ponds, swings and lamp glass are one mesh for each park and move in `lively.gdshader`, so they cost no script time. The rain garden in Foundry Park fills in a long storm. Ponds and fountains freeze in snow. Park lamps come on at dusk and go out with their district’s power.
 
 Each building stands on a level pad, a step above its own walk. Between pads the lawn slopes. Where two pads are too close for a lawn you could mow, there is a low stone wall with a pale coping. It turns a corner where two yards meet, ends in a square pier, and never crosses a front walk. Each front walk is one even ramp from the doorstep to the pavement.
@@ -258,6 +264,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `materials.gd` | | What the town's shapes are made of: every corner knows its place in its piece, also in a copy and on a slope, and every table names a stuff that exists. Prints how many corners carry it |
 | `standing.gd` | | Every drawn piece and every solid in town: nothing floats, the far bank and its farms included, no step or front walk is too steep, no lawn is a cliff, and no garden wall stops beside a drop. Add `--grades` to skip the slow search for floating pieces |
 | `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps and their reflections follow night and power, the picnic waits for dry grass, and the water freezes |
+| `rakes.gd` | | Walk into the rakes in Market Square, then check the moving handles, the optional voice, the return hooks and putting the patch back in order |
 | `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night and the power, and nothing running every frame |
 | `ground_under.gd` | | Solid ground everywhere outdoors round 742 and its neighbours, and every join between the lot, the street and next door can be walked over |
 | `home_seam.gd` | | The ground, paint, snow and garden of 742 match next door at every join. In a window it also compares pictures of them. Add `--pictures "<folder>"` to keep those |
@@ -281,6 +288,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. The frame at 16:9, 21:9 and 32:9, and each half frame of the headset's ride. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `shop.gd` | | Door bell and doors, till sounds, machine hum and power loss |
+| `show_voices.gd` | | The till, the plant console, the monument, the pulpit and the hymn sheet with a borrowed test clip: the real sound first, one voice at a time, turns, stopping, power loss and tidying. Without clips nothing answers. Add `--media "<empty folder>"` to leave out your own |
 | `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |
 | `surfaces.gd` | `--spots "100,1.3,7;100,1.3,0" --radius 7` | Search nearby, front-facing triangles for overlap. Check each clear sample in motion. A blocked sample can still show from a different angle. |
 

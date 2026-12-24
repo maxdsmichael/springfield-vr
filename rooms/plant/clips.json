@@ -1,0 +1,142 @@
+{
+  "about": "The control desk, the punch clock and the vending machine. The sound stays with the owner.",
+  "console-start": [
+    {
+      "episode": "S07E07",
+      "seconds": 10.32,
+      "fingerprint": "jQlmXo5NcVae0RBWlrAAVraQUFbWkFJ2RqDic0el4vFAtmHwwJJn8EWSJvAXgi6wJ4IqsCbCaLAmZWiwJiTosDY867A2HGqwMhxqtDIEatQTAerUwwGq3MEQqdzFTKnUhIjr14S4ataEqWpWhItpVpSWaFa10mhWrVMo1q8jKNbuJyjXbi0r1SY9KpUmFeqTFhWvkgZBrpLC4abSgqKm0qGypNKgsrTypIY0sg==",
+      "note": "Homer works from home and looks for a key that is not on the board.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "console-wrong": [
+    {
+      "episode": "S03E05",
+      "seconds": 2.6,
+      "fingerprint": "LvIncivjJ3IpISQyODRkMjgY5TEYGKYwCTiicAsZplAKCbZQCiHUVAoxVFUaQRRXOkFGQztBxkcrQYRGK8uERjvLhUY7q4ZO+qvGzvqvR8qKodXKipGV34qAtd2qgPbdq6A21O20FtRcrBbUXOgF1GxvBJRsJg2UfDZelF0G3pT/ApqV7wOYle51jJf+8IyXz9CMl/+x3pfvt16X/Yc6nc2vKp/Pqym/T6k4vw==",
+      "note": "The alarm voice names a sector.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E03",
+      "seconds": 10.2,
+      "fingerprint": "JeGfFCW0tRQ1nPQQBYgwUASJFFAEiRZRALkWUUGoFlNBhFZSw4FWUsPDFtPDAj7T8TI+0eAibtAgIq3QICOs0CAxrNAwMLyQACC/kAHkvsADqL/A4pmcwKKZ3MCiiwzBgooPw4KWDtKC4g7SguIOUqHzHlLh8X5SIeFmUhHlZ1ET5WVQM+NkUCPjZFAmc2RQdkNlUdZH5lHWXfZR9232UWd95VEVXWxRBVRtUQ==",
+      "note": "The test van goes critical.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E05",
+      "seconds": 2.2,
+      "fingerprint": "vwaf3Jw+ndysP5zcrFn83LxNPNzMzxTMDOYWzA/mNswOZjbIDmZlSB5n5Uk25K7KJvS+yjaEnsrXgJnKlLCY2pSg2Nu0sFjbpIEY2aSCO9ukknratOZ62nzmONot9jj6LZ0o+i+cKfo+qCv6Dqzq6w686ukOkHro3oAZ6K7xDOiucw3orjIO+K8CBvjlDlf45Q7V+FAOvPhAPrzYQCW82AAgvNgAILzYBHC9yQ==",
+      "note": "The alarm voice counts down.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "console-vent": [
+    {
+      "episode": "S07E07",
+      "seconds": 15.66,
+      "fingerprint": "5jI8n+YiOJ3mBGid5wionOQIqJ2EOK+VjGiun4z8Z46MjCeOjKw2zpylds6n4fLO5vHzzmZTccZuQjDHbkIh1E5HJtROa2ZQTmmvUFVorVBEeOxRDHgsEwzcLBMMxC8TDNAqMTSgLjA0gS4g9YPmIKWDlyClhYQgpYXAI5WFAHKV9QJylycCcrcnEndnL1J1JivyfCYrolwGG6dcBhusXAM+qFwT4u1MI7JtSA==",
+      "note": "Homer argues with the machine about venting, then gives in.",
+      "voice": true,
+      "fade": 0.5
+    },
+    {
+      "episode": "S07E07",
+      "seconds": 9.33,
+      "fingerprint": "sXWDTlH1g04D97NPAuehTRLn4Ewyl2BMIpdlTDKWZlwmluddZq/0W+W73Fr0uUxaNL1MehSdDFoUtRxbBeE8WwbhPl8WADbdJgAW3SYkV9zmLEfc8hnG3FZKntxHyp7URIq69ECOuPRgprj1ZKJ49eSiOPeUkhr1hIIK9aTVDPWnTATloggW4aIoVuPyOObmEjim5gYkp+YHIKX2BCDk9hQgbPYkIC7W5DEu1w==",
+      "note": "More questions from the machine, and a horn.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "console-hint": [
+    {
+      "episode": "S03E05",
+      "seconds": 6.1,
+      "fingerprint": "XA64twwirJYMIqyWDOLslizh65YtoKyWLYCslz2E/ZQNvH6UDbgelB2JHZQdiR+UDbkelE2pXtVPz17WTkNW1k5TV9b2cTfW5gE99qYhXfanZV22te3ZtrSvmbeEvpq0hJ7atICOe7DBximw48YosGPfaLAiZ2iwIhXotAIV6rUCFOq2EhTqniIsqJ4iLKieJiyomhd06JoFVWiaRMM5m8TzGpnF9RqZ1/0amQ==",
+      "note": "The one button that matters, explained long ago.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E05",
+      "seconds": 10.2,
+      "fingerprint": "pIEZ2aSCetukknratOZ72jzmONot9jj6LY0o+i+cKfoeqGv6Dqzq6Q606ugOkHro3oAZ6K7xDOiuMw3orjIO+KcGBvjlDlf45Q71+FAOvPhALrzYQCW82AAgvNgEILzIBHC9yQTQvssEkL7KBJW+ShWGv0pnvr1K5u58y+5+NMnuTjzJnkY+yY5TPsvOUX1ezsH8XtqQ/V76oP1e66Tcfums2H/oqFh/yKxIfw==",
+      "note": "Homer picks a button by counting out.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "console-win": [
+    {
+      "episode": "S03E05",
+      "seconds": 6.73,
+      "fingerprint": "7nwWVG53NlQO5nZcTub+XM72vFyO/rhdr6r4W6yq+F6s7/l+vKX5fryw+378gPp+/IBqfimBa38pgyh/K6IofxrmKW0L8iptC1MqfTsFKnxqDWx86g30dNob13TaK9Z0ni+DVI41g1zOAIFUT0CQVB/QkEQdsdFFFbPXRxWiV0Y9sldGPbLfVh+X3tYfjdrWG4hb1jmYWdY5mDneOZg63nmIe35YzHl2WMF5dg==",
+      "note": "Everything is back to normal.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E05",
+      "seconds": 5.2,
+      "fingerprint": "BQge0A0LHtAdKhpQPSpaVEcu21TGNthVxjPYR/YB2ENmwMxDZrDMQRKdzEACiYRAEriFQDKoh0ByrEZBguAWQ4IQHkKCAD5CkgAqQqADqkKkQqpTpEaoUSz2qNEIpmjRCKYo0gilKdIIpCrSGZRr0jvEa9Y7xGrWO9Rq1jvF6tZ6xfvX+vX51/r1+dfa9XnXmrV517u1efW71Xn1udd79Ln2e/S49nv0uHJbtA==",
+      "note": "The second lucky save.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "punch-clock": [
+    {
+      "episode": "S04E12",
+      "seconds": 24.1,
+      "fingerprint": "oz5XeKM+1ViTGtXYwzpc3BEq3NwxKfzcETy9nAEMvYwADL+MAGW7jRBlu40xB7uN8wf5jbIHaY2iB2iFojdph6J1aYayVfvGkv37xpKs+caRqFjGkIw8xoC8PFaE5DRXxKA2VBShJlQ0k2JUJcNiUCXH4FAk7+BUFevgVDX7olQ137JVBUfyXQdHUlwHQ1LcFsdS3S7Xw98uV8XePlZM2l52TNre9gja6vcI2g==",
+      "note": "Homer races home from work with his own theme song.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E17",
+      "seconds": 19.4,
+      "fingerprint": "KpOskiqHrJLqimySqoss0qqILNK+3CzSjvA10oTwVvKE0MbzHNDG8TzSVvAM0jZwDGomcAxqJnA/amZwLnqlcS5atGNqBfRi2gBUYspQHHJKcA5yWhAOc3oQD1F6HAxQ6jkJUK4ailCuGorQnl6K0IbeitCGtojQt6S41KWgaMywkCvfwIAu3gCQJt4Q5SbeMOUmViBlJ3YgZSV2YGch9uFjY/WXctP0l2LA9A==",
+      "note": "The workers sing through the strike.",
+      "fade": 0.05
+    }
+  ],
+  "vending": [
+    {
+      "episode": "S05E06",
+      "seconds": 5.68,
+      "fingerprint": "SqN71kqjutZqpbrW6Zm5lmiJeJU4mjiUDJo6lAyKKpQMxiqUDeIplN/jKLXnUeu2pwCqtqUAqr6gBL6+sEX/vlBR9Z4AY/TfACJ83QUiLdw3Iy/cJnUv3CbNb9wmzXn8BsxY/UatSP2Hp0j/h7ZKf4eOyneGjsp1ts5KdaZtWHGiZFhxohA8cdYAL/HGACbxViAmc2dkZnMx5+ZzEMamchCCt3IUgrRyNOL8dg==",
+      "note": "A colleague warns Homer about the machine.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E06",
+      "seconds": 10.39,
+      "fingerprint": "70G6uIxBuriMxbu4hJz4mPScGJjkuBiYZKgYuTSoOLsUrTi6Je96uifeeromT3q7dgd7u9Y3Wb22NVm8tjNZvLYT+byncru8pdOpvLSRqLyVkei8xZQovE+cKbwerS68Hu4uvB5uPr0eLj29Dj4dvQ4eHbw+Bn28LgWsvC4EqLw7BKi9SVSptox0qJaMdOmWjMV6lqynOpaspxq2rKdbtby3W7S8kVu0rIFYtA==",
+      "note": "Homer reaches in too far, and the others run.",
+      "voice": true,
+      "fade": 0.1
+    },
+    {
+      "episode": "S03E11",
+      "seconds": 13.84,
+      "fingerprint": "rTMu/q0iPv6lIrr+pzK7/pYmuP6GJrj+hu243mas2N4miDlfAog6VUOoKlRBrC5UQOQvVODwLlWg0S5XoMM+VuDDVvYQw9bWBNP31gTx5dYcbeTRODvk0CkL5dDrG+bQqgrn0KpL5dCaz+SQivX08Yqh9PfaoXX2H7In9w+iJucVo2bhJaVk4CGs4GAn2GFkJ1wgZOccIW2iDDLtgi0S7YI2QmlSFoNpMh6DeQ==",
+      "note": "Homer's one wish for the plant.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E06",
+      "seconds": 5.98,
+      "fingerprint": "ZgSstDZkpLwG7KW8Bujl3QboL94G+C7eBegu3gTobtog6+7aIMq+mhDKu5oAxpmYwMLbmMDC2piQwt6IoBJ/jKEOfIziCSyM4gk8jCIIfIwhOH6MESj9jAEFv4wBIb6EA2O+xCLDvMRiw/jF0tN5xtL/e8byeznGcjkpxjI5KYYSGSuOQjlrzsJw6c7B4KzNgJCszJCQr8ygkO7MsJBuzLGcKk2zmDpOopg9Tg==",
+      "note": "Homer asks for help on the telephone.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

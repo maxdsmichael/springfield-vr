@@ -547,7 +547,7 @@ func singe_level(c: XRController3D) -> float:
 func clear_singe() -> void:
 	for c in hands:
 		hand_singe[c] = 0.0
-		_surface_knocks[c] = SurfaceKnocks.new()
+		_surface_knocks[c].reset()   # not a new one, which would not know the finger that knocks
 		_hand_heat[c] = 0.0
 		_hand_hold[c] = 0.0
 		if hand_skins.has(c):

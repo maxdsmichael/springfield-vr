@@ -48,6 +48,13 @@
       "seconds": 46.8,
       "fingerprint": "PhFHNh5DxiUOws4kToKKJMWCiySfgoggrrHIIa6gCDOqtAgyutgLNro4CjaqOQo+qhvKPqoajT7rGow6yRa8OggyrDgIImY4CDImGBwSJhgkAiUYICJ0GCAi0BggJoA4Ef6AOEGagDrDu8EagrnHOpKYRTqymEwqprgIKqaoCCrmqEsqZ7jKaiecynomXBp6Fhw6ehYcOnomBDp6JgU7eiYGuXl2Brt4xh6+eA==",
       "note": "The Flaming Moe's theme."
+    },
+    {
+      "episode": "S05E17",
+      "seconds": 22.1,
+      "fingerprint": "vjuc3q4b3N7uDV3eHkEezg7xLs8O4W7NBqDsXTWg7F0kpGRbJOwkW+T4FFukGQdLtBtGSYULRkjGGkZI0j5OSHI2T0giE1lIIhHYCDIxuAgSZagIA+2rCQG5qgsDiWoLA4kqCgPJPgsSSD8LMjgfC9ItXQmSNV0JkgdfCbJC3g+yRr9Pkta1T5KeoU+Sm6FH8pv1R+K79EUiqdTFI6mUxTCptMUQvb/FIJ38xA==",
+      "note": "The elephant question made into a dance tune.",
+      "fade": 0.3
     }
   ],
   "kudd": [
@@ -80,6 +87,27 @@
       "seconds": 22.85,
       "fingerprint": "7AKECmwjhAosIMQKJDBMCiwwSgo44MoLCKGKSAmPmkhKirtI2oqrWOqaqVjqiShY6ogoeJqIKPuKgCn+jZAq/oyQKv6k8Dr+pGA6vqBiGr+gLtu80Bq6vFEKv7gyBr27MiK8viIi6J4mMSieJgAoni4AKJhpHCqYyAiqmIhIqtiI67vYiKq42PiquFlZvvhaCoDpWgqA79oqgCzaLqAs+i7gPfpFZDrehCA63g==",
       "note": "Lisa's acoustic union song."
+    },
+    {
+      "episode": "S04E09",
+      "seconds": 26.4,
+      "fingerprint": "Mw2BhDYFkYUXEZGHFzGwh1XxsIX0nbCE5JnwhOSZcITUiTCFxY0zxseENs5WsDbOdqAu3nagLd5WkC/edtA+3y/hPt0v4Vv9PXfZ/Qln3f0LZcz5Gv3M+GrZTfjq+034+uvP/Jr+T/yKQl39iUJc/8hDVP74Q13+aCHP/ighzV44LcxeOC/XXjk3Xl4aBn5eCgI/BwoDLAQKAywEfgVvBP4FrgTNAK4EzNStBA==",
+      "note": "A country star sings for the rival plough.",
+      "fade": 0.3
+    },
+    {
+      "episode": "S09E16",
+      "seconds": 22.2,
+      "fingerprint": "Fe3HjjXth44l7IWKJWyMiiUcXIonSByKNsw9ijLMHopSth6KwqYO2sKmz9mCro/Yg66OyIGPzoixzR+I4U09mOENPZhhLT+YZy1fmOc9j5jXLIyYziiMmL4ojJiuGEyJrkkNie7OGoj+/hqZTqZemU+ijJsFooyaBaOMmjWxjJplkVyaZYEcmmXBH54/QR6ePzQe3zs4DvcZOE/3CSjMdRgpTXQ4P15wGAJecA==",
+      "note": "The song about the huge truck, first verse.",
+      "fade": 0.5
+    },
+    {
+      "episode": "S09E16",
+      "seconds": 48.2,
+      "fingerprint": "YxBcjGMEFI3TDBaPww0Wj0MvVs9BLobL8S6Ey+BmjMvk54zL5JXIi2WNCY9ljAmPFYwJjwWsCI0HrEnJR+yPy3dtjsvnL4aL5zqGi+MKRo9jDgWPE04FjQHHBoUFowaFBaOExQWjhNVnpYTV56yEhWaYRYVmiA2FNsgfhQ4IDoMOOA6GDi0Olj82jtZvForW7RKLjuUiiI71JoiP1w8YjVcZGY1WKQ6MBikOjA==",
+      "note": "The truck is declared unsafe. More verses.",
+      "fade": 0.3
     }
   ],
   "kjazz": [
@@ -100,6 +128,206 @@
       "seconds": 53.15,
       "fingerprint": "qoGazKqHW8y7ihnEiMoYRIhqGESIKhhFiCsYBogsCx6YJAsemGBLFljg2hY41KlGKMWoQRySqUAEoqpABLKqQAyyqkQsoqhUKaaoXCuIqHsqmKp6KpjqehqIKnoKzCp6SgAsOsoALDmaACooqjMqKOoy6ijqMqkobza5OE8+uDgNLpgYDSaYCA02mAgN1doIT93aCM7N2gvOydoOzsn6Dt7J6wbezekGXsXtAg==",
       "note": "Lisa and Bleeding Gums play Jazzman."
+    },
+    {
+      "episode": "S02E05",
+      "seconds": 62.0,
+      "fingerprint": "LKMEaCygBGgk4ARoJCAXaCQMHmhsGB5o7BnebN8Knm2PCp5ujwqaLo46uT6OKpk+3i/YH+clWB2nINgctyHMFLMBhBShA4AUoUKABKHCwATBkkIFw6NCBQatQwcmqUAXJrlAFzaoUBcOqFIyDrxSMgqAdjILwFQyOQFMMik3DDIoJgsyKBJJMigCSDMJEsgwSwKJMNoSiBD6E4gQqj+IEJvpyACJqYkBiJmKAg==",
+      "note": "The big-city song.",
+      "fade": 1.5
+    }
+  ],
+  "rake": [
+    {
+      "episode": "S05E02",
+      "seconds": 1.3,
+      "fingerprint": "FZFr1AWRatQHtevUB4Xr1FeF69Rln6u0Z77ovHfuaL9Wbmi+Jn55niYWeZ4uF/yeLhd8nj4xeJ5+MfiefiC5nu8gu56tQLiWjES4l4xs+NeM3TrHjN8qxoxnKsacYirGnOIr1v3zO9bfh3rVzp3q1E6d69QOja3UDo3v1C6N5dQv8WTUPeFklD0RZJ0vA2WfLyd3ny4Pf50uD/2fLh/9nz4d/Z4+NbieHnG5ng==",
+      "note": "Rake one: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E02",
+      "seconds": 1.34,
+      "fingerprint": "/fM71t+TetXOnerUzp3r1A6Nr9QOje/ULo3l1C/1ZNQt4WSUPXFknS0DZZ0vJ3edLw9/nS4P/58uH/2fPh39nj41uJ4ecbmeTuG6js/gu4b9wLjGrLR4x6zNOcaMzTrGjP8qxoznKsbc4irGdOM70nT3O9EU1WrQBNXq0AHd69ABjevQEYRr0GORadRioenU8uX61fLF+5fi3fmW4p35lmadfJd3vXy2d6V8tg==",
+      "note": "Rake two: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E02",
+      "seconds": 1.34,
+      "fingerprint": "dOM70xTXetEE1erQAN3r0AHN6dABhWvQI4Rr0GOR6dTy5evU8sX71+LF+Zfi3fmW4p1cl2a9fLd3tXy2Vad9tnXnfbZ19n2+J9b9vi7Wfb4uF32+Phc9vj4xOL4eMTm+biF6vu4AurbvALu2jASol4wsuNWMbfjXzN06x8z/KsbMZirG3GIqxnRiK9I01zvXFNd61AXd6tQD3evUA43p1BKE69RilOnUYqDo1A==",
+      "note": "Rake three: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E02",
+      "seconds": 1.34,
+      "fingerprint": "dPY70xTXetQF3erUA93r1APN6dQChOvUIoTp1GKw6NTyofqU88H6l+PT+Zbh0vmW41J4nnMmeJ52JnmeJjt5nyYZfZ8uGXyfLh34nj51+J5O4bqezvC6js/AuIasgLjGrKR4xtyZOtfMiTrWzLsq1szuKtZc5irWNbI71jeSO9UX0zrUBvNqlEbVa5RHxOuUZcSolOdVqJzXBemdxyf7nlYueZ5mHnieLh94ng==",
+      "note": "Rake four: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E02",
+      "seconds": 1.29,
+      "fingerprint": "daIr1jWSO9UXwjrUBvNqlEbXa5RHxeuUZcSolOVVqJznBaicxyX7n0YveZ5mHnieLh94ni49eJ4uNfmePnC5nl7gu57P4LmWzcC4hqz0+MesjTvHjMk6xoz7KsbM7irG3OYq1nz3O9Z0kzvXFJPq1QWxqtQGkavURoWr1GaM6ZRmnGyU5u0snPbdP5zHZ36dx2Z8n1cm/Z8/Fv2ePg99nj4dfZ4+HX2ePhR5ng==",
+      "note": "Rake five: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E02",
+      "seconds": 1.43,
+      "fingerprint": "fPM71hyTetcEkerUB5Gr1EaBqdRWhKuUZozslOb9bJTm7Sycxl8+nMdnf51HJn2fVyb9nj4P/Z4uH32eLh19ni4VfZ4+MfmeDnG7nk7hup7PwbmW/PW41qz9+MbcjTvHjMk6xoz/KsbM5irW3OYq1nTjK9I012vRFNfq0AHV6tABzevQA8Vr0GLEa9Di8GnU4uHp1MLB+5fSxbuW4pe9luaf3JZ3v1yXV+9clw==",
+      "note": "Rake six: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E02",
+      "seconds": 1.34,
+      "fingerprint": "dPM70xTXatAE1erQAdXr0APFadBSxGvQYtBp1OLg6dTC4fvVwsW7luKXvZbmn92W9p/cl1f/XJdV7zyVf280nS9/dZ0uL32fPgf/nz4FfZ4+FX2ePhH5nl4x+Z5eYbqe3+C6lv3EuJbc/PjX3Mx4x8zdOsfM/yrGzO4q1tzmKtZ8tivWfZcr1x2FevQHnKr0B5yr9AWEr/QUhG30JPA89GXgPPRlIT/15Tc+tQ==",
+      "note": "Rake seven: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E02",
+      "seconds": 1.37,
+      "fingerprint": "fbYr1n2Xe/UXhfr0B5yq9AWcr/QFhO30NIAs9CTgPPRlYD31ZTU+9eUGPrTlDv+04w65tPIeubRSFriVRjG4l0YhuNbGYLvWxkT61vdM+9bnWXjW9Xs50vX6OdLU6jjS3K459ty2OfXcknr0xJL69ESSqvQEgrv0JYJo9C/iKLwuISy8Lg0vvC44LvkmGG75Jgiu6RcYr+kFObz5BCm0+wTlkPtEoFL7VIAC+w==",
+      "note": "Rake eight: the groan after the blow.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "kbbl-talk": [
+    {
+      "episode": "S06E05",
+      "seconds": 6.85,
+      "fingerprint": "34qZ3P+fuNzrr7jf64ds/mqGJfZ6hzf2epcX93rlFv/a4AX/30BEd90ABXesAEZ3pCBGdaQhz3SkN810lBdP9IwPTtSMT17VjO/e1vzvhdY9t4TWLZOU1i2TtNYssqSXKPJklDj2J5Q4XiaULAs2lOwPFtW9PUbWniWO1o4gj9aeYI3WrnTc1q7MHNeOyR6Uzo8e1E6mftQvoqzUL6Ks1C+jqNUvsejUJvEp1A==",
+      "note": "The sung station call.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S10E02",
+      "seconds": 22.83,
+      "fingerprint": "pOE49ozhOPbM4zp2Se46dgt6OnY6eT53KvhtcWrI5HHqyOVxisDlc4qA5HOKgNRyqoLHcumihnJsppZzRO73c8RpdPdQLCXX4QQm1+MAJ9XmACbVdhNm1QYirtUG1q7UA9at1AGmrNQQpqzVIL+o1ySFKNdkxCje9PQr3sTkKt9FZS7fR00u3cdPbv3Gf+391mft/e7zvP3uw7j9vuOY/dpj2f1aIVj9OjR43A==",
+      "note": "The news, with a flush for each story.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E15",
+      "seconds": 13.7,
+      "fingerprint": "oiLZLLJiiSyz4okskPabLISOmm+Eiv9+xIosfgSJLW4siCxuKKhkbijsZG455GVuGVAm7ztBZuwqQ3bsKkF26BpzM+0+UzGvLvLwry3msKcsvrGl/IqzpMzKt6SESjSghEo8oOAKLLBgLSywIDQssCAA7KAhMK6wIiCqsOIkqrKC/Kqygoi6soKImLaCmMi2oqkItua7CPYeig72Dt4e9g4uGvY/Ljr2LR3p9g==",
+      "note": "The traffic flyer loses his breakfast.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E17",
+      "seconds": 31.28,
+      "fingerprint": "B6kW5gepNeYPqjXlPqo25DuKduQ7jnbgC4Y24AuCN6AZ4jygK+I8pevCLKWqQWylu1Btrbs0ba2bNG+tuTzuraks7q2sLK7t/CSu7Vwwp+0JEKftCSCmZQsg9nUKIPZ3WjVVF9op0BeKaZAXipmQN4qJlHOLiZRzia31U4mj8tPLonLXerIz1yqiVNYq4lTWLmLUliZj9ZYm4L6WJvCul/XEqpSEjKqUgJ3qlA==",
+      "note": "The phone game, money or elephant.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S01E13",
+      "seconds": 3.9,
+      "fingerprint": "gagIWIG4SlmBjBp+wIw6/sCEOfbwhWv2pMbr9qT2rLWkdqy0/VLstN8SbLVfEiy1LhYsty4mbLcuL2y3Pj3st8887LePPO61jcyu9I2MrvSfjK/0v5yk9X6sZHc+rCRWNvwlVhZ8JVYCJCcWAiAmNSMgJjQjE2Y0IgKuFEICrhSCAq4UggqvRIIKrUeCSuhCotroQqPbq0KguqjCpKKswqzirNK4wq/TrMLlwg==",
+      "note": "The pilot signs off and the call is sung.",
+      "fade": 0.05
+    }
+  ],
+  "kbbl-ads": [
+    {
+      "episode": "S09E25",
+      "seconds": 17.6,
+      "fingerprint": "GpgW9wqIFuUKzVblCvV+5Brjf/Q+4f30PmD/9RZgfvUWMH69EgA6nWIQeZ/iJ7i342KotqHCq7aAwqu3hNaot4S2aLX0nii19J8ptHSfKfR0rTv09O059PXtOeTnzBnl58xbZ7dcfueHNX7nhzF259UAZ/d1AOP3NADj9RQ08XU1LbB1JyuQdScqkXcmHpV3FkKVcwbDxXFGwU1x9sENcOfRDFD30w1wxdcPcA==",
+      "note": "Quick divorces.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E04",
+      "seconds": 38.0,
+      "fingerprint": "1JOZ9nSDmPYQgZj2AIBb9gCgO/YgoCj2JKBo9ifhafUm92r05s5q9NZKKvSGSj70hgs9dMYpPHf2LRx21iV9dsYlfnZWR/51Nke+dDLPp/QSj6X0Aq2k9AOk5fRBpHf1QZB39lCBVfZgk1G2YLJVpiCSVacgxlWtAW40rAJrNKwyaTWsJghnrCYIb68WDO+uBkS+rgZRvq4W8b+uJ/G9qiXR3Koc5VyrHKwIqQ==",
+      "note": "Moe's restaurant for the whole family.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E12",
+      "seconds": 13.6,
+      "fingerprint": "Tmz6n0/0+p9N9L+fzKz9n/ysfL3spDy/7JQfu9z0H/uI5BX/iGQU/bgsF/2pPxb8rx5WvK4O1ry+XpW8vtaUvJ7WtL2O1rSdzuZsn1bmLJ8W9i6fHlMunz5RLp0uVG6dLkTqnT9Mqp0fzKudD9jonQ/o6J0PaWjfX09p37ofa9e6d+rXu1f61b3H+vW9h/n3rI1886ytfPPcrTzjzKY848ymPOPcpj7j/PY+4Q==",
+      "note": "Cinema trailer with a dinosaur truck.",
+      "fade": 0.05
+    }
+  ],
+  "kudd-talk": [
+    {
+      "episode": "S03E20",
+      "seconds": 5.77,
+      "fingerprint": "r4w4vr+cKL69rCuureQ6ra3kOuy9JB7shTwe7IUfH+yXOlbopwrW6fYOtutGBr/qBiK86hZjvPon4Lz6J/C4+jWAuPoFpPj6RO17+sX9Gv6FfRr/hV0a/ZVFOvy1BXr0vQV69J1F+/TN9fn0Xe349D/t/PQ/6Oz1D9zs9w/cbfY/9W72P8Fu8h7BbvYex/33Puf59Sbv+/Qm3vv05s7p9PZWePSGchi1hiIbtw==",
+      "note": "The country station's call.",
+      "fade": 0.05
+    }
+  ],
+  "kjazz-talk": [
+    {
+      "episode": "S06E22",
+      "seconds": 14.2,
+      "fingerprint": "zKgoAkzoKANc3CgDKEE5AykDOhM6I3oCGjJaAkpCSQJuwkgD7ppMAe66yBHumYgR7pSIFs6wiRZIkJoOSNCqDkgQKg5oJCpOaCkqSGwqKkhuKipIZjq7DEYKmAwGApgMBkO8DAOQvg8Q0KoOMHBqDiAQKg4wESoOUDMqBlAmKgbEOioBxAorAIxK6QCM26wAiL+sALi3rADot6wA6LOsQ3m3rkI6tq5CKra/Qg==",
+      "note": "The frail host of the morning programme.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E21",
+      "seconds": 10.28,
+      "fingerprint": "+gTTa/oA02meEENsnjFDbJ8iR2z5IsdsaHKHbXjWh28Y3oduCLqXbkir3O7JuRzuq40c7avVHOyr0Rzsq1MVrLsSFqW7MhanqSLWpq8ilqa/MpamnjK1to4yrLK/I+yyqwXosqoda7O6OGuxmmhrsMptb7DK52+wyvLssErS7LBa9uyxa+Zssy3lKbMs1Cu3HMQqtwzEarYM3Oq2DOzqvjzs6/4lrGj+JbRo/w==",
+      "note": "A word from an odd sponsor.",
+      "fade": 0.05
+    }
+  ],
+  "between": [
+    {
+      "episode": "S04E05",
+      "seconds": 10.6,
+      "fingerprint": "owL2fJMCsnyDAtJ+hgPDfkZlwF4WuMAeLpjEHi6oxF4qqNxeGqhZWgqc+VoKwPjaCoC52/rQutip0bqYqMP6mKyC+JikjviYpKr4mKSq+JnEuni+RJ45vkS2Or7k4iu+5OAptvTwKraEQCq3hAQ6tYQkOvTFJHrU/yV+1G4nv/RuY630fnes8H5HrPDpz6yw6M/ssNibLLHImiyxyJoto9i+L6d4pm2nKaLspg==",
+      "note": "The dead have taken over the programme.",
+      "fade": 0.4
+    },
+    {
+      "episode": "S06E04",
+      "seconds": 12.86,
+      "fingerprint": "Ks983SqPPPw6jTz0Dp0+9A6sPvROpD10z6A9dM3gPnXNwDp2/EA6duRBPnZsV/52LDa3diwTtXYMMbR2TSH0dv8j1HeuIlZ1vgZGdL4GRlS+DlbUng5f1M8O/dTPL/zVTy/81w1n/dYd4r3XeeK813mymNVtk5jV7ZfI1O2vSJXtrwiVxaYLl8eyCtfHwkrXzsFe1+7RXtduwF7VLsx99T/4dfQdaTf0TGg1/A==",
+      "note": "Three voices list signs of evil.",
+      "fade": 0.05
+    }
+  ],
+  "spice-rack": [
+    {
+      "episode": "S02E09",
+      "seconds": 8.93,
+      "fingerprint": "bNt63f37ad/N6Wjeja1o1o2FaNaNgWv2jYFq9q2h6ravoaq176KrtS6S7Lw+8iysPuIspR5yLKU+JizlLico524MaOfuDKjnvgyr544MqveOLKr3jiTp154g6FX+MOhV3yDqVH0h/lQpE75UOA6mFQgKp1UISudVCPphVWirIEfptSBX27EwX8qDEN+6g1DfqoLB3+qmgN8uq4CfLrmSny/5tpct/e6XPE1ulw==",
+      "note": "Homer promises to build one.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E09",
+      "seconds": 9.62,
+      "fingerprint": "dJZWtiTGVpYlQn2XJAI8lTQjPJQkIT2UJDF/lDQB/pQUAb6UBSW+lEYtv5TGea2V5klslabJLIeW3SzHhtU/14bhPtfOYX7f/mVf3t4tX97eLV/e7k1cXu4nWF7uF1jefwNY3l0BWN8tAdvdLBXamSxt+Ikcb/iIHP+4iVy2uI/csruPzLO6j+yzuo/tg7iN7YP4hcuja4TapSqE+qkrhHrYL5VayC6XSngulw==",
+      "note": "Marge admires one with eight spices.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E09",
+      "seconds": 3.5,
+      "fingerprint": "QvwquMLkOrjCZDq4wyA6uOEzernjMru5phK5u6YCvL6uDrSenjr0n5o5FJ+KCASfyugGn8rsxppLoIaeyYCHnsiBnJ6okpyeqKJ8nqi2PJ+ojzyfrI0+vayNPrW97T61j/d/tc/2H7VPZj+1Hyc1ty81NbUuAGy1LgDtsT4Qr7EeMKrxDzS60U8Uu9H/DfjQty/Y1LY/WVSWP1lUhjUYVIb1GFTGxB5XRoQ+Vg==",
+      "note": "What Homer has built, and what becomes of it.",
+      "voice": true,
+      "fade": 0.05
     }
   ]
 }

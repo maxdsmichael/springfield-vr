@@ -3,6 +3,7 @@
 extends Node3D
 
 const Solids := preload("res://town/exteriors/solids.gd")
+const ShowVoice := preload("res://lib/show_voice.gd")
 const KEYS := ["7","8","9","4","5","6","1","2","3","clear","0","cash"]
 const MASK := [63, 6, 91, 79, 102, 109, 125, 7, 127, 111]
 const POS := [Vector2(0,1),Vector2(.56,.5),Vector2(.56,-.5),Vector2(0,-1),
@@ -27,7 +28,10 @@ const MADE := {INK: "dull_plastic", TRAY: "dull_plastic", Color("281f22"): "dull
 		Color("d24439"): "plastic", Color("ffce54"): "plastic",
 		NOTE: "paper", GREEN: "paper", Color("a9cb90"): "paper", PAPER: "paper",
 		BRASS: "brass", COIN: "steel", Color("162529"): "glass"}
+# Where the clerk speaks: behind the counter, a step along the aisle from whoever stands at the keys.
+const CLERK := Vector3(10.1, 1.55, -3.2)
 var drawer: Slide
+var clerk: ShowVoice   # from the owner's own episodes. Without them the till only rings
 var cents := 0
 var _new_sale := true
 var _block: String
@@ -43,6 +47,9 @@ func setup(app: Node, site: Dictionary, origin: Vector3, paint: Material) -> voi
 	var tray := register.find_child("moving register drawer",true,false) as MeshInstance3D
 	drawer = tray.find_children("*","Slide",false,false)[0] as Slide
 	drawer.shut_sound = "till_shut"
+	clerk = ShowVoice.on(self, "kwik/till", CLERK)
+	drawer.shut.connect(clerk.stop)
+	app.house.tidying.connect(clerk.tidy)
 	_money(tray, paint)
 	for k: String in KEYS:
 		var key := register.find_child("moving till key " + k,true,false) as MeshInstance3D
@@ -250,6 +257,7 @@ func _pressed(_hand: XRController3D, key: String) -> void:
 	if key == "cash":
 		if drawer.body.freeze:  # only a shut drawer has a catch to lift
 			Sounds.play("till_open", drawer.body.global_position, -4.0)
+			clerk.say(.8)   # once the bell has died down
 		drawer.spring_open(2.35)
 		_new_sale = true
 		return

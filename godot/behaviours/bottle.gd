@@ -1,6 +1,7 @@
 # Behaviour "bottle": a capped glass malt-beverage bottle that you can crack open, pour out, drink from,
 # shatter into a puddle sized to how much is left inside (dry shards if empty!), or smash against a counter
-# while holding the neck to make an impromptu jagged broken-bottle weapon.
+# while holding the neck to make an impromptu jagged broken-bottle weapon. Opened, knocked against another
+# in a toast, or broken with beer in it, somebody may remark on it (lib/drink_talk.gd).
 class_name Bottle
 extends Node3D
 
@@ -15,6 +16,7 @@ const Contents := preload("res://lib/bottle_liquid.gd")
 const CAP_GOLD := Color("#E8B83A")
 const DRINK_NEAR := 0.16        # metres from the headset's mouth to sip
 const DRINK_RATE := 0.11        # litres a second while sipping
+const DrinkTalk := preload("res://lib/drink_talk.gd")
 
 var app: Node
 var prop: Node3D
@@ -32,6 +34,8 @@ static var _inside: ArrayMesh
 var _jagged_root: Node3D
 var _cap_hold: Holdable
 var _loose_cap: RigidBody3D
+var _pinch: XRController3D
+var _pinch_time := 0.0
 var _bottom_shards: Shards
 var _break_pending := false
 var _cap_trigger_ready := false
@@ -101,8 +105,22 @@ func setup(the_prop: Node3D, main: Node, label: StandardMaterial3D = null) -> vo
 	carried.taken.connect(func(hand):
 		_cap_trigger_ready = not app.grabber.pulling_trigger(hand)
 		set_process(true))
-	carried.released.connect(func(_h): set_process(false))
+	carried.released.connect(func(_h):
+		_end_pinch()
+		set_process(false))
+	carried.hit.connect(_clink)
+	DrinkTalk.fit(app)
 	set_process(false)
+
+
+# A toast: two whole bottles, each in a hand, knocked together.
+func _clink(by: Node3D, at: Vector3, _speed: float) -> void:
+	var other := Holdable.of(by) as Carried if by else null
+	if carried.holder == null or jagged or other == null or other == carried or other.holder == null:
+		return
+	var its: Variant = other.looks.get_meta("behaviour", null)
+	if its is Bottle and not its.jagged:
+		DrinkTalk.remark(app, "toast", at, 0.6)
 
 
 func _find_or_make_vessel() -> Vessel:
@@ -258,11 +276,42 @@ func _build_jagged_neck() -> Node3D:
 	return root
 
 
+# Shape the free hand on approach. Measure from the controller, since curling the
+# fingers moves their tips enough to switch a pose straight back off. The Grabber
+# still decides when the cap is taken.
+func _cap_pose(hand: XRController3D, dt: float) -> void:
+	if _pinch:
+		var reach := _pinch.to_global(Hands.FINGERS)
+		if not sealed:
+			_pinch_time += dt
+		if _pinch_time > 0.18 or _pinch == hand or app.grabber.held(_pinch) \
+				or reach.distance_squared_to(_cap_mesh.global_position) > 0.14 * 0.14:
+			_end_pinch()
+	elif sealed:
+		for other: XRController3D in app.hands:
+			if other == hand or app.grabber.held(other):
+				continue
+			if other.to_global(Hands.FINGERS).distance_squared_to(_cap_mesh.global_position) < 0.095 * 0.095:
+				_pinch = other
+				_pinch_time = 0.0
+				Hands.set_pose(other, self, Hands.HOLDING)
+				break
+
+
+func _end_pinch() -> void:
+	if _pinch:
+		Hands.clear_pose(_pinch, self)
+		_pinch = null
+
+
 func _process(dt: float) -> void:
 	if jagged or carried.broken:
+		_end_pinch()
 		set_process(false)
 		return
 	var hand: XRController3D = carried.holder
+	if hand and (sealed or _pinch):
+		_cap_pose(hand, dt)
 	# Pulling the trigger while holding a capped bottle flicks the cap off with your thumb.
 	if sealed and hand != null and app and app.grabber:
 		if not app.grabber.pulling_trigger(hand):
@@ -294,6 +343,7 @@ func uncap(by_hand: XRController3D = null) -> void:
 	elif carried.holder:
 		Haptics.clack(carried.holder, 0.55)
 	_spawn_flying_cap(top)
+	DrinkTalk.opened(app, top)
 	set_process(carried.holder != null)
 
 
@@ -324,7 +374,13 @@ func _spawn_flying_cap(at: Vector3) -> void:
 	_loose_cap.add_child(look)
 	solids.add_child(_loose_cap)
 	_loose_cap.global_transform = Transform3D(prop.global_basis, at + prop.global_basis.y * 0.015)
-	_loose_cap.linear_velocity = body.linear_velocity + prop.global_basis.y * 1.8 + Vector3(randf_range(-0.4, 0.4), 0.6, randf_range(-0.4, 0.4))
+	# Send the disc out of the bottle's silhouette. A straight launch disappears above the eye.
+	var across := (app.head as Node3D).global_basis.x if app and app.head else prop.global_basis.x
+	var up := prop.global_basis.y.normalized()
+	var flick := across.slide(up).normalized()
+	if carried.holder and Hands.side(carried.holder) == "left":
+		flick = -flick
+	_loose_cap.linear_velocity = body.linear_velocity + up * 1.52 + flick * 0.97
 	_loose_cap.angular_velocity = Vector3(randf_range(-12, 12), randf_range(-8, 8), randf_range(-12, 12))
 
 
@@ -349,6 +405,8 @@ func _on_bottle_break(holder_now: XRController3D, _speed: float) -> bool:
 	var remaining := vessel.empty()   # its stream's too
 	vessel.sealed = true
 	var where := body.global_position
+	if remaining > 0.01:   # beer, not a last drop
+		DrinkTalk.remark(app, "spill", where, 1.2)
 	var ignore: Array[RID] = [body.get_rid()]
 	if holder_now != null and not jagged:
 		_break_pending = true
@@ -398,6 +456,7 @@ func _smash_into_neck(hand: XRController3D, where: Vector3, remaining: float, ig
 
 
 func tidy() -> void:
+	_end_pinch()
 	_break_pending = false
 	jagged = false
 	sealed = true

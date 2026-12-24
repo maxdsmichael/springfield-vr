@@ -24,5 +24,45 @@
     {"episode": "S07E07", "seconds": 14.0, "fingerprint": "HET4tCRw+LQk4Lj8JPC5/DHwut0i8OrdIvBr3WJEKVxSSC9UclkuVGJ6LlRiem5UQzquXEM7rhhDKO4YQhhvGPIYLxniey0b4npsPuJa7T7CWqM2wvqjNsL54TJC+CEychgTMuI8ADKiLAAioiYAIqY2wiGuQoIhnsKAI47ChDOOgoRzj5KMUY22jFG9uY5Q5anOVPeoVlRXqDZURvk2dUbdNnfOVTZ2zlE2dg==", "note": "King-Size Homer: fingers too fat / dialing wand (S07E07)"},
     {"episode": "S08E07", "seconds": 19.0, "fingerprint": "LyUkESo+5hNqDqZXig6+VooOvFaLRrhGu8a4RqvXvEbp5f5GKeB+xhlwP8cN9D7FDMR+xUzEfsT05P7E9PX+xLXz/sW1ktuFlYKYh7eCmIf2kpmGZ/75hiee6IclmWiHJehohwfsK4cF3CqHBdwqhwOUas4ThGrOMoB63iKQed4joDjfI6E43BHmOtwBzjrcUc5q3NFKa9iTHinYsxYo2KM3KNyjFCjcsQDo3A==", "note": "AT-5000 auto-dialer: Greetings, friend / Happy Dude (S08E07)"},
     {"episode": "S09E01", "seconds": 22.5, "fingerprint": "7b/s0C29JNAdvCXRBbQl8x2gJPMtoCDxLPRi8S3H4vRdznL0xc5G9MXuRvTH7hb1duZ99Wb2fPdm5+jn5fXo5+RU6OfkVGjlxAQo5cQkK/XEJCr19Bdq9fcGqvV2Bq/1dhat9zYmpPc2JuT3LjK11h5HtNYOxZTfD+Wc3Ry9l9wcv5bcHLtW3ATaH9wEyh/cAEoOXAAOB1wwJwVcYyFHXOJQxlyj0M5coZDf/A==", "note": "New York Parking Violations Bureau phone tree: Officer Steve Grabowski (S09E01)"}
+  ],
+  "microwave": [
+    {"episode": "S02E11", "seconds": 13.42, "fingerprint": "D4d60H6H+PPur9jyqq5Y8qq6GPaayhj2ik4b9ronOvaqISz+6jBs/moA5P4qAKS+KhCmvikgtp84LJTfSCnc38gpXNnIPRrZyDU62MwxethsMbpYKTGcWCsz3FgrMhRYOzIUTBpmEUwK6gFMCvsATNq4AEyKiAAEioTABIqAtkCKgK5Bj4GuQ5yxrkJsoO5CLKwvQiz4LEI8eCxCHC0sQx0mL0EeJi5A/gJvQA==", "note": "Homer watches the food turn and calls the end himself.", "voice": true, "fade": 0.05}
+  ],
+  "toaster": [
+    {"episode": "S06E06", "seconds": 15.6, "fingerprint": "BDiqlAQ0qpR1YKqV5/ColaeQqJOihKiTkpmqkYK66pGCuimVtsosheYaLJX2Pi6fRjcun0bgbr924Km957yoreS4qK3MuKisTIhorAyLKawMrjqsDKY6rQymPq0kpj+tJe4+7SXOfu31SfztlUjs54VI7OaVfH3mlWx+ZrdkfmandP5mpwDmZp8ApmXPAKdkzzXnZI8nZGS9LmRl6Spl5+gK7+b4Cq/mSE6p5w==", "note": "Homer remembers his father's advice about travelling through time.", "voice": true, "fade": 0.05},
+    {"episode": "S06E06", "seconds": 7.09, "fingerprint": "xiXqo4YR6qGHAeqklwHrpL0R6LStIWi0/SV4tF0pePQNKXj0DSn48A8pufAPbanxSnWq90pB6tZKwerWftHq1m+h69cvpWzVLbVs9DyHfPQMln30DKZ+9AymfrUN5n6XNdd+l2dHX5dmFVyXZhX4lWIR+ZVyEPuUUjD71PIw6dTTdenVwW3q1cHt+tfBxXrXwcF51/PRONfi4RzX5uFc1/bXXvfmzt735/7d9g==", "note": "He decides to touch nothing, and it goes wrong at once.", "voice": true, "fade": 0.05}
+  ],
+  "cap": [
+    {"episode": "S01E03", "seconds": 4.56, "fingerprint": "jr+80p6mrNf+oq3XPrLtlz6i7Z0uo+2cPtduvB7Nbrw+2W68L9ltvCuZbLwpmei8GJfoqUjjeKuI4Ri7mGEJu6hjCrusN0r7pBrK/LA6i/yQP4v88D3c9OAAfPThQGT0w0Am9MNQJl3CZCZfQn0yXjIac14yGndeJhptXiY+6F4ud+h2btGodt71qHeNt6l3jKKodYyi6HSEwit0jMIqVMzTKlUoUTpVKGQ+cQ==", "note": "The brewery's jingle.", "fade": 0.1},
+    {"episode": "S04E18", "seconds": 7.2, "fingerprint": "DWVe3w/n1tcO0tbVLsJW1S7CFdRexxXUT6VE1BytxNQ8nYT1GImM8TiJzLMonc2zKJVOtiiRHrcb0x63SvIatfryW73qZli96g5cveoOXL2bflW/iW30v4jk9K+I1LSvyLSUr8msha1brcatK67GrCq+Vqwqhj6kGoY/pAq2LKQq5iylKnUso2oMLOLeGC/i/jxu4u487mLuNK5i/hCvYt4wrGLLMLpiy3C6Yw==", "note": "A warning, and what Homer hears in it.", "voice": true, "fade": 0.05},
+    {"episode": "S09E01", "seconds": 6.1, "fingerprint": "pgR3p7YF96e2Fban3jGupw4jr6UOZ6+lDmevpR9trbU5aOy1KWhotSg4KLUZBCq1CUFqtQlB6rVZQ6u1a0OotSv3qLUv7+i3P9potx/KKbYf2yu2H9wqtg/gK/ZP4Cv2xoAq9oaQLva3gC7np4Qu5KXFL+Tl123kdPJt5DTy7eQ0Yu2kPCLtpF0mbbR9Lm207xpsvOYK7LymCqy8lh+svcYwrL1GIKyfBjDu3w==", "note": "The brewery's mascot warms up the crowd.", "voice": true, "fade": 0.4}
+  ],
+  "song": [
+    {"episode": "S04E13", "seconds": 7.9, "fingerprint": "DsFiHh+CID4tkzA+LKFQP2ygwD9koIA+4KSALvDcQDvzXAA5cjgBOCI4AjgiKQI4IjpCOBIOwzgCBoA4BgKEGwYCjBoGRokKFu6IChbriAp2qUhK5rwISua8SEqmhJhKkoW7zYG3usyAv7rEgImawMCJ2sBACQvAEA0bwDAFHcPgAj3CoBLX0qEilNKiJoTSkg+EUoJJzEGCiAxAkp0IQJKzC0TCsg4EQqIOBA==", "note": "Homer and Barney sing at the brewery's own theme park.", "fade": 0.05},
+    {"episode": "S04E13", "seconds": 7.8, "fingerprint": "KSgoRikoKFYLKG9WCjzmHgrA4h4LgWEeKYNgHyyhcD8soFA9JKDAPeCkgD3wuMA98IgAOdPYAzhyeAI4InsCKCI+AigiBkIoAhJAKQYCxDsGAsQ6NgbMGiYviRo2KYhaNimISnZ4yEr2/MhK1oyYSsKEuMvClJrMwb2axMC9msTAiYrAUMnLgBANWYAgHRiBIAc8giAGXYIgJteCIS6EgiIehIJCD8zDQs3Mwg==", "note": "The same song, much later in the round.", "fade": 0.3}
+  ],
+  "toast": [
+    {"episode": "S08E18", "seconds": 7.1, "fingerprint": "GwCrrEo4qqzKKKqsyijqrJp5+72aCfj7izfY+osj2PrKM/j6egF7+ioBK9sqMSrZHi0q2A4patgOKavYDiu4WR7vuFsao5hbCZGbe0iBuHtogHh77Iwoe+yIKPlsqCjpfKgq6US8OmvUlD7q5MEW6uVCFurnQsXq4jaE6uI+hOriPpSpgi7cuII+X7iCblq4km7auJNqm7iw6pi4kPqYuMDfmLsQz7maEEPong==", "note": "Homer's toast to alcohol.", "voice": true, "fade": 0.05}
+  ],
+  "spill": [
+    {"episode": "S02E21", "seconds": 4.6, "fingerprint": "D6nMZA2uxGQMpsTlHJIE7yyCBO884gTvLyYHqyYvBqsmHAa7JgyHuyYEt7t2AKq5fhCqmd4wqZjONaiJj31oiI17KIiEaSjIhGkryZQoasmlKCrLtgwqy4dBH8qH4QbKweEGzgGjVs8Qo7LNMLWgzCCtpMwgqaTMIKmszCG5bMwjiW7MMokuzxKpLs4CnC7eArwm3gKwJt4DsDZeAZA2XiCwNl4w0DbeMUB+3Q==", "note": "Sorrow about lost beer.", "voice": true, "fade": 0.05}
+  ],
+  "cola": [
+    {"episode": "S05E14", "seconds": 4.66, "fingerprint": "PK0u9hylPucdpX7lHcFf5XXBH+T11B/k5dQf5KRdX+SlXV7ltV3+57VH/+eXR/Xnl9P359fm9+dX5vXlN+b05yem9OclpvTmNddt5gfBLaYHxSimNeUopy1dKaUvSXqkf0v6pF5L+qRef/2kHnf8pQ5z3acOdZ+nL2Kdpy3inKcscvylOAJ8owgCOKJJEjiiSRs44ukYOOLqCPjiqgipY5o4qmCKPKpwiiC6MQ==", "note": "Soda advertisement with a dance step.", "fade": 0.05},
+    {"episode": "S11E05", "seconds": 4.81, "fingerprint": "NYN31wWy99cH4uXXL+Lk1y/W5dcu/6fXLtmnlj7Ivp7OyN+ezrhcnt64DN7OlB3+jpEZ/o+BHP/9g9697LP+veyz9rzkt3SoJKc0qCSnEKgd5xCoD6VS6C6s0uguzLPoLsi0qC7IdKgeSDyoDng/qQ55PqsWWjrqFk7q6jbeqeoz/qnqI36oqiIeqKpCOSiqQigou/IpKrnCDyr4gg5q+IIOqviSDq/4ow+s/A==", "note": "Soda advertisement in a cinema.", "fade": 0.05}
+  ],
+  "empty": [
+    {"episode": "S02E06", "seconds": 3.99, "fingerprint": "ySYoprkRKLapAGi2rQDotq0QqLa0cKq3lPGqvYHiur3Rprm8c674vBKuOL0Sjjy9Mo8/vjKfLq4C5y7uAu0u7jL4b+4j2LzuYNi87qB4XO2EbBzsgCQerIAVGqygBhqsoQ77tKMKvLSiCry1Yh6stgIlrJYCIKyWAjCvngYgro4XIa6PLfWujCzNrIx8yeSMXJkkjFybJMzIjj7MyYYe3I+nHty/rV7crr1d3A==", "note": "There is none left.", "voice": true, "fade": 0.05}
+  ],
+  "emergency": [
+    {"episode": "S02E07", "seconds": 4.5, "fingerprint": "fJs4uzy6OLop6jj6O244+gomOvoKMnpqKxHraWgEqGjoDKz4mAzv+IgsdviM4Fd4jKBFeIyjRXmMssB7vLJAe6ymQH60t0N+1LdC/0X1Rv9n3db3Js319SbN/fVe3W/3ztx/98bUfvbG1Hr2xsB69tZwO/bWMT335jU99+Znf/HuZvfx/ja38M82t/DNMrXwzGL08Oxy9PDo0vTw6VLU8GpWVPE6/1zxOv988Q==", "note": "Homer asks the operator for a number he has just said.", "voice": true, "fade": 0.05},
+    {"episode": "S03E19", "seconds": 3.62, "fingerprint": "HfJ5u1/WOrt/yjq570o7ue0KGb2tGli9jTpYvI8mebyPIfu8vgCrvK5AqLSuwKiV5vCo12akeNYHrDjWB6g51gWsO9YVvTr3BYU69wfHfvUXxv71F9L/9xdT/dVnF/zV5zV80bc1XdGXFV/Rlx1fUbcdXVG3eV1Rtvld01K5XdcCvX7XAr1u1wLFb9cSYSzHMjAtxyIQb8ciEe7HIgGmxSMDpYxhE6yM0Da8zA==", "note": "A call about the dog.", "voice": true, "fade": 0.05},
+    {"episode": "S06E01", "seconds": 25.9, "fingerprint": "gKcY//DtGP/g6Bj9YGwadSBsWnUQBP51QACvccEwbXHXJDxx5y04MKcrGhG3S8oT10uIEkc7iBIBNcgSADFIEkAzWgPwIvoA4SLqQJM26kCCCmtAggovQIIKb0CSHqdDslalQrPypEKgorRCoKK0U+CidFBkojRQNKIkUAyiJnAMpiJxDZojcQ+KInMf2yJ3L/gidifocnYVQLF2DQCgdgwQpHYMMOQ2LGHmNw==", "note": "The police hotline in the Burns case.", "voice": true, "fade": 0.05},
+    {"episode": "S05E17", "seconds": 22.69, "fingerprint": "fZOo1yWy6NclpiiTNKY5kkS2OpZE0j6WxFJ+1twR3ta8Ed7W7BDflu0Q/ZbpBPyXSXn8lUnp/JRZ632UONp/lDj6fJQI43yUCeH9lQnwv58rwLWeKsCknypw5J8uzGSdfsk+nM7aPpzO2h6czvoenc7uHp/Ost7eT4OdvnuBnL5rody+a6EcvuulGL/vvxq8z9cavM/HerTfxfu0rdW4pK30qKSt3eikrV045A==", "note": "What the police make of a report about an elephant.", "voice": true, "fade": 0.2}
+  ],
+  "open-fridge": [
+    {"episode": "S06E01", "seconds": 14.0, "fingerprint": "gen4XLCp2FyQv/5cgJf+3MCDdt9AgnbWAYJy1jOicdYjojDWIuYw12LvNPfm6Tf3ptl297bI5vaGSOb2hkzk9odF5Pa34WT3reEn9eXhJuRk8WLhINFi4SCBYuMQg+HiAKfg4gCuYOIB6iBiAfkgYmN5InPjHSJxogVmcYIB5vCCEfZwkhP3cKI1tXCiPLRQ8jykUNI8pFDCZKRQR+GkUEWjplAFo+ZQFZdnUQ==", "note": "Homer plans a summer in there, and Marge finds it cool too.", "voice": true, "fade": 0.05},
+    {"episode": "S06E01", "seconds": 13.0, "fingerprint": "ziGQNE4lkDROZdAUHnHzFB/R8RQP4fEVDaDTFwm00hcIiFFXKIkwc2iqc3FoqvLjCJq24wiOteIIhvziKYL84iuiPOcu4jykJiI/pCIyPqTiMi6s4hVvrKIIqKySCKivgxiqvoE4qr7AdKqeQOCqniCh7N4govzfIKL83CSm3JxlvtycZppXnGaJHrxmiB+9Zog8vgeIKr4HjGq+FZXqviWi7b5V4v2+VfL9vg==", "note": "The motor gives up. Now the oven.", "voice": true, "fade": 0.05},
+    {"episode": "S02E18", "seconds": 2.25, "fingerprint": "LhCsoR4gbKRaLCyk+igutKo5LryaCS78igum/IobpvyKJ6TeyjOszgoCrM4qgqXOKpKkziqipM4upuSeLY10niyJfZ4MmBW2TKgFtsyYBbaciAeirIkOoqzODqC8Tgag9B4WoPQGd6TkEmS05DLktOMhpLTiIKS0pgCktKYApLC+BKyQ3sj8lE6IPpQOuD6UD6o2lA2qNrQMqib1DYJl9R6C7Pcugez2LoD89g==", "note": "Where Homer goes after an insult.", "voice": true, "fade": 0.05}
   ]
 }

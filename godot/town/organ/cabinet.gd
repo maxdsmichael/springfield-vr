@@ -274,6 +274,25 @@ func _music_desk(b: Batch, title: String, artist: String) -> void:
 	b.frame = Transform3D.IDENTITY
 
 
+# The congregation's hymn sheet. It stands on the case in a small brass rest, just above the music desk.
+func hymn_sheet(sheet: Node3D) -> void:
+	add_child(sheet)
+	sheet.transform = Transform3D(Basis(Vector3.RIGHT,-.24),Vector3(0,1.314,-.262))
+	var b := Batch.new()
+	b.made = MADE
+	b.box(Vector3(0,-.073,.002),Vector3(.12,.006,.024),BRASS)
+	b.box(Vector3(0,-.01,-.012),Vector3(.012,.12,.008),BRASS)
+	b.made = MADE_BOOK
+	b.box(Vector3(0,0,-.005),Vector3(.212,.144,.006),FELT)
+	b.box(Vector3(0,0,-.0015),Vector3(.204,.136,.003),IVORY)
+	b.panel(0,.044,.0005,.176,.029,Color("155045"))
+	b.lettering("ALL SING",Vector3(0,.044,.001),.146,.018,IVORY)
+	for line in 6:   # two verses
+		var width := .11 if line % 3 == 2 else .156
+		b.panel(-.081+width*.5,.017-line*.0125-.007*(line/3),.0005,width,.0028,BOX)
+	b.bake(sheet,"Hymn sheet",_paint,8.)
+
+
 func _footboard(b: Batch) -> void:
 	b.box(Vector3(0,.025,-.087),Vector3(1.282,.047,.776),BOX)
 	b.box(Vector3(0,.093,-.456),Vector3(1.278,.122,.055),OAK)

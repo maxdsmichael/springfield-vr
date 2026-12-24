@@ -2,7 +2,8 @@
 # add a harmony or change stops while the score is playing.
 extends RefCounted
 
-const Score = preload("res://town/organ/score.gd")
+const Score = preload("res://lib/midi_score.gd")
+var library := preload("res://lib/songbook.gd").new()
 var score := Score.new()
 var active := false
 var paused := false
@@ -15,9 +16,17 @@ var _previous_expression := 0.
 
 
 func load_book() -> void:
-	var path := Media.folder("organ").path_join("recital.mid")
-	if FileAccess.file_exists(path) and not score.open(path):
-		push_warning("Could not read organ/recital.mid. The manuals are still playable.")
+	if library.load_library(true):
+		score = library.current.score
+
+
+func change(organ: Node, delta: int) -> void:
+	if library.tunes.size() < 2:
+		return
+	stop(organ)
+	library.choose(delta)
+	score = library.current.score
+	organ._status()
 
 
 func available() -> bool:
@@ -58,6 +67,8 @@ func stop(organ: Node) -> void:
 	for source: Vector2i in _held:
 		organ.release(source)
 	_held.clear()
+	if library.current:
+		library.show_spread(0)
 	active = false
 	paused = false
 	_quiet = false
@@ -75,6 +86,8 @@ func advance(organ: Node, dt: float) -> void:
 	while _cursor < score.events.size() and score.events[_cursor].x <= ms:
 		_apply(organ,score.events[_cursor])
 		_cursor += 1
+	if library.current:
+		library.follow(ms)
 	if _cursor == score.events.size():
 		stop(organ)
 	elif int(elapsed) != before:
@@ -118,4 +131,6 @@ func hint() -> String:
 		var seconds := ceili(score.duration / 1000.)
 		label = "%d:%02d / %d:%02d     Enter   %s     Backspace   Stop" % [
 				int(elapsed)/60,int(elapsed)%60,seconds/60,seconds%60,action]
+	if library.tunes.size() > 1:
+		label += "     PgUp / PgDn   Tune"
 	return score.title + "     " + label

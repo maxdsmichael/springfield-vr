@@ -8,8 +8,13 @@
 # - Poking the burning logs with the loose `poker` iron showers bright orange ember sparks with a crisp
 #   TruTouch iron-on-charcoal scrape!
 # - Singes hands held in the flames and scorches flammable props tossed into the hearth.
+# - With the player's own episodes, somebody sings before each new fire (clips/living-room/hearth,
+#   docs/audio-and-clips.md) until it is doused.
 extends Node3D
 
+const ShowVoice := preload("res://lib/show_voice.gd")
+const SINGS_AFTER := 4.0                    # seconds: once the fire has caught
+const SINGER := Vector3(0.45, 0.55, 0.0)    # from the logs, out into the room: he sits before the hearth
 const COALS_FROM_TOOLS := Vector3(0.08, 0.11, 1.0)   # fallback relative to fixed tool stand if fireplace mesh absent
 const IGNITION_FUEL := 0.01
 # The coals: one mesh, one draw, on the firebox floor (measured 7.1 cm below the logs' root). Its shader
@@ -30,6 +35,7 @@ var _log_mat: StandardMaterial3D
 var _ember_mat: ShaderMaterial
 var _flames: Array[MeshInstance3D] = []
 var _fire_light: OmniLight3D
+var singer: ShowVoice
 var _crackle: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
@@ -65,6 +71,7 @@ func setup(p: Node3D, main: Node) -> void:
 	_crackle.max_distance = 9.0
 	_crackle.volume_db = -6.0
 	_hearth_root.add_child(_crackle)
+	singer = ShowVoice.on(_hearth_root, "living-room/hearth", SINGER)
 
 	_fire_light = OmniLight3D.new()
 	_fire_light.name = "HearthFireLight"
@@ -351,6 +358,7 @@ func ignite() -> void:
 	Sounds.play("fireball_boom", coals_world(), -14.5, 1.62)
 	if not _crackle.playing:
 		_crackle.play()
+	singer.say(SINGS_AFTER)
 	_sync_room_glow(true)
 
 
@@ -432,6 +440,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 		_fire_light.visible = false
 	if _crackle != null:
 		_crackle.stop()
+	singer.stop()
 	_sync_embers()
 	if _log_mat != null:
 		_log_mat.albedo_color = Color(0.24, 0.16, 0.10)
@@ -451,6 +460,7 @@ func tidy() -> void:
 		_fire_light.visible = false
 	if _crackle != null:
 		_crackle.stop()
+	singer.tidy()
 	_sync_embers()
 	if _log_mat != null:
 		_log_mat.albedo_color = Color(0.40, 0.24, 0.13)

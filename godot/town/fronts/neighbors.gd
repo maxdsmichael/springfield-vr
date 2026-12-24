@@ -19,7 +19,6 @@ const SOIL := Color("#5c3f30")
 const MADE := {INK: "iron", BRASS: "brass", PEARL: "painted_wood", SOIL: "soil",
 		Color("#7a4b2a"): "painted_wood", Color("#4a5d80"): "painted_wood"}
 const MADE_LANTERN := {INK: "iron", BRASS: "brass", HONEY: "glass"}
-const MADE_BELL := {INK: "iron", BRASS: "brass", PEARL: "ivory"}
 
 const STANDING := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)    # plate() grows up from the floor
 
@@ -102,7 +101,6 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		_clapboards(w, h)
 	_doorway()
 	_lantern()
-	_bell()
 	_use({})    # the next house draws into the same two batches
 
 
@@ -329,20 +327,6 @@ func _lantern() -> void:
 		var a := p + Vector3(side * .097, -.0975, side * .068)
 		var c := p + Vector3(side * .097, -.0975, side * -.068)
 		_lights.highlight(_base, a, c, c + Vector3.UP * .195, a + Vector3.UP * .195, lit)
-
-
-func _bell() -> void:
-	var b := _solid(MADE_BELL)
-	plate(b, Vector3.ZERO, Vector2(.106, .168), [_line, Vector3(0, 0, .012), Vector3(0, .018, .012),
-			Vector3(.002, .023, .012), Vector3(.007, .025, .010)])
-	plate(b, Vector3(0, 0, .025), Vector2(.074, .132), [BRASS, Vector3(0, 0, .024), Vector3(0, .003, .024),
-			Vector3(.002, .006, .022), Vector3(.008, .009, .018), Vector3(.012, .009, .014)], 5)
-	for side: int in [-1, 1]:
-		screw(b, Vector3(0, side * .050, .034), .0055, BRASS)
-	b.turn(Vector3(0, 0, .034), Vector3.BACK, [BRASS, Vector2(.027, 0), Vector2(.027, .003), Vector2(.0245, .007),
-			Vector2(.0215, .008), Vector2(.0195, .006), Vector2(.0195, .002), PEARL, Vector2(.0185, .002),
-			Vector2(.0185, .008), Vector2(.0165, .0125), Vector2(.0115, .016), Vector2(.006, .0175), Vector2(0, .018)], 28)
-	b.stamp(_trim, Transform3D(Basis.IDENTITY, Vector3(.82, 1.15, 0)))
 
 
 # Tall and tidy: every window lines up over or beside the door, and the garage is a wing to the west.

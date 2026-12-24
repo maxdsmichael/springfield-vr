@@ -24,7 +24,7 @@ Behaviours              what is special about one prop: "needle down, play the t
 - A hand holds one thing. Small loose things pass from hand to hand; long tools (`>= 0.30 m`) and heavy props (`>= 2.5 kg`) let the second hand grab on too (`Carried.second_holder`), steering between both hands and more than halving the weight lag.
 - The hand you see locks onto the thing and moves with it until you let go (decision R6).
 - **Keep the point the player grabbed.** The controller moves the object from that point. Only the visible hand adjusts. A tape should slide straight out of its rack, even if you took it by a corner. Leave the offset in `Carried` alone when a behaviour hears `taken`.
-- **Fit the skin of each hand.** When the player loads, `godot/lib/grip_fit.gd` samples the visible hand as the fingers bend. At pickup, `FingerWrap.fit_carried` uses those samples to seat the palm and close each finger up to contact. The thumb opposes the fingers and stays there when you lift your real thumb. The hand opens on release. The fit runs once per pickup.
+- **Fit the skin of each hand.** When the player loads, `godot/lib/grip_fit.gd` samples the visible hand as the fingers bend. At pickup, `FingerWrap.fit_carried` uses those samples to seat the palm and close each finger up to contact. The thumb opposes the fingers and stays there when you lift your real thumb. The hand opens on release. The fit runs once per pickup. `FingerWrap.fit_handle` does the same for a round handle, such as the love tester's grip or an arm of the teddy bear.
 - A hand wraps around a glass or a narrow handle. It pinches the nearest reachable edge of a book or tape. It rests against a broad face on furniture. The rules use the object's collision shapes, including a shelved tape whose collision is temporarily off. A hull can bridge gaps in a handle or chair. Check both hands on the actual prop before trusting a new shape.
 - To check a grip, run `python tools/test_godot.py --room kitchen,tv-room,perf-interact`. The kitchen test checks the hand mesh against the clear glass from 12 directions per hand. On Quest, also try lifting it from the rack, passing it across and pouring. Watch the thumb and fingertips through the far wall of the glass.
 - Reach is measured from your real hand and from the hand you see. If it looks like it touches, it touches.
@@ -591,6 +591,7 @@ Check these in the headset after changing anything about grabbing. They describe
 - The four right-hand buttons: previous, play / pause, stop, next.
 - The left speaker plays the record's left side and the right speaker its right side. Stand between them, then walk up to one.
 - The strip over the buttons shows the track's number and name, and rolls a long name past.
+- With songs from your episodes, a second album stands on the right speaker. Pull its disc out by the edge that shows. Turn it over for the other six songs.
 - "Tidy the house" in the menu puts everything back.
 
 ## Urinals at Moe’s

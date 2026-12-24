@@ -20,7 +20,7 @@ WRITTEN: list[str] = []   # what this run wrote, for its last line; the recordin
 KEY_PITCHES = {'1': (697, 1209), '2': (697, 1336), '3': (697, 1477), '4': (770, 1209), '5': (770, 1336),
                '6': (770, 1477), '7': (852, 1209), '8': (852, 1336), '9': (852, 1477), 'star': (941, 1209),
                '0': (941, 1336), 'hash': (941, 1477)}
-ELECTRONIC = {'tv_static.wav', 'dial_tone.wav', 'alarm_clock_buzz.wav', 'laundry_done.wav',
+ELECTRONIC = {'tv_static.wav', 'dial_tone.wav', 'laundry_done.wav',
               *(f'key_{key}.wav' for key in KEY_PITCHES)}
 
 

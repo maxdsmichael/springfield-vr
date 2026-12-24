@@ -171,4 +171,4 @@ Work that isn't a room:
 - [x] Colours for rooms that are not pink: sampled from the show into [docs/style.md](docs/style.md) (rumpus room, basement; the garage's are provisional)
 - [x] Drawers and sliding doors, things that spin, lamps with pull chains, and pitched notes: shared parts every room uses ([interactions.md](docs/interactions.md))
 - [ ] Tested and tuned on PC VR
-- [x] Show clips for easter eggs, cut from the player's own episodes (`tools/media.py clips`). The repo holds only a cue: the episode, how long to play, and an audio fingerprint of the clip's start that finds it in any copy, including PAL ones. A fingerprint can't be played back.
+- [x] Show clips: many things answer you with a moment from the show, such as the front door, the phones, the toaster, the bedside clock, the car radio, the Kwik-E-Mart till and the church pulpit. The clips are cut from your own episodes with `python tools/media.py clips`. [The guide](docs/audio-and-clips.md#2-show-clips) lists everything that answers and how to get the clips. The project holds only a fingerprint of each clip, which nobody can play back.

@@ -1,10 +1,10 @@
-"""Televisions, the wall phone, the water coolers and the microphone."""
+"""Televisions, the wall phone, the water coolers and microphones."""
 from bisect import bisect
 from functools import cache
 from math import atan2, copysign, cos, hypot, pi, sin, tau
 
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from . import draw
 from .kit import Prop, arc, curve, oblong, soft, turned
@@ -481,6 +481,68 @@ def shelter_cooler(p: Prop):
                             (143, 1294), (146, 1297), (146, 1305), (143, 1308), (143, 1382), (151, 1388), (151, 1402), (143, 1408), (143, 1500), (106, 1500),
                             (97, 1492), (0, 1492)],
                            [0, 0, 1, 2, 10, 34, 34, 3, 5, 5, 3, 1, 2, 2, 1, 3, 5, 5, 3, 24, 5, 5, 0], 3), '#6EB7E6', n=72)
+
+
+@draw('school/microphone')
+def office_microphone(p: Prop):
+    """A school PA microphone. The entire desk stand lifts with it, including its heavy foot."""
+    # The room stretched a unit wall_box to make the foot, then joined the stem and head to it.
+    # Draw all three in real millimetres, with the same origin and the same outside dimensions.
+    p.stand(turn=Matrix.Diagonal([span / mm for span, mm in zip(p.size, (90, 90, 279))]))
+    enamel = ('#255465', 'enamel')
+    nickel = ('#CADADD', 'painted_metal')
+    black = ('#202130', 'rubber')
+    red = ('#DB4139', 'enamel')
+    gold = ('#FFBE44', 'brass')
+
+    # Rubber sole, enamel over the casting and a little strip of bright metal round the edge.
+    p.stack((0, 0, 0), [(0, 86, 86, 22), (4, 86, 86, 22)], black, 1.3, steps=5)
+    p.stack((0, 0, 0), [(3, 88, 88, 23), (9, 88, 88, 23), (17, 80, 80, 27), (21, 62, 62, 25)],
+            enamel, 2.8, steps=5)
+    p.slab((0, 0, 7), oblong(90, 90, 24, 5), 2.1, .45, nickel)
+    for side in (-1, 1):
+        p.screw((side * 25, 0, 21), 2.4, STEEL)
+    # A flared socket, gently tapered handle and a broad red talk key on the clerk's side.
+    p.turn((0, 0, 0), soft([(0, 20), (19, 20), (19, 24), (14, 29), (12, 41), (11.5, 42), (0, 42)], 1, 2), nickel, n=24)
+    p.turn((0, 0, 0), [(0, 39), (11.5, 39), (11.5, 46), (10.5, 69), (10, 144), (10.5, 173),
+                       (11.5, 182), (11.5, 188), (0, 188)], enamel, n=24)
+    for z in (43, 179):
+        p.turn((0, 0, z), [(11, -1.6), (11.8, -1.3), (12, -.9), (12, .9), (11.8, 1.3), (11, 1.6)], gold, n=24)
+    p.slab((0, 9.1, 152), oblong(13, 33, 6), 4.5, 1, black, NORTH)
+    p.slab((0, 11.3, 152), oblong(9, 26, 4), 4, 1.2, red, NORTH)
+    for z in (149, 152, 155):
+        p.box((0, 13.4, z), (6, .8, 1), .35, red)
+    p.turn((0, 0, 0), soft([(0, 183), (12.5, 183), (12.5, 188), (9, 193), (9, 200), (0, 200)], 1, 2), nickel, n=24)
+
+    # One bent strap, with pivot washers on the outside and a little daylight under the grille.
+    strap = [(-30, 239), *arc((-14, 214), 16, 180, 270), *arc((14, 214), 16, 270, 360),
+             (30, 239), (25.5, 239), *arc((14, 214), 11.5, 360, 270), *arc((-14, 214), 11.5, 270, 180), (-25.5, 239)]
+    p.slab((0, 0, 0), strap, 12, 1, enamel, FRONT)
+    for side, turn in ((1, EAST), (-1, WEST)):
+        p.turn((side * 24, 0, 238), [(0, 0), (7, 0), (8, 1), (8, 6), (7, 7), (0, 7)], enamel, turn, 24)
+        p.screw((side * 31, 0, 238), 5, STEEL, turn)
+
+    # Cast ribs wrap right round the charcoal insert. Open gaps give them a shadow at a glancing angle.
+    p.stack((0, 0, 0), [(209, 40, 36, 13), (218, 47, 40, 16), (265, 47, 40, 16), (275, 38, 33, 13)],
+            black, 2, steps=5)
+    p.stack((0, 0, 0), [(205, 30, 25, 11), (207, 42, 37, 15), (212, 50, 44, 17), (216, 51, 46, 18)],
+            nickel, 1.7, steps=5)
+    for i in range(8):
+        z = 220.8 + i * 6.45
+        w = 51.6 + .7 * sin(i * pi / 7)
+        p.slab((0, 0, z), oblong(w, w - 4, 18, 5), 3.55, .65, nickel, steps=1)
+    p.stack((0, 0, 0), [(271, 51, 46, 17), (274, 49, 44, 17), (277.5, 43, 37, 16), (279, 32, 28, 13)],
+            nickel, 1.3, steps=5)
+    for side in (-1, 1):
+        p.box((0, side * 22.1, 243), (7, 5.4, 60), 2.0, nickel)
+    for i in range(-2, 3):
+        p.slab((i * 5.1, 0, 278.85), oblong(2.7, 22 - 2 * i * i, 1.34, 4), .7, .26, black)
+    # The same small lightning badge on both sides, so it reads whichever way the mic is held.
+    bolt = [(-.1, 4.6), (-2.9, -.5), (-.45, -.5), (-1.3, -4.7), (3, 1.1), (.45, 1.1), (2.3, 4.6)]
+    for side, turn in ((1, NORTH), (-1, FRONT)):
+        p.turn((0, side * 23.2, 243), [(0, 0), (7, 0), (7, 2.2), (6.3, 2.9), (0, 2.9)], gold, turn, 32)
+        p.turn((0, side * 26, 243), [(0, 0), (5.8, 0), (5.5, .45), (0, .45)], red, turn, 32)
+        p.slab((0, side * 26.55, 243), bolt, .42, .10, CREAM, turn)
 
 
 @draw('microphone_stand')

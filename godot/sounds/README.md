@@ -28,6 +28,44 @@ The doors of the store and the power plant share one pair of recordings. The bel
 | `cooler_hum` | A grocery store fridge | 29.8 s loop | [tlalexander](https://freesound.org/people/tlalexander/sounds/609830/), CC0 1.0 |
 | `vending_hum` | A vending machine | 18 s loop | [doom.blu](https://freesound.org/people/doom.blu/sounds/636034/), CC0 1.0 |
 
+## The car and the board
+
+The game does not play these yet. The code for driving the car and riding the board comes separately and will ask for them by name. Nobody has listened to them yet either. The third column says how each one is meant to play. See the [credits](CREDITS.md#the-car-and-the-board) and the [listening audit](../../docs/sound-audit.md#the-car-and-the-board).
+
+Sounds that start with `drive_` belong to the moving car. Sounds that start with `car_` also fit a parked one.
+
+| Sound | What it is | Playback | Recorded by |
+|---|---|---|---|
+| `drive_start` | A 1980 Chevrolet Impala starting. The starter turns, the engine catches and settles | Once | [YannSauvin](https://freesound.org/people/YannSauvin/sounds/779211/), CC0 1.0 |
+| `drive_idle` | The same engine at idle, 735 turns a minute | 7.8 s loop | [YannSauvin](https://freesound.org/people/YannSauvin/sounds/779211/), CC0 1.0 |
+| `drive_pull_1` | The same engine with a little gas, 1350 turns a minute | 6.8 s loop | [YannSauvin](https://freesound.org/people/YannSauvin/sounds/779211/), CC0 1.0 |
+| `drive_pull_2` | The same engine with more gas, 2080 turns a minute | 4.2 s loop | [YannSauvin](https://freesound.org/people/YannSauvin/sounds/779211/), CC0 1.0 |
+| `drive_stop` | The same engine switched off | Once | [YannSauvin](https://freesound.org/people/YannSauvin/sounds/779211/), CC0 1.0 |
+| `drive_road` | Tyres on a road, heard inside a car | 5.7 s loop | [buddhafish](https://freesound.org/people/buddhafish/sounds/327712/), CC0 1.0 |
+| `drive_gravel` | A car rolling over gravel, heard outside | 4.3 s loop | [kyles](https://freesound.org/people/kyles/sounds/637162/), CC0 1.0 |
+| `drive_bump_1` | Wheels over a small hole, heard inside | Once, over the road loop | [buddhafish](https://freesound.org/people/buddhafish/sounds/327712/), CC0 1.0 |
+| `drive_bump_2` | Wheels over a deep hole, heard inside | Once, over the road loop | [buddhafish](https://freesound.org/people/buddhafish/sounds/327717/), CC0 1.0 |
+| `drive_skid` | Locked tyres screeching until the car stands | Once | [YleArkisto](https://freesound.org/people/YleArkisto/sounds/244782/), CC BY 4.0 |
+| `car_wiper_out`, `car_wiper_back` | Windscreen wipers turning round at each end of their sweep | Once per sweep | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/636504/), CC BY 4.0 |
+| `car_indicator_on`, `car_indicator_off` | The two clicks of a turn signal relay | Once per click | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635999/), CC BY 4.0 |
+| `car_key_in` | A key sliding into the ignition | Once | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635992/), CC BY 4.0 |
+| `car_key_turn` | The key turning | Once | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635993/), CC BY 4.0 |
+| `car_parking_brake_on`, `car_parking_brake_off` | A parking brake pressed over its ratchet, and springing back | Once | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/636001/), CC BY 4.0 |
+| `car_gear_1`, `car_gear_2`, `car_gear_3` | A gear lever moving one place | Once per place | [UnplugTheFridge](https://freesound.org/people/UnplugTheFridge/sounds/529222/), CC0 1.0 |
+| `car_window_crank_1`, `car_window_crank_2`, `car_window_crank_3`, `car_window_crank_4` | A window rubbing as it is cranked down | One after another while the crank turns | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635978/), CC BY 4.0 |
+| `car_horn_start`, `car_horn_hold`, `car_horn_end` | A horn pressed, held and let go | Once, 3 s loop, once | [Julien_Matthey](https://freesound.org/people/Julien_Matthey/sounds/436587/), CC0 1.0 |
+| `car_door_open` | An old station wagon's door unlatching | Once | [kyles](https://freesound.org/people/kyles/sounds/450765/), CC0 1.0 |
+| `car_door_shut_1`, `car_door_shut_2`, `car_door_shut_3` | The same door shut softly, normally and hard | Once, chosen by speed | [kyles](https://freesound.org/people/kyles/sounds/450765/), CC0 1.0 |
+| `car_hood_open`, `car_hood_shut` | An old Ford Mustang's hood unlatching and falling shut | Once | [mincedbeats](https://freesound.org/people/mincedbeats/sounds/630546/), CC0 1.0 |
+| `car_trunk_open`, `car_trunk_shut` | A trunk lid unlatching and falling shut | Once | [Tokyoshowdown](https://freesound.org/people/Tokyoshowdown/sounds/264892/), CC0 1.0 |
+| `skateboard_push_1`, `skateboard_push_2` | A shoe pushing the board along the street | Once per push | [visionear](https://freesound.org/people/visionear/sounds/540777/), CC0 1.0 |
+| `skateboard_roll_street` | Skateboard wheels on a street | 4.3 s loop | [bspiller5](https://freesound.org/people/bspiller5/sounds/478165/), CC0 1.0 |
+| `skateboard_joint_1`, `skateboard_joint_2`, `skateboard_joint_3`, `skateboard_joint_4` | One pair of wheels clicking over a joint in the pavement | Once per pair of wheels | [Rh1nobot](https://freesound.org/people/Rh1nobot/sounds/737439/), CC BY 4.0 |
+| `skateboard_land_1`, `skateboard_land_2`, `skateboard_land_3` | A board landing on concrete, soft to hard | Once, chosen by speed | [bspiller5](https://freesound.org/people/bspiller5/sounds/478164/), CC0 1.0 |
+| `skateboard_tail` | The tail of a board knocking on concrete | Once | [21100495](https://freesound.org/people/21100495/sounds/655372/), CC0 1.0 |
+| `skateboard_scrape_1`, `skateboard_scrape_2`, `skateboard_scrape_3` | The tail dragging over concrete | One after another while braking | [21100495](https://freesound.org/people/21100495/sounds/655372/), CC0 1.0 |
+| `skateboard_lift` | A board rattling as a hand picks it up | Once | [visionear](https://freesound.org/people/visionear/sounds/540777/), CC0 1.0 |
+
 ## Weather and the neighbourhood
 
 The six [dry leaf cuts](../../tools/sounds/recordings/leaves.py) play as `leaf_rustle`. Three have a broad swish and three have a sharper crackle.
@@ -94,7 +132,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `door_slam`, `door_slam_take2` | A hard slam and the frame's short resonance | sethlind and SarahAGGross, CC0 |
 | `door_rattle` | Trying the locked handle | SarahAGGross, CC0 |
 | `door_knock`, `door_knock_take2`, `door_knock_take3` | Knuckles rapping on a wooden door panel ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, Impact Sounds |
-| `knob_chunk` | Firm switch stops, including the TV channel selector and door thumb-turn | Recorded radio switch, Freesound, CC0 |
+| `knob_chunk` | Firm switch stops, including the TV channel selector and door thumb-turn, and the works of the plant's vending machine | Recorded radio switch, Freesound, CC0 |
 | `knob_click` | Small rotary steps, buttons, hutch doors, washer cap and toaster dial | Recorded multimeter dial, Freesound, CC0 |
 | `phone_lift`, `phone_seat` | The receiver releases the hook and settles back into the cradle | ThunderQuads on Freesound, CC0 |
 | `wall_on_1`, `wall_on_2`, `wall_off_1`, `wall_off_2` | Each wall toggle alternates two takes in each direction | dr19 on Freesound, CC0 |
@@ -117,6 +155,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `mantel_clock_tick`, `piano_lid_shut` | The living room: the clock's tick, the piano's lid slamming. The strings humming after the slam are the tails of three low notes of the piano below ([sheet](../../rooms/living-room/sheet.md)) | Kenney, Impact Sounds and RPG Audio; the hum, Salamander Grand Piano |
 | `piano_a0`, `piano_c1`, `piano_ds1`, `piano_fs1`, `piano_a1`, `piano_c2`, `piano_ds2`, `piano_fs2`, `piano_a2`, `piano_c3`, `piano_ds3`, `piano_fs3`, `piano_a3`, `piano_c4`, `piano_ds4`, `piano_fs4`, `piano_a4`, `piano_c5`, `piano_ds5`, `piano_fs5`, `piano_a5`, `piano_c6`, `piano_ds6`, `piano_fs6`, `piano_a6`, `piano_c7`, `piano_ds7`, `piano_fs7`, `piano_a7`, `piano_c8` | The living-room piano's 30 recorded notes across A0–C8, plus three low-note tails in the lid-slam recipe. | [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, CC BY 3.0, through ScoreMux's SoundFont ([CREDITS.md](CREDITS.md)) |
 | `drain_lever` | The big bathroom: the bath's drain lever ([sheet](../../rooms/parents-bathroom/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
+| `alarm_clock_buzz` | The [bedside clock](../../rooms/parents-bedroom/sheet.md) beeping | Clock alarm recorded by bcginn, Freesound, CC0 |
 | `alarm_clock_click` | The snooze bar pressing down | Recorded digital clock button, Freesound, CC0 |
 | `punching_bag_thump`, `punching_bag_thump_take2`, `punching_bag_thump_take3`, `toy_box_creak`, `toy_box_shut` | The rumpus room: the punching bag hit, the toy box lid ([sheet](../../rooms/rumpus-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `picture_knock` | The upstairs hall: a picture frame knocked against the wall ([sheet](../../rooms/upstairs-hall/sheet.md)) | Kenney, Impact Sounds |
@@ -181,7 +220,6 @@ Only tones that are electronic in origin are made (AGENTS.md rule 9), and `tools
 | `dial_tone` | The phone's dial tone. It loops | make_sounds.py | The real thing is two exact tones (350 + 440 Hz) |
 | `key_0` … `key_9`, `key_star`, `key_hash` | The phone's touch-tone keys | make_sounds.py | The real thing is two exact tones per key |
 | `tv_static` | TV and car radio tuning static | make_sounds.py | TV static is noise, so made noise is right |
-| `alarm_clock_buzz` | The clock radio's alarm beeping ([sheet](../../rooms/parents-bedroom/sheet.md)) | [parents-bedroom.py](../../tools/sounds/parents-bedroom.py) | A clock radio's alarm really is an electronic beep |
 | `laundry_done` | The washer's or dryer's buzzer ([sheet](../../rooms/basement/sheet.md)) | [basement.py](../../tools/sounds/basement.py) | An electric buzzer really is a plain tone |
 
 ## Replacing one with a recording

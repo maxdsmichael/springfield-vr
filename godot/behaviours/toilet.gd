@@ -9,7 +9,22 @@
 #   "moving toilet water"   a flat "round" at the full waterline inside the bowl
 # The lid and seat swing by themselves, as every hinge does. This only adds what a toilet does besides:
 # the seat lies under the lid, the lid comes down only onto a lowered seat, they clack shut, and the flush.
+#
+# With the player's own episodes, a flush in the house takes the cold water from somebody in the shower of
+# another bathroom. Flushed again soon he shouts something worse, four times; then the shower is empty for
+# some minutes. The shouts are clips/bathroom/shower (docs/audio-and-clips.md). From the shower itself, two
+# walls and a floor away, nothing would be left of them, so they come dull out of this room's wall or
+# ceiling where it is nearest to that shower, as if through the pipes.
 extends Node3D
+
+const ShowVoice := preload("res://lib/show_voice.gd")
+# The bathrooms of the house itself, and the one each is heard in. The same toilets stand in town, too.
+const SHOWERS := {"half-bath": "bathroom", "parents-bathroom": "bathroom", "bathroom": "parents-bathroom"}
+const SCALDED := 5.7   # seconds after the handle: the tank has drawn the cold water. Its hiss drowns him, so he is heard when that ends
+const AGAIN := 22.0    # seconds within which another flush makes it worse
+const EMPTY := 240.0   # seconds before anybody is in the shower again
+const BEHIND := -1.5   # decibels: how loud he is through that wall
+const DULL := 1200.0   # Hz: above this he is dull, like the far side of a shut door
 
 const SWIRL := 2.2     # seconds the water swirls and sinks away
 const REFILL := 3.5    # seconds the bowl takes to fill again
@@ -53,6 +68,7 @@ static var _whirl_shader: Shader
 static var _clear_shader: Shader
 static var _usa_flag_tex: ImageTexture
 static var _aus_flag_tex: ImageTexture
+static var _shouted_at := -INF   # when the last flush that he answered was, in any of the bathrooms
 
 var lid: Hinge
 var seat: Hinge
@@ -64,6 +80,8 @@ var water: MeshInstance3D
 var whirl: MeshInstance3D      # the whirlpool: a curved vortex funnel of water, seen only while it flushes
 var flushes := 0               # how many times it has been flushed: for the room's test
 var plumbing: Node             # on PC the water levels come from the cistern and bowl
+var bather: ShowVoice          # in the shower of another bathroom, or null in town
+var _pipes := Vector3.INF      # where he is heard, in this room; INF if that shower isn't there
 var _whirl_mat: ShaderMaterial
 var _pool: AABB       # full water surface in the bowl's parent frame
 var _t := -1.0                 # seconds into a flush, or -1 when there isn't one
@@ -92,6 +110,18 @@ func setup(prop: Node3D, main: Node) -> void:
 	lid.shut.connect(func(): Sounds.play("toilet_clack", lid.part.global_position))
 	seat.shut.connect(func(): Sounds.play("toilet_clack", seat.part.global_position, -4.0, 1.15))
 	handle.pressed.connect(func(hand): flush(hand))
+	var room := String(get_meta("room").name) if has_meta("room") else ""
+	if SHOWERS.has(room):
+		bather = ShowVoice.shared(main.house, "bathroom/shower")
+		bather.player.max_db = BEHIND
+		bather.player.attenuation_filter_cutoff_hz = DULL
+		bather.player.attenuation_filter_db = -8.0 / (1.0 - db_to_linear(BEHIND))   # Godot dulls by the share that is lost
+		main.house.finished_loading.connect(func() -> void:
+			var other: Node = main.house.get_node_or_null(SHOWERS[room])
+			var shower: Node3D = other.find_child("shower head", true, false) if other else null
+			if shower and main.house.view.rooms.has(room):
+				var here: AABB = main.house.view.rooms[room].grow(-0.1)
+				_pipes = shower.global_position.clamp(here.position, here.end), CONNECT_ONE_SHOT)
 	set_process(false)
 	set_physics_process(false)
 
@@ -192,6 +222,20 @@ func flush(hand: XRController3D = null) -> void:
 		Haptics.thump(hand, 0.55)
 	Sounds.play("toilet_flush", water.global_position)
 	set_process(plumbing == null)
+	if _pipes.is_finite():
+		_scald()
+
+
+# He starts with the first shout, or with the second if the first was all you heard last time.
+func _scald() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var since := now - _shouted_at
+	if since > AGAIN and since < EMPTY:
+		return
+	var next := bather.number + 1 if since <= AGAIN else (2 if bather.number == 1 else 1)
+	bather.player.global_position = _pipes
+	if bather.say(SCALDED, next):
+		_shouted_at = now
 
 
 func flushing() -> bool:
@@ -239,6 +283,9 @@ func tidy() -> void:
 	if plumbing:
 		plumbing.tidy()
 	_still()
+	if bather:
+		bather.tidy()
+		_shouted_at = -INF
 	if coriolis_switch != null:
 		set_southern_hemisphere(false, null, true)
 

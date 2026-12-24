@@ -11,7 +11,7 @@ import sys
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 ROOT = Path(__file__).resolve().parent
@@ -35,6 +35,7 @@ class MediaPopulator:
         self.music_src = tk.StringVar(value='')
         self.ep_mode = tk.StringVar(value='sample')
         self.target = tk.StringVar(value='quest')
+        self.piano_mode = tk.StringVar(value='auto')
         self.status = tk.StringVar(value='Select any media folders below (leave unused rows blank) and click Populate & Sync.')
         self.messages: queue.Queue = queue.Queue()
         self.running = False
@@ -69,8 +70,18 @@ class MediaPopulator:
         ttk.Radiobutton(opts, text='All Seasons 1–10', variable=self.ep_mode, value='all').pack(side='left', padx=(0, 10))
         ttk.Radiobutton(opts, text='Skip episodes', variable=self.ep_mode, value='skip').pack(side='left')
 
+        row_audio = ttk.Frame(frame)
+        row_audio.grid(row=5, column=0, columnspan=4, sticky='ew', pady=4)
+        ttk.Radiobutton(row_audio, text='Audio clips only', variable=self.ep_mode, value='clips').pack(side='left')
+        ttk.Label(row_audio, text='Player piano').pack(side='left', padx=(22, 6))
+        for value, label in [('auto', 'Automatic'), ('filter', 'Quick spatial'), ('mix', 'Original mix')]:
+            ttk.Radiobutton(row_audio, text=label, variable=self.piano_mode, value=value).pack(side='left', padx=(0, 8))
+        ttk.Button(row_audio, text='Get DeFormer…', command=self.get_deformer).pack(side='left')
+        ttk.Button(row_audio, text='Link existing…', command=self.link_deformer).pack(side='left', padx=4)
+        self.pending_deformer = None
+
         bar = ttk.Frame(frame)
-        bar.grid(row=5, column=0, columnspan=4, sticky='ew', pady=8)
+        bar.grid(row=6, column=0, columnspan=4, sticky='ew', pady=8)
         self.button = ttk.Button(bar, text='Populate & Sync', command=self.start)
         self.button.pack(side='left', padx=(0, 12))
         ttk.Label(bar, textvariable=self.status, wraplength=540).pack(side='left')
@@ -79,6 +90,32 @@ class MediaPopulator:
         self.log.grid(row=7, column=0, columnspan=4, sticky='nsew')
         window.protocol('WM_DELETE_WINDOW', self.close)
 
+    def get_deformer(self):
+        if self.running:
+            return
+        if messagebox.askyesno('Optional DeFormer-S',
+                'Use the NVIDIA accelerator for piano clips? Quick spatial already works offline.\n\n'
+                'The next episode sync will download several GB from PyTorch, PyPI, GitHub and Hugging Face. '
+                'Allow 12 GiB free for setup. Audio stays on this computer.\n\n'
+                'DeFormer by Or Tal and Yossi Adi, Meta • CC BY-NC 4.0 • Noncommercial use only.\n'
+                'https://creativecommons.org/licenses/by-nc/4.0/', default='no'):
+            self.piano_mode.set('auto')
+            self.pending_deformer = ['--get-deformer']
+            self.status.set('Next episode sync will install DeFormer-S. Quick spatial skips the download.')
+
+    def link_deformer(self):
+        if self.running:
+            return
+        python = filedialog.askopenfilename(title='Choose the Python executable with DeFormer installed')
+        if not python:
+            return
+        model = filedialog.askopenfilename(title='Choose official DeFormer-S or M weights (CC BY-NC 4.0)',
+                                           filetypes=[('DeFormer checkpoint', '*.pt')])
+        if model:
+            self.piano_mode.set('auto')
+            self.pending_deformer = ['--deformer', python, model]
+            self.status.set('DeFormer selected. Populate & Sync will check it and remember it on this computer.')
+
     def start(self):
         if self.running:
             return
@@ -86,8 +123,13 @@ class MediaPopulator:
         pc_flag = ['--pc'] if to_pc else []
         steps: list[tuple[str, list[str]]] = []
 
+        clips_only = self.ep_mode.get() == 'clips'
+        if clips_only and not self.episodes_src.get().strip():
+            self.status.set('Pick a TV episode folder for the audio clips.')
+            return
+
         pic = self.pictures_src.get().strip()
-        if pic:
+        if pic and not clips_only:
             steps.append(('Wall pictures & posters', [sys.executable, '-u', str(ROOT / 'tools/media.py'), 'pictures', pic, *pc_flag]))
 
         ep = self.episodes_src.get().strip()
@@ -95,16 +137,22 @@ class MediaPopulator:
             settings = load_local()
             settings['episodes'] = ep
             save_local(settings)
-            ep_args = ['--all'] if self.ep_mode.get() == 'all' else ['--per-season', '2']
-            steps.append(('TV episodes', [sys.executable, '-u', str(ROOT / 'tools/media.py'), 'episodes', '--folder', ep, *ep_args, *pc_flag]))
-            steps.append(('Phone & easter-egg audio clips', [sys.executable, '-u', str(ROOT / 'tools/media.py'), 'clips', *pc_flag]))
+            if not clips_only:
+                ep_args = ['--all'] if self.ep_mode.get() == 'all' else ['--per-season', '2']
+                steps.append(('TV episodes', [sys.executable, '-u', str(ROOT / 'tools/media.py'), 'episodes', '--folder', ep, *ep_args, *pc_flag]))
+            if self.piano_mode.get() == 'auto' and self.pending_deformer:
+                steps.append(('Optional DeFormer', [sys.executable, '-u', str(ROOT / 'tools/setup.py'),
+                                                    *self.pending_deformer]))
+                self.pending_deformer = None
+            steps.append(('Phone & easter-egg audio clips', [sys.executable, '-u', str(ROOT / 'tools/media.py'),
+                                                            'clips', '--piano-mode', self.piano_mode.get(), *pc_flag]))
 
         vhs_dir = self.vhs_src.get().strip()
-        if vhs_dir:
+        if vhs_dir and not clips_only:
             steps.append(('VHS season box art', [sys.executable, '-u', str(ROOT / 'tools/media.py'), 'vhs', vhs_dir, *pc_flag]))
 
         mus_dir = self.music_src.get().strip()
-        if mus_dir:
+        if mus_dir and not clips_only:
             p = Path(mus_dir)
             settings = load_local()
             settings['music'] = str(p.parent)
@@ -139,6 +187,9 @@ class MediaPopulator:
                         self.messages.put(line)
                     code = proc.wait()
                     if code != 0:
+                        if label == 'Optional DeFormer':
+                            self.messages.put('Could not link DeFormer. Continuing with the previous piano settings.\n')
+                            continue
                         rc = code
                         break
             except OSError as exc:

@@ -48,6 +48,7 @@ const GLAZING := [Vector2(.018, .038), Vector2(.0175, .043), Vector2(.013, .0475
 var motion := {}
 var opened := {}
 const Windows = preload("res://town/lights/windows.gd")
+const Nave := preload("res://town/opening/nave.gd")
 var _glass: ShaderMaterial
 
 
@@ -65,6 +66,10 @@ func setup(app: Node, lots: Array) -> void:
 			for side: int in [-1,1]:
 				_church_leaf(root,side,app.shells.paint)
 			_pews(root, app.player)
+			var nave := Nave.new()
+			nave.name = "Nave"
+			root.add_child(nave)
+			nave.setup(app)
 		elif lot.id == "king-toots":
 			_music_leaf(root, app.shells.paint)
 		elif lot.id == "milhouse" or lot.id == "flanders":

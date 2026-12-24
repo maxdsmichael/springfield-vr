@@ -65,6 +65,17 @@ func _local(app: Node, organ: Organ) -> void:
 	await _frames(68)
 	_check(organ.at_bench() and book.active and not book.paused,"launch straight into music")
 	_check(organ.cabinet.pages.size()==2,"play and stop pages")
+	if book.library.tunes.size() > 1:
+		var original = book.score
+		_key(KEY_PAGEDOWN)
+		_check(not book.active and book.score != original and wind.held.is_empty(), "turn releases the last tune")
+		_key(KEY_ENTER)
+		_check(book.active, "second tune starts")
+		book.advance(organ, book.score.duration * .001 + .1)
+		_check(not book.active and book._held.is_empty(), "second tune releases the console")
+		_key(KEY_PAGEUP)
+		_check(book.score == original, "back to original recital")
+		_key(KEY_ENTER)
 	var steps := 0
 	while book._held.is_empty() and steps < 400:
 		await _frames(1)

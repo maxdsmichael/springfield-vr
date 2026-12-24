@@ -68,7 +68,7 @@
     {"name": "game bin", "tag": "grabbable", "material": "plastic", "mass": 2, "source": {"model": "storage_tote"}, "fit": {"x": 0.515}, "at": {"x": 3.90, "y": 3.81, "z": {"bottom": 0.151}}},
     {"name": "bedtime stories", "tag": "grabbable", "material": "paper", "source": {"model": "story_book_rain"}, "fit": {"y": 0.25}, "rot": -9, "at": {"x": 3.28, "y": 3.81, "z": {"bottom": 0.636}}},
     {"name": "spare towels", "tag": "grabbable", "material": "cloth", "source": {"model": "folded_towels"}, "fit": {"x": 0.42}, "at": {"x": 3.85, "y": 3.81, "z": {"bottom": 0.636}}},
-    {"name": "comet fragment", "tag": "grabbable", "material": "metal", "surface": "concrete", "mass": 1.2, "source": {"model": "shelter_comet"}, "fit": {"x": 0.181}, "at": {"x": 3.875, "y": 3.755, "z": {"bottom": 1.111}}},
+    {"name": "comet fragment", "tag": "grabbable", "behaviour": "comet_piece", "material": "metal", "surface": "concrete", "mass": 1.2, "source": {"model": "shelter_comet"}, "fit": {"x": 0.181}, "at": {"x": 3.875, "y": 3.755, "z": {"bottom": 1.111}}},
     {"name": "extra blanket", "tag": "grabbable", "material": "cloth", "source": {"model": "folded_towels"}, "fit": {"x": 0.396}, "at": {"x": 3.345, "y": 3.81, "z": {"bottom": 1.586}}},
     {"name": "overnight bag", "tag": "grabbable", "material": "cloth", "mass": 1, "source": {"model": "backpack_coral"}, "fit": {"z": 0.372}, "at": {"x": 3.912, "y": 3.81, "z": {"bottom": 1.586}}},
 

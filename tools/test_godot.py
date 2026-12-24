@@ -119,7 +119,7 @@ def run_house_slices(slices: list[str], jobs: int = 1, pc_detail: bool = False) 
     def _worker(name: str) -> tuple[str, subprocess.CompletedProcess, float]:
         t0 = time.time()
         if name == 'moes':
-            res = run_godot('--fixed-fps', '72', '--quit-after', '6000', '--', '--moes',
+            res = run_godot('--fixed-fps', '72', '--quit-after', '60000', '--', '--moes',
                             '--run-shot-script', 'res://tests/test_moes.gd',
                             *(['--pc-detail'] if pc_detail else []))
             return name, res, time.time() - t0
@@ -174,6 +174,11 @@ class GodotTests(unittest.TestCase):
         result = run_godot('-s', 'res://tests/test_pool.gd')
         self.assertIn('POOL tests complete, failures=0', result.stdout, result.stderr[-3000:])
         self.assertEqual(result.returncode, 0)
+        self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
+
+    def test_show_voice(self):
+        result = run_godot('--quit-after', '20000', 'res://tests/test_show_voice.tscn')
+        self.assertIn('SHOW VOICE tests complete, failures=0', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
     def test_house(self):

@@ -30,7 +30,7 @@ Enter with the checkout on your right. The till faces the staff aisle between th
 
 ## Interactive
 
-Turn the counter snack box around. Take a mug from beside the coffee to either Squishee paddle. Test a partial fill, then change flavours. At the register, enter 2, 9, 9 and press CASH. Look at both displays and close the tray by hand. Shelf stock and the change insert are fixed. See the [PC controls](../../docs/town-pc.md).
+Turn the counter snack box around. Take a mug from beside the coffee to either Squishee paddle. Test a partial fill, then change flavours. At the register, enter 2, 9, 9 and press CASH. Look at both displays and close the tray by hand. With [clips from your own episodes](../../docs/audio-and-clips.md), the clerk has a word for each sale once the bell has rung. Closing the tray ends it. Fill a mug to the top and somebody has a word about that too, but not more than once in three minutes. Shelf stock and the change insert are fixed. See the [PC controls](../../docs/town-pc.md).
 
 ## Checks
 

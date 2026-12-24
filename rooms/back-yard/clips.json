@@ -1,0 +1,58 @@
+{
+  "about": "The barbecue and the treehouse. The sound stays with the owner.",
+  "barbecue": [
+    {
+      "episode": "S07E05",
+      "seconds": 17.5,
+      "fingerprint": "psv4vKZJfLzuCTS8Hh03nA8lNp8PITefHyP3ny4ivZ8uErifLxO4n2/VuJ+OhdifjqjYn4eoiZmkq4uZpIrKmKRKCphEDhqIBDI6iAQyLog0Mm2JIyXsiyIkrI4iRKyOM8T8jseE2I6GpIiOgqyJjoKoiY6jmMuOo4kOj7PJHoWD3xaEwTY2lEAmNpQAJn6UACarlTAuqJUgd+iVIEPolCTDaJQHseiUBqCrnA==",
+      "note": "Homer, Marge and Bart dance and sing against salad.",
+      "fade": 0.05
+    }
+  ],
+  "barbecue-knocked": [
+    {
+      "episode": "S10E19",
+      "seconds": 10.4,
+      "fingerprint": "62U896t/W/Srftr8u26a/LpmuNyaZ7zcnsHk3P7BZ9x24WLcJuFy3Cbhc9wm5dDcFeXR3wDXUt4AV1bWAEc21hBBPtZkwSzW5eE81q/hfNePzf/Uj8v61I/KutTfyrvU7+740G9meNE/Y3zRPxFv0y0RbtElIe/RPSHv0A0RatANA2rQCQd60DlLeNAp21jQK+vY0Bu529NLndrSS4XZ0k+D+NZdgvjW7KN71g==",
+      "note": "Homer's fight with a grill he has to build.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "treehouse": [
+    {
+      "episode": "S06E12",
+      "seconds": 16.6,
+      "fingerprint": "JiSMiyZsjYsG/I6LQ8Wei1GBlY5hg/SO4IM0juCDFI6goVSOgKxUjoCoF4+AiB6NgIgehIDIHoTAzx6EIOKfjCDin5wkwpycJCKc3C0i3NgvPhzZKgs52yoIOtpqCCr6eggqe0poKnvK7ClpyqAoKcugKCjpsCso67ArKWuwKitpsmorKLbqKyie+2s4unhpCKoYaQiqGOl4qFrp7Iya7ZyEm+2MgJmtjZC6rw==",
+      "note": "Homer wants into a club that does not want him.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E12",
+      "seconds": 7.0,
+      "fingerprint": "MOgv6iP4Zusi2a7rIsmu6QLNqmsCxPp7wvA5eoJkOHqSJDh6oywYf6AZGnygC9p8kAra/IAKutyAPr/UwCK91AAivdcC4q3XAuKo1yayqJYmh6iWJq3ok+6JaJGO+yuVjXsql406OpeNChuVjQsa1f8/HsU+LT7VHjHu1R4xrNceYazXHuGsxymxrMcokazN6LX8zeipXNzYuR3cXIk+2ByLPtkMmz7ZDO1+2w==",
+      "note": "The club after he has left.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "hammock": [
+    {
+      "episode": "S08E02",
+      "seconds": 21.0,
+      "fingerprint": "byLkdC8m5nUuWmd1PmpkZQbqcGUWpXFvN7BxbyeA0Wclg9HlNILA5ES2AOTErgDshK4A7aXqBu+lfgbupTxG5qcElqbfBLemTzSVpg80kPYPZJD2D2zS9zftUvUn7VL0N81TtFfJUbTF2UO8xd9CvMXexr2F3sb9hcbevaPG3L2j5vy1pmP8taYh9bS2IdS0tiFUtfYxUbfGFVO3RjURtsYtUfZuLXH3Lliz9w==",
+      "note": "The boss knows where to buy one, and there are many places.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E02",
+      "seconds": 13.4,
+      "fingerprint": "oHPokqBh+JKlQHiTnUAbkJ9MHpDuSH6w7ml0sG7pYPB/+SDwT90i8U3RIvdNETL2XCNw9mwjsP5tIrH/LyKR/S8CsPweAvD8DkIg3A7jINwKpSPcOrgz3TqIEf8OmAD+TqgA/s6oA/7PtULeT5FC3k3BRt5tQV/e7RHc1+8g3933JNrc5zzanK5Z2ZSuydm0nsvbtI6+27SPppmVjaKY1bzi2NSs4ljUpBI41A==",
+      "note": "More about hammock shops, on the way out.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

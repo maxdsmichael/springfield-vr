@@ -178,7 +178,7 @@ Open questions:
 ### Homer and Marge's bedroom
 
 - [ ] **Bedside lamps.** A little brass ball hangs on a chain under each shade, on the side toward the pillows, about 0.78 m up. Hook a finger over it and pull down: it clicks, and the shade and bulb glow.
-- [ ] **Alarm clock.** Red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks and the alarm goes off, beep-beep-beep-beep, the figures flashing.
+- [ ] **Alarm clock.** Red figures on its dark face show the real time, as "7:05", facing the pillows. Push the cream bar on top: it clicks, the figures flash and the clock beeps softly.
 - [ ] **Bedside phone.** Lift the pink receiver beside the bed. With calls installed downstairs, listen for a call and try a number. Without clips, listen for the dial tone. Seat the receiver to hang up.
 - [ ] **Drawers.** Try both knobs on each bedside table, the dresser and the vanity. Pull out a drawer, let it stay open, then push it nearly shut. It should close the rest of the way itself.
 - [ ] **Closet.** Each door slides along the closet's front, past the other, up to 1 m: the south one north, the north one south. A hand takes it anywhere.

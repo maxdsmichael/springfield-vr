@@ -2,12 +2,17 @@
 # bar on top.
 #
 # How it feels: the figures glow red on the clock's dark face, the house's one time (house.gd time_dict), as
-# "7:05". Push the bar on top and it clicks: the alarm goes off, beep-beep-beep-beep, and the figures
+# "7:05". Push the bar on top and it clicks, the clock beeps and the figures
 # flash. Push it again while it rings and it snoozes: it goes quiet, the face says "ZZZ" for a moment,
 # and a minute later it rings again, as a snoozed alarm does. Left ringing, it gives up by itself after a
 # while. Anything thrown at the bar pushes it too. The knob on its side sets the alarm, five minutes a
 # click. Turned while the bar is held in, it sets the time instead, on this clock and on every other clock
 # in the house (house.gd set_time), and the alarm the bar set off goes quiet.
+#
+# With the player's own episodes it is a clock radio: one ring, and a piece of a morning programme comes on,
+# the next one each time. The ring is over when the piece is. If something else in the room begins to talk, the
+# radio makes way and the clock rings on. The first snooze also gets an answer from the pillow. The pieces are
+# clips/parents-bedroom/clock-radio and snooze (docs/audio-and-clips.md).
 #
 # What the spec gives the prop (rooms/parents-bedroom/spec.json):
 #   "alarm clock face"            a thin dark part on the front: the figures are drawn on it
@@ -21,6 +26,12 @@ const RING_FOR := 20.0   # seconds it rings before it gives up by itself
 const SNOOZE := 60.0     # seconds a snooze lasts, before it rings again
 const FLASH := 0.5       # seconds the figures are lit, then dark, while it rings
 const RED := Color(1.0, 0.18, 0.12)
+const ShowVoice := preload("res://lib/show_voice.gd")
+const RADIO_AFTER := 1.3   # seconds, after the two beeps and a short pause
+const SNOW_DAY := 5        # the piece about what the snow has closed: only while it snows
+const COLD_MORNING := 6    # the piece about the cold: only in winter
+const PILLOW := Vector3(0.1, 0.1, 0.55)   # metres from the clock to the pillow beside it, in the house's own axes
+const LEAVE_ME := 300.0    # seconds before a snooze is answered again: a snoozed alarm rings every minute
 
 var app: Node
 var prop: Node3D
@@ -33,6 +44,8 @@ var alarm_minutes := -1  # >= 0 when user dialled an alarm time (minutes since m
 var _last_alarm_fired := -1
 var rings := 0           # how many times it has gone off, and been snoozed: for the room's test
 var snoozes := 0
+var radio: ShowVoice     # the morning programme, from the clock
+var sleeper: ShowVoice   # whoever wants to sleep on
 var _beeps: AudioStreamPlayer3D
 var _second := Timer.new()   # looks at the clock once a second
 var _ring := Timer.new()     # how long it rings, or how long a snooze lasts
@@ -80,10 +93,19 @@ func setup(p: Node3D, main: Node) -> void:
 	_beeps = AudioStreamPlayer3D.new()
 	_beeps.stream = Sounds.stream("alarm_clock_buzz")
 	_beeps.unit_size = 1.5
+	_beeps.max_db = 0.0   # no boost when leaning over the clock
 	_beeps.max_distance = 12.0
 	add_child(_beeps)
 	_beeps.global_position = middle
-	_beeps.finished.connect(func(): if ringing: _beeps.play())   # round and round while it rings
+	_beeps.finished.connect(func(): if ringing and not radio.talking(): _beeps.play())   # round and round while it rings
+	radio = ShowVoice.on(self, "parents-bedroom/clock-radio")
+	radio.player.global_position = middle
+	radio.player.max_db = -4.0   # leave room for the louder radio stings at the bedside
+	radio.fits = _suits_the_day
+	radio.ended.connect(_radio_over)
+	sleeper = ShowVoice.on(self, "parents-bedroom/snooze")
+	sleeper.player.global_position = middle + PILLOW
+	sleeper.pause = LEAVE_ME
 	for timer in [_second, _ring, _flash]:
 		timer.one_shot = timer != _second and timer != _flash
 		add_child(timer)
@@ -159,7 +181,9 @@ func _on_alarm_dial(steps: int) -> void:
 
 # The snooze bar is pushed: quiet, it sets the alarm off; ringing, it snoozes.
 func push() -> void:
-	Sounds.play("alarm_clock_click", button.part.global_position)
+	var click := Sounds.play("alarm_clock_click", button.part.global_position, -8.0)
+	if click:
+		click.max_db = -8.0
 	if ringing:
 		snooze()
 	else:
@@ -173,8 +197,11 @@ func ring() -> void:
 	snoozed = false
 	rings += 1
 	_beeps.play()
-	_ring.start(RING_FOR)
 	_flash.start()
+	if radio.say(RADIO_AFTER):
+		_ring.stop()   # the piece ends the ring itself, however long it is
+	else:
+		_ring.start(RING_FOR)
 	print("ALARM CLOCK ringing")
 
 
@@ -187,7 +214,18 @@ func snooze() -> void:
 	_ring.start(SNOOZE)
 	_note_until = Time.get_ticks_msec() / 1000.0 + 2.0
 	readout.text = "ZZZ"
+	sleeper.say(0.6)
 	print("ALARM CLOCK snoozed")
+
+
+# With the end of its piece the ring is over. Cut short by another voice, it is not: only the bar, the timer or
+# a power cut ends an alarm.
+func _radio_over(whole: bool) -> void:
+	if ringing and whole:
+		_stop()
+	elif ringing:
+		_beeps.play()
+		_ring.start(RING_FOR)
 
 
 # The ring timer ran out: ringing, it gives up; snoozing, it rings again.
@@ -201,9 +239,18 @@ func _ring_over() -> void:
 func _stop() -> void:
 	ringing = false
 	_beeps.stop()
+	radio.stop()
 	_flash.stop()
 	_lit = true
 	_show_time()
+
+
+func _suits_the_day(piece: int) -> bool:
+	if piece != SNOW_DAY and piece != COLD_MORNING:
+		return true
+	if not "weather" in app or app.weather == null:
+		return false
+	return app.weather.mode in Settings.SNOW_LEVELS if piece == SNOW_DAY else app.weather.season == "winter"
 
 
 func _blink() -> void:
@@ -226,6 +273,8 @@ func hit(_by: Node3D, at: Vector3, _speed: float) -> void:
 func tidy() -> void:
 	button.stays = false
 	_stop()
+	radio.tidy()
+	sleeper.tidy()
 	snoozed = false
 	alarm_minutes = -1
 	_last_alarm_fired = -1

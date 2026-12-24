@@ -71,6 +71,7 @@ The bag and box are drawn from sizes because the game has neither. Real heavy ba
 - **TV** (the TV room's `tv` behaviour): switch it on and it plays one of your own episodes, as the TV room's does (decision M2).
 - **Cupboards and window seat:** every door opens on the shared hinge. Most are empty; two hold board-game boxes and spare blocks to find.
 - **Football and teddy bear:** loose things to pick up and throw; the bear at the bag is the obvious thing to do.
+- **Teddy bear** (`behaviours/teddy_bear.gd`). Squeeze it with the trigger and it gives in the hand. With [clips from your own episodes](../../docs/audio-and-clips.md), it also says its next line, quietly. Held against your chest for three seconds it takes a longer one. Let go and it is silent.
 - **Curtains:** the two clover curtains are cloth on their rail: push them, or take a hem and draw them aside, and they stay.
 - **Light switch:** a fingertip on it darkens the room, and the ceiling lamp goes out with it.
 - **Tidy the room** puts the football and the bear back on the carpet, shuts the cupboards, turns the TV off, puts the blocks and the ball back in the box, shuts the lid, stills the bag, spreads the curtains and turns the light on.

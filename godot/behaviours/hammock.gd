@@ -2,15 +2,27 @@
 #
 # Pat or grab the canvas sling to lounge back in the hammock facing across the lawn toward Bart's
 # treehouse and the barbecue patio; push the stick to hop out onto the grass beside it.
+#
+# With your own episodes, a talk about where to buy one comes to you as you lie there (clips/back-yard/hammock,
+# docs/audio-and-clips.md). Get up and it fades out.
+#
+# It looks each frame whether you still lie in it, but only while somebody talks.
 extends Node3D
+
+const ShowVoice := preload("res://lib/show_voice.gd")
+const SETTLED := 0.6     # seconds you lie there, once you see again, before the voice
+const REST := 180.0      # seconds of quiet after it
 
 var app: Node
 var prop: MeshInstance3D
 var seat: Holdable
+var voice: ShowVoice
+var _eye: Vector3      # where your eyes are when you lie in it
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
 	app = main
+	set_process(false)
 	prop = the_prop as MeshInstance3D
 	if prop == null or prop.mesh == null:
 		return
@@ -47,7 +59,29 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	seat.allowed = func(_hand: XRController3D) -> bool:
 		return not app.player.seated and not eye.is_equal_approx(app.player.seat_eye)
 	seat.taken.connect(func(_hand: XRController3D):
-		app.player.sit(eye, yaw, stand))
+		await app.player.sit(eye, yaw, stand)   # the view has faded out and in again
+		if _lying():
+			set_process(voice.say(SETTLED)))
 	spot.add_child(seat)
 	spot.add_to_group("seats")
 	spot.set_meta("seat", {"holdable": seat})
+
+	_eye = eye
+	voice = ShowVoice.on(spot, "back-yard/hammock", spot.to_local(stand + Vector3.UP * 1.5))   # somebody stands in front of you
+	voice.pause = REST
+
+
+func _lying() -> bool:
+	return _eye.is_equal_approx(app.player.seat_eye)
+
+
+func _process(_dt: float) -> void:
+	if not _lying():
+		voice.stop()
+	if not voice.talking():
+		set_process(false)
+
+
+func tidy() -> void:
+	if voice:
+		voice.tidy()

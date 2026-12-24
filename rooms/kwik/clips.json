@@ -1,0 +1,103 @@
+{
+  "about": "Apu at his till, and a full cup at the frozen drink machine. The sound stays with the owner.",
+  "till": [
+    {
+      "episode": "S07E21",
+      "seconds": 2.5,
+      "fingerprint": "HOFpVxy1an08lSt8PK8p/AyrKfwMimj8PIro/CiG6f84omq+COJqtsji67a5w7i2qsy4tqrIuLaqCPi3iig+t4osPreKID73ijAu9foAZvVuAK31LiGs9Q0tpHUE7aR1BK2m1Qy35tUMg2bVDIJ81BzCbNQt4m9ULWJuVC8mbtQeFm7UHg1t1O4IfNWuCF1XngheVo5IXlaO3N5WjvCfVoyRlFa8s5QWqKPQFg==",
+      "note": "Apu closes a sale.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E19",
+      "seconds": 3.3,
+      "fingerprint": "pMAWtqTDFrak9ka/7O7Hvf3qhb1/2oSsPtqUvD7a/L0e3jy9DhY/v84TPr/eMT+/ryQ4v60keLutDNi5jBzauMwhmpgNIZuYDCGYmC1wuMwt8LjMF4SczAaIn8wWqF7MJogeyDbNHs0GxR5PB0E6TkUBOkrNAWpKjAWrCr0L6wu/W+oJr3prCK/uaFi54mhY2LNoWdiBeFpokXhaKKF4WiihWFo459hbCN/aXQ==",
+      "note": "Apu thanks a clumsy customer.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E03",
+      "seconds": 3.9,
+      "fingerprint": "LoOk8R6DpPMeg6TzL6Gt8i3grPM0ZOzx5Axn8KQIZvCkSTb0pUs29IHLNvRAqxX0AK0UdwCkHWIApH5iEIB7YiCA6WIgkOviI+Dq5ibge+Zm8znn5sY7565OW+O+SsnjjjrI444qyGOOKUhjvigKYa4sGmW+DFpkvh/6ZV42q2UPcqhlDOKoZQyh6GU8oGh3KJApdyiQan04vGp9H6lqfR6r2Xk+iUl57thafQ==",
+      "note": "Apu at his counter.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E13",
+      "seconds": 5.24,
+      "fingerprint": "AMoljwDqJY8Q7vaPMGa2nTBHtp9zxZWfosXUn6KMfJeijDyXo4w4lvOMGp/DrRqdw6c6nMOmfrzDxi68okYvvKISJfymMiS85hMkvOYDcPxeB/HtD2/T7Q3p0O0I6FDvOOjQ7zn41f852Jb/W8ye/39Dmv1uQljdJjIY3fYiGd3mIjuVozxrl6M465eRSKqSgcyqkoCHqpKBgu6Tg4Jtk9KybZEiseyxJrTssQ==",
+      "note": "Apu misses the work.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E02",
+      "seconds": 5.3,
+      "fingerprint": "RiwdruYkHK6mJFyupgBcrp4D/qyPIr6sjDK27IwSt+yMAvT8nDZ09KwmNPSsLjX07Cp29M0advSPC3b0jwl18L45dNCOLfbQjg220Y8HvtedA6zH7ROsx2Uh7MYlUWxGJNDtxzTxrEM05aRDMfSmQ2G04kPhjCJHsYwgRoGsMFaDrBBWgqUQV/KxEFUmkfJUNoPidBaP4XQXq+D0Napg1CWqYdUlqmLXJf5i3w==",
+      "note": "Apu on what is in the goods.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S10E14",
+      "seconds": 2.06,
+      "fingerprint": "p5FafqSh3n2Eo978hOPf/IQnHfyEKhx8rCocXKwqXXyvOp18rgqdfL4uuH2eMbhfjhD4V44AaFeOEGhX3uBoDVbhaAxHoWkMB7cuDQ+3Ll0fnSdfP71kXi297F4tnaxeLIG/XzyBuv0YkfrcOPN73GjzGdxo9hn86foe/OvaXv3621/9+vlU/9rJVP5KjVT+C4F0/guDZv4Ng2a/LKLmvSSior0ko/G9NIPQvQ==",
+      "note": "Apu sends a customer on his way.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E13",
+      "seconds": 5.2,
+      "fingerprint": "7MI4T+zjOE/spDhP5Kx5XteMu17GhL5eRoC+XhaA+l8+4DpPHmA7TAohO0waI3tMKy76TCkK+UgoCvjIGDroyQga6MpIS6jKyIeozpiDqM6okqjOqaK4zqqiu8+qkr/NroFczaaAFM2mpBTdRqwG3QaoFv8GqRb/B642/ge2NvYHhib3z4Ym95/GJ/WuTiT3r1wk96885POtBLTynRC+8owgvvLMIP7xDCHqdA==",
+      "note": "Apu adds up a sum that has nothing to do with the goods.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E13",
+      "seconds": 4.3,
+      "fingerprint": "geYatINuGrCTHjqwog4psKIMaLCjDKiwoxyosYE0rrPAJK6SACymkjA5ZJIgCSSCACkkggAt5YUAJaaEETOmjDYSpowmRqyMbkb4iO7OWIj+jxiN3rwam56kGpmOrDqZjqw4uY6tKLuNryi7za8ou1yzO7sss3q7PON6uzxCerksFn+5LR99uC0LeLhfGVm4z2hauc/Y2ruPxNu7j8HZuo+xyLqHocj7r6FY6Q==",
+      "note": "Apu back at the shop.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E19",
+      "seconds": 20.0,
+      "fingerprint": "IoGu0CKF7NQjrWjUMa0o1DCdK9QQtSrVQOcu18RDLt6EAj/e1BY13mUeVN9mLtTfdi+Q3VYtlNz2PJTc5hyU3aZE1N2HwNbfhZD23sSD9t7EgvPeZKJQ3iSiUN4s4lTeLWIE3yszF98qMVbfKhVe3WsM+tVrCPrdywj53cvI+N3KqPjdyp3Y3cqF3N16gdTVaoMU1yqCF986sh6/D6IevxyiX78splyvJK5drQ==",
+      "note": "Apu and the very long speech. Last in the row.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "full-cup": [
+    {
+      "episode": "S05E08",
+      "seconds": 7.98,
+      "fingerprint": "ZmQTrGZEF6xWTDesQkV+rULl3q1S5Z+t8uTJr8LVSb7GQQi+hnIJv5ZiDr6uJk6+7gaeu/4Olbn+DZS52iiQuNoo0LjbLFCYyxxRmF09RthVP9bYFD7W3BB2l9ww99ScMPPUnDCxVJwwkx+cEJYencCWPt7Ahj7WgMY91oMCLNaiAizyojMs8qIgbPKmRGzyzvzu4A7orvAOqK7wD6ju8Ay5b/AsijywLOoYsA==",
+      "note": "The machine strains, then the cup is full.",
+      "voice": true,
+      "fade": 0.25
+    },
+    {
+      "episode": "S05E08",
+      "seconds": 2.75,
+      "fingerprint": "DCSqdwgsqlc4O6tVKx6sRCov7EQKLXxEGgw8QLoMLwCKDC4AikQuAIrRagOJ0aoGmdOqBpjzqgbZ8aoGKvHrRir9KEYq6SjPCqgozAqIaMwKjarMCoW6yBqxmskaoZrLSqCayuqAusrrgOnK7cAoiuzAKIr84SuKlGIqiqTiKsqkwirJjHZoyIxq6MiMa6jIvHuoTK0b6kyvHypMrwcuT58BN0bOJBRGCiwARg==",
+      "note": "The first sip.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E22",
+      "seconds": 12.06,
+      "fingerprint": "lgNo96YhaNemIOjVpgCp9dcAqdTHNKnUTSnoVEwpaVBMKS9QRAsvQVQLL0PUB2ZD1APnQlQDtEJkc5RDJeGUQyahtEEypbZAIp32QCKMdUAijBRBA5wWQQGsFlPA7DZTgG03U6Q/FVGkDlfBpQ7X0acOj9G2Dp7RVga+wzYXpcciNaRFMiWkRBInoEwi56BMIpdjTCKDIUgigjFIwqICSMKjAkiCrQJbgoxCGg==",
+      "note": "Apu suggests a flavour of his own, and somebody tries it.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "about": "The founder's monument. The square has no room of its own, only these clips. The sound stays with the owner.",
+  "statue": [
+    {
+      "episode": "S07E16",
+      "seconds": 32.4,
+      "fingerprint": "g9tSDcPLUg3TyWEPc81hDyN0cA5jZHAOY2VQD2NlUw3DfdIMQc/yDAHP8gQRh/EEIZHwBSGhUAVhoVAF46VQBYK5EgSCmRIEgokSBbKJAEWiiQBG5rdARuaiwNZmooPWZqKS11WiltxAlpbcEI6XnCCK/JwgmnycILosvCCrLLdgrye3wbMmtoOCJreDgjang8I25bPmNeWj7SDk4+hg5CPIoKQnyKDkF9yj5A==",
+      "note": "The ballad of the founder.",
+      "fade": 1.0
+    },
+    {
+      "episode": "S01E08",
+      "seconds": 18.2,
+      "fingerprint": "b3DrnWYg6512EGqdzgAqnM4BKpxeFWqcbj/rnW5uqZ36bqifyu6on8rmaJ/KUijeikIo374TaN+vNejdrTTp3eQ06t3UMOrdRDBq3URgbs9E4H7HROD+x0Txf8f1xn3Fpd48xKf6PMCn3izAp95swLfH7MC0wazAlNCtwcThrcEE4eXDNOdnxyVvJschbybHMy0vxTItbcUiJGzFcnRtxdNAas2DwOrNg9DqzQ==",
+      "note": "What the statue means to the town.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ],
+  "motto": [
+    {
+      "episode": "S07E16",
+      "seconds": 16.15,
+      "fingerprint": "boAX5e6ABuWmxEblpsnO56bLzqfmu86mV7uepgSrvq4Epf2uBKE8rwThLK0s8y2sbdYqrO9Ga6yuDumsrg7srZ4q7K+fKmyurQosrrQNbK6UPOyuBDyt7gU8r+4GJK/vBiivaQYor3smLOd7JgwlOhYMIDsOxCA7DsQCKx6/Qio6q0AqOutEKlv7BCraeQUq2jUGO5oxDjmaMQ4YujPOWLo3jli6Po9IujqESA==",
+      "note": "The school film with the founder's grand words.",
+      "fade": 0.05
+    }
+  ]
+}

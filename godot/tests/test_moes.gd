@@ -3,6 +3,8 @@
 extends Node
 
 const Game := preload("res://lib/pool/game.gd")
+const ShowVoice := preload("res://lib/show_voice.gd")
+const Spoken := preload("res://tests/spoken.gd")
 var failures := 0
 var down := {}
 var pool
@@ -67,6 +69,8 @@ func run(main: Node) -> void:
 	check_urinals()
 	app.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return down.has(c)
 	await flush_urinals()
+	await love_tester()
+	await bar_phone()
 	check(not pool.is_physics_processing(), "sleep at rest")
 	for key: String in pool.audio._sounds:
 		check(pool.audio._sounds[key].size() > 0, key + " is recorded")
@@ -153,6 +157,166 @@ func run(main: Node) -> void:
 		OS.delay_msec(4)
 		await get_tree().process_frame
 	print("MOES tests complete, failures=", failures)
+
+
+# The hand shuts on the grip, and holds on for so many frames. It takes 317 to a verdict.
+func squeeze(machine: Node, c: XRController3D, count: int) -> void:
+	c.global_transform = Transform3D(machine.global_basis, machine.grip.to_global(Vector3(0, 0.06, 0.02)))
+	down[c] = true
+	await frames(count)
+
+
+# Whether the hand you see has its fingertips on the round handle, not in the air beside it.
+func on_handle(machine: Node, c: XRController3D) -> bool:
+	return ["Middle", "Ring"].all(func(finger: String) -> bool:
+		var tip: Vector3 = machine.grip.to_local(Hands.seen_bone(c, finger + "_Tip"))
+		return absf(Vector2(tip.x, tip.z).length() - machine.ROUND) < 0.007)
+
+
+func let_go(c: XRController3D) -> void:
+	down.erase(c)
+	await frames(4)
+
+
+func love_tester() -> void:
+	var machine = app.house.get_node("moes/love tester").get_meta("behaviour")
+	var voice: ShowVoice = machine.voice
+	var c: XRController3D = app.player.right
+	var bright := func(row: int, share: float) -> bool: return is_equal_approx(machine.bright[row], share)
+	voice.lend([])
+	check(machine._run == null and not machine.is_processing() and machine.verdict == -1 and machine.level == 0.0, "the love tester waits")
+	var rest: Vector3 = machine.grip.position
+	await squeeze(machine, c, 5)
+	check(machine.hold.holder == c and machine.testing and machine.grip.position.y < rest.y, "a hand squeezes the grip")
+	check(machine.shine == null or machine.shine.visible, "the lamps light up the hand")
+	var top := 0.0
+	var steps := 0
+	var last := 0
+	for i in 330:
+		await frames(1)
+		top = maxf(top, machine.level)
+		steps += int(machine._step != last)
+		last = machine._step
+	check(top > 5.5 and steps > 8, "the lamps climb and flutter")
+	var first: int = machine.verdict
+	check(machine.judged == 1 and not machine.testing and first in range(7) and machine.level == first + 1.0, "they settle on a verdict")
+	check(range(7).all(func(row: int) -> bool: return bright.call(row, machine.LIT) == (row == first)), "which alone is bright")
+	check(not voice.talking(), "without clips the bell is all you hear")
+	check(on_handle(machine, c), "the fingertips lie on the handle")
+	await let_go(c)
+	check(machine.verdict == first and machine.grip.position == rest, "it stays lit after you let go")
+	await squeeze(machine, c, 110)
+	check(machine.level > 1.0 and machine.testing, "again")
+	await let_go(c)
+	await frames(60)
+	check(machine.judged == 1 and machine.level == 0.0 and not machine._run.is_running() and not machine._hum.playing, "let go too soon: the lamps drop, and there is no verdict")
+	var goals := {}
+	for i in 80:
+		machine.verdict = i % 7
+		machine._squeeze(c)
+		check(machine._goal != machine.verdict, "never the same twice in a row")
+		goals[machine._goal] = true
+		machine._let_go(c)
+	check(goals.size() == 7, "every verdict comes up")
+	voice.lend([Spoken.CLIP, Spoken.LONG, Spoken.CLIP])
+	await squeeze(machine, c, 322)
+	check(machine.judged == 2 and voice.talking() and not voice.player.playing, "the bell first")
+	check(await Spoken.begins(self, voice, 1), "then it talks")
+	check(await Spoken.quiet(self, voice), "until it is done")
+	await let_go(c)
+	await squeeze(machine, c, 322)
+	check(await Spoken.begins(self, voice, 2), "the next verdict brings the next clip")
+	var other: XRController3D = app.player.left
+	await squeeze(machine, other, 20)
+	check(machine.hold.holder == other and voice.talking() and not machine.testing and on_handle(machine, other), "the other hand takes the grip over: it talks on")
+	await let_go(c)
+	check(machine.hold.holder == other and voice.talking() and not machine.testing and machine.grip.position.y < rest.y, "...also when the first hand goes")
+	await let_go(other)
+	check(voice.talking(), "it talks on when you let go")
+	await squeeze(machine, c, 5)
+	check(not voice.talking() and machine.testing, "another squeeze ends it")
+	var run: Tween = machine._run
+	await squeeze(machine, other, 5)
+	await let_go(c)
+	check(machine.testing and machine._run == run and machine.hold.holder == other, "changing hands does not begin the test again")
+	await frames(310)
+	check(await Spoken.begins(self, voice, 3) and await Spoken.quiet(self, voice), "and brings the last")
+	await let_go(other)
+	other.global_position += Vector3.UP
+	await squeeze(machine, c, 322)
+	check(machine.judged == 5 and not voice.talking(), "after that it only tests for a while")
+	await let_go(c)
+	voice.rewind()
+	await squeeze(machine, c, 100)
+	machine.district_changed(false)
+	check(not machine.testing and not machine._hum.playing and range(7).all(func(row: int) -> bool: return bright.call(row, machine.DARK)), "a power cut leaves it dark")
+	await let_go(c)
+	await squeeze(machine, c, 330)
+	check(machine.judged == 5 and not voice.talking() and machine.grip.position.y < rest.y, "and the grip only clunks")
+	await let_go(c)
+	machine.district_changed(true)
+	check(bright.call(0, machine.IDLE), "with power it waits again")
+	await squeeze(machine, c, 322)
+	check(voice.talking(), "it talks before tidying")
+	await let_go(c)
+	app.tidy()
+	check(not voice.talking() and machine.verdict == -1 and machine.level == 0.0 and await Spoken.quiet(self, voice) and voice.number == 0, "tidying silences it")
+	voice.lend([])
+
+
+func bar_phone() -> void:
+	var phone = app.house.get_node("moes/bar phone").get_meta("behaviour")
+	var handset: Carried = phone._loose
+	var c: XRController3D = app.player.right
+	var home := handset.body.global_position
+	var tone: AudioStream = load("res://sounds/dial_tone.wav")
+	check(phone.slots == ShowVoice.find("moes/phone"), "the bar's phone has calls of its own")
+	check(absf(phone.keys.points["5"].z - home.z) > 0.03 and phone.keys.points["5"].z > home.z, "its keys face the stools")
+	phone.slots.clear()
+	await frames(200)
+	check(not phone.voice.playing and not phone.beep.playing, "it never rings")
+	check(not phone.cord.is_processing(), "nor does its cord do anything")
+	for call in 3:
+		c.global_position = handset.where()
+		await frames(4)
+		down[c] = true
+		await frames(6)
+		check(handset.holder == c and phone.off_hook and phone.voice.playing and (phone.voice.stream == tone) == (call == 0),
+				"picked up: " + ("a dial tone without clips" if call == 0 else "call %d" % call))
+		for i in 10:
+			c.global_position += Vector3(0, 0.02, 0.01)
+			await frames(1)
+		check(phone.voice.global_position.distance_to(handset.where()) < 0.2, "the voice is in the handset")
+		check(phone.cord.is_processing() and phone.cord._drawn_b.distance_to(phone.cord._ends[1].to_global(phone.cord._at[1])) < 0.05, "the cord goes along")
+		if call == 2:
+			break
+		for i in 10:
+			c.global_position -= Vector3(0, 0.02, 0.01)
+			await frames(1)
+		await frames(10)
+		down.erase(c)
+		await frames(8)
+		check(not phone.off_hook and not phone.voice.playing and handset.body.freeze, "put back, the line is dead")
+		if call == 0:
+			phone.next_slot = 0
+			for slot in [1, 2, 3]:
+				phone.slots[slot] = Spoken.CLIP
+			phone._read_ahead(1)
+			await frames(20)
+	var key: Vector3 = phone.keys.points["3"]
+	PushButton.fake_tips = [[key, key]]
+	await frames(4)
+	PushButton.fake_tips = []
+	check(phone.beep.playing and not phone.voice.playing, "a key beeps and ends the call")
+	await Spoken.wait(self, 0.2)
+	await frames(60)
+	check(phone.voice.playing and phone.voice.stream != tone, "and calls somebody else")
+	down.erase(c)
+	app.tidy()
+	await frames(6)
+	check(not phone.off_hook and not phone.voice.playing and handset.body.global_position.distance_to(home) < 0.01, "tidying hangs up")
+	await frames(20)
+	check(not phone.cord.is_processing() and phone.cord._drawn_b.distance_to(phone.cord._ends[1].to_global(phone.cord._at[1])) < 0.001, "and its cord hangs still again")
 
 
 func check_urinals() -> void:

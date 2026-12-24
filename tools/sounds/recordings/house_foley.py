@@ -40,6 +40,7 @@ CUTS = [
     # for adjacent steps of a dial and keep the resonance of the radio housing.
     ('knob_click.wav', 693942, .202, .290, -4, 0, .025),
     ('knob_chunk.wav', 369964, .872, 1.086, -6, 0, .065),
+    ('alarm_clock_buzz.wav', 185708, 1.10, 2.10, -19.5, 0),
     ('alarm_clock_click.wav', 218296, 2.669, 2.84, -6, 0, .045),
     ('mirror_cabinet_open.wav', 509112, .155, .578, -10, 0, .085),
     # Lisa's saxophone (behaviours/saxophone.gd): totalaj's alto sax C4 at concert pitch, from 5 ms before its
@@ -274,13 +275,22 @@ def main():
         # Eirikr's bell rings over the motor winding down. Keep the metal ring clear.
         highpass = 550 if name == 'microwave_ding.wav' else 28
         filters = ''
-        if name == 'sump_tail.ogg':
+        if name == 'alarm_clock_buzz.wav':
+            # Keep the clock's 900 Hz tone audible as the sharp 7-10 kHz harmonics fall away.
+            highpass = 145
+            filters = 'lowpass=f=2550,equalizer=f=900:t=q:w=1:g=8'
+        elif name == 'sump_tail.ogg':
             # Remove the mic rumble and soften the bright tub resonance below the iron grate.
             highpass = 68
             filters = 'lowpass=f=3000,afade=t=in:d=0.06'
         pcm = decoded(args.sources / f'{sound_id}.mp3', start, end - start, highpass_hz=highpass,
                       more_filters=filters)
-        if name == 'crown_cap_1.ogg':
+        if name == 'alarm_clock_buzz.wav':
+            # Two real beeps half a second apart. Round both attacks and releases beside the pillow.
+            for i in range(len(pcm)):
+                t = (i % (RATE // 2)) / RATE
+                pcm[i] *= max(0, min(1, t / .065, (.325 - t) / .075))
+        elif name == 'crown_cap_1.ogg':
             # Keep the real puff of air but close the pause before the cap pops.
             cut, resume, join = round(.072 * RATE), round(.184 * RATE), round(.004 * RATE)
             for i in range(join):

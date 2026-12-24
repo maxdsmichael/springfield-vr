@@ -232,6 +232,8 @@ Contributors without the game can work on tests and room sheets or use the isola
 
 Try the TV's [short demo channels](godot/episodes/CREDITS.md) first. Personal media is optional. Use **Populate media.pyw** to pick local folders. The TV uses a 4:3 picture, so the converter makes 480 × 360 Theora video with mono Vorbis audio and a small screen-glow track. Install FFmpeg first. [Episode setup](media-template/episodes/README.md) · [Record sleeves and track order](media-template/albums.md) · [Wall pictures](media-template/pictures/README.md)
 
+For the [player piano and singing bench](docs/songbooks.md), select your episode folder and choose **Audio clips only**. With S09E04, setup prepares a local performance for the living room. The quick version works offline without a GPU. Open the music book and tap **Play**.
+
 ```
 python "Populate media.pyw"                      # desktop window to sync pictures, episodes, VHS covers and music
 python tools/media.py pictures [game_or_folder]  # extracts or copies the 22 framed house portraits & posters

@@ -184,6 +184,11 @@
      "colours": {"cabinet": "teak", "door": "cobalt", "knob": "knob"}}
   ],
   "props": [
+    {"name": "doorbell", "material": "plastic", "tag": "fixed", "behaviour": "doorbell",
+     "note": "The bell push outside, right of the street door. It rings inside this house.",
+     "source": {"model": "wall_box"}, "colour": "#D89840", "fit": {"x": 0.008, "y": 0.06, "z": 0.1}, "rot": 90, "at": {"x": 5.82, "y": -0.07, "z": {"centre": 1.15}},
+     "add": [{"name": "doorbell plate", "shape": "box", "box": [[5.782, -0.091, 1.092], [5.858, -0.061, 1.208]], "colour": "#D89840"},
+             {"name": "moving doorbell button", "surface": "plastic", "shape": "round", "axis": [0, 1, 0], "box": [[5.795, -0.112, 1.125], [5.845, -0.091, 1.175]], "colour": "#FFF1CD", "button": {"push": [0, 1, 0], "travel": 0.008}}]},
     {"name": "foyer floor plant", "tag": "fixed", "surface": "ceramic",
      "source": {"model": "potted_aloe"}, "fit": {"x": 0.42, "y": 0.42, "z": 0.98}, "at": {"x": 6.465, "y": 0.418}},
     {"name": "ceiling lamp", "surface": "metal", "tag": "fixed", "behaviour": "lamp",

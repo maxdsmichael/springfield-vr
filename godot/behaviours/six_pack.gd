@@ -12,12 +12,16 @@ const GOLD := Color("#F4B639")
 const CREAM := Color("#FFF1C9")
 const KRAFT := Color("#D9A46A")
 const INK := Color("#431E24")
+const DrinkTalk := preload("res://lib/drink_talk.gd")
 
 var carried: Carried
+var _app: Node
+var _left := 0   # bottles in it
 var _panels: Array[AABB] = []
 
 
 func stock(app: Node, room: Node3D, solids: Node3D, base: Vector3) -> Array[Bottle]:
+	_app = app
 	var carton := MeshInstance3D.new()
 	carton.name = "malt six-pack"
 	var print_texture := Bottle.game_label()
@@ -65,7 +69,11 @@ func stock(app: Node, room: Node3D, solids: Node3D, base: Vector3) -> Array[Bott
 		item.collide_when_lifted = true
 		item.sit_on(carried)
 		item.allowed = _in_pocket.bind(item)
-		item.taken.connect(func(_hand): _weigh())
+		item.taken.connect(func(_hand):
+			var last := _left == 1
+			_weigh()
+			if last and _left == 0:
+				DrinkTalk.remark(_app, "empty", item.body.global_position, 0.7))
 		item.released.connect(_replace.bind(bottle))
 		item.hit.connect(func(_by, _at, _speed): _weigh.call_deferred())
 		item.broke.connect(_weigh)
@@ -103,9 +111,11 @@ func _in_pocket(hand: XRController3D, item: Carried) -> bool:
 
 func _weigh() -> void:
 	var kg := MASS
+	_left = 0
 	for item in carried.riders:
 		if item.seat == carried:
 			kg += item.body.mass
+			_left += 1
 	if not is_equal_approx(carried.body.mass, kg):
 		carried.body.mass = kg
 
@@ -150,6 +160,7 @@ func _physics_process(_dt: float) -> void:
 func tidy() -> void:
 	set_physics_process(false)
 	_weigh()
+	DrinkTalk.tidy(_app)
 
 
 # All folds and stripes share a single vertex-coloured surface. The bottom

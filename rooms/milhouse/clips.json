@@ -1,0 +1,61 @@
+{
+  "about": "What Milhouse's house answers at the door. The sound stays with the owner.",
+  "door": [
+    {
+      "episode": "S07E04",
+      "seconds": 4.37,
+      "fingerprint": "5p/aRAaL2UAFivhAAKooQACqKkAAuypQAL8qUACVblAQhO5wIIAtcyCAKHJAoCpyQLAucuHQLmKhUC5ioxMuYqc+LWKmOu1gtjqtYKc6rHDlOrzwRD680AQ2mNQEM5jUBCKZxxTims4Ho5rOBpOayiaBuIpmtZiaZqfYmm6WGJrqhhua+pIamoqiGruN4hi7jOIYuazVWPisVBn4rBwb/OQ4Gvz0eAr9RPhK/g==",
+      "note": "Milhouse's mother says where he is.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E06",
+      "seconds": 6.49,
+      "fingerprint": "0JUuwiCwJdIhoCzRI6Qs8AOkLPARpCzwIJc34GCGfuHghh7igM4e8oFOGvaTDiv2og8ttmId7LciLOyxMiytsAIkq5ACJamUAiWqkQIjrpECw66RsoOok6GyqJOgoqiToLJosoCeKLKAmi7ygLsu8rC4LvKg6C5ioOgkYsJ4J2LG7CJiNuRiYiLQ4mIiwaJiA0HgZwUjIGUMIiJkGBIiZCgCJmQoBmRkKAqsZA==",
+      "note": "A mother worries about a toy car indoors.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E23",
+      "seconds": 4.84,
+      "fingerprint": "L1KoASyyqAEoo6hAKKvoQDipKdAIuTrVCIoa1wiKGtYJilv22YLY9qnC+PKZAvjyqTIq8qsiafKrMGjzqwBo8b8w6fGfIOlwByBpUAZgKVAGpCkQD6woEB2IKRAMiSpQDIpuUwyK6tJMirrW3J651ryymN6s8pier3LInq4yiJzuMsic5jHYnOIU/JzyHO2cgijvnYIo/p6CKJ6OgiiOzoJ4h86iyEXOp9wMzg==",
+      "note": "Milhouse's mother is glad of a visitor.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E11",
+      "seconds": 7.12,
+      "fingerprint": "uoocpLr6N6zaLTetWiAirgoAIu4KAGLnChDi5WosoPTrKKD86yig/Jl4ovyJyOL3iIDmVkyA5lYIoLVWOIC0Vmjw9FbpJDRW6ig2XKo5NlyuCjZcvgp2XI4O/1zOUqxczuKsXe6hrF9noaxWZaDuVlCgblZQgC9WYNAsVnDgPVd05T7VFPdu1DTO5tQ0yu/UNMrs1DTqbNQk7myVJNZ9lTVC/5c3Q/yXJkGclw==",
+      "note": "A quarrel over a game, and no time for visitors.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S03E05",
+      "seconds": 0.97,
+      "fingerprint": "qtm+Var4LlWqeCpViiwuVYohLlWNAzUVrEKnEGzyphAk4qBwIKLgcACiYHAAsSJRAJQiUxCUclI0ndFSJMvAUjRKRFIdCgZS/wteU64pWlOuPPhRngz5cY4E3nGeZF5zneRN0k2VRNYNhlDWF5bg1jai4Nc+ouDXLqPjly6hoJcmoLCeZpCRnuaAhp6lgdWfhMUcnYRLOJyEKjqc9CoqnOQ7KpxlK+q8Ri+qvQ==",
+      "note": "A cool welcome.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E04",
+      "seconds": 7.32,
+      "fingerprint": "Ai/qmAIlqogCIKiJAuCoiwHgaIoE8CqKBIwqiwSLaoskirqLJJqYin2qmJrOutiatocYmqbAOJqmwCiepsAon6JAap2DYGqdgWTqnYDd/92A7d3dkO3F/KDrRfygmlX85YtR/CWJ8PwtqGD8Pewg/wzsIO4MZDDuPWUy7iUlcutlB5bp9Q6X6IYql/iGKp/4hirN+eIaSNkiChjbIgcZmgIBO5oCIWibASHomQ==",
+      "note": "A late caller frightens the parents. Only at night.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E04",
+      "seconds": 2.96,
+      "fingerprint": "L66wfD+voG0/u6DvPbmj7S28pu0spaatLbXnrS2SJa1twjWsrwI+rK4CPqyuAi6svgPtrJ4ErKzOOKTsTiil9E4opvRHKLbUxy22VEcntkXFE79HxUO8R6Xh3Abj4F1G0+AeR4LUHkWCzD5Fssh/B5L8fgeCVH4GkgA3BrIwZAbjI+QGYyKnBiEStgMhDrQDYSp0A+ArNAOAOS4DgAsuA4AKbgOABu4DgALvAw==",
+      "note": "Milhouse looks at the clock. Only at night.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

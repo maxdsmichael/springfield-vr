@@ -34,6 +34,7 @@ Somebody is at home. A coat and an umbrella are by the street door. Logs and fir
 | writing lamp | z 0.44–0.48 | fixed | table_lamp |
 | writing paper basket | z 0.34–0.38 | fixed | paper_basket |
 | library steps | z 1.49–1.54 | fixed | library_steps |
+| doorbell push | button 1.16 above the ground | fixed, button | built from sizes |
 | reading chair | z 0.92–0.96 | fixed | side_chair |
 
 The everyday pieces are a small kit of original models. [One script](../../tools/blender/make_town_props.py) makes them, and they suit any building in town.
@@ -43,6 +44,8 @@ The everyday pieces are a small kit of original models. [One script](../../tools
 Take the mail at the entrance. Lift a cup from the tea service and check the writing desk and map chest from the sides.
 
 Lift the umbrella out of the coat stand. Take the mug from the reading table or the letters beside the armchair. The other new pieces stay where they are: the steps cannot be climbed and the three reading lamps do not light.
+
+**Doorbell** (`behaviours/doorbell.gd`): a brass push on the pilaster to the right of the opening rings a deep bell in the hall. With [clips from your own episodes](../../docs/audio-and-clips.md), each press brings the next answer of the household. Press again or walk in and they stop.
 
 ## Checks
 

@@ -40,6 +40,34 @@ These are cuts of eight Freesound recordings. The [shop edit list](../../tools/s
 | `cooler_hum.ogg` | [grocery store fridge mechanical sound, spaceship ambient droning](https://freesound.org/people/tlalexander/sounds/609830/) by tlalexander | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `vending_hum.ogg` | [Vending Machine Hum.wav](https://freesound.org/people/doom.blu/sounds/636034/) by doom.blu | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
+## The car and the board
+
+These are cuts of 21 Freesound recordings, made from the original files. The [car edit list](../../tools/sounds/recordings/car.py) and the [board edit list](../../tools/sounds/recordings/skateboard.py) name each source by its ID, with the in and out points, filters, gain and fades. Every cut is mono, filtered, levelled and faded at its end. The board cuts use one microphone of each stereo pair. The loops overlap at their joins. The pitch is as recorded. The table says what else we changed.
+
+| Files | Recording and creator | Our edits | Licence |
+|---|---|---|---|
+| `drive_start.ogg`, `drive_idle.wav`, `drive_pull_1.wav`, `drive_pull_2.wav`, `drive_stop.ogg` | [Chevrolet Impala (1980) RPM variations outside 4 mics](https://freesound.org/people/YannSauvin/sounds/779211/) by YannSauvin | Two of its four microphones mixed, treble turned down, exhaust bangs limited in the start. The three loops overlap by 100 ms. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `drive_road.wav`, `drive_bump_1.ogg` | [Interior Prius driving_some suspension bumps.wav](https://freesound.org/people/buddhafish/sounds/327712/) by buddhafish | High-pass at 55 and 45 Hz. The road loop overlaps by 300 ms. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `drive_bump_2.ogg` | [Interior Prius driving on rough road good supension bumps.wav](https://freesound.org/people/buddhafish/sounds/327717/) by buddhafish | High-pass at 45 Hz. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `drive_gravel.wav` | [auto car driving on gravel ext deep bassy.flac](https://freesound.org/people/kyles/sounds/637162/) by kyles | High-pass at 45 Hz. The loop overlaps by 250 ms. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `drive_skid.ogg` | [Henkilöauto, tulo asfaltilla, jarrutus / A car approaching on asphalt, braking, tyres screeching, Dodge Charger 471 V8](https://freesound.org/people/YleArkisto/sounds/244782/) by YleArkisto | High-pass at 420 Hz, which removes the engine. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `car_wiper_out.ogg`, `car_wiper_back.ogg` | [Windshield Wipers from Inside of 1990 Volvo 240 Sedan](https://freesound.org/people/j_soundeffects/sounds/636504/) by j_soundeffects | High-pass at 110 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `car_indicator_on.ogg`, `car_indicator_off.ogg` | [Turn Signal on 1979 Mercury Zephyr Sedan](https://freesound.org/people/j_soundeffects/sounds/635999/) by j_soundeffects | High-pass at 420 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `car_key_in.ogg` | [Key in Ignition on 1979 Mercury Zephyr Sedan](https://freesound.org/people/j_soundeffects/sounds/635992/) by j_soundeffects | High-pass at 140 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `car_key_turn.ogg` | [Key Turn on 1979 Mercury Zephyr Sedan](https://freesound.org/people/j_soundeffects/sounds/635993/) by j_soundeffects | High-pass at 140 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `car_parking_brake_on.ogg`, `car_parking_brake_off.ogg` | [Parking Brake Apply/Release on 1979 Mercury Zephyr Sedan](https://freesound.org/people/j_soundeffects/sounds/636001/) by j_soundeffects | High-pass at 90 and 70 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `car_window_crank_1.ogg`, `car_window_crank_2.ogg`, `car_window_crank_3.ogg`, `car_window_crank_4.ogg` | [Window Down/Up on 1979 Mercury Zephyr Sedan](https://freesound.org/people/j_soundeffects/sounds/635978/) by j_soundeffects | High-pass at 1 kHz, which removes the hum. Each cut swells in and out. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `car_gear_1.ogg`, `car_gear_2.ogg`, `car_gear_3.ogg` | [Gear Shift - Park Reverse Drive - Interior Honda.wav](https://freesound.org/people/UnplugTheFridge/sounds/529222/) by UnplugTheFridge | High-pass at 130 Hz. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `car_horn_start.wav`, `car_horn_hold.wav`, `car_horn_end.ogg` | [JM_TRANSPORT_EXT_Horn 01c - Car_Very long_Mini Countryman.wav](https://freesound.org/people/Julien_Matthey/sounds/436587/) by Julien_Matthey | One long press in three parts. High-pass at 60 Hz. The held part loops with a 60 ms overlap. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `car_hood_open.ogg`, `car_hood_shut.ogg` | [Classic Car Ford Mustang Bonnet Open And Close.wav](https://freesound.org/people/mincedbeats/sounds/630546/) by mincedbeats | High-pass at 60 and 45 Hz. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `car_trunk_open.ogg`, `car_trunk_shut.ogg` | [Car Trunk.wav](https://freesound.org/people/Tokyoshowdown/sounds/264892/) by Tokyoshowdown | High-pass at 80 and 60 Hz. The slam is limited by 6 dB. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `car_door_open.ogg`, `car_door_shut_1.ogg`, `car_door_shut_2.ogg`, `car_door_shut_3.ogg` | [auto old station wagon ext door close slam sweet heavy rattle chunky various.wav](https://freesound.org/people/kyles/sounds/450765/) by kyles | High-pass between 40 and 70 Hz. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `skateboard_push_1.ogg`, `skateboard_push_2.ogg`, `skateboard_lift.ogg` | [Skateboard ride ollie then stop lift board.wav](https://freesound.org/people/visionear/sounds/540777/) by visionear | High-pass at 900 Hz for the strokes and 130 Hz for the lift. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `skateboard_joint_1.ogg`, `skateboard_joint_2.ogg`, `skateboard_joint_3.ogg`, `skateboard_joint_4.ogg` | [Skateboarding down the sidewalk on a mellow hill](https://freesound.org/people/Rh1nobot/sounds/737439/) by Rh1nobot | High-pass at 140 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `skateboard_land_1.ogg`, `skateboard_land_2.ogg`, `skateboard_land_3.ogg` | [BPS-SKATEBOARDING GRINDS-Slides-Concrete Ledge-Multiple Lands-1.wav](https://freesound.org/people/bspiller5/sounds/478164/) by bspiller5 | High-pass at 50 Hz. The hardest one is limited by 3 dB. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `skateboard_tail.ogg`, `skateboard_scrape_1.ogg`, `skateboard_scrape_2.ogg`, `skateboard_scrape_3.ogg` | [skateboard grinding on concreate slab.wav](https://freesound.org/people/21100495/sounds/655372/) by 21100495 | High-pass at 60 and 80 Hz. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `skateboard_roll_street.wav` | [BPS-SKATEBOARDING RIDING-City Street-Pushing-Fast-Long Strides-1.wav](https://freesound.org/people/bspiller5/sounds/478165/) by bspiller5 | High-pass at 80 Hz. The loop overlaps by 800 ms. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
 ## Household effects
 
 The [Kenney](https://kenney.nl) effects come from two packs of physical recordings.
@@ -191,6 +219,7 @@ The two pouring loops and six surface impacts below use the listed excerpts at 2
 | `microwave_ding.wav` | [microwave.wav](https://freesound.org/people/Eirikr/sounds/185883/) by Eirikr | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knob_click.wav` | [switch.wav](https://freesound.org/people/samchitto/sounds/693942/) by samchitto. One multimeter detent, 0.202 to 0.290 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `knob_chunk.wav` | [Old radio switch.wav](https://freesound.org/people/eneibol/sounds/369964/) by eneibol. One firm turn, 0.872 to 1.086 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `alarm_clock_buzz.wav` | [Alarm Clock.wav](https://freesound.org/people/bcginn/sounds/185708/) by bcginn. Two beeps from 1.10 to 2.10 s, mixed to mono. Reduced the highs, lifted the lower tone and softened each beep at both ends. Peak −19.5 dBFS. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `alarm_clock_click.wav` | [Alarm clock, hit snooze button.wav](https://freesound.org/people/SpliceSound/sounds/218296/) by SpliceSound. One press, 2.669 to 2.840 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `mirror_cabinet_open.wav` | [Magnetic latch cupboard door](https://freesound.org/people/wlabarron/sounds/509112/) by wlabarron. Opening catch, 0.155 to 0.578 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `microwave_open.wav`, `microwave_shut.wav` | [Microwave oven](https://freesound.org/people/Breviceps/sounds/457029/) by Breviceps. Release at 29.031 to 29.640 s and closing latch at 31.663 to 32.380 s. Both cut after the beeps, at the recorded pitch. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
@@ -367,5 +396,4 @@ Every other sound here is a recording (AGENTS.md rule 9). These few are made by 
 | `dial_tone.wav` | The phone's dial tone: two exact tones, 350 and 440 Hz |
 | `key_*.wav` | The phone's touch-tone keys: two exact tones per key |
 | `tv_static.wav` | Television snow and radio tuning static |
-| `alarm_clock_buzz.wav` | The clock radio's electronic alarm beep |
 | `laundry_done.wav` | The washer's and dryer's electric buzzer |

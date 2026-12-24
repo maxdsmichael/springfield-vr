@@ -14,6 +14,7 @@ Press Enter to keep the value shown in brackets.
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -45,7 +46,6 @@ def resolve_executable(key: str, path: str) -> str:
 
 def check_environment() -> int:
     """Read-only preflight doctor for local contributors (`python tools/setup.py --check`)."""
-    import subprocess
     from config import GODOT, ROOT
 
     settings = load_local()
@@ -194,7 +194,25 @@ if __name__ == '__main__':
     parser.add_argument('--blender')
     parser.add_argument('--godot')
     parser.add_argument('--tavern', type=Path, help="use a local Classic tavern study for Moe's")
+    parser.add_argument('--deformer', nargs=2, metavar=('PYTHON', 'MODEL'),
+                        help='enable the optional local DeFormer install for piano clips')
+    parser.add_argument('--get-deformer', action='store_true',
+                        help='download DeFormer-S and PyTorch into an isolated NVIDIA environment (several GB)')
     args = parser.parse_args()
+    if args.deformer or args.get_deformer:
+        import piano_duet
+        settings = load_local()
+        try:
+            if args.get_deformer:
+                import get_deformer
+                get_deformer.install(settings)
+            else:
+                piano_duet.configure(settings, *args.deformer)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            parser.error(str(exc))
+        save_local(settings)
+        print('DeFormer ready. Populate media will use it when a suitable GPU is free.')
+        sys.exit(0)
     if args.tavern:
         if not args.tavern.is_file() or args.tavern.suffix.lower() != '.blend':
             parser.error('Choose the Classic tavern .blend file.')

@@ -58,6 +58,7 @@ func _ready() -> void:
 	await _lamp_checks()
 	await _seat_checks()
 	await _wrap_checks()
+	await _point_checks()
 	await _door_checks()
 	await _slide_checks(0.0)
 	await _slide_checks(PI / 2)   # on a turned prop too
@@ -1148,6 +1149,59 @@ func _wrap_checks() -> void:
 	c.free()
 
 
+# A hand that comes to a button puts its index finger out. The add-on refuses a pose from the wrong kind of owner
+# with no more than a line in the log, so this looks at the finger of a real hand model. A fake tracker stands in for
+# the controller: a hand without one never points.
+func _point_checks() -> void:
+	var c := XRController3D.new()
+	c.tracker = "left_hand"
+	c.pose = "default"
+	add_child(c)
+	var hand: XRToolsHand = load(Player.XRT + "hands/scenes/lowpoly/left_hand_low.tscn").instantiate()
+	c.add_child(hand)
+	var tracker := XRControllerTracker.new()
+	tracker.name = "left_hand"
+	XRServer.add_tracker(tracker)
+	var part := MeshInstance3D.new()
+	part.mesh = BoxMesh.new()
+	(part.mesh as BoxMesh).size = Vector3.ONE * 0.04
+	add_child(part)
+	part.global_position = Vector3(26, 1, 5)
+	var button := PushButton.new()
+	part.add_child(button)
+	button.build(Vector3.FORWARD)
+	var clicks := [0]
+	button.pressed.connect(func(_hand: XRController3D) -> void: clicks[0] += 1)
+	var was := PushButton.hands
+	PushButton.hands = [c]
+	# How far the index fingertip is ahead of the middle one, in the hand's own frame.
+	var out := func() -> float:
+		var skeleton := Hands.skeleton(c)
+		var at := func(bone: String) -> Vector3: return skeleton.global_transform * skeleton.get_bone_global_pose(Hands.bone_index(skeleton, bone)).origin
+		return (c.global_basis.inverse() * (at.call("Middle_Tip") - at.call("Index_Tip"))).z
+	var stand := func(at: Vector3, shut := 0.0) -> void:
+		tracker.set_input("grip", shut)
+		tracker.set_input("trigger", shut)
+		tracker.set_pose("default", Transform3D(Basis.IDENTITY, at), Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
+		await _frames(30)
+	var away := part.global_position + Vector3(0, 0, 1)
+	await stand.call(away)
+	check("premise: a real hand is tracked, and open (its index finger %.3f m ahead)" % out.call(), c.get_has_tracking_data() and Hands.model(c) == hand and out.call() < 0.02 and hand._pose_overrides.is_empty())
+	await stand.call(away, 1.0)
+	check("premise: shut, it has no finger out (%.3f m)" % out.call(), out.call() < 0.02)
+	await stand.call(part.global_position + Vector3(0, 0, 0.12))
+	check("near a button the index finger comes out and the others stay in (%.3f m ahead)" % out.call(), out.call() > 0.04 and hand._pose_overrides.size() == 1)
+	for ahead: float in [0.05, 0.0]:   # it comes at the face from in front
+		await stand.call(c.global_position + part.global_position + Vector3(0, 0, ahead) - Hands.fingertip(c))
+	check("the finger that is out pushes the button", clicks[0] == 1)
+	await stand.call(away)
+	check("away from it the hand is its own again (%.3f m)" % out.call(), out.call() < 0.02 and hand._pose_overrides.is_empty() and c.get_meta("pointing_owners", {}).is_empty())
+	PushButton.hands = was
+	XRServer.remove_tracker(tracker)
+	part.free()
+	c.free()
+
+
 # The same for other shapes, big and small, round and flat, with the hand coming at each from every side
 # and turned every way (288 ways a shape): wherever the hand is put (Carried.grip_at, FingerWrap.clear_of)
 # and shut (close_round), no joint of a finger or of the thumb ends inside the thing, and no finger is
@@ -1995,8 +2049,9 @@ func _rumpus_prop_checks() -> void:
 	root.add_child(can_b)
 	can_b.setup(can_mi, null)
 	check("a soda can starts sealed and full of 0.355 L amber beverage", can_b.sealed and can_b.vessel != null and can_b.vessel.sealed and is_equal_approx(can_b.vessel.water, 0.355))
+	check("a shut soda can does nothing in a frame", not can_b.vessel.is_processing())
 	can_b.open_can()
-	check("popping the soda can tab unseals its Vessel and reveals the drink opening", not can_b.sealed and not can_b.vessel.sealed)
+	check("popping the soda can tab unseals its Vessel and reveals the drink opening", not can_b.sealed and not can_b.vessel.sealed and can_b.vessel.is_processing())
 	can_b.tidy()
 	check("tidying reseals and refills the soda can", can_b.sealed and can_b.vessel.sealed and is_equal_approx(can_b.vessel.water, 0.355))
 

@@ -1,6 +1,8 @@
 # Behaviour "phone": the TV room's desk phone, the kitchen's wall phone and the bedside phone in the
 # parents' bedroom, playing curated show clips from clips/<room>/phone/*.ogg cut via
-# `python tools/media.py clips`. The bedroom can use the downstairs calls. With no clips, you hear a dial tone.
+# `python tools/media.py clips`. The bedroom has calls of its own, and uses the downstairs calls only when
+# those are not there. 911 on any phone reaches the police (clips/kitchen/emergency). With no clips, you
+# hear a dial tone.
 # Supports dynamic keypad orientation with a pixel-crisp QuadMesh overlay + aligned TouchPoints,
 # dynamic handset coiled cord attachment, and >10 clip banks paged via '*' and '#'.
 extends Node3D
@@ -17,7 +19,13 @@ const TV_FACING := Vector3(-0.592, 0.806, 0.0)
 const TV_CORD_STUB := Vector3(-0.036, 0.492, 0.200)
 const TV_CORD_HANDSET := Vector3(-0.050, 0.535, 0.205)
 
+const ShowVoice := preload("res://lib/show_voice.gd")
+const EMERGENCY := "911"
 const KEY_RADIUS := 0.012                 # keys are ~2.6 cm apart
+const LEVEL := -18.0                      # decibels: how loud the calls are (Media.loudness). They were cut at many times...
+const QUIETER := -9.0                     # ...and are turned down or up to it, by this much at most
+const LOUDER := 6.0
+const KEYED := -8.0                       # decibels: the key tones are files at full level, and this makes them as loud at the ear as a call
 const DIAL_DELAY := 0.4                   # seconds between a key's tone and its clip
 const EAR := 0.12                         # inverse-square attenuation reference distance
 const WAKE := 1.0                         # metres: with no hand or loose thing on the move this near the keypad, its keys aren't looked at
@@ -31,10 +39,16 @@ var next_slot := 0                        # index into the sorted slot numbers, 
 var bank := 0                             # page of 10 slots when slots.size() > 10 (* / # step banks)
 var off_hook := false
 var voice: AudioStreamPlayer3D            # clips and the dial tone, from the handset
-var beep: AudioStreamPlayer3D             # keypad tones
+var beep: AudioStreamPlayer3D             # keypad tones, from the handset too
+var cord := Cord.new()
+var emergency: ShowVoice                  # the police, from the handset
+static var _next_emergency := 1           # whose turn it is there: all the phones share it
+var _number := ""                         # the last three keys
+var _call := 0                            # the calls placed so far: a later key calls off one on its way
 var _clips_dir := "clips/tv-room/phone"
 var _keypad := Vector3.ZERO               # the middle of the keys, in the world
 var _ahead: Media.Ahead                   # the clip wanted next, read on a worker thread so it plays with no wait for the disk
+var _unwanted: Array[Media.Ahead] = []    # readers still busy with a clip nobody wants now
 var _tips_were := false                   # a test's fingertips were here last frame
 var _own: Array[StaticBody3D] = []        # the phone's own solid shape, which its handset passes through in a hand (_through_phone)
 var _loose: Carried                       # the handset's loose body
@@ -110,14 +124,16 @@ func setup(prop: Node3D, main: Node) -> void:
 	_loose.released.connect(_let_go)
 	_loose.put_back.connect(_hang_up)
 
-	voice = _player()
-	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
-	voice.unit_size = EAR
-	voice.max_db = 0.0
-	beep = _player()
+	voice = _earpiece()
+	emergency = ShowVoice.through(_earpiece(), "kitchen/emergency")
+	beep = _earpiece()
+	beep.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE   # it fades less, for a finger that dials with the handset still down
+	beep.volume_db = KEYED
+	beep.max_db = KEYED
 
 	var anchors := _cord_anchors(prop)
-	var cord := Cord.new()
+	add_to_group(RoomView.RESTS)
+	cord.process_mode = PROCESS_MODE_PAUSABLE   # the handset may be carried off to another room
 	add_child(cord)
 	cord.join(prop, anchors[0], handset, handset.to_local(prop.to_global(anchors[1])), Matter.colour_of(handset as MeshInstance3D).darkened(0.55))
 	if Settings.pc_detail:
@@ -289,9 +305,12 @@ func _part(prop: Node3D, part_name: String) -> Node3D:
 	return n
 
 
-func _player() -> AudioStreamPlayer3D:
+func _earpiece() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	handset.add_child(p)
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_SQUARE_DISTANCE
+	p.unit_size = EAR
+	p.max_db = 0.0
 	return p
 
 
@@ -330,17 +349,24 @@ func _near() -> bool:
 
 
 func _exit_tree() -> void:
-	if _ahead:   # a worker's task is always waited for, even when the house goes
-		_ahead.take()
+	if _ahead:
+		_unwanted.append(_ahead)
 		_ahead = null
+	for reader in _unwanted:   # a worker's task is always waited for, even when the house goes
+		reader.take()
+	_unwanted.clear()
 
 
 func _read_ahead(slot: int) -> void:
 	if not slots.has(slot) or (_ahead and _ahead.path == slots[slot]):
 		return
 	if _ahead:
-		_ahead.take()   # every worker's task is waited for; this one finished long ago
-	_ahead = Media.Ahead.new(slots[slot])
+		_unwanted.append(_ahead)
+	_ahead = Media.Ahead.new(slots[slot], true)
+	for reader: Media.Ahead in _unwanted.duplicate():   # each is taken once, but nobody waits for it in play
+		if reader.done():
+			reader.take()
+			_unwanted.erase(reader)
 
 
 func _pick_up() -> void:
@@ -357,8 +383,14 @@ func _pick_up() -> void:
 
 func _hang_up() -> void:
 	off_hook = false
+	_number = ""
 	voice.stop()
+	emergency.stop()
 	beep.stop()
+	if not slots.is_empty():   # after dialling, the next pickup's call is not the one read
+		var numbers := slots.keys()
+		numbers.sort()
+		_read_ahead(numbers[next_slot % numbers.size()])
 
 
 func _press(key: String) -> void:
@@ -369,6 +401,7 @@ func _press(key: String) -> void:
 	for k: int in slots.keys():
 		max_slot = maxi(max_slot, k)
 	var total_banks := maxi(1, ceili(float(max_slot) / 10.0))
+	_number = (_number + key).right(3) if key.is_valid_int() else ""
 	if key == "hash":
 		bank = (bank + 1) % total_banks
 		return
@@ -381,23 +414,43 @@ func _press(key: String) -> void:
 		if not slots.has(slot) and slots.has(base):
 			slot = base
 		voice.stop()
+		emergency.stop()
+		_call += 1
+		if _number == EMERGENCY and _police():
+			return
 		_read_ahead(slot)   # read while the key's tone sounds
-		get_tree().create_timer(DIAL_DELAY).timeout.connect(_dialled.bind(slot))
+		get_tree().create_timer(DIAL_DELAY).timeout.connect(_dialled.bind(slot, _call))
 
 
-func _dialled(slot: int) -> void:
-	if off_hook:
-		_play(slot)
+func _dialled(slot: int, call: int) -> void:
+	if not off_hook or call != _call:
+		return
+	if _ahead and not _ahead.done():   # a slow worker: the next moment will do
+		get_tree().create_timer(0.1).timeout.connect(_dialled.bind(slot, call))
+		return
+	_play(slot)
+
+
+# The next emergency call, after the last key's tone. None without the clips: then 911 is three keys like
+# any others.
+func _police() -> bool:
+	if not emergency.say(DIAL_DELAY, _next_emergency):
+		_next_emergency = 1
+		if not emergency.say(DIAL_DELAY, _next_emergency):
+			return false
+	_next_emergency += 1
+	return true
 
 
 # A clip by slot number, or the dial tone if there's no such clip.
 func _play(slot: int) -> void:
+	voice.volume_db = 0.0
 	if slots.has(slot):
-		if _ahead and _ahead.path == slots[slot]:
-			voice.stream = _ahead.take()
-			_ahead = null
-		else:
-			voice.stream = Media.audio(slots[slot])
+		ShowVoice.hush(handset.global_position)   # the clock radio falls silent for a call
+		_read_ahead(slot)
+		voice.stream = _ahead.take()
+		voice.volume_db = clampf(LEVEL - _ahead.loudness(LEVEL), QUIETER, LOUDER)
+		_ahead = null
 		print("PHONE playing slot %d" % slot)
 	else:
 		var tone: AudioStreamWAV = load("res://sounds/dial_tone.wav")
@@ -405,6 +458,7 @@ func _play(slot: int) -> void:
 		tone.loop_end = int(tone.get_length() * tone.mix_rate)
 		voice.stream = tone
 		print("PHONE dial tone")
+	voice.max_db = voice.volume_db   # or a call turned down would be loud again right at the ear
 	voice.play()
 
 
@@ -416,3 +470,5 @@ func tidy() -> void:
 		_through_phone(false)
 	if off_hook:
 		_hang_up()
+	cord.wake()
+	_next_emergency = 1

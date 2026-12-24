@@ -1,10 +1,14 @@
 # PC shop only: the slush machine on the drinks island. +Z faces the customer and x runs towards the front doors.
 # The room gives it plain boxes (rooms/kwik/spec.json). The shells here go round them.
+#
+# With the owner's own episodes, somebody has a word to say when a cup is full. Not at every cup: then the machine
+# is only a machine for some minutes.
 extends Node3D
 
 const Solids := preload("res://town/exteriors/solids.gd")
 const Till := preload("res://town/grocer/register.gd")
 const Valve := preload("res://town/slush/valve.gd")
+const ShowVoice := preload("res://lib/show_voice.gd")
 const FOIL := Color("f9fff7")
 const INK := Color("272039")
 const VIOLET := Color("605ca3")
@@ -22,6 +26,11 @@ const MADE := {FOIL: "chrome", INK: "dull_plastic", Color("d02945"): "plastic", 
 		VIOLET: "enamel", BODY: "enamel", HOUSING: "enamel", TRAY: "dull_plastic", STEEL: "steel", RED: "glass", PLUM: "glass",
 		LEVER: "dull_plastic"}
 const MADE_CUP := {FOIL: "card", LEAF: "card", PINK: "wax", RED: "plastic"}
+const FRONT := Vector3(0, .45, .1)
+const AFTER := .7        # seconds from the paddle's click to the voice
+const PAUSE := 180.0
+
+var voice: ShowVoice
 
 
 func setup(app: Node, lots: Array) -> void:
@@ -35,6 +44,13 @@ func setup(app: Node, lots: Array) -> void:
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.roughness = .64
+	voice = ShowVoice.on(self, "kwik/full-cup", FRONT)
+	voice.pause = PAUSE
+	app.house.tidying.connect(voice.tidy)
+	voice.powered = app.grid.has_power(index)
+	app.grid.power_changed.connect(func(block: String, on: bool) -> void:
+		if block == site.block:
+			voice.powered = on)
 	var machine := Solids.new()
 	machine.made = MADE
 	_cabinet(machine)
@@ -46,6 +62,7 @@ func setup(app: Node, lots: Array) -> void:
 		valve.position.x = x
 		add_child(valve)
 		valve.setup(app.grid, index, paint, tint)
+		valve.filled.connect(func(): voice.say(AFTER))
 		_lever(valve, tint, paint)
 		_bowl(machine, x, RED if i else PLUM, "CHERRY" if i else "GRAPE")
 		_spout(machine, x, tint)

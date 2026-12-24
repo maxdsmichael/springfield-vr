@@ -3,6 +3,7 @@
 extends RefCounted
 
 const ROOM := "maggies-room"
+const Spoken := preload("res://tests/spoken.gd")
 const FLOOR := 2.74   # the room's floor, upstairs
 const BLOCKS := ["block red", "block yellow", "block blue", "block green", "block orange", "block purple"]
 const DRAWER_ITEMS := ["coral teether", "folded bibs", "mint teether", "changing cloths", "", "", "crib sheets"]
@@ -23,6 +24,7 @@ func run(t: Node) -> void:
 	# Check the layout before play and after tidying. The bowling test can roll the ball to the door.
 	_door_clear(t)
 	await _mobile(t)
+	await _lullaby(t)
 	await _xylophone(t)
 	await _blocks(t)
 	await _drawers(t)
@@ -81,6 +83,50 @@ func _mobile(t: Node) -> void:
 	t.check("a hand brushing it sets it turning (%.0f degrees)" % rad_to_deg(spin.angle() - turned), absf(spin.angle() - turned) > deg_to_rad(5))
 	await t._go(t.right, at + Vector3(-0.4, -0.4, -0.2))
 	spin.spin_at(0.0)
+
+
+# With episodes somebody sings to the baby after a good long tune, never over it.
+func _lullaby(t: Node) -> void:
+	var mobile: Node = t._behaviour("mobile (mobile)")
+	var spin: Spin = t._holdable("moving mobile", ROOM)
+	var voice: Node = mobile.voice
+	var still := func() -> bool: return not spin._spinning and spin.holder == null
+	spin.spin_at(8.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("without episodes nobody sings", not voice.talking() and voice.said == 0 and not mobile.is_processing())
+	voice.lend([Spoken.LONG, Spoken.CLIP])
+	spin.spin_at(2.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("a short push gets only the music box", not voice.talking())
+	spin.spin_at(8.0)
+	await t._frames(120)
+	t.check("nobody sings while the tune plays", mobile.is_processing() and not voice.talking())
+	await Spoken._until(t, still, 20.0)
+	var notes: int = mobile.played
+	t.check("after a good long tune somebody will, once the last note has rung out", voice.talking() and not voice.player.playing)
+	t.check("softly, from over the crib", await Spoken.begins(t, voice, 1) and mobile.played == notes and voice.player.max_db < 0.0
+			and voice.player.global_position.distance_to(spin.part.global_position) < 0.6)
+	spin.spin_at(2.0)
+	t.check("turned again, the music box has its turn", not voice.talking() and mobile.is_processing() and await Spoken.quiet(t, voice))
+	spin.spin_at(8.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("for some time there is only the tune", voice.pause >= 60.0 and not voice.talking())
+	voice._quiet_until = 0.0   # that time is over
+	spin.spin_at(8.0)
+	await Spoken._until(t, still, 20.0)
+	t.check("then the next song", await Spoken.begins(t, voice, 2))
+	await Spoken.quiet(t, voice)
+	voice._quiet_until = 0.0
+	spin.spin_at(8.0)
+	await Spoken._until(t, still, 20.0)
+	await Spoken.begins(t, voice, 1)
+	t.app.house.tidy()
+	t.check("tidying silences it", not voice.talking() and await Spoken.quiet(t, voice) and voice.number == 0)
+	spin.spin_at(8.0)
+	await t._frames(180)
+	t.app.house.tidy()   # which stops the mobile, after a good turn
+	t.check("and a mobile stopped by tidying gets no song", still.call() and not voice.talking())
+	voice.lend([])
 
 
 # The xylophone: each bar plays its note under a fingertip, the long one lowest; the mallet strikes

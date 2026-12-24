@@ -1,0 +1,20 @@
+{
+  "about": "The saxophone in the shop. It plays Lisa's solos after these. The sound stays with the owner.",
+  "sax": [
+    {
+      "episode": "S09E04",
+      "seconds": 3.1,
+      "fingerprint": "8LtFzOCbBczgmAfMwZge3cGYPl7BmD5ewZwufsG0Ln6RtT5+oWc+fqEmGm6hJhlmozbY5qMGuOanDrjhhw678IY6mvDGKpvw4nmY0GJ92NBi5dzQQuRe0EPkXtDzlV3Q05VH0dPVR/OTzUXT0U9F0vFfRdLzL0fTcy1H1TEtX9UxJd+UETXXlDETtZQxc7WVEfKwlQHykdUF8oDHZ8bAx+dnQMbmdUPG5hUGxg==",
+      "note": "The first note on a new saxophone in the shop, and a happy giggle.",
+      "fade": 0.15
+    },
+    {
+      "episode": "S07E03",
+      "seconds": 5.05,
+      "fingerprint": "DiSGKAkxjCg4MogoGDfIOAlvCDhLuxgYyoooOIqaKTiKmzs5jrtbO42rylqMp8pajKJKWozyClqcEwpaZBd6WyQFq1ggLKlYIyirWCIpqVgiGaRYIgvgWAILMEgCzxFIAq0DCEKtAxiCpQMYgoUDGIKNAxmDnUNbg7lDWpG7w1qRu4Nagb+CevX9gnrl7IZ652zXeu4MdX3OFD/83hcWfP4SFlz+MhZczlJQXQ==",
+      "note": "Homer sings the name of the instrument.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}

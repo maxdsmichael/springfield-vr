@@ -20,7 +20,14 @@
 # No sustain pedal: a note rings while its key is held, and dies away when the key comes up. The Salamander
 # recordings already carry natural studio decay, and SoundWalls muffles them between rooms, so the bus plays
 # dry with only the top brightness softened to match a living-room upright's wooden cabinet.
+#
+# A local roll moves the keys and lets your hands join in. Without one the desk still
+# plays the original episode clips. A key only interrupts that older, audio-only playback.
 extends "res://lib/interact/keybed.gd"
+
+const Roll := preload("res://lib/piano_roll.gd")
+var roll: Roll
+const ShowVoice := preload("res://lib/show_voice.gd")
 
 const WHITE := 52
 const FIRST := 21                 # the lowest key, A0, as a MIDI note number
@@ -63,6 +70,8 @@ var _leaf_angle := 0.0
 var _leaf_offset := 0.0
 const FOLIO_AXIS := Vector3(-0.119145, 0.992877, 0.0)
 const FOLIO_SHUT := deg_to_rad(167.0)
+var _folio_shut := false
+var _song: ShowVoice              # the piano's own voice, from behind the music desk
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -98,7 +107,10 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_build_keys()
 	_seal_piano_collision()
 	_folio_setup()
-	_apply_local_sheet_music()
+	roll = Roll.new()
+	if not roll.setup(self):
+		roll = null
+		_apply_local_sheet_music()
 	print("PIANO %s: %d keys, %.2f m long, lid %s" % [prop.name, midi.size(), length, "found" if lid else "missing"])
 
 
@@ -124,6 +136,8 @@ func _folio_setup() -> void:
 		return carried.holder != hand and (carried.holder != null or carried.body.freeze)
 	_leaf_grip.taken.connect(func(hand: XRController3D): _leaf_offset = _folio_hand(hand) - _leaf_angle)
 	_leaf.add_child(_leaf_grip)
+	_song = ShowVoice.on(prop, "living-room/piano", prop.to_local(_folio.global_position))
+	carried.taken.connect(func(_hand): _song.stop())
 
 
 func _folio_hand(hand: XRController3D) -> float:
@@ -135,6 +149,26 @@ func _fold_folio(angle_value: float) -> void:
 	_leaf_angle = angle_value
 	var turn := Basis(FOLIO_AXIS, _leaf_angle)
 	_leaf.transform = Transform3D(turn, _leaf_pivot - turn * _leaf_pivot) * _leaf_rest
+	# Not at the very middle, where a hand that wavers would open and shut it many times.
+	if _folio_shut and _leaf_angle < FOLIO_SHUT * 0.45:
+		_folio_shut = false
+		_leaf_sound()
+		if (_folio.get_meta("carried") as Carried).body.freeze:   # it stands on the desk
+			if roll:
+				if not roll.active:
+					roll.toggle()
+			else:
+				_song.say(0.7)
+	elif not _folio_shut and _leaf_angle > FOLIO_SHUT * 0.55:
+		_folio_shut = true
+		_leaf_sound()
+		_song.stop()
+		if roll:
+			roll.stop()
+
+
+func _leaf_sound() -> void:
+	Sounds.play("paper_rustle", _leaf.to_global(_leaf_edge), -8.0, randf_range(0.8, 0.95))
 
 
 func _apply_local_sheet_music() -> void:
@@ -250,6 +284,8 @@ static func sample_for(note: int) -> Array:
 # damps it). The same key struck again strikes the same string: its old note fades out quickly under the
 # new one, so quick repeats don't pile up into a roar.
 func play(k: int, speed := 0.25) -> void:
+	if _song:
+		_song.stop()
 	var note := midi[k]
 	var sample := sample_for(note)
 	var force := clampf(inverse_lerp(SOFT_SPEED, HARD_SPEED, speed), 0.0, 1.0)
@@ -312,13 +348,29 @@ func _tips() -> Array:
 	return tips
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not roll or get_viewport().use_xr or not event is InputEventKey:
+		return
+	if not event.pressed or event.echo or event.get_modifiers_mask() != 0:
+		return
+	var eye := get_viewport().get_camera_3d()
+	if not eye or eye.global_position.distance_squared_to(_centre) > 2.25:
+		return
+	if eye.is_position_in_frustum(_folio.global_position) and roll.shortcut(event.keycode):
+		get_viewport().set_input_as_handled()
+
+
 func _process(dt: float) -> void:
 	if _leaf_grip and _leaf_grip.holder:
 		var target := wrapf(_folio_hand(_leaf_grip.holder) - _leaf_offset, -PI * 0.25, PI * 1.75)
 		_fold_folio(clampf(target, 0.0, FOLIO_SHUT))
+	if roll and roll.active:
+		roll.tick(dt)
 	if keys == null or not _awake():
 		_previous_tips.clear()
 		return
+	if roll:
+		roll.poll()
 	var centre := _centre
 	var still := {}
 	var positions := {}
@@ -408,6 +460,8 @@ func _physics_process(dt: float) -> void:
 
 
 func _on_lid_shut() -> void:
+	if roll:
+		roll.stop()
 	var loud := linear_to_db(clampf(_slam / 6.0, 0.2, 1.0))
 	_slam = 0.0
 	Sounds.play("piano_lid_shut", lid.part.global_position, loud)
@@ -418,8 +472,14 @@ func _on_lid_shut() -> void:
 
 func tidy() -> void:
 	_falling = false
+	if roll:
+		roll.stop()
+		roll.book.choose(-roll.book.index)
+		roll.duet = roll.book.current.recording != null
 	if _leaf:
+		_folio_shut = false   # opened by nobody: it stays silent
 		_fold_folio(0.0)
+		_song.tidy()
 	for who in _held.keys():
 		_let_go(_held[who])
 	_held.clear()

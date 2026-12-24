@@ -416,9 +416,8 @@ static func _coil(part: MeshInstance3D, at: Vector3, edge: float, house: Node) -
 
 
 # A bevelled plate with two screws, a brass ring, and a button with a dish for the fingertip. All of it looks along z.
-static func bell_push(plate: MeshInstance3D, button: MeshInstance3D, house: Node) -> void:
-	var paint := Color("663748")
-	var violet := Color("96548b")
+# `paint` is the plate's colour and `violet` the button's, for the houses whose bell looks otherwise.
+static func bell_push(plate: MeshInstance3D, button: MeshInstance3D, house: Node, paint := Color("663748"), violet := Color("96548b")) -> void:
 	var own := plate.get_aabb()
 	var at := Vector3(own.get_center().x, own.get_center().y, own.position.z)
 	var front := own.size.z

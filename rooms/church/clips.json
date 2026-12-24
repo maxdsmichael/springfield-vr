@@ -1,0 +1,115 @@
+{
+  "about": "The organ and the pulpit. The church has no room of its own, only these clips. The sound stays with the owner.",
+  "organ": [
+    {
+      "episode": "S07E04",
+      "seconds": 32.1,
+      "fingerprint": "gBC6tYUxmpWXZoiVpv6Il6beyJe2zkiflv8dn9ZtPZ9WZD+fDnQ+nw5tP58ObXydPm18nS/tvZwlnb6cJIe+nTSFvZ8EgLieFID4niTAOJ4kADieZBA6niQzOp8sJjqcPC76nFgKuZxZOqic2XuonPu7rJzavqyc2pL8nNqSfJzakhycypIfnNqSHpzqth686uoevfrLGr+66Tq/utgpuopIaLqLVOi6yUDoug==",
+      "note": "The hymn that is really a very long rock song.",
+      "fade": 1.0
+    },
+    {
+      "episode": "S07E04",
+      "seconds": 13.66,
+      "fingerprint": "/jqcKM4anSiOE5wojgNcKI4CFDmtAhI6rBLCOrQ+gjqE+oN6hLqAelSqgHosr4B6KKWAehmwg3oasIJ6KrDBeiqwAH4q0AJ+KgACdioAFmJKBD4jyh0+IIoL6yC7GqsgmxqpIIs6uSCLOpggmz6IIKtWiCCrw4ggO4HMIBmRTSE5s18hKadfIimvXyIppV8iOIRYIliASCKYgAgymNQPMogUDjKIPAYViS0GFA==",
+      "note": "Much later in the same hymn.",
+      "fade": 1.0
+    },
+    {
+      "episode": "S07E04",
+      "seconds": 10.4,
+      "fingerprint": "V7kPglW5DIJ1uAjCVLgJwkS4SsJE+ErCRHhKwkQ4CkNVOApAdzkKQHY6SkBWOkoAVjrLEGY2SBBmMggQXhIIEE4SDBBKUwwQW/EMEGu/DBBruk0Ra7rPElu7zRJLuM0SS7BPEkuwDhJLsAoyS7AKMku8CiF7uAoga7hKIHm4XiBIuD8kSLwtKEjwLChocCwoaDAuK2gwLmpoM+9qbDat6nw6qetsOqn7bTqpmw==",
+      "note": "The organist's last strength.",
+      "fade": 0.05
+    },
+    {
+      "episode": "S05E07",
+      "seconds": 11.75,
+      "fingerprint": "NaO8mSSyrJkssqy5LYJsuPmWLbjrsS2467Av6OrwOujqIBroyiAKaMokCmiKLMpoijnLKIt5ySiJ+ckoufuKK4mbiiqJjZoqyYWcKguAHCorYBwqKmAcKipgGioqcDoqKkF6KyrGuijLzpooj76bKI+iiCifoogomuIMKLoiDGirMwxoqRUOaK0ZDmisCY5oqAmf6IgbneuIKoz6SG6c+gjmu9oIgureKYIr3g==",
+      "note": "Hymn from the week when everyone does as he likes.",
+      "fade": 0.05
+    }
+  ],
+  "pulpit": [
+    {
+      "episode": "S06E07",
+      "seconds": 9.63,
+      "fingerprint": "vMTqVLT06teU5OrWxLBq1gSAKtYUgXnWLKJ41iyi/NY89v9XPfb+Vy9/fldqbVxf6mwcX/rUHH7axBt+ysR6fkqEen5KpNt/fqTYP++kWD/9pBg/ndAYP4xQGjecAB41pAA2daQBcnW0E/N1vBKhdbwyoHf/YqB3LuagdzrmoHca7qB1Cq7n1Aqe5tQKx27UGsRr1SvE6NUoQOjVKEBo1TgTaNUYEindWBJr3A==",
+      "note": "Sermon opening.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S01E08",
+      "seconds": 17.9,
+      "fingerprint": "9WK4fMzi+HzM8vhc3MZ4XPzWOV38/jtf/P46X9z/On//9Xh+buD4fn7g+H9ecP1fHhD+XQcUfl0VRH5cZEV+XOR2fFyk5nRdtNb0fZSGs3+ElrJ+hbaSfpe20X63ogB+5qYA/m7mAP4uZRL+LiQS/iYEd/42APX2FhD3VgcAvlcBAf5QAQX+UHFF+1Dhf3hQsS9oUIEvalCDBypQkkdrULLXaVGy0+lzote5cw==",
+      "note": "Who gets into heaven, asked in Sunday school.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S02E20",
+      "seconds": 13.54,
+      "fingerprint": "t+de9ofD1vaDw/f208L38/PC5vBh0mbwMWJn8DFiJ/AwJmXwYSZk8WEm5PPDPubyxw3m8qYt5NKmbPTS5mz00t50/dLORO7TTkDu0Q5xrlAeY69QLietUCYlbFAnPShQZV0oUPX1LlGA9WZVgIH3V8CBtHbEgZRWRJHTUkWkUlI15HJzJeQ3ceVcNXGvXTVxrV98cat7/HOry/xzms38cpr9/XKe8G1yftBncg==",
+      "note": "Parish notice.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E03",
+      "seconds": 12.32,
+      "fingerprint": "DiAy/gYwMv4GEDJ9FiByfCYns3hmJpF4Z06AeET+gPjEr4D9xK1D/cSNFt/EjR7+xI0+/vSXev7kwXn/5FF4/+0hOP9tJzj9bw47/ecKe/3mLvn9hi65/4YxuP+GELjfhwC437UBud+lJZndtW9Z3Ld7G9y3WRtctVk9XNV8PFXHZGRVxeBlV1XxZVc1kWNXLIHjViyA4XY8oOB2HKzw9hm4cf8LmyL9Cpoi/A==",
+      "note": "A reading, in the long form, to a cold church.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E03",
+      "seconds": 11.15,
+      "fingerprint": "LiRU0F5wRdDK0FbTy9Be8omAXnLJhF5y+YxIcuuISHJ6jEhzCuwaMArkOjAaYCpwOlArcGvBLnDp0v5h6Na+YYyWvmGMtp1njKbcZ7ymDHbs9gz2bdYI9i9HGvcmdHr1JmBo/CYwaPwiZGn8AuTq/ALl6vwCt7p9Qp+6fsKN/v7DjH/2UYQ89nCULfJg1C/i5NUu4aR3L+C0Nm/gpDbt4KUWreCmfrygpm64oA==",
+      "note": "The end of the same service, with the door frozen.",
+      "voice": true,
+      "fade": 0.1
+    },
+    {
+      "episode": "S07E04",
+      "seconds": 11.64,
+      "fingerprint": "gOqd/JDqnfyA6p39gNrd/9ROfL5ldjy+JSM8tyczL7UnES60ZjHrtPclq7SXdau0l/2plKfduJWjjfjX45wY9jO8OPYDpCr2AqQq9gOgKnMHsCpjNcQuYxTMLmEUzT5hJE8dYSRfGGEsR1hgPUVdYA9F32BPVd9g/nbMYO5WzGCuRsxhv0bMY59WzWOPP8zj3y3M4/49neeuKZ73viye954s3/6GJF3+hhQdfg==",
+      "note": "After the long hymn he looks for the guilty child.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E22",
+      "seconds": 23.7,
+      "fingerprint": "JM285DTNnORE7MTkzOxE5J3UBGC9xARgv8QEYbZABmWmYwZlpmJGZaZiwmT2MpFkRiLwZU4mdHdOCmT3/gpm9q4qpvavWrb2vfu9toy3vLfMs7y3CIP8tTiCfLUsoiy1LKYstSTuKbUkeiq1ZR8utacFPqW2Af+ltgHdpbYBn6WGU4+lhvXPpbfs3KHljFSxBLxksQTsZKME5CWjLPUmsixmJrYsdma2PVbmtg==",
+      "note": "A sermon with a visitor from the bird world.",
+      "voice": true,
+      "fade": 0.5
+    },
+    {
+      "episode": "S11E08",
+      "seconds": 14.3,
+      "fingerprint": "/j7V9r4b1PaeOZTXjizU144k1deOYNdXhrD2VcaA9lQWgWbUFpVm1BapJfQ2qCT0Nqhk9ResbfcnlT33J8Ed92dzX/fnU1r1rwPb4a8D2OGvEdjjvxVY8489GfOPaBrxzeha8R3MevE8zO3xHPXs8Qzh/PEM47zxfNK98e3S3vHvRt7z735fs+5ufbfuX3+3fld/tw5x/bUO4f31DvD/9R7A//U+VH/3LlV/1w==",
+      "note": "A sermon that ends early.",
+      "voice": true,
+      "fade": 0.8
+    },
+    {
+      "episode": "S04E03",
+      "seconds": 15.7,
+      "fingerprint": "t44LY5fODmKVNw5irREOYq8wBmL+MMZiHhCWYQ40tzAOLeUwHi/kMB4u8BAeLvAQBg7UEAZOxxFGz4YTxp+OE0Kd3ldCld5XArX6V1Kh+19xo+ve4LPr3uCz6d7gomnesOIrnrBDK5+gRymfoV14vaM5/LyjKby8si28vMYtv5zGb/uUVnd7lFZHa5QWx2uUNnfplSZl6JcmYeiWZWGoltRxqZbcEemSnAV4kw==",
+      "note": "Sermon with everyone but Homer there.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S10E07",
+      "seconds": 22.79,
+      "fingerprint": "MD8vnSAXL50kE/yfZDGcn/UhnJ7FI52fhzOfn5cH352mVnycpt98lKbNfJy23XycxuRd3EbkHdwD4BzcEaA81ADgPlQA9D5UANQuVAGEZlUjzeVVIt11V3LddVdSzxdW0t4XXuL/VV7y9XXek3V13oNA996TwP/fo/P/3aPit9yz4racw+K3nNPCsZzj1rSc4u70neLrVJ3m6VS/1u0Ut8b0PrfH4H63RcDqtQ==",
+      "note": "Sermon that will not end.",
+      "voice": true,
+      "fade": 0.2
+    }
+  ]
+}

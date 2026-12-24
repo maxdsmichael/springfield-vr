@@ -1,0 +1,28 @@
+{
+  "about": "The piano and the hearth. The sound stays with the owner.",
+  "piano": [
+    {
+      "episode": "S09E04",
+      "seconds": 43,
+      "fingerprint": "JYgRfyWJEn8liVJvBbl2b0WYNi/FgD0uhcA8LrXAPC6l8Dcup3E2LucXci4jBvMuMhaxLgImsC4CJrEuRibzLsY2dm2OAm58jgLvfK8Cq3zpAqt0SQKodAg+uHwoOrh8KCr4fCk6eHwpGDh8Kwg7fAoEfnxKANZ8ygDFParAxD2qocQ/q7HMPZ+vzD2Nq8g83arIPD2qSTwf+go8DA4aPAwCGhcMAzpTJAD6UQ==",
+      "piano_end": "7iqcms4umJrNZ5iezPW4jgTF+I4ExSjONEUpznBVKs7gLSrPsC0qTZAJKkyACXdMkAlxWJALURiwO1EYsGsRGPBrEBhR6xAYU+sQGBK7Ehgy/xMYMvcwGCJzMAgicVAIMrFRSxKVgkoCnYJaArmWWgKbvnoBmrp6JJqoeiSZqGosiGhrCIwoaAi0KmhYkCooaIQqKGzEKihszCosdFxuLUdYby5HeW8uV1ltLg==",
+      "note": "Singing at the living room piano. The second check is 34.5 seconds in."
+    },
+    {
+      "episode": "S09E04",
+      "seconds": 17.1,
+      "fingerprint": "xO5b58SqWeREqlpsRIp6bAWKemQFiitsBb4obCeTKG8mgChuJtAobiLwKW4i8C5uYnAubuMAbm6jAG9usRdtb7E2bWWxNulksRarZJEWq2TDFqpkwx6rdMM6qHTCKal0wgm6VcMJulbBCb9GQA/0xhAC1MYgMkTGJCKMxiQzjEYUI41HFCWPRSNpjUUmKYhBJglYQWYJOEN2CSpCBg0qQgYFOkIGJTlCFiUYQg==",
+      "note": "Second piece at the keys from the same episode.",
+      "fade": 0.05
+    }
+  ],
+  "hearth": [
+    {
+      "episode": "S05E03",
+      "seconds": 16.09,
+      "fingerprint": "MQGovAERqLwDIam8ByWqvAYlap02DTvd5k041eZcOd+33Hvfx8y7/8fUu//G5fnfxuE5X/ZhOV/mEStftwErX6cAal+tEKpevCSrXowUqVacLahHnCmoR5Vq6UeG/upFltZqRbbSaECW0ihBxpEtQdawb0FipO1BIqzsQyOo7UMRjG5CAIVuQhCDbkIQwm5DMMJvQzDibVEg4mxQIWYtUCP+LlQiziZU0s1mVA==",
+      "note": "Homer burns his diploma and sings.",
+      "fade": 0.05
+    }
+  ]
+}

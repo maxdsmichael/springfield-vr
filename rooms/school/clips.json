@@ -1,0 +1,119 @@
+{
+  "about": "The headmaster's loudspeaker, his telephone and the school's saxophone. The sound stays with the owner.",
+  "announcements": [
+    {
+      "episode": "S06E08",
+      "seconds": 12.66,
+      "fingerprint": "4V0p1eFMKNWj/GjVo+Sr9YLlqveCw6r2gtKt1qKirNbi4+zWYvV8liFdHJYQbRyXEG1dlSBt/5QgTeuUEM3qlADF65QBxeqUQ4X6leKH+peih7u2spa5vrKW/L7in3y+4q08vmOtPLZjpT+mEdc+rwNDPq0CEj6sAhIurBISa6wiMui8ZiPovOcl6LS3HPi0gQy7tIAcmtSAPJrUgCSb1IDhmdSA4djUkJF41A==",
+      "note": "Skinner calls the school together about grades.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S06E21",
+      "seconds": 13.866,
+      "fingerprint": "vzkq1a8bLtWvDyXVu3Nk1ZnzoPeZ06H3mdOw9WujsPUqovD1KqZw9Sq+Ivc62yb3Okkn9hpIL9ZLCC7WyQxq1ogA6daYAKnfmBGr3dgTq93oE6vNLSKozy9mqM8+5+nOBrfqzgaRa84GhCnPJoQtzTaELswGhT7Mxuc+3MZmP9yXVnvctUZ73K1Gf9ytR/3d7OX838zFnNZc0ZzW/OGM1uzjzNa5Y0zWmRMO1w==",
+      "note": "Announcement during the teachers' strike.",
+      "voice": true,
+      "fade": 0.08
+    },
+    {
+      "episode": "S04E15",
+      "seconds": 12.267,
+      "fingerprint": "BG2utwRrr7c86ay3LPmstTxI7LXcTPy0jRVftY4hVrWuE0b27gNX9u5B0b4uRNG+HkzQ/g5IUP4GKBDeBiwB3041AljOE0LYzAKC2PwCgtjsAoDcLObA3CzuQN3Mv0PfzL8A34ztQN+v7UDertVD167RQte+UULVjgNC1c4HR9Q+N1HULh9w1C5t5NQebeXVDu3m1w7l9tYe9NHWL9SQxizElMYczJfCHPzWww==",
+      "note": "Valentine announcement.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S04E01",
+      "seconds": 13.955,
+      "fingerprint": "0yY2lqMmd5aiJvWWsj60l6IfsJWyWZGUgsjxlIKo85TDuPOUEZ2mlBCeppQwlq2UIKZstSDiKLdg8im34VIvt+JDLLfmQ2y9JmfsvQZO7q0Oam+/Dmsstw7pLLYf6Cy2Xcxtts1E6r+MVPq/jGX6t5xVfresVFy15ex8teX8fbXXzP+1xvX7tcbh+rXe4f+17kD8te5A7LXuBOy0fzVttF0v7ZR8Lv2cfD69nA==",
+      "note": "The last day of school.",
+      "voice": true,
+      "fade": 0.045
+    },
+    {
+      "episode": "S07E02",
+      "seconds": 25.335,
+      "fingerprint": "sgddvoIBHb6CABu+shBbv6IQ+72iFLu8sjy7vJJtm7yCbZicgu2I3MLszNzS1MzdckRK3eIdWt/iH3re4i573uIuad7zbmje0VNo34DT6d2AsevdwIHp3PCNaNzw6Szc8Oks3NHrP9zyaj7csgo+1ZIOftbSJujW0iPs1nMh/NYlMP3GJQDsjjfUrI4z7KyPMqyszCK8rcwinK7MIsDpzDZAKcjHADrJxQA6Sw==",
+      "note": "Announcement with far too many details.",
+      "voice": true,
+      "fade": 0.06
+    },
+    {
+      "episode": "S06E17",
+      "seconds": 14.887,
+      "fingerprint": "Dvjq/w7l6v4Nw+n+TZLs/t2Sff790n7/pfJ+/aVyfvylH3385Q18/WQM7P0sdOz9DGTt/Qzk7/0M5O78HJXu/ByHrvwchq38PZLo/C/yaLxv8ii87/Yvva/XL7+u3W2vvvz9rors/a6a3PWuqs11r6vPd6+51vev2fP0r1khVK8ZIFSvKSA0viswdr4qEe6/KgOuvyoGqrlaCqm4ynqouM7r6LjP6WiYze0omQ==",
+      "note": "Skinner on the loudspeaker, then the rush.",
+      "voice": true,
+      "fade": 0.42
+    },
+    {
+      "episode": "S08E19",
+      "seconds": 20.491,
+      "fingerprint": "+yEpxBs8KMQZOChEGDhoQRgoaEEIaGhACN1tQEjF5UDIg7VAqYO1QKmz1US7sndE35J+xM72bsXO6m7ORvruzjbLb84mxGjOJ9Bozj/g6M4PoOvODbCqzi2wqM8tpOjPbenozevZat37+yrd+9sq19pLKtbKBTrWChEbUgoxGVIqEBhSKnBYUirhWVIu4dhSfoWIUn6FiFJ/hYhSd4SLQlecCkPHzApHx20KRQ==",
+      "note": "Morning announcement.",
+      "voice": true,
+      "fade": 0.1
+    },
+    {
+      "episode": "S05E19",
+      "seconds": 8.528,
+      "fingerprint": "D5U59D+mWPQt8kj1LcLL9x1CTvcFA07XdSFW1+Usd9fkHP3VpAz814UMvt+BLb7fxwX+30ZF7V8yHWlPIj9tTSIvb1wiLm9cEjdvXAJT7Vgy0/hYI9PYWCCz2FgAs1rYALM62DC3Odggr2jZIK5o2XG6+PnTulr58v5K+aLeCruiz0q7osRfu9LU37vThJ+7wYSVu0DE1LvQ5AS75OQHu+TVBrukxha7tEJWvw==",
+      "note": "Calm words about a dog in the vents, then cheering.",
+      "fade": 0.21
+    },
+    {
+      "episode": "S07E20",
+      "seconds": 11.591,
+      "fingerprint": "gyFelqMwXJaiVFyXpkhckabIfJGW+T+Thqk+04arPtKG5i7Sx8IsUqfzLHKv4Sxzr+Bv86eg5uPnnKbjx42n402X5OMdpiTzHeIk8xkyJOE5MifgKTIu8Csx7/QrAaz0Cjyo9Do4rfQqGKv0Wkjr1IrZe9SL/TnVifU51YjROdWc8TrVrOE61azgep+s5bqf/dG6n/fzq55m4qmeJvKonibT6J4u0WifLrFonw==",
+      "note": "Announcement about the free time ahead.",
+      "voice": true,
+      "fade": 0.07
+    }
+  ],
+  "sax": [
+    {
+      "episode": "S06E22",
+      "seconds": 10.3,
+      "fingerprint": "KIGwPBiAgTwIgIM8WOCBO2jgwD/qYMF/qn/Cf6pKgn6qSoJ2mkrANorNEDKKxDAiisQgJsrEISY79jImKO7yNyjusjQIbrE0CGdgFAjAIBw4wCAcKMHSGijCghot84IaZuCCGuLggBqiYAAaogAAGIIAAhyCAwIchiICNK5igzSqboA02uqAIwrpQCIKqAAiSqgCItqsQiKLwEEiicBEIpjATCKowE4iqNFOIg==",
+      "note": "Lisa saves the school concert with a solo, and the hall cheers.",
+      "fade": 1.2
+    }
+  ],
+  "phone": [
+    {
+      "episode": "S05E19",
+      "seconds": 10.51,
+      "fingerprint": "F83avwbJur8Gy7u/Ftn5vxb5eL5W/Di+1kA5voYAO76WADr+pjA6/qYje96nMvnftQKZ3cQ2mNzAbpjcwOrY3EDpXdxAyV7c0c1+nFfVdp0Xx3afFsZ2nhbCf5oWYl2aNidcmiYl3J+mJJifrhyYna8EmNy/FfjcvzF5zZ8BPs+HAR7PxxEfTwchHE8HJTxNFm0sDD5pbAwPyW4MD8vuBM3P7hWNh2oXnYNsFg==",
+      "note": "The superintendent asks about a holiday.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S08E22",
+      "seconds": 27.3,
+      "fingerprint": "Rujo3Abs6N0GZCjfBiAr3gYAKt4mAmreJgKu3yZGrt1mTqzdZc6snfStrJ/AtGyeRJQvnkCUL54AhD6+MI0+vjCvPr4Apj6+ALY+twHCLrUiQi20YgIttOIWL7SiB22wpgVssKYQ7LCGEK2xhhC/sYZ0v7HO/J+xX+2ZsRzq+LEM+uiRDOpolRzraJc0dyuXNFEqlvRBapbkQ+q+pMPqvrfTqr728qm/Jraovw==",
+      "note": "Skinner asks the reverend about his mother.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S07E20",
+      "seconds": 23.61,
+      "fingerprint": "Mmz3VgI4dlYCOHZXAiV2VzJjYVci8vBfYsPxXeeDUVy1lUDclKlA3ZSpAP30uwH91LoG/0TeBv4Ewkb2BELe1nZCntbmMp/X5id83KIZPNySCDzcglge3IJkXlTC4NdVwtDXVQLA1lcGwBZXNtA2VSftdVUl6/TVLOqk1Qz6pt9Mzu7fzIZu34iCaPf4kuj3+ZKo9WuXqPUrvej1K61spSutLacJvy6nCfYupg==",
+      "note": "Skinner tries to change his airline ticket.",
+      "voice": true,
+      "fade": 0.05
+    },
+    {
+      "episode": "S10E16",
+      "seconds": 14.88,
+      "fingerprint": "AiW+2CJnvtghxr3YMMa82FDl+NnQtHjJgIQ4y4DEO9+A/DrfkO8a3aDqGt2hukrdorpN3ZK+TNWCrk7XwpZG10OD1vcRg9f1JZf89SSv/LUkr3ygJalsoCWpPaE0/T6hdFE6odUBOqHVARux9QE7sOQze7BlJ/mwJSuptDc7q7QWO6m0BhqtlAYO/ZUGEv2XBmNshwbhb8Ym8O7WZoTulmKMv5ZTnJ2XUaTYlw==",
+      "note": "Skinner's mother has waited by the telephone.",
+      "voice": true,
+      "fade": 0.05
+    }
+  ]
+}
