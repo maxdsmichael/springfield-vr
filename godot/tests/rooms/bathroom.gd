@@ -367,6 +367,16 @@ func _curtain(t: Node) -> void:
 	var sounds := rang.size()
 	await t._frames(72)
 	t.check("hanging still, it is silent", rang.size() == sounds and not curtain.voices.any(func(v: AudioStreamPlayer3D) -> bool: return v.playing))
+	for push: float in [0.3, -0.3]:   # every ring jerked in one step, and put back
+		sounds = rang.size()
+		for i in cloth._rings.size():
+			cloth._rings[i] += push
+		cloth.drawn.emit()
+		var begun := rang.size() - sounds
+		for i in 5:
+			cloth.drawn.emit()   # as if another ring slid
+		t.check("jerked all at once, %d rings are heard and those that waited are not, once they hang still (%d more)" % [begun, rang.size() - sounds - begun],
+				begun == curtain.AT_ONCE and rang.size() == sounds + begun)
 	var quiet := int(curtain.LEAD * AudioServer.get_mix_rate()) * 2
 	t.check("each take begins with a little silence, so that a quick run does not keep the mixer's beat",
 			(curtain._slides + curtain._clinks).all(func(take: AudioStreamWAV) -> bool: return take.data.slice(0, quiet).count(0) == quiet and take.data.size() > quiet * 2))

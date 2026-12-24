@@ -52,6 +52,7 @@ var _clinks: Array[AudioStream] = []
 var _pitch := 1.0
 var _begun := 0                   # this step: how many rings have begun...
 var _used := 0                    # ...and a bit for each take they play
+var _step := 0                    # the physics step that _used is of
 
 
 func setup(the_prop: Node3D, _main: Node) -> void:
@@ -117,7 +118,9 @@ func _drawn(rings: Rings) -> void:
 		rings.speed.fill(0.0)
 	rings.moved = now
 	_begun = 0
-	_used = 0
+	if now != _step:   # another curtain on this rod may have played some in this very step
+		_step = now
+		_used = 0
 	var steps := float(Engine.physics_ticks_per_second)
 	var places := rings.cloth._rings
 	for i in places.size():
@@ -126,13 +129,14 @@ func _drawn(rings: Rings) -> void:
 		rings.speed[i] = lerpf(rings.speed[i], way * steps, 0.3)
 		if i > 0:
 			var gap: float = places[i] - places[i - 1] - Cloth.GATHERS
-			if rings.met[i] == 0 and gap < 0.0005 and _begun < AT_ONCE:
+			var clash := absf(rings.speed[i] - rings.speed[i - 1])
+			if rings.met[i] == 0 and gap < 0.0005 and _begun < AT_ONCE and clash > 0.0:   # 0: both hang still
 				rings.met[i] = 1
-				_ring(rings, i if rings.speed[i] > rings.speed[i - 1] else i - 1, _clinks, 32, absf(rings.speed[i] - rings.speed[i - 1]))
+				_ring(rings, i if rings.speed[i] > rings.speed[i - 1] else i - 1, _clinks, 32, clash)
 			elif gap > APART:
 				rings.met[i] = 0
 		rings.to_go[i] -= way
-		if rings.to_go[i] < 0.0 and _begun < AT_ONCE:
+		if way > 0.00001 and rings.to_go[i] < 0.0 and _begun < AT_ONCE:   # one that waited for its turn may hang still by now
 			_ring(rings, i, _slides, 0, rings.speed[i])
 			rings.to_go[i] = randf_range(0.5, 1.5) * (EVERY + PAUSE * rings.speed[i])
 
