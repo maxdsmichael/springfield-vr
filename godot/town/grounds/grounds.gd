@@ -3,6 +3,8 @@ extends Node3D
 
 const Batch := preload("res://town/exteriors/batch.gd")
 const Flora := preload("res://town/flora/flora.gd")
+const Foundry := preload("res://town/parks/foundry.gd")      # the school hangs its swings and bends its sheets like the park
+const Solids := preload("res://town/exteriors/solids.gd")
 const IRON := Color("313744")
 const GOLD := Color("efb34f")
 const STONE := Color("e4bf89")
@@ -420,45 +422,71 @@ func _playground() -> void:
 	# Two separate play pads, clear of the through path between school and street.
 	_box(-138,.009,-25,12,.018,17,Color("ae7861"))
 	_box(-118,.009,-25,12,.018,17,Color("598b87"))
+	var bench := _draw_bench()
 	for x: float in [-138,-118]:
 		for s: int in [-1,1]:
 			_box(x+s*5.72,.023,-25,.078,.008,16.265,CREAM)
 			_box(x,.023,-25+s*8.17,11.42,.008,.075,CREAM)
-		_bench(x,-35.32)
-		_bench(x,-15.1)
+		_bench(bench,x,-35.32)
+		_bench(bench,x,-15.1)
 	_mesh.made = MADE_PLAY
-	# Climbing frame with alternating blue and yellow horizontal bars.
+	# Climbing frame with alternating blue and yellow horizontal tubes. Every crossing sits in a round clamp.
+	var play := Solids.new()
+	play.made = MADE_PLAY
+	var foot := _turned(Vector3.UP,[RUBBER,Vector2(.076,0),Vector2(.076,.045),Vector2(.066,.07),Vector2(.0355,.09)],16)
+	var cap := _turned(Vector3.UP,[CREAM,Vector2(.0355,0),Vector2(.0475,.005),Vector2(.0475,.03),Vector2(.036,.055),Vector2(.019,.067),Vector2(0,.07)],16)
+	var joint := _turned(Vector3.UP,[STEEL,Vector2(.0355,-.038),Vector2(.0475,-.031),Vector2(.0475,.031),Vector2(.0355,.038)],16)
+	var gold := _turned(Vector3.RIGHT,[GOLD,Vector2(.0225,.03),Vector2(.0225,.91)],12)
+	var blue := _turned(Vector3.BACK,[BLUE,Vector2(.0225,.03),Vector2(.0225,.91)],12)
 	for i in 5:
 		for j in 4:
 			var x := -141.8 + i*.94
 			var z := -23.0 + j*.94
 			var h := 2.12 if i in [1,2,3] and j in [1,2] else 1.1
-			_post(x,z,0,h,.071,RED,1,true)
-			_post(x,z,h-.09,.115,.095,CREAM)
-			_post(x,z,0,.09,.152,RUBBER)
+			play.strut(Vector3(x,0,z),Vector3(x,h,z),.0355,RED,16)
+			_block(Vector3(x,h*.5,z),Vector3(.071,h,.071))
+			foot.stamp(_mesh,Transform3D(Basis.IDENTITY,Vector3(x,0,z)))
+			cap.stamp(_mesh,Transform3D(Basis.IDENTITY,Vector3(x,h-.045,z)))
 			for k in (4 if h > 2 else 2):
 				var y := .51*(k+1)
+				var at := Transform3D(Basis.IDENTITY,Vector3(x,y,z))
+				joint.stamp(_mesh,at)
 				if i < 4 and (k < 2 or i in [1,2]):
-					_box(x+.47,y,z,.94,.054,.054,GOLD,true)
+					gold.stamp(_mesh,at)
+					_block(Vector3(x+.47,y,z),Vector3(.94,.054,.054))
 				if j < 3 and (k < 2 or j == 1):
-					_box(x,y,z+.47,.054,.054,.94,BLUE,true)
+					blue.stamp(_mesh,at)
+					_block(Vector3(x,y,z+.47),Vector3(.054,.054,.94))
 	_slide(-135,-29)
-	# Double swing frame. Slightly cupped seats and paired suspensions.
+	# Double swing frame. A sleeve holds the legs to the beam on either side.
 	for x: float in [-121.4,-115.6]:
 		for s: int in [-1,1]:
-			_beam(Vector3(x,0,-28+s*1.44),Vector3(x,2.86,-28),.114,.114,BLUE,true,true)
-			_post(x,-28+s*1.44,0,.13,.23,STEEL)
-		_box(x,.94,-28,.089,.093,1.96,GOLD,true)
-	_box(-118.5,2.84,-28,6.18,.13,.14,RED,true)
+			var low := Vector3(x,0,-28+s*1.44)
+			play.strut(low,Vector3(x,2.84,-28),.057,BLUE,16)
+			_bar(low,Vector3(x,2.86,-28),.114)
+			play.turn(low,Vector3.UP,[STEEL,Vector2(.115,0),Vector2(.115,.08),Vector2(.1,.115),Vector2(.05,.13)],16)
+		play.strut(Vector3(x,.94,-28.98),Vector3(x,.94,-27.02),.045,GOLD,14)
+		_block(Vector3(x,.94,-28),Vector3(.089,.093,1.96))
+		play.turn(Vector3(x-.11,2.84,-28),Vector3.RIGHT,[STEEL,Vector2(.064,0),Vector2(.079,.012),Vector2(.079,.208),Vector2(.064,.22)],16)
+	play.turn(Vector3(-121.59,2.84,-28),Vector3.RIGHT,[RED,Vector2.ZERO,Vector2(.036,.008),Vector2(.056,.028),Vector2(.065,.06),
+		Vector2(.065,6.12),Vector2(.056,6.152),Vector2(.036,6.172),Vector2(0,6.18)],16)
+	_block(Vector3(-118.5,2.84,-28),Vector3(6.18,.13,.14))
+	play.stamp(_mesh)
+	var swing := Solids.new()
+	swing.made = MADE_PLAY
+	Foundry.swing(swing,.165,.42,Solids.flow([Vector3(-.305,-2.29,0),Vector3(-.2,-2.35,0),Vector3(0,-2.36,0),
+		Vector3(.2,-2.35,0),Vector3(.305,-2.29,0)],4),.28,RUBBER,STEEL,RUBBER)
+	_mesh.edge = .014      # for the blocks that the hooks come out of
 	for x: float in [-120.02,-116.98]:
-		_box(x,.46,-28,.49,.067,.28,RUBBER,true)
+		swing.stamp(_mesh,Transform3D(Basis.IDENTITY,Vector3(x,2.84,-28)))
+		_block(Vector3(x,.46,-28),Vector3(.49,.067,.28))
 		for s: int in [-1,1]:
-			_beam(Vector3(x+s*.22,.46,-28),Vector3(x+s*.305,.55,-28),.065,.28,RUBBER)
-			_beam(Vector3(x+s*.305,.55,-28),Vector3(x+s*.42,2.82,-28),.027,.027,STEEL,true)
+			_bar(Vector3(x+s*.305,.55,-28),Vector3(x+s*.42,2.82,-28),.027)
 			_box(x+s*.42,2.79,-28,.094,.23,.18,IRON)
 	# Three cypress stand between the classroom's windows and the front court.
 	for i in 3:
 		_cypress(-114+.28*sin(i*2.4),3.5-i*1.87,5.9+.62*cos(i*1.9))
+	_mesh.edge = 0.0
 	# The kitchen's yard, behind its fence on Oak Avenue.
 	_box(-97.375,.009,-7.85,2.85,.018,8.9,Color("b7ada3"))
 	_box(-94.925,.009,-7.5,2.05,.018,3,Color("b7ada3"))
@@ -486,19 +514,51 @@ func _playground() -> void:
 			count += 1
 
 
+# One turned part, drawn once and stamped wherever it is needed.
+func _turned(axis: Vector3, profile: Array, sides: int) -> Solids:
+	var part := Solids.new()
+	part.made = MADE_PLAY
+	part.turn(Vector3.ZERO,axis,profile,sides)
+	return part
+
+
+# Only the solid box round a slanted tube, as _beam makes it.
+func _bar(a: Vector3, b: Vector3, width: float) -> void:
+	var y := (b-a).normalized()
+	var x := y.cross(Vector3.BACK).normalized()
+	_block((a+b)*.5,Vector3(width,a.distance_to(b),width),Basis(x,y,x.cross(y)))
+
+
 func _slide(x: float, z: float) -> void:
-	_box(x,1.88,z,1.48,.16,1.45,RED,true)
+	var play := Solids.new()
+	play.made = MADE_PLAY
+	var foot: Array = [RUBBER,Vector2(.086,0),Vector2(.086,.045),Vector2(.076,.07),Vector2(.035,.09)]
+	play.edge = .014
+	play.box(Vector3(x,1.88,z),Vector3(1.48,.16,1.45),RED)
+	_block(Vector3(x,1.88,z),Vector3(1.48,.16,1.45))
 	for s: int in [-1,1]:
 		for along: int in [-1,1]:
-			_post(x+.66*s,z+.66*along,0,2.84,.105,BLUE,1,true)
-			_post(x+.66*s,z+.66*along,2.8,.1,.15,GOLD)
-		_box(x+.66*s,2.81,z,.094,.092,1.31,BLUE,true)
+			var at := Vector3(x+.66*s,0,z+.66*along)
+			play.strut(at,at+Vector3.UP*2.82,.0525,BLUE,16)
+			_block(at+Vector3.UP*1.42,Vector3(.105,2.84,.105))
+			play.turn(at,Vector3.UP,foot,16)
+			play.turn(at+Vector3.UP*2.8,Vector3.UP,[GOLD,Vector2(.05,-.034),Vector2(.075,-.024),Vector2(.075,.036),Vector2(.06,.072),Vector2(.033,.093),Vector2(0,.1)],16)
+		play.strut(Vector3(x+.66*s,2.81,z-.655),Vector3(x+.66*s,2.81,z+.655),.04,BLUE,14)
+		_block(Vector3(x+.66*s,2.81,z),Vector3(.094,.092,1.31))
 		for i in 6:
-			_post(x+.66*s,z-.5+i*.2,1.96,.84,.047,BLUE)
+			play.strut(Vector3(x+.66*s,1.95,z-.5+i*.2),Vector3(x+.66*s,2.80,z-.5+i*.2),.0225,BLUE,10)
 		_block(Vector3(x+.66*s,2.38,z),Vector3(.08,.83,1.24))
-		_beam(Vector3(x+.41*s,0,z-1.46),Vector3(x+.41*s,2.57,z-.44),.083,.083,GOLD,true,true)
+		var low := Vector3(x+.41*s,0,z-1.46)
+		var high := Vector3(x+.41*s,2.57,z-.44)
+		play.strut(low,high,.0415,GOLD,16)
+		play.ball(high,Vector3.ONE*.0415,GOLD,16,8)
+		play.turn(low,Vector3.UP,foot,16)
+		_bar(low,high,.083)
 	for i in 7:
-		_box(x,.25+i*.249,z-1.36+i*.099,.85,.067,.16,RED,true)
+		# The top of a rung is where the top of its solid step is.
+		play.turn(Vector3(x-.41,.261+i*.249,z-1.36+i*.099),Vector3.RIGHT,[RED,Vector2(.033,.03),Vector2(.033,.064),Vector2(.0225,.07),
+			Vector2(.0225,.75),Vector2(.033,.756),Vector2(.033,.79)],12)
+		_block(Vector3(x,.25+i*.249,z-1.36+i*.099),Vector3(.85,.067,.16))
 	var points := [Vector3(x,1.91,z+.72),Vector3(x,1.84,z+1.16),
 		Vector3(x,.54,z+3.61),Vector3(x,.38,z+4.06),Vector3(x,.35,z+4.76)]
 	for i in 4:
@@ -509,30 +569,85 @@ func _slide(x: float, z: float) -> void:
 		var basis := Basis(Vector3.RIGHT,along,Vector3.RIGHT.cross(along))
 		var center := (a+b)*.5
 		var size := Vector3(.80,a.distance_to(b)+.018,.085)
-		_mesh.frame = Transform3D(basis,center)
-		_mesh.box(Vector3.ZERO,size,STEEL)
 		_block(center,size,basis)
-		_mesh.frame = Transform3D.IDENTITY
 		for s: int in [-1,1]:
-			var lip := center+Vector3(s*.405,.084,0)
-			_mesh.frame = Transform3D(basis,lip)
-			_mesh.box(Vector3.ZERO,Vector3(.075,size.y,.25),RED)
-			_block(lip,Vector3(.075,size.y,.25),basis)
-			_mesh.frame = Transform3D.IDENTITY
-	_box(x,.168,z+4.32,.65,.336,.21,BLUE,true)
+			_block(center+Vector3(s*.405,.084,0),Vector3(.075,size.y,.25),basis)
+	# A painted trough with a steel bed in it, bent smoothly over those boxes. At the foot the rims come down and the end rolls over.
+	points[4] = Vector3(x,.3545,z+4.65)
+	points.push_back(Vector3(x,.30,z+4.695))
+	var run := Solids.bend(points,[1.6,1.3,1.3,.05],.1)
+	var frames := Solids._frames(run,Vector3.RIGHT)
+	var trough := []
+	var bed := []
+	var rims := [PackedVector3Array(),PackedVector3Array()]
+	for i in run.size():
+		var rim := lerpf(.172,.1,smoothstep(z+3.9,z+4.65,run[i].z))
+		trough.push_back(_trough(.405,.0305,rim,.06))
+		bed.push_back(_trough(.396,.0395,.095,.051))
+		for s in 2:
+			rims[s].push_back(run[i]+frames[i].y*rim+Vector3.RIGHT*(s*.81-.405))
+	Foundry.sheet(play,run,trough,.012,RED,Vector3.RIGHT)
+	Foundry.sheet(play,run,bed,.006,STEEL,Vector3.RIGHT)
+	for s in 2:
+		play.pipe(rims[s],.036,.036,RED,12)
+		play.ball(rims[s][0],Vector3.ONE*.036,RED,12,6)
+		play.ball(rims[s][-1],Vector3.ONE*.036,RED,12,6)
+		var leg := Vector3(x+s*.56-.28,0,z+4.32)
+		play.strut(leg,leg+Vector3.UP*.385,.035,BLUE,14)
+		play.turn(leg,Vector3.UP,foot,16)
+	play.rod(Vector3(x-.35,.364,z+4.32),Vector3(x+.35,.364,z+4.32),.028,BLUE,12)
+	_block(Vector3(x,.168,z+4.32),Vector3(.65,.336,.21))
+	play.stamp(_mesh)
 
 
-func _bench(x: float, z: float) -> void:
-	var others := _mesh.made
-	_mesh.made = MADE_BENCH
-	for side: int in [-1,1]:
-		_box(x+side*.92,.22,z,.125,.44,.49,SLATE)
-		_box(x+side*.92,.56,z-.22,.085,.89,.081,SLATE)
+# Across a chute, from rim to rim: two walls that turn into the floor with a bend of radius r.
+static func _trough(half: float, bottom: float, rim: float, r: float) -> PackedVector2Array:
+	var line := PackedVector2Array([Vector2(-half,rim)])
+	for i in 10:
+		line.push_back(Vector2((half-r)*(1 if i > 4 else -1),bottom+r)+Vector2.from_angle(PI+PI/8*(i-int(i > 4)))*r)
+	line.push_back(Vector2(half,rim))
+	return line
+
+
+# Boards on three cast frames, after the benches of the streets (street_props.gd). It is stamped four times.
+static func _draw_bench() -> Solids:
+	var prop := Solids.new()
+	prop.made = MADE_BENCH
+	var flat := Vector2(1.5,1)
+	for x: float in [-.92,0,.92]:
+		# The back leg runs up behind the boards. At the ends the front leg turns over into the arm.
+		var post := Solids.flow([Vector3(x,.012,-.214),Vector3(x,.17,-.196),Vector3(x,.40,-.188),Vector3(x,.64,-.207),Vector3(x,.975,-.245)],2)
+		var run := Solids.length(post)
+		prop.sweep(post,[SLATE,Vector2(.021,0),Vector2(.0155,.1),Vector2(.0145,run-.008),Vector2(.009,run),Vector2(0,run+.002)],8,flat,Vector3.RIGHT)
+		var leg := Solids.flow([Vector3(x,.012,.212),Vector3(x,.16,.192),Vector3(x,.33,.180),Vector3(x,.46,.184)],2)
+		if x:
+			leg.append_array(Solids.flow([Vector3(x,.46,.184),Vector3(x,.62,.212),Vector3(x,.71,.178),Vector3(x,.737,.09),Vector3(x,.734,-.06),Vector3(x,.7285,-.21)],3).slice(1))
+			prop.turn(Vector3(x,.494,.188),Vector3.UP,[SLATE,Vector2(.034,0),Vector2(.031,.006),Vector2(.014,.011)],12)
+		run = Solids.length(leg)
+		var tip := .0092 if x else .0165      # the arm goes in between two boards
+		prop.sweep(leg,[SLATE,Vector2(.021,0),Vector2(.0155,.1),Vector2(.0165,run-.10),Vector2(tip,run-.062),Vector2(tip,run)],8,flat,Vector3.RIGHT)
+		prop.edge = .006
+		prop.box(Vector3(x,.431,0),Vector3(.034,.034,.40),SLATE)
+		prop.sweep(Solids.flow([Vector3(x,.15,-.197),Vector3(x,.20,0),Vector3(x,.15,.192)],3),[SLATE,Vector2(.0125,0),Vector2(.0125,.40)],6,flat,Vector3.RIGHT)
+		for z: float in [-.214,.212]:
+			prop.turn(Vector3(x,0,z),Vector3.UP,[SLATE,Vector2(.043,-.02),Vector2(.043,.012),Vector2(.036,.019),Vector2(.014,.024)],12)
+	prop.edge = .009
+	var bolt := [SLATE,Vector2(.013,0),Vector2(.010,.005),Vector2(0,.007)]
 	for j in 4:
-		_box(x,.46,z-.18+j*.12,2.48,.069,.104,STONE)
+		prop.box(Vector3(0,.4715,-.18+j*.12),Vector3(2.48,.046,.104),STONE)
+		for x: float in [-.92,0,.92]:
+			if j < 3 or not x:      # at the front the arm stands there
+				prop.turn(Vector3(x,.494,-.18+j*.12),Vector3.UP,bolt,6)
 	for j in 3:
-		_box(x,.66+j*.137,z-.17,2.48,.117,.062,STONE)
-	_mesh.made = others
+		prop.frame = Transform3D(Basis(Vector3.RIGHT,-.10),Vector3(0,.66+j*.137,-.166-j*.0145))
+		prop.box(Vector3.ZERO,Vector3(2.48,.117,.044),STONE)
+		for x: float in [-.92,0,.92]:
+			prop.turn(Vector3(x,0,.0215),Vector3.BACK,bolt,6)
+	return prop
+
+
+func _bench(prop: Solids, x: float, z: float) -> void:
+	prop.stamp(_mesh,Transform3D(Basis.IDENTITY,Vector3(x,0,z)))
 	_block(Vector3(x,.241,z),Vector3(2.48,.48,.49))
 	_block(Vector3(x,.75,z-.18),Vector3(2.48,.51,.112))
 
