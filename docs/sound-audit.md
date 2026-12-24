@@ -266,8 +266,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
 | `car_wiper_dry_back.ogg` | Heard: harsh, and right for dry glass only. The blades rub back and turn with a thump. Which way is which is a guess. CC0. |
 | `car_wiper_dry_out.ogg` | Heard: harsh, and right for dry glass only. CC0. |
-| `car_wiper_wet_back.ogg` | Not heard yet. Smoother, for wet glass. Which way is which is a guess, and so is that its glass was wet. CC BY 4.0. |
-| `car_wiper_wet_out.ogg` | Not heard yet. The same, the other way. Listen in rain, with the engine on, whether the rub is loud enough. CC BY 4.0. |
+| `car_wiper_wet_back.ogg` | Not heard yet. For wet glass, a stand-in: the same blades as the dry pair without their treble, and a softer turn. Which way is which is a guess. CC0. |
+| `car_wiper_wet_out.ogg` | Not heard yet. The same, the other way. Listen in rain, with the engine on, whether the rub is loud enough and still sounds of rubber. CC0. |
 | `chandelier_jingle_1.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `chandelier_jingle_2.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `chandelier_jingle_3.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
