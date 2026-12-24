@@ -222,29 +222,22 @@ class RecordedSounds(unittest.TestCase):
         self.assertEqual({f: db for f, db in loud.items() if db >= -1.0}, {}, 'true peak in dBFS must stay under -1.0')
         self.assertEqual([f for f, db in loud.items() if db < -60.0], [], 'silent or broken audio file in godot/sounds')
 
-    def test_the_horns_clicks_are_taken_out_and_its_tone_is_not(self):
-        import kenney_sounds
-        np = kenney_sounds.np
-        if np is None:
-            self.skipTest('needs numpy')
+    def test_each_car_has_a_horn_of_its_own_and_no_sample_is_missing_in_it(self):
         from sounds.recordings import car
-        t = np.arange(car.RATE) / car.RATE
-        tone = sum(np.sin(2 * np.pi * f * k * t + k) / k for f in (320, 382) for k in range(1, 8))
-        tone += np.random.default_rng(1).normal(0, .003, len(t))
-        hurt = tone.copy()
-        hurt[20000:20040] += .3 * np.exp(-np.arange(40) / 2)
-        mended = car.mend(hurt, 2900)
-        above = lambda x: np.abs(x - car.below(x, 5000))[19900:20200].max()
-        self.assertGreater(above(hurt), 5 * above(tone), 'the test has no click')
-        self.assertLess(above(mended), 1.5 * above(tone), 'the click is still there')
-        self.assertLess(np.abs(car.below(mended - hurt, 1500)).max(), .01, 'the tone itself was changed')
-        self.assertGreater((np.abs(mended - hurt) < 1e-9).mean(), .99, 'more was changed than the click')
-
-    def test_the_horns_loop_leaves_no_sample_out(self):
-        # Sounds.looping() ends a loop one sample before the file does, so the file ends with its first sample once more
-        with wave.open(str(self.sounds / 'car_horn_hold.wav')) as file:
-            data = file.readframes(file.getnframes())
-        self.assertEqual(data[:2], data[-2:])
+        self.assertEqual(sorted(car.HORNS), ['sedan', 'wagon'])
+        parts = ('start.wav', 'hold.wav', 'end.ogg')
+        sedan, wagon = ([(self.sounds / f'car_horn_{one}_{part}').read_bytes() for part in parts] for one in ('sedan', 'wagon'))
+        for part, a, b in zip(parts, sedan, wagon):
+            self.assertNotEqual(a, b, f'both cars have the same {part}')
+        for one in ('sedan', 'wagon'):
+            with self.subTest(car=one):
+                # Sounds.looping() ends a loop one sample before the file does, so the file ends with its first sample once more
+                with wave.open(str(self.sounds / f'car_horn_{one}_hold.wav')) as file:
+                    data = file.readframes(file.getnframes())
+                self.assertEqual(data[:2], data[-2:])
+                # and the game puts these two together sample by sample (marges_car.gd), so nothing may compress them
+                for part in ('start.wav', 'hold.wav'):
+                    self.assertIn('compress/mode=0', (self.sounds / f'car_horn_{one}_{part}.import').read_text(encoding='utf-8'))
 
 
 class RoomSounds(unittest.TestCase):

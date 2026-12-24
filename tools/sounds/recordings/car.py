@@ -1,17 +1,15 @@
-"""Cut the car's sounds from the original Freesound files: starter, road, doors, controls and horn.
+"""Cut the car's sounds from the original Freesound files: starter, road, doors, controls and horns.
 The engine on the way has its own script, engine.py.
 
     python tools/sounds/recordings/car.py <source folder>
 
 Each source keeps the name Freesound gives it, which begins with its number. The game ships the edits.
-Players and builders need no source downloads. It needs numpy. See godot/sounds/CREDITS.md for each recording and licence.
+Players and builders need no source downloads. See godot/sounds/CREDITS.md for each recording and licence.
 """
 import argparse
 import array
 import math
 from pathlib import Path
-
-import numpy as np
 
 if __package__:
     from .prepare import RATE, SOUNDS, decoded, save
@@ -92,19 +90,21 @@ LOOPS = [
     ('drive_gravel.wav', 637162, 10.45, 15, -4, 45, .25, '', 0),
 ]
 
-# The horn's attack, the loop that follows it without a missing sample, and the release. One gain for all.
-# The long blast begins under a voice, so the attack is that of a short one near the end. It goes over into the
-# long one HORN_LEAD seconds before the loop begins, where both tones of the horn swing alike in both.
-# The click of the horn's contact, just before the tone, is left out: the tone must come with the press.
-# It is a film sound of 1951, and it clicks four times a second, most likely from dust. mend() takes that out. The tones
-# of the horn end at 2.7 kHz, just below HORN_TONES, and above HORN_TOP there is only the hiss of the film.
-HORN = 438608
-HORN_PEAK = -3.4
-HORN_ATTACK = (33.895, 34.07395)
-HORN_LEAD, HORN_OVER = .12, .08
-HORN_LOOP = (17.75, 22.68159, .1)     # first and last second, and overlap. The loop begins after the overlap
-HORN_END = (36.24, 36.66)
-HORN_TONES, HORN_TOP = 2900, 4000
+# A horn for each car: its attack, the loop that follows without a missing sample, and the release. One gain for all three.
+# Freesound number, semitones (it is played that much slower, for an American car of the 1970s has a lower horn), lowest
+# frequency kept, then seconds of the SLOWED recording: where the horn begins, the loop's first and last second and its
+# overlap, first and last second of the end, the fade of the end, and the peak of the loudest of the three files.
+# Attack and loop are one piece of one press, so nothing has to be joined between them. The loop's period is a whole
+# number of turns of both tones. The end begins where both tones stand as at the start of the loop.
+HORNS = {
+    # Second press, 1.875 to 3.63 s of the recording, and its end from 3.817 s. Speed .778: tones of 407 and 498 Hz become
+    # 316 and 387. 421 and 515 turns. It rings on for .4 s where it was recorded, so its end is faded sooner than it dies.
+    'sedan': (125520, -4.35, 60, 2.4110, (3.23558, 4.66630, .1), (4.90676, 5.24), .24, -5.8),
+    # First press of a pickup, 6.50 to 8.48 s, and the end at 10.479 s. Speed .760: 423 and 503 Hz become 321 and 382. 354
+    # and 421 turns. The high-pass takes most of the engine, which lies under 250 Hz. The recording has short pauses at 8.8
+    # and 9.1 s, so the loop must lie before them.
+    'wagon': (450820, -4.75, 200, 8.5525, (9.96007, 11.16125, .1), (13.78685, 14.03), .12, -3.7),
+}
 
 
 def original(folder, number):
@@ -142,56 +142,24 @@ def joined(pcm, overlap, in_step):
     return loop + loop[:n]
 
 
-def below(x, top, steep=8):
-    """What lies below `top`, in step with x."""
-    return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (np.fft.rfftfreq(len(x), 1 / RATE) / top) ** steep), len(x))
-
-
-def mend(x, tones, limit=4.5, order=48):
-    """Take the clicks out of a steady tone. Each sample can be told from the `order` before it, but for a little noise.
-    Where one misses that by more than `limit` times the usual, something was on the film. There all that lies above the
-    `tones` is faded out for a thousandth of a second or two. The tones stay as they are: samples drawn anew from their
-    neighbours come out a little wrong, and each such place knocks."""
-    spots, size = np.zeros(len(x)), RATE // 5
-    for at in range(order, len(x) - size, size):
-        before = np.lib.stride_tricks.sliding_window_view(x[at - order:at + size - 1], order)
-        now, good = x[at:at + size], np.ones(size, bool)
-        for _ in range(3):        # again without what it missed, or the clicks would spoil the fit
-            miss = np.abs(now - before @ np.linalg.lstsq(before[good], now[good], rcond=None)[0])
-            usual = np.median(miss) / .6745
-            good = miss < 5 * usual
-        spots[at:at + size] = miss > limit * usual
-    round_them = np.convolve(spots, np.ones(61), 'same') > .5
-    gone = np.convolve(round_them, np.ones(21) / 21, 'same')
-    return x - (x - below(x, tones, 12)) * gone
-
-
-def horn(source, output):
-    pcm = np.array(decoded(source, highpass_hz=60), dtype=float)
-    for a, b in (HORN_LOOP[:2], (HORN_ATTACK[0], HORN_END[1])):
-        a, b = round((a - .3) * RATE), round((b + .3) * RATE)
-        pcm[a:b] = mend(pcm[a:b], HORN_TONES)
-    pcm = array.array('f', below(pcm, HORN_TOP))
-    first, last, overlap = HORN_LOOP
-    begin = round(first * RATE) + round(overlap * RATE)
-    attack = pcm[round(HORN_ATTACK[0] * RATE):round(HORN_ATTACK[1] * RATE)]
-    lead = pcm[begin - round(HORN_LEAD * RATE):begin]
-    n = round(HORN_OVER * RATE)
-    for i in range(n):
-        attack[i - n] += (lead[i] - attack[i - n]) * i / n
+def horn(source, output, car, semitones, low, onset, loop, end, fade, peak):
+    pcm = decoded(source, transpose=semitones, highpass_hz=low)
+    at = lambda second: round(second * RATE)
+    first, last, overlap = loop
+    n, hold = at(overlap), pcm[at(first):at(last)]
     # The loop is closed here. Then its first sample comes once more at the end, for Sounds.looping() ends a loop one sample
     # before the file does. Without it each round leaves out a sample, and that ticks. save()'s own join falls on two
     # identical pieces and changes nothing, as in joined().
-    hold, seam = pcm[round(first * RATE):round(last * RATE)], round(overlap * RATE)
-    hold = hold[seam:-seam] + array.array('f', (hold[i - seam] * (1 - i / seam) + hold[i] * i / seam for i in range(seam)))
-    hold += hold[:1]
+    closed = hold[n:-n] + array.array('f', (hold[i - n] * (1 - i / n) + hold[i] * i / n for i in range(n)))
+    closed += closed[:1]
     pieces = (
-        ('car_horn_start.wav', attack + lead[n:], dict(fade_out=0)),
-        ('car_horn_hold.wav', hold[-seam:] + hold, dict(crossfade=overlap)),
-        ('car_horn_end.ogg', faded(pcm[round(HORN_END[0] * RATE):round(HORN_END[1] * RATE)], .15), dict(fade_out=0)))
-    loudest = max(max(map(abs, piece)) for _, piece, _ in pieces)
-    for name, piece, extra in pieces:
-        save(output / name, piece, HORN_PEAK + 20 * math.log10(max(map(abs, piece)) / loudest), **extra)
+        (f'car_horn_{car}_start.wav', pcm[at(onset):at(first) + n], dict(fade_out=0)),
+        (f'car_horn_{car}_hold.wav', closed[-n:] + closed, dict(crossfade=overlap)),
+        (f'car_horn_{car}_end.ogg', faded(pcm[at(end[0]):at(end[1])], fade), dict(fade_out=0, quality=9)))
+    # save() sets the peak of what it writes. The loop there begins with a piece of its end, which does not count.
+    tops = [max(map(abs, piece)) for piece in (pieces[0][1], closed, pieces[2][1])]
+    for (name, piece, extra), top in zip(pieces, tops):
+        save(output / name, piece, peak + 20 * math.log10(top / max(tops)), **extra)
 
 
 def main():
@@ -206,7 +174,8 @@ def main():
     for name, number, start, end, peak, low, overlap, eq, in_step in LOOPS:
         pcm = decoded(original(args.sources, number), start, end - start, highpass_hz=low, more_filters=eq)
         save(args.output / name, joined(pcm, overlap, in_step), peak, crossfade=overlap)
-    horn(original(args.sources, HORN), args.output)
+    for car, (number, *cut) in HORNS.items():
+        horn(original(args.sources, number), args.output, car, *cut)
 
 
 if __name__ == '__main__':

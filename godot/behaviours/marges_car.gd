@@ -15,6 +15,7 @@ const SEAT_GRAB_LOCAL := Vector3(-0.58, 0.84, -0.22)
 const SAT_NEAR := 0.1       # metres: your seat is this one. It leans a little on its springs
 const SAT_ASIDE := 0.1      # metres
 const HORN_LOCAL := Vector3(-0.42, 0.827, -0.43)
+const HORN_LOUD := -2.0     # dB, in the house app: with Sounds.REACH that is as loud as in the town (family_car.gd)
 const GATE_SWEEP := AABB(Vector3(-.69, .41, 1.96), Vector3(1.38, 1.39, .99))   # shut, open and on its way, the liftgate stays in there
 const REMOTE_REACH := 25.0   # metres from the garage door
 # At these moments of _wipe_time a stroke begins. Each recording rubs for .6 s at the pitch it is played with, and thumps as the blades turn.
@@ -44,6 +45,7 @@ var radio := Radio.new()
 var dashboard: Dashboard
 var frame: Node3D
 var car: Node3D             # what drives it. None in the house app
+var _horn: AudioStreamPlayer3D     # only there. In the town that one has it
 var washer_button: PushButton
 var washer_tank: Node
 var _blades: Array[Node3D] = []
@@ -96,6 +98,15 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		car = load("res://town/vehicle/family_car.gd").new()   # the house app has no such file
 		add_child(car)
 		car.fit(self)
+	else:
+		_horn = AudioStreamPlayer3D.new()
+		_horn.name = "horn"
+		_horn.stream = horn_sound()
+		_horn.position = Vector3(0,.65,-2.1)
+		_horn.volume_db = HORN_LOUD
+		_horn.unit_size = Sounds.REACH
+		frame.add_child(_horn)
+		horn_button.let_up.connect(_end_honk)
 	set_physics_process(false)
 
 
@@ -792,14 +803,40 @@ func _lit(part: MeshInstance3D, lamps: Array[Vector4], core: Color, edge: Color)
 	return mat
 
 
+# Each car has a horn of its own, in three files: "start", "hold" and "end".
+func horn_file(part: String) -> String:
+	return "car_horn_%s_%s" % ["sedan" if sedan else "wagon", part]
+
+
+# At load. Its attack and then what is held, in one stream, so that no sample is missing between them. Both files are
+# imported uncompressed for that: 16 bits, one channel. Sounds keeps the stream, so this is done once.
+func horn_sound() -> AudioStreamWAV:
+	var held := Sounds.looping(horn_file("hold")) as AudioStreamWAV
+	var attack := Sounds.stream(horn_file("start")) as AudioStreamWAV
+	if held and attack and held.loop_begin == 0:
+		held.data = attack.data + held.data
+		held.loop_begin = attack.data.size() / 2
+		held.loop_end += held.loop_begin
+	return held
+
+
+# It sounds as long as the button is in.
 func honk(hand: Node = null) -> void:
 	honks += 1
-	if car:                       # it sounds as long as the button is in, and drives along
+	if car:                       # and drives along
 		car.horn(true)
 	else:
-		Sounds.play("car_horn", frame.to_global(Vector3(0,.65,-2.1)), 2.0, .84 if sedan else 1.0)
+		_horn.play()
 	if hand is XRController3D:
 		Haptics.pulse(hand, 0.82, 0.12, 145.0)
+
+
+# In the house app. A new player begins to sound in the next step of the physics. So the horn stops then, and there is no
+# hole before its end.
+func _end_honk() -> void:
+	if _horn.playing:
+		Sounds.play(horn_file("end"), _horn.global_position, HORN_LOUD)
+		get_tree().physics_frame.connect(_horn.stop, CONNECT_ONE_SHOT)
 
 
 func toggle_headlights(hand: Node = null) -> void:
@@ -842,6 +879,8 @@ func tidy() -> void:
 	_blade_angle(0.0)
 	if car:                                      # it is at home again (house.gd tells the Driver first)
 		_wet = float(car.open)
+	else:
+		_horn.stop()                             # a finger may still be on it
 	if wash != null:
 		wash.reset()
 	look_out()

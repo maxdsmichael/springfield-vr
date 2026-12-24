@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://c1ph7ctyyg85l"
-path="res://.godot/imported/car_horn_hold.wav-3cd64eae6b5678f7fc964e705e527af6.sample"
+path="res://.godot/imported/car_horn_sedan_hold.wav-25af7de748ad3c49f02d983f246993e3.sample"
 
 [deps]
 
-source_file="res://sounds/car_horn_hold.wav"
-dest_files=["res://.godot/imported/car_horn_hold.wav-3cd64eae6b5678f7fc964e705e527af6.sample"]
+source_file="res://sounds/car_horn_sedan_hold.wav"
+dest_files=["res://.godot/imported/car_horn_sedan_hold.wav-25af7de748ad3c49f02d983f246993e3.sample"]
 
 [params]
 

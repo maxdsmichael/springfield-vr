@@ -240,6 +240,7 @@ func _drivers(t: Node) -> void:
 	if t.app.house.has_node("front-porch"):
 		cars.append(t._behaviour("homers_car (homers car)"))
 	t.check("both cars hear the same programmes", cars.all(func(car: Node) -> bool: return car.radio.sent == cars[0].radio.sent))
+	t.check("and each has its own horn", cars.size() < 2 or cars[0]._horn.stream != cars[1]._horn.stream)
 	for car: Node in cars:
 		t.check("each car has four doors, two wipers and a radio", car and car.doors.size()==4 and car._blades.size()==2 and car.radio.keys.size()==3)
 		if not car:
@@ -275,6 +276,7 @@ func _drivers(t: Node) -> void:
 		t.check(title + " seats the driver behind the wheel", t.app.player.seat_eye.is_equal_approx(car.frame.to_global(car.DRIVER_EYE_LOCAL)))
 		driver.tidy()
 		await _radio(t, car)
+		await _horn(t, car)
 		var home: Transform3D = car._blades[0].transform
 		await t._press(car.washer_button)
 		await t._frames(12)
@@ -295,6 +297,34 @@ func _drivers(t: Node) -> void:
 	t.app.house.tidy()
 	t.app.player.spawn(at(4.1,3.1,0), 0)
 	await t._frames(4)
+
+
+# As long as a finger keeps the pad in, and no longer. Then one hears its end.
+func _horn(t: Node, car: Node) -> void:
+	var button: PushButton = car.horn_button
+	var out := button._out_at()
+	var into: Vector3 = ((button.part.get_parent() as Node3D).global_basis * button._push).normalized()
+	var home := out - into * (button._face - button.travel - .002)
+	var off := out - into * (button._face + .05)
+	PushButton.fake_tips = [[off, off]]
+	await t._frames(4)
+	var honks: int = car.honks
+	var before: bool = car._horn.playing
+	PushButton.fake_tips = [[home, home]]
+	await t._frames(6)
+	var steps := 0
+	while car._horn.playing and steps < 90:
+		steps += 1
+		await t._frames(1)
+	PushButton.fake_tips = [[off, off]]
+	await t._frames(6)
+	PushButton.fake_tips = []
+	var ends := 0
+	for node in t.get_tree().current_scene.get_children():
+		if node is AudioStreamPlayer3D and node.stream and node.stream.resource_path.get_file() == car.horn_file("end") + ".ogg":
+			ends += 1
+	t.check("%s: its horn sounds as long as the pad is in (%d of 90 steps), and ends once as it comes out (%d)" % [car.prop.name, steps, ends],
+			not before and car.honks == honks + 1 and steps == 90 and not car._horn.playing and ends == 1)
 
 
 # A parked car does nothing. The sky and the big door tell it when something changes, and it works only while its wipers

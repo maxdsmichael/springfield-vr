@@ -30,6 +30,7 @@ func run(the_app: Node) -> void:
 		for one in OS.get_environment("PART").split(","):
 			await call(one)
 	else:
+		_horns()
 		for car: Node3D in [sedan, wagon]:
 			await _cabin(car)
 			await _rides_along(car)
@@ -181,6 +182,25 @@ func _rides_along(car: Node3D) -> void:
 	await _frames(72 * 6)
 	_check(_playing(car).is_empty() and not driver.is_physics_processing(), "%s: left alone nothing of it sounds, and nothing works: %s" % [title, _playing(car)])
 	_go_home(car)
+
+
+# Each car has a horn of its own. All its three recordings are there, and no sample is missing between them, nor where the held
+# tone comes round: the mixer plays the one at loop_end and goes on with the one after loop_begin.
+func _horns() -> void:
+	for car: Node3D in [sedan, wagon]:
+		var one: Node = car._one
+		var start := Sounds.stream(one.horn_file("start")) as AudioStreamWAV
+		var hold := Sounds.stream(one.horn_file("hold")) as AudioStreamWAV
+		var end := Sounds.stream(one.horn_file("end"))
+		_check(start != null and hold != null and end != null, "%s: its horn has all its three recordings" % _title(car))
+		if start == null or hold == null:
+			continue
+		var sound: AudioStreamWAV = car._horn.stream
+		_check(sound.format == AudioStreamWAV.FORMAT_16_BITS and sound.data == start.data + hold.data and sound.loop_begin * 2 == start.data.size()
+				and (sound.loop_end + 1) * 2 == sound.data.size() and sound.data.decode_s16(sound.loop_end * 2) == sound.data.decode_s16(sound.loop_begin * 2),
+				"%s: it goes on without a gap, %.2f s and then round and round in %.2f" % [_title(car), start.get_length(), hold.get_length()])
+	_check(sedan._horn.stream.data != wagon._horn.stream.data and sedan._horn.volume_db == wagon._horn.volume_db and sedan._horn.pitch_scale == 1.0 and wagon._horn.pitch_scale == 1.0,
+			"the two cars have different horns, equally loud and at the pitch of their files")
 
 
 # As long as a finger keeps the pad in, and no longer. A click of the mouse is a short one.

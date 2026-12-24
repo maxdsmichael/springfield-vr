@@ -248,9 +248,12 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_gear_3.ogg` | Not heard yet. The same lever goes down. CC0. |
 | `car_hood_open.ogg` | Not heard yet. The latch of a Mustang hood. The hood swinging up is silent. CC0. |
 | `car_hood_shut.ogg` | Not heard yet. The Mustang hood falls shut. CC0. |
-| `car_horn_end.ogg` | Not heard yet. The same horn let go, with a little of the room after it. CC0. |
-| `car_horn_hold.wav` | Heard: a good horn, but it crackled. The clicks of the old film are gone now. Not heard again yet. Two steady tones, 320 and 382 Hz. CC0. |
-| `car_horn_start.wav` | Not heard yet. The horn of a 1951 Plymouth begins. Its attack is from a second, shorter press. Listen for the place where one goes over into the other, a tenth of a second in. CC0. |
+| `car_horn_sedan_end.ogg` | Heard: a good horn for the pink sedan. It is let go. CC0. |
+| `car_horn_sedan_hold.wav` | Heard: good. The held tone, as a loop. Two tones, 316 and 387 Hz. CC0. |
+| `car_horn_sedan_start.wav` | Heard: good. It begins. This and the held tone are one piece of one press. CC0. |
+| `car_horn_wagon_end.ogg` | Heard: a good horn for the station wagon. It is let go. CC0. |
+| `car_horn_wagon_hold.wav` | Heard: good. The held tone, as a loop. Two tones, 321 and 382 Hz, with a little hiss between them. CC0. |
+| `car_horn_wagon_start.wav` | Heard: good. It begins. This and the held tone are one piece of one press. CC0. |
 | `car_indicator_off.ogg` | Not heard yet. The louder click of the relay. CC BY 4.0. |
 | `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. CC BY 4.0. |
 | `car_key_in.ogg` | Not heard yet. A key slides into the lock of a 1979 car. CC BY 4.0. |
@@ -295,7 +298,6 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass_3.ogg` | Keep. Direct CC0 recording edited for playback. |
-| `car_horn.ogg` | Keep. CC0 recording of a 1985 car's horn. |
 | `crickets.ogg` | Keep. Summer crickets in a garden at night. CC0 1.0. |
 | `dial_tone.wav` | Keep. Electronic signal. |
 | `dimmer_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |

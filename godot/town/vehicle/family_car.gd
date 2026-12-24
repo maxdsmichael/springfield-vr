@@ -1270,18 +1270,9 @@ func _make_sounds() -> void:
 	_voice.max_db = 6.0                  # it is nearer than a metre: that alone is more than Godot's usual ceiling
 	_nose = _player("nose", NOSE, AudioStreamPolyphonic.new())
 	_nose.max_db = 3.0 - HORN_LOUD       # with the horn's own loudness on top, that ceiling again
-	# Its attack and then what is held, in one stream, so that no sample is missing between them. Both files are imported
-	# uncompressed for that: 16 bits, one channel. The first car does it for both.
-	var held := Sounds.looping("car_horn_hold") as AudioStreamWAV
-	var attack := Sounds.stream("car_horn_start") as AudioStreamWAV
-	if held and attack and held.loop_begin == 0:
-		held.data = attack.data + held.data
-		held.loop_begin = attack.data.size() / 2
-		held.loop_end += held.loop_begin
-	_horn = _player("horn", NOSE, held)
+	_horn = _player("horn", NOSE, _one.horn_sound())
 	if _horn:
 		_horn.volume_db = HORN_LOUD
-		_horn.pitch_scale = 1.0 if _one.sedan else 1.06    # recorded from a big old car. The wagon's is a semitone higher
 	_road = _player("road", FLOOR, Sounds.looping("drive_road"))
 	_skid = _player("skid", FRONT, Sounds.stream("drive_skid"))
 	for take: String in ["drive_stop", "drive_bump_1", "drive_bump_2"]:
@@ -1339,7 +1330,7 @@ func horn(on: bool) -> void:
 		_rests.start()
 	else:
 		_horn.stop()
-		say("car_horn_end", HORN_LOUD, _horn.pitch_scale, "nose")
+		say(_one.horn_file("end"), HORN_LOUD, 1.0, "nose")
 
 
 # What the engine gets. You ask for a speed, not for gas: all of it while the car gains, and once it is as fast as it may be

@@ -153,7 +153,6 @@ CUTS = [
     ('spray_mist_1.ogg', 536410, .034, .35, -5.5, 0),
     ('spray_mist_2.ogg', 669919, 1.37, 1.9, -6, 0),
     ('spray_mist_3.ogg', 669919, 2.484, 3.05, -3.5, 0),
-    ('car_horn.ogg', 118807, .229, 1.15, -5.5, 0, .1),
     ('pacifier_squeak.ogg', 439520, .022, .58, -1.5, 0),
     # Tuned notes, at their recorded pitch. The xylophone's written C5 sounds C6, as a xylophone's does.
     ('xylophone_c5.ogg', 374700, 0, 1.88, -4, 0, .2),
