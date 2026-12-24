@@ -33,7 +33,12 @@
     "navy": "#1F2E54"
   },
   "openings": [
-    {"name": "street", "wall": "south", "type": "square", "from": 4.0, "width": 2.0, "height": 2.3, "open": true}
+    {"name": "street", "wall": "south", "type": "square", "from": 4.0, "width": 2.0, "height": 2.3, "open": true},
+    {"type": "window", "name": "planter bay window", "wall": "south", "sill": 0.95, "from": 0.47, "width": 2.24, "height": 1.31},
+    {"type": "window", "name": "mudroom window", "wall": "south", "sill": 1.155, "from": 7.005, "width": 0.63, "height": 0.89},
+    {"type": "window", "name": "dinette window", "wall": "west", "sill": 1.1515, "from": 6.92, "width": 1.956, "height": 1.085},
+    {"type": "window", "name": "kitchenette window", "wall": "north", "sill": 1.563, "from": 0.7775, "width": 2.175, "height": 0.832},
+    {"type": "window", "name": "bedroom window", "wall": "north", "sill": 1.209, "from": 7.796, "width": 1.402, "height": 1.05}
   ],
   "boxes": [
     {"name": "foyer chair seat", "colour": "teak", "surface": "wood", "box": [[3.405, 0.12, 0.394], [3.855, 0.576, 0.431]]},

@@ -37,7 +37,10 @@
     "book teal": "#3B848C"
   },
   "openings": [
-    {"name": "street", "wall": "south", "type": "square", "from": 2.5, "width": 2.0, "height": 2.3, "open": true}
+    {"name": "street", "wall": "south", "type": "square", "from": 2.5, "width": 2.0, "height": 2.3, "open": true},
+    {"type": "window", "name": "parlour window", "wall": "south", "sill": 1.015, "from": 0.96, "width": 0.86, "height": 1.13},
+    {"type": "window", "name": "nook window", "wall": "north", "sill": 1.17, "from": 0.42, "width": 1.78, "height": 1.2},
+    {"type": "window", "name": "sink window", "wall": "north", "sill": 1.5585, "from": 3.4325, "width": 1.261, "height": 0.835}
   ],
   "boxes": [
     {"name": "television console", "colour": "oak dark", "surface": "wood", "box": [[1.223, 0.057, 0.0], [2.093, 0.518, 0.483]]},

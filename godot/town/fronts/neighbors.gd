@@ -27,9 +27,22 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 	var border := PLUM if flanders else CEDAR
 	var half := 0.65 if flanders else 0.58
 	var run := (w - 2.0) * 0.5
+	# The glazed cuts, matching each room spec's window openings, so every
+	# wall layer is pierced where the real interiors now show through.
+	var cuts: Array[Rect2] = []
+	if flanders:
+		cuts.append(Rect2(-2.54, 1.015, 0.86, 1.13))
+		if h > 4.9:
+			cuts.append(Rect2(-2.555, 3.585, 0.85, 1.13))
+			cuts.append(Rect2(-0.5, 3.7, 1.2, 0.9))
+			cuts.append(Rect2(2.015, 3.72, 0.73, 0.9))
+	else:
+		cuts.append(Rect2(-4.53, 0.95, 2.24, 1.31))
+		cuts.append(Rect2(2.005, 1.155, 0.63, 0.89))
 	for side: int in [-1, 1]:
 		var x := side * (1.0 + run * 0.5)
-		_wall.panel(x, h * 0.5, 0, run, h, paint)
+		_wall.pierced(x, h * 0.5, 0, run, h, paint,
+				_holes(cuts, x - run * 0.5, 0.0, run, h))
 		_wall.panel(x, 0.17, 0.011, run, 0.34, paint.darkened(0.31))
 		_trim.panel(x, 0.36, 0.019, run, 0.04, border)
 		var jamb := side * (half + 0.052)
@@ -44,8 +57,10 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		if flanders:
 			for row in range(1, floori(h / 0.224)):
 				var y := row * 0.224
-				_trim.panel(x, y, 0.009, run, 0.023, SALMON.darkened(0.098))
-	_wall.panel(0, (h + 2.3) / 2, 0, 2, h - 2.3, paint)
+				_trim.pierced(x, y, 0.009, run, 0.023, SALMON.darkened(0.098),
+						_holes(cuts, x - run * 0.5, y - 0.0115, run, 0.023))
+	_wall.pierced(0, (h + 2.3) / 2, 0, 2, h - 2.3, paint,
+			_holes(cuts, -1.0, 2.3, 2.0, h - 2.3))
 	_wall.box(Vector3(0, 2.373, 0.045), Vector3(2 * half + 0.304, 0.14, 0.145), border)
 	_trim.box(Vector3(0, 2.324, 0.125), Vector3(2 * half + 0.18, 0.038, 0.033), PEARL)
 	_wall.panel(0, h - 0.086, 0.021, w, 0.172, paint.darkened(0.25))
@@ -56,6 +71,17 @@ func build(shell: RefCounted, detail: RefCounted, lights: Node, w: float, h: flo
 		_bungalow()
 	_wall.frame = _base
 	_trim.frame = _base
+
+
+# Panel-local cutouts for the glazed openings that land on one wall layer.
+func _holes(cuts: Array[Rect2], left: float, bottom: float, w: float, h: float) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for cut: Rect2 in cuts:
+		var hit := cut.intersection(Rect2(left, bottom, w, h))
+		if hit.size.x > 0.004 and hit.size.y > 0.004:
+			out.append(Rect2(hit.position.x - left, hit.position.y - bottom,
+					hit.size.x, hit.size.y))
+	return out
 
 
 func _lantern() -> void:
@@ -88,12 +114,13 @@ func _next_door(h: float) -> void:
 	_trim.frame = _base
 	for x: float in [-0.967, 0.967]:
 		_bracket(x, 1.061, PLUM)
-	# The original yard has a high sash with a 3.6 m sill.
+	# The original yard has a high sash with a 3.6 m sill. The upper floor is
+	# unbuilt, so these cuts carry furnished recesses instead of a room.
 	if h > 4.9:
 		_wall.box(Vector3(0, 3.082, 0.05), Vector3(7.12, 0.107, 0.136), PEARL)
-		_sash(0.10, 4.15, 1.41, 1.11, CEDAR, 2)
-		_sash(2.38, 4.17, 0.94, 1.11, CEDAR, 2)
-		_sash(-2.13, 4.15, 1.06, 1.34, CEDAR, 2)
+		_sash(0.10, 4.15, 1.41, 1.11, CEDAR, 2, true, 0.6)
+		_sash(2.38, 4.17, 0.94, 1.11, CEDAR, 2, true, 0.6)
+		_sash(-2.13, 4.15, 1.06, 1.34, CEDAR, 2, true, 0.6)
 		for side: int in [-1, 1]:
 			_shutter(-2.13 + side * 0.72, 4.15, 1.31)
 	else:
@@ -104,10 +131,12 @@ func _next_door(h: float) -> void:
 
 
 func _bungalow() -> void:
-	_sash(-3.612, 1.47, 1.42, 1.53, PLUM, 2)
-	_sash(-2.128, 1.47, 1.42, 1.53, PLUM, 2)
-	_wall.box(Vector3(-2.87, 0.625, 0.094), Vector3(3.05, 0.102, 0.244), PLUM)
-	_bay(1.867, 0.998)
+	# The bay projects over the indoor frontage planter and a small sash
+	# lights the mudroom, so both line up with the real rooms behind them.
+	# The old spot right of the door is blocked inside by the foyer pier.
+	_bay(-3.41, 1.534)
+	_sash(2.32, 1.6, 0.84, 1.1, PLUM, 1)
+	_wall.box(Vector3(-3.41, 0.625, 0.094), Vector3(2.44, 0.102, 0.244), PLUM)
 	_garage(3.913, 2.257, 1.168, false)
 	_wall.box(Vector3(0, 2.594, 0.414), Vector3(1.957, 0.138, 0.934), TERRA)
 	_trim.box(Vector3(0, 2.506, 0.872), Vector3(1.958, 0.061, 0.055), INK)
@@ -138,7 +167,21 @@ func _gable(x: float, y: float, half: float, rise: float, depth: float, face: Co
 	var b := Vector3(x + half, y, depth)
 	var peak := Vector3(x, y + rise, depth)
 	var back := Vector3.FORWARD * (depth + 0.067)
-	_wall.face(a, b, peak, face)
+	if face == SALMON:
+		# The attic sash below is a real cut, so the front face is drawn as
+		# four facets round its opening instead of one solid triangle.
+		var y1 := y + 0.2335
+		var y2 := y + 0.4345
+		var hw1 := half * (1.0 - 0.2335 / rise)
+		var hw2 := half * (1.0 - 0.4345 / rise)
+		_wall.face(a, b, Vector3(x + hw1, y1, depth), face, Vector3(x - hw1, y1, depth))
+		_wall.face(Vector3(x - hw2, y2, depth), Vector3(x + hw2, y2, depth), peak, face)
+		_wall.face(Vector3(x - hw1, y1, depth), Vector3(x - 0.181, y1, depth),
+				Vector3(x - 0.181, y2, depth), face, Vector3(x - hw2, y2, depth))
+		_wall.face(Vector3(x + 0.181, y1, depth), Vector3(x + hw1, y1, depth),
+				Vector3(x + hw2, y2, depth), face, Vector3(x + 0.181, y2, depth))
+	else:
+		_wall.face(a, b, peak, face)
 	_wall.face(b + back, a + back, peak + back, face)
 	_wall.face(a, a + back, b + back, face.darkened(0.18), b)
 	_wall.box(Vector3(x, y + 0.02, depth), Vector3(half * 2, 0.096, 0.106), fascia)
@@ -160,7 +203,7 @@ func _gable(x: float, y: float, half: float, rise: float, depth: float, face: Co
 	if face == SALMON:
 		_wall.frame = _base.translated_local(Vector3(0, 0, depth))
 		_trim.frame = _wall.frame
-		_sash(x, y + 0.334, 0.572, 0.411, PLUM, 1)
+		_sash(x, y + 0.334, 0.572, 0.411, PLUM, 1, true, 0.25)
 		_wall.frame = _base
 		_trim.frame = _base
 
@@ -269,12 +312,25 @@ func _bay(x: float, w: float) -> void:
 
 
 
-func _sash(x: float, y: float, w: float, h: float, trim: Color, panes: int, sill := true) -> void:
-	_wall.box(Vector3(x, y, 0.009), Vector3(w, h, 0.068), INK)
-	_wall.panel(x, y, 0.048, w - 0.21, h - 0.21, Color("#96c6cd"))
-	_lights.glass(_wall.frame, x, y, w, h)
+# A sash is a real opening. The ink surround is pierced over the glass and a
+# dark reveal lines the cut back through the shell toward the room's own wall.
+# With a recess depth there is no room behind: the pane gets a furnished inset.
+func _sash(x: float, y: float, w: float, h: float, trim: Color, panes: int,
+		sill := true, recess := 0.0) -> void:
+	var gw := w - 0.21
+	var gh := h - 0.21
+	_wall.pierced(x, y, 0.043, w, h, INK, [Rect2(0.105, 0.105, gw, gh)])
+	for side: int in [-1, 1]:
+		_wall.box(Vector3(x + side * (gw / 2 + 0.013), y, -0.013),
+				Vector3(0.03, gh + 0.064, 0.116), INK)
+		_wall.box(Vector3(x, y + side * (gh / 2 + 0.013), -0.013),
+				Vector3(gw + 0.064, 0.03, 0.116), INK)
+	if recess > 0.0:
+		_lights.recess(_wall.frame, x, y, gw, gh, 0.06, recess)
+	else:
+		_lights.clear(_wall.frame, x, y, gw, gh, 0.06)
 	if panes > 1:
-		# The night layer sits at .057, in front of these folded daytime drapes.
+		# The clear pane sits at .06, in front of these folded daytime drapes.
 		for hand: int in [-1, 1]:
 			var edge := Vector3(x + hand * (w / 2 - 0.105), y, 0.052)
 			var top := edge + Vector3.UP * (h / 2 - 0.105)
@@ -300,11 +356,6 @@ func _sash(x: float, y: float, w: float, h: float, trim: Color, panes: int, sill
 	_wall.box(Vector3(x, y + h * 0.129, 0.087), Vector3(w - 0.211, 0.056, 0.075), PEARL)
 	if sill:
 		_wall.box(Vector3(x, y - h / 2, 0.093), Vector3(w + 0.049, 0.076, 0.214), PEARL)
-	if w > 0.88:
-		var a := Vector3(x - w / 2 + 0.151, y + 0.213, 0.066)
-		var b := a + Vector3(0.061, 0, 0)
-		var line := Vector3(0.122, 0.167, 0)
-		_trim.face(a, b, b + line, Color("#d8f0f0"), a + line)
 
 
 func _shutter(x: float, y: float, height: float) -> void:
