@@ -184,7 +184,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `lisa_book_slide` | A book drawn out along its shelf | SholeColtis, CC0 ([CREDITS.md](CREDITS.md)) |
 | `mitten_rub` | A mitten pulled on, or hung back on its peg ([behaviours/mittens.gd](../behaviours/mittens.gd)) | Kenney, RPG Audio |
 | `mantel_clock_tick_1`, `mantel_clock_tick_2` | The mantel clock's tick and tock, played in turn ([sheet](../../rooms/living-room/sheet.md)). The front hall's tall clock plays them lower | daveincamas, CC BY 4.0 ([CREDITS.md](CREDITS.md)) |
-| `piano_lid_shut` | The piano's lid slamming, and its strings ringing after it | NEDDYBLOWER, CC BY 3.0 ([CREDITS.md](CREDITS.md)) |
+| `piano_lid_shut`, `piano_lid_shut_soft` | The piano's lid falling shut, or let down by a hand, and its strings ringing after it | C_Sander, CC0 ([CREDITS.md](CREDITS.md)) |
 | `piano_a0`, `piano_c1`, `piano_ds1`, `piano_fs1`, `piano_a1`, `piano_c2`, `piano_ds2`, `piano_fs2`, `piano_a2`, `piano_c3`, `piano_ds3`, `piano_fs3`, `piano_a3`, `piano_c4`, `piano_ds4`, `piano_fs4`, `piano_a4`, `piano_c5`, `piano_ds5`, `piano_fs5`, `piano_a5`, `piano_c6`, `piano_ds6`, `piano_fs6`, `piano_a6`, `piano_c7`, `piano_ds7`, `piano_fs7`, `piano_a7`, `piano_c8` | The living-room piano's 30 recorded notes across A0–C8. | [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, CC BY 3.0, through ScoreMux's SoundFont ([CREDITS.md](CREDITS.md)) |
 | `drain_lever` | The big bathroom: the bath's drain lever ([sheet](../../rooms/parents-bathroom/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `alarm_clock_click` | The snooze bar pressing down | Recorded digital clock button, Freesound, CC0 |

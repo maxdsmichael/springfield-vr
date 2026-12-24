@@ -1,9 +1,10 @@
 # Behaviour "piano": an upright piano whose keys play notes, under a lid that lifts and falls shut.
 #
 # How it feels: lift the lid over the keys (the fallboard) and push it back past upright: it rests open.
-# Let go of it lower and it falls shut with a thud and a hum from the strings. With it open, press a key
-# with a fingertip: it goes down and its note sounds, softer for a gentle press. Each hand plays with its
-# index finger, which points by itself over the keys. Something thrown onto the keys plays the one it lands on.
+# Let go of it lower and it falls shut with a slam and a hum from the strings. A hand that leads it down shuts it
+# softly. With it open, press a key with a fingertip: it goes down and its note sounds, softer for a gentle press.
+# Each hand plays with its index finger, which points by itself over the keys. Something thrown onto the keys plays
+# the one it lands on.
 #
 # What the spec gives the prop (rooms/living-room/spec.json):
 #   - "piano keys": a box where the keys are, which hands rest on. It is hidden, and this draws 52 white
@@ -36,6 +37,7 @@ const OPEN_ENOUGH := deg_to_rad(60.0)   # the lid must be open this far for the 
 const BALANCE := deg_to_rad(82.0)       # let go below this, the lid falls shut
 const START := deg_to_rad(92.0)         # the lid stands open at the start and after "Tidy the room"
 const FALL := 30.0                # radians a second, each second: how fast the falling lid speeds up
+const DROPPED := 3.0              # radians a second: a lid that shuts this fast slams. It does from 10 degrees open, 3 cm at its edge
 # The recorded notes, as MIDI note numbers: A0 to C8, every third key (tools/salamander_notes.py makes them).
 # Each is sounds/piano_<name><octave>.ogg: piano_c4 is middle C, piano_ds4 the D sharp above it.
 const LOWEST_NOTE := 21
@@ -435,8 +437,9 @@ func _physics_process(dt: float) -> void:
 
 func _on_lid_shut() -> void:
 	var loud := linear_to_db(clampf(_slam / 6.0, 0.2, 1.0))
+	var takes := "piano_lid_shut" if _slam > DROPPED else "piano_lid_shut_soft"   # _slam is 0 when a hand led it down
 	_slam = 0.0
-	Sounds.play("piano_lid_shut", lid.part.global_position, loud)
+	Sounds.play(takes, lid.part.global_position, loud)
 	for who in _held.keys():
 		_let_go(_held[who])
 	_held.clear()

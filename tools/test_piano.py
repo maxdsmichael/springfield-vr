@@ -40,7 +40,7 @@ class PianoNotes(unittest.TestCase):
         self.assertIn('https://creativecommons.org/licenses/by/3.0/', credits)
         self.assertTrue((SOUNDS / 'salamander-license.txt').exists())
         stray = [f.name for f in SOUNDS.glob('piano_*.*') if f.suffix in ('.ogg', '.wav')
-                 and f.stem not in {sn.name_of(r) for r in sn.recorded()} and f.stem != 'piano_lid_shut']
+                 and f.stem not in {sn.name_of(r) for r in sn.recorded()} and f.stem not in ('piano_lid_shut', 'piano_lid_shut_soft')]
         self.assertEqual(stray, [], 'a piano note that tools/salamander_notes.py no longer makes')
 
     @staticmethod

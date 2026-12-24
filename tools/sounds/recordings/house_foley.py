@@ -160,8 +160,10 @@ CUTS = [
 ] + [
     # The thing itself, in place of a stand-in. CLEAN has their filters. Each starts 4.5 ms before its first
     # contact, when save()'s fade-in is over, and is about as loud as the stand-in was (loudest 0.1 s, A-weighted).
-    # The slam overloaded the recorder for its first 80 ms. The strings ring on under it for more than a second.
-    ('piano_lid_shut.ogg', 110972, .0178, 1.47, -14, 0, .4),
+    # An upright piano's lid. It squeaks down, is let go at 4.75 s and slams at 5.05 s.
+    ('piano_lid_shut.ogg', 528280, 5.0471, 7.45, -2.5, 0, 2.1),
+    # The same lid, let down by hand all the way.
+    ('piano_lid_shut_soft.ogg', 528280, 13.8954, 16.2, -3.9, 0, 2.1),
     # It starts with a small catch as the book comes loose. The rub then grows, as a real pull does.
     ('lisa_book_slide.ogg', 683413, .2925, .86, -3.5, 0, .14),
     # Single rings on a rod (behaviours/shower_curtain.gd plays one for each bit of way a ring slides). The recording
@@ -204,7 +206,7 @@ CUTS = [
 # High-pass and more filters for each of those recordings: rumble, a lamp's hum, or one microphone of a pair that
 # stood apart. They are short, dry and heard alone, so they are also saved at the higher quality.
 CLEAN = {
-    110972: (40, ''), 683413: (80, ''), 521218: (300, 'highpass=f=300,pan=mono|c0=c0'), 655239: (300, 'highpass=f=300'),
+    528280: (40, ''), 683413: (80, ''), 521218: (300, 'highpass=f=300,pan=mono|c0=c0'), 655239: (300, 'highpass=f=300'),
     452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'),
     # This recording booms at 180 to 260 Hz.
     27086: (130, 'pan=mono|c0=c1,equalizer=f=222:t=h:w=80:g=-14'),
@@ -223,10 +225,17 @@ SQUEEZE = {
     'crown_cap_1.ogg': 3, 'crown_cap_2.ogg': 3,
     'door_knocker_1.ogg': 8, 'door_knocker_2.ogg': 8, 'door_knocker_3.ogg': 8, 'door_knocker_4.ogg': 8,
     'beanbag_plop_2.ogg': 5, 'duck_plop_1.ogg': 4, 'duck_plop_2.ogg': 5,
-    # The strings under the slam would be lost: the slam is held down, so they come up.
-    'piano_lid_shut.ogg': 11,
+    'piano_lid_shut.ogg': 3,
     'spin_click_1.ogg': 2, 'spin_click_2.ogg': 7, 'spin_click_3.ogg': 4, 'spin_click_4.ogg': 7, 'spin_click_5.ogg': 6,
     'pacifier_squeak.ogg': 7, 'soap_slip_1.ogg': 8, 'soap_slip_2.ogg': 8, 'soap_slip_3.ogg': 8,
+}
+
+# The piano's strings after the clap of its lid: the same recording again, louder and without its highs (hiss and a
+# small tick). First and last second of the crossfade to it, first and last second of the lift, decibels, low-pass.
+# The lift starts while the clap still falls. Later, the hum would sink first and then swell again.
+STRINGS = {
+    'piano_lid_shut.ogg': (.08, .30, .02, .12, 8, 650),
+    'piano_lid_shut_soft.ogg': (.08, .30, .08, .30, 4, 650),
 }
 
 
@@ -253,6 +262,21 @@ CHIME = ['doorbell_ding.ogg', 'doorbell_dong.ogg']
 def preview(sources, sound_id):
     """Freesound names its previews <ID>.mp3 or <ID>_<author>.mp3 (or .ogg)."""
     return next(sources.glob(f'{sound_id}[._]*'))
+
+
+def exact_cut(sources, sound_id, start, end, more_filters=''):
+    """Cut by counting samples: a seek in an Ogg can land 9 ms off, and mostly just before an attack."""
+    highpass, filters = CLEAN[sound_id]
+    pcm = decoded(preview(sources, sound_id), highpass_hz=highpass, more_filters=f'{filters},{more_filters}'.strip(','))
+    return pcm[round(start * RATE):round(end * RATE)]
+
+
+def with_strings(pcm, ring, begin, full, rise, top, gain):
+    for i, sample in enumerate(ring):
+        second = i / RATE
+        dry = 1 - min(1, max(0, (second - begin) / (full - begin)))
+        loud = 10 ** (gain / 20 * min(1, max(0, (second - rise) / (top - rise))))
+        pcm[i] = pcm[i] * dry + sample * (loud - dry)
 
 
 def door_chime(sources, output):
@@ -329,11 +353,13 @@ def main():
             # Remove the mic rumble and soften the bright tub resonance below the iron grate.
             highpass = 68
             filters = 'lowpass=f=3000,afade=t=in:d=0.06'
-        source = preview(args.sources, sound_id)
-        if sound_id in CLEAN:   # cut by counting samples: a seek in an Ogg can land 9 ms off
-            pcm = decoded(source, highpass_hz=highpass, more_filters=filters)[round(start * RATE):round(end * RATE)]
+        if sound_id in CLEAN:
+            pcm = exact_cut(args.sources, sound_id, start, end)
         else:
-            pcm = decoded(source, start, end - start, highpass_hz=highpass, more_filters=filters)
+            pcm = decoded(preview(args.sources, sound_id), start, end - start, highpass_hz=highpass, more_filters=filters)
+        if name in STRINGS:
+            *lift, lowpass = STRINGS[name]
+            with_strings(pcm, exact_cut(args.sources, sound_id, start, end, f'lowpass=f={lowpass},lowpass=f={lowpass}'), *lift)
         if name == 'crown_cap_1.ogg':
             # Keep the real puff of air but close the pause before the cap pops.
             cut, resume, join = round(.072 * RATE), round(.184 * RATE), round(.004 * RATE)

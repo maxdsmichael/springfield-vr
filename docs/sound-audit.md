@@ -194,7 +194,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Wood, glass, metal, plastic, cloth, paper and ceramic impacts at soft and hard strengths | Wood, metal, plastic, cloth and ceramic each have three hand takes. Glass has light taps, three intact drops and three breaks. China has its own break. Books and rubber still share a generic soft impact. A tile floor and a concrete slab need their own heavier taps. |
 | Wood front-door knock and mechanical two-note doorbell | The wood knock is the reference for the house. The brass knocker is a recording. The chime's two tubes use one bar each of a real two-bar chime, struck by the plunger or by hand. |
 | Handheld lighter flick, separate flame hiss and fireplace crackle | Recorded flicks and a hearth loop are in this branch. A sustained close flame hiss would help distinguish the flame from the click. |
-| Upright piano and lamp pull chain | The playable piano has soft and hard CC0 layers. Its lid is a recording of a slammed piano lid. Source a pull chain. |
+| Upright piano and lamp pull chain | The playable piano has soft and hard CC0 layers. Its lid plays two recordings of an upright piano's lid, dropped and let down by hand. Source a pull chain. |
 | Record player dust cover and stylus landing | Both use quiet recorded impacts as stand-ins. A dry lid-close and a close-miked stylus landing would replace them. |
 | Dishwasher latch and fridge hum | The dishwasher pump, refrigerator doors and microwave door have direct recordings. Source the fridge compressor and dishwasher latch. The microwave spark effect has no separate recording yet. |
 | Water and spills | The opening and impact have separate recordings. The eight new loops use mono 24 kHz cuts with a 70 ms crossfade. Check transitions, balance and muffling on Quest. Deep water, washing up, the shower and the last sink gurgle still need dedicated takes. For a stream deflected by skin, plastic, rubber or paper, the first impact stays silent until we have those recordings. |
@@ -462,7 +462,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `monument_palm_3.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
 | `phone_lift.ogg` | Keep. Recorded landline receiver lifting off the hook. |
 | `phone_seat.ogg` | Keep. The same receiver returning to its cradle. |
-| `piano_lid_shut.ogg` | Not heard yet. The slam overloaded the recorder. Listen for a harsh crack, and for the strings after it. CC BY 3.0. |
+| `piano_lid_shut.ogg` | Not heard yet. An upright piano's lid, dropped. Listen for the strings after the clap. CC0. |
+| `piano_lid_shut_soft.ogg` | Not heard yet. The same lid, let down by hand. It should land clearly softer than the drop. CC0. |
 | `school_bell.ogg` | Not heard yet. An electric school bell. It rings once, three seconds after you come into the school. Listen whether it startles. CC0. |
 | `spin_click_1.ogg` | Not heard yet. One tick of a ratchet. CC0. |
 | `spin_click_2.ogg` | Not heard yet. One tick of a ratchet. CC0. |

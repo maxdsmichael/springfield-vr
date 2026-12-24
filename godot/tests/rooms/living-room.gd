@@ -139,6 +139,11 @@ func _piano(t: Node) -> void:
 	var shut_edge := _lid_front(lid)
 	var shut_count := [0]
 	lid.shut.connect(func(): shut_count[0] += 1)
+	var lid_heard := []
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream and "piano_lid" in node.stream.resource_path:
+			lid_heard.append(node.stream.resource_path.get_file())
+	t.get_tree().node_added.connect(listen)
 	await t._go(t.left, _at_angle(lid, shut_edge, 92) + Vector3(0.15, 0, 0))
 	await t._go(t.left, _at_angle(lid, shut_edge, 92))
 	await t._grip(t.left, true)
@@ -149,6 +154,7 @@ func _piano(t: Node) -> void:
 	await t._frames(60)
 	t.check("let go below upright, the lid falls shut and latches (%.1f degrees, %d thud)" % [rad_to_deg(lid.angle()), shut_count[0]],
 			absf(lid.angle()) < deg_to_rad(1) and lid.body.freeze and shut_count[0] == 1)
+	t.check("and slams (%s)" % [lid_heard], lid_heard == ["piano_lid_shut.ogg"])
 	PushButton.fake_tips = [[piano.key_top(c4, 0.008), piano.key_top(c4, 0.008)]]
 	piano.last_note = -1
 	await t._frames(3)
@@ -164,6 +170,20 @@ func _piano(t: Node) -> void:
 	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.1, 0), 10)
 	await t._frames(60)
 	t.check("lifted past upright and let go, the lid stays open (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 85)
+
+	# Led down by a hand all the way, it lands softly.
+	lid_heard.clear()
+	var open_edge := _at_angle(lid, shut_edge, rad_to_deg(lid.angle()))
+	await t._go(t.left, open_edge + Vector3(0.15, 0, 0))
+	await t._go(t.left, open_edge)
+	await t._grip(t.left, true)
+	await t._swing(t.left, lid, shut_edge, 0, rad_to_deg(lid.angle()))
+	await t._grip(t.left, false)
+	await t._frames(20)
+	t.check("led shut by a hand, it lands softly (%s)" % [lid_heard], lid.body.freeze and lid_heard == ["piano_lid_shut_soft.ogg"])
+	t.get_tree().node_added.disconnect(listen)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.1, 0), 10)
+	lid.set_angle(piano.START)
 
 	# The piano's bus is dry and has a peak limiter for chords.
 	var bus_idx := AudioServer.get_bus_index("Piano room")
