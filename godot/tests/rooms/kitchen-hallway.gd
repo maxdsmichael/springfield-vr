@@ -178,7 +178,7 @@ func _broom_and_mop(t: Node) -> void:
 		var out := thing.body.global_transform * thing.box.get_center()
 		t.check("the %s comes out of the closet with the hand (its middle is %.2f m north of the wall)" % [name, -out.z], -out.z > 0.3)
 		await t._grip(t.left, false)
-		await t._frames(150)
+		await t._frames(300)   # it can lean on the wall for a moment before it tips over
 		var rests := thing.body.global_transform * thing.box.get_center()
 		t.check("let go, the %s falls and comes to rest on this floor, by the hallway, not down the basement stairs (its middle is at %s)" % [name, rests],
 			rests.y < out.y - 0.2 and _rests_by_hallway(t, rests) and thing.body.linear_velocity.length() < 0.2)
