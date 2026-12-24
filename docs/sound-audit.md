@@ -48,7 +48,7 @@ and a slow bump against a car's body.
 
 These sounds were chosen by measuring them and looking at pictures of them. Only some of them have been heard. The board plays its own, `godot/town/vehicle/engine_voice.gd` plays the engine, and `godot/town/vehicle/family_car.gd` most of the others. `drive_gravel`, the turn signal, the parking brake, the window cranks and `car_key_in` still wait for their code.
 
-Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps, the wet wipers, the gear lever, the horn, the four pushes and `skateboard_roll_carpet`. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
+Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps and the gear lever. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
 
 ## School and church signs
 
@@ -139,7 +139,7 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 | Drop the grill or its lid | Sheet metal rings, so the grill and its lid play their own recorded clang when they land on the patio or anything hard, not the surface's knock. | The 14 kg grill and the 2.7 kg lid both clang. On the grass, a rug or a bed the soft landing wins. |
 | Use the microwave | Each successful door release and closure plays its own recording at the latch. The keypad, fan and completion signal have separate takes. | Pull the handle, then try the bar. Check for one release and a lower closing clunk. Repeat during a blackout. The keypad should stay silent. A powered fault uses its appliance beep alone. |
 
-The chandelier knocks where it is struck, and rattles softly 0.3 s later if that set it swinging. Bat it gently and hard. The glass-front hutch and the bathroom cabinet now play recordings of such things. Nobody has listened to these three yet. The toilet seat closes with plastic against ceramic.
+The chandelier knocks where it is struck, and rattles softly 0.3 s later if that set it swinging. Bat it gently and hard. The glass-front hutch and the bathroom cabinet now play recordings of such things. Nobody has listened to these two yet. The toilet seat closes with plastic against ceramic.
 
 A hand, a held prop and a thrown prop use the surface at the contact point. Rap a wall with a wood block, move to the oven, then try the couch with the same block. The wall uses the front-door recordings, the oven uses metal taps, and the couch absorbs the strike. Soft objects also damp the surface they hit. A glass object can still shatter after a hard impact.
 
@@ -266,33 +266,33 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_window_crank_2.ogg` | Not heard yet. A second piece of the same rub. CC BY 4.0. |
 | `car_window_crank_3.ogg` | Not heard yet. A third piece of the same rub. CC BY 4.0. |
 | `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
-| `car_wiper_dry_back.ogg` | Heard: harsh, and right for dry glass only. The blades rub back and turn with a thump. Which way is which is a guess. CC0. |
-| `car_wiper_dry_out.ogg` | Heard: harsh, and right for dry glass only. CC0. |
+| `car_wiper_dry_back.ogg` | Heard: good for dry glass, and only for that. The blades rub back and turn with a thump. CC0. |
+| `car_wiper_dry_out.ogg` | Heard: good for dry glass, and only for that. The blades rub up. CC0. |
 | `car_wiper_wet_back.ogg` | Heard: good for wet glass. The same blades as the dry pair without their treble, and a softer turn. CC0. |
 | `car_wiper_wet_out.ogg` | Heard: good for wet glass. The same, the other way. CC0. |
-| `chandelier_knock_1.ogg` | Not heard yet. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
-| `chandelier_knock_2.ogg` | Not heard yet. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
-| `chandelier_knock_3.ogg` | Not heard yet. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
-| `chandelier_knock_4.ogg` | Not heard yet. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
-| `chandelier_sway_1.ogg` | Not heard yet. The short rattle of a lamp, 0.3 s after the knock. CC0. |
-| `chandelier_sway_2.ogg` | Not heard yet. The short rattle of a lamp, 0.3 s after the knock. CC0. |
-| `chandelier_sway_3.ogg` | Not heard yet. The short rattle of a lamp, 0.3 s after the knock. CC0. |
+| `chandelier_knock_1.ogg` | Heard: good. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
+| `chandelier_knock_2.ogg` | Not heard by itself. Made like `chandelier_knock_1`, which is good. CC0. |
+| `chandelier_knock_3.ogg` | Not heard by itself. Made like `chandelier_knock_1`, which is good. CC0. |
+| `chandelier_knock_4.ogg` | Heard: good. A blow on an old metal lamp, over a mallet on a brass one. CC0. |
+| `chandelier_sway_1.ogg` | Heard: good. The short rattle of a lamp, 0.3 s after the knock. CC0. |
+| `chandelier_sway_2.ogg` | Not heard by itself. Another piece of the same rattle as `chandelier_sway_1`, which is good. CC0. |
+| `chandelier_sway_3.ogg` | Heard: good. The short rattle of a lamp, 0.3 s after the knock. CC0. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
-| `curtain_ring_clink_1.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
-| `curtain_ring_clink_2.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
-| `curtain_ring_clink_3.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
-| `curtain_ring_clink_4.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
-| `curtain_ring_scrape.wav` | Not heard yet. The soft scrape between the ticks of the same drag, as a loop. CC0. |
-| `curtain_ring_slide_1.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_2.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_3.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_4.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_5.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_6.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_7.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_8.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
-| `curtain_ring_slide_9.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_clink_1.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
+| `curtain_ring_clink_2.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
+| `curtain_ring_clink_3.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
+| `curtain_ring_clink_4.wav` | Heard: good. A hard knock out of a slow drag of a curtain, for two rings that meet. CC0. |
+| `curtain_ring_scrape.wav` | Heard: good. The soft scrape between the ticks of the same drag, as a loop. CC0. |
+| `curtain_ring_slide_1.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_2.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_3.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_4.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_5.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_6.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_7.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_8.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_9.wav` | Heard: good. A curtain ring ticking along a rod, out of the same drag. CC0. |
 | `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
 | `break_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |
@@ -462,16 +462,16 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `knock_plastic_3.ogg` | Recorded Freesound edit. CC0. |
 | `lamp_click.wav` | Keep. Recorded lamp switch engaging. Also stands in for the push buttons on both sides of the garage. |
 | `lamp_off.ogg` | Keep. The return stroke on the same switch. |
-| `mantel_clock_tick_1.ogg` | Not heard yet. An antique clock's tick. CC BY 4.0. |
-| `mantel_clock_tick_2.ogg` | Not heard yet. The same clock's tock. CC BY 4.0. |
+| `mantel_clock_tick_1.ogg` | Heard: good. An antique clock's tick. CC BY 4.0. |
+| `mantel_clock_tick_2.ogg` | Heard: good. The same clock's tock. CC BY 4.0. |
 | `mitten_rub.wav` | Recorded cloth rub. Check for one swish at the peg when putting on or returning a mitten. CC0. |
 | `monument_palm_1.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
 | `monument_palm_2.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
 | `monument_palm_3.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
 | `phone_lift.ogg` | Keep. Recorded landline receiver lifting off the hook. |
 | `phone_seat.ogg` | Keep. The same receiver returning to its cradle. |
-| `piano_lid_shut.ogg` | Not heard yet. An upright piano's lid, dropped. Listen for the strings after the clap. CC0. |
-| `piano_lid_shut_soft.ogg` | Not heard yet. The same lid, let down by hand. It should land clearly softer than the drop. CC0. |
+| `piano_lid_shut.ogg` | Heard: good. An upright piano's lid, dropped. CC0. |
+| `piano_lid_shut_soft.ogg` | Heard: good. The same lid, let down by hand. CC0. |
 | `school_bell.ogg` | Not heard yet. An electric school bell. It rings once, three seconds after you come into the school. Listen whether it startles. CC0. |
 | `spin_click_1.ogg` | Not heard yet. One tick of a ratchet. CC0. |
 | `spin_click_2.ogg` | Not heard yet. One tick of a ratchet. CC0. |
@@ -526,11 +526,11 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `skateboard_land_2.ogg` | Not heard yet. A middle landing. CC0. |
 | `skateboard_land_3.ogg` | Not heard yet. A hard landing. It ends before the board slides. CC0. |
 | `skateboard_lift.ogg` | Not heard yet. Small knocks as the board is picked up. CC0. |
-| `skateboard_push_1.ogg` | Not heard yet. A whole push, recorded at the board: a shoe scrapes, with the wheels under it. It replaces a shoe alone, which sounded like a sneeze. CC0. |
-| `skateboard_push_2.ogg` | Not heard yet. A second push from the same ride. CC0. |
-| `skateboard_push_3.ogg` | Not heard yet. A push from another ride, on a street. The weight comes back onto the board near its end. CC0. |
-| `skateboard_push_4.ogg` | Not heard yet. A second push from that ride. Listen in all four whether the wheels in them are too loud over the board's own roll. CC0. |
-| `skateboard_roll_carpet.wav` | Not heard yet. A stand-in for a board on carpet and rugs: the wheels of a suitcase on a real carpet. Listen whether it sounds of wheels and not of a case, and whether its ticks and thumps come round again. A real board on carpet is still wanted. CC0. |
+| `skateboard_push_1.ogg` | Heard: good. A whole push, recorded at the board: a shoe scrapes, with the wheels under it. CC0. |
+| `skateboard_push_2.ogg` | Heard: good. A second push from the same ride. CC0. |
+| `skateboard_push_3.ogg` | Heard: good. A push from another ride, on a street. The weight comes back onto the board near its end. CC0. |
+| `skateboard_push_4.ogg` | Heard: good. A second push from that ride. CC0. |
+| `skateboard_roll_carpet.wav` | Heard: good. A stand-in for a board on carpet and rugs: the wheels of a suitcase on a real carpet. CC0. |
 | `skateboard_roll_street.wav` | Not heard yet. Wheels on a street. Short, so listen for its return. CC0. |
 | `skateboard_roll_wood.wav` | Heard, and good. A board rolls over the planks of a bridge. For real wooden floors: the music shop and the office in town. Listen for its return after five seconds. CC0. |
 | `skateboard_scrape_1.ogg` | Not heard yet. A long drag. It rattles more than it hisses. CC0. |
