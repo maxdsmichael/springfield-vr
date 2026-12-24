@@ -631,7 +631,7 @@ static func _draw_bench() -> Solids:
 		var tip := .0092 if x else .0165      # the arm goes in between two boards
 		prop.sweep(leg,[SLATE,Vector2(.021,0),Vector2(.0155,.1),Vector2(.0165,run-.10),Vector2(tip,run-.062),Vector2(tip,run)],8,flat,Vector3.RIGHT)
 		prop.edge = .006
-		prop.box(Vector3(x,.431,0),Vector3(.034,.034,.40),SLATE)
+		prop.box(Vector3(x,.431,0),Vector3(.034,.034,.39),SLATE)
 		prop.sweep(Solids.flow([Vector3(x,.15,-.197),Vector3(x,.20,0),Vector3(x,.15,.192)],3),[SLATE,Vector2(.0125,0),Vector2(.0125,.40)],6,flat,Vector3.RIGHT)
 		for z: float in [-.214,.212]:
 			prop.turn(Vector3(x,0,z),Vector3.UP,[SLATE,Vector2(.043,-.02),Vector2(.043,.012),Vector2(.036,.019),Vector2(.014,.024)],12)
