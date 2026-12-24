@@ -139,7 +139,7 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 | Drop the grill or its lid | Sheet metal rings, so the grill and its lid play their own recorded clang when they land on the patio or anything hard, not the surface's knock. | The 14 kg grill and the 2.7 kg lid both clang. On the grass, a rug or a bed the soft landing wins. |
 | Use the microwave | Each successful door release and closure plays its own recording at the latch. The keypad, fan and completion signal have separate takes. | Pull the handle, then try the bar. Check for one release and a lower closing clunk. Repeat during a blackout. The keypad should stay silent. A powered fault uses its appliance beep alone. |
 
-The chandelier knocks where it is struck, louder the faster the hand or the thing goes. While it swings widely it rattles each time it swings back, two to four times after a hard blow, each softer. Brush it, tap it and bat it hard, then swing it by hand and let go. The glass-front hutch and the bathroom cabinet now play recordings of such things. Nobody has listened to these three yet. The toilet seat closes with plastic against ceramic.
+The chandelier knocks where it is struck, louder the faster the hand or the thing goes. While it swings widely it rattles each time it swings back, two to four times after a hard blow, each softer. Brush it, tap it, bat it hard and strike it with the end of a broom, then swing it by hand and let go. The glass-front hutch and the bathroom cabinet now play recordings of such things. Nobody has listened to these three yet. The toilet seat closes with plastic against ceramic.
 
 A hand, a held prop and a thrown prop use the surface at the contact point. Rap a wall with a wood block, move to the oven, then try the couch with the same block. The wall uses the front-door recordings, the oven uses metal taps, and the couch absorbs the strike. Soft objects also damp the surface they hit. A glass object can still shatter after a hard impact.
 
@@ -560,8 +560,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `lighter_click_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_3.ogg` | Keep. Direct CC0 recording edited for playback. |
-| `lisa_book_shelve.wav` | Keep. Previously credited recording or layered recording. A loose book put back gave this and a deep thud. Now it gives only this, 2.5 dB softer than the two together. A top-shelf book pushed home gives it too, in place of a drawer's bump. |
-| `lisa_book_slide.wav` | Not heard yet as a loop. A book dragged over wood, the recording as before. Now it lasts as long as the book slides, out or in, and the slower the book goes the softer it is. Pull one out in one go, then very slowly, stop half way, and push it back in. Check that it never sounds like the same bit over and over. CC0. |
+| `lisa_book_shelve.wav` | Keep. Previously credited recording or layered recording. A loose book put back gave this and a deep thud. Now it gives only this, 2.5 dB softer than the two together. A top-shelf book pushed home gives it too, in place of a drawer's bump. Now it begins with the knock itself, which came 0.08 s after the book. |
+| `lisa_book_slide.wav` | Not heard yet as a loop. A book dragged over wood, the recording as before. Now it lasts as long as the book slides, out or in, and the slower the book goes the softer it is. Pull one out as far as it goes, where it stops without a knock, then very slowly, stop half way, and push it back in. A loose one scrapes until it is all but out of its gap. Check that it never sounds like the same bit over and over. CC0. |
 | `lisa_globe_tick.wav` | Keep. Previously credited recording or layered recording. |
 | `microwave_ding.wav` | Recorded Freesound edit. CC0. |
 | `microwave_hum.wav` | Recorded Freesound edit. CC0. |

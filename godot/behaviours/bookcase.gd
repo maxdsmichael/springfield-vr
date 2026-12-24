@@ -4,18 +4,20 @@
 # go near them. The globe is a spin with its own tick. This only adds what you hear.
 #
 # How it sounds: a book scrapes softly for as long as it slides on its shelf, out or in, and is silent when it
-# stops. The slower it goes, the softer it scrapes. A loose book does so while it is in its gap. A book that comes
-# home knocks softly on the wood. Books at rest cost nothing: only those in a hand or on the move are looked at.
+# stops. The slower it goes, the softer it scrapes. A loose book does so in the hand, until it is all but out of its
+# gap. A book that comes home knocks softly on the wood. One pulled as far as it goes just stops: there is nothing
+# there for it to strike. Books at rest cost nothing: only those in a hand or on the move are looked at.
 #
 # With your own episodes the globe has something to say (clips/lisas-room/globe, docs/audio-and-clips.md). Turn it
 # round at least half way and let it run out: the voice comes when its ticking is over. Touch it and it is quiet.
 extends Node3D
 
 const ShowVoice := preload("res://lib/show_voice.gd")
-const IN_GAP := 0.1    # metres: a loose book this near its place slides on the shelf. More than half way out, it hangs in the hand
+const IN_GAP := 0.85   # of its depth: so far out a loose book still slides on the shelf. Further, it hangs in the hand
 const SCRAPE := -22.0  # decibels: a book pulled quickly, and no book is louder. Paper on wood is softer than any drawer or cupboard
 const QUICK := 0.3     # metres a second: a quick pull
-const STICKS := 0.015  # metres a second: slower than this it stands still, as in a hand that is not quite steady
+const STARTS := 0.03   # metres a second: a book as fast as this begins to scrape. A hand that trembles is slower
+const STICKS := 0.015  # metres a second: and slower than this it stands still again
 const EVEN := 0.015    # seconds over which the speed is evened out: so soon after the book the scrape ends
 const KNOCK := -12.0   # decibels: a book pushed home quickly, as loud as a loose one put back (Carried.go_back)
 const LEFT := 0.01     # metres: this far out it has left its place, and knocks when it is back
@@ -30,13 +32,15 @@ var voice: ShowVoice
 var scrape: AudioStreamPlayer3D   # one for all the books. It plays only while one slides
 var _turned_from := 0.0   # the globe's angle when it last lay still or was taken
 var _astir: Array[Book] = []      # the books in a hand or on the move
-var _pace := 0.0                  # metres a second: how fast they slide, all together, evened out
+var _went := 0.0                  # metres a second: how fast they slid a step ago, all together
+var _pace := 0.0                  # and the same evened out
 
 
 class Book:
 	var thing: Holdable      # a Slide or a Carried
 	var body: RigidBody3D
 	var home: Vector3
+	var gap: float           # metres from home: a loose one is in its gap as far as this
 	var was: Vector3         # where it was a step ago
 	var left := false        # a sliding one: it is out of its place
 
@@ -53,14 +57,15 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			continue
 		if String(part.name).begins_with("moving book"):
 			var slide: Slide = part.find_children("*", "Slide", false, false)[0]
-			slide.shut_sound = ""   # that is a drawer's, and far too loud for a book. It knocks by itself (_physics_process)
+			slide.shut_sound = ""   # these are a drawer's, and far too loud for a book. It knocks by itself (_physics_process)
+			slide.knock_sound = ""
 			var book := _book(slide, slide.body)
 			slide.body.sleeping_state_changed.connect(_look_at.bind(book))   # pushed by a hand that does not hold it
 			slides += 1
 		elif part.has_meta("carried"):
 			var carried: Carried = part.get_meta("carried")
 			carried.place_sound = "lisa_book_shelve"
-			_book(carried, carried.body)
+			_book(carried, carried.body).gap = carried.box.size.x * IN_GAP
 			loose += 1
 		elif part.name == &"moving globe":
 			_listen_to(part)
@@ -104,7 +109,7 @@ func _physics_process(dt: float) -> void:
 			if not held:   # it fell, or went into its gap: Carried plays both
 				_astir.remove_at(i)
 				continue
-			if out > IN_GAP:
+			if out > book.gap:
 				continue
 		else:
 			if not held and (book.body.freeze or book.body.sleeping):
@@ -117,8 +122,10 @@ func _physics_process(dt: float) -> void:
 		if way > 0.0:
 			speed += way / dt
 			scrape.global_position = at
-	_pace = lerpf(speed, _pace, exp(-dt / EVEN))
-	if _pace > STICKS:   # its energy grows as its speed does, from nothing: so it begins and ends without a click
+	# On a PC there are two steps to each new place of the hand, and a loose book moves in only one of them.
+	_pace = lerpf((speed + _went) / 2.0, _pace, exp(-dt / EVEN))
+	_went = speed
+	if _pace > (STICKS if scrape.playing else STARTS):   # its energy grows as its speed does, from nothing: so it begins and ends without a click
 		scrape.volume_db = SCRAPE + linear_to_db(sqrt(minf((_pace - STICKS) / (QUICK - STICKS), 1.0)))
 		if not scrape.playing:
 			scrape.play(randf() * scrape.stream.get_length())

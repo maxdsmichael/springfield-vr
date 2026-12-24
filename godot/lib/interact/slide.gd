@@ -28,8 +28,8 @@ const REACH_PAST := 0.03  # metres: a hand pulling past an end still pushes it t
 var high := 0.4             # metres: how far it runs out
 var inside := 0.0           # metres of it, along its line, hidden in the furniture when shut. Hands take only what shows
 var shut_sound := "slide_shut"
+var knock_sound := "slide_knock"   # at an end of its run. "": it stops there without a sound
 var shut_within := 0.03     # metres: nearer than this to shut, it closes itself. 0: it never does
-var opens_at := 0.0         # metres: so far out it tells that it is `opened`. 0: where it no longer closes itself
 var body: RigidBody3D
 var riders: Array[Carried] = []   # loose things lying in it (Carried.sit_on)
 var _rest: Transform3D      # the body when shut
@@ -206,7 +206,7 @@ func _physics_process(_dt: float) -> void:
 	if at_end and not _knocked and absf(_speed) > KNOCK_SPEED and absf(now) < absf(_speed) * 0.5:
 		_knocked = true
 		var hit_share := clampf(absf(_speed), 0.2, 1.0)
-		Sounds.play("slide_knock", _middle(), linear_to_db(hit_share))
+		Sounds.play(knock_sound, _middle(), linear_to_db(hit_share))
 		if holder:
 			Haptics.thud(holder, 0.25 + hit_share * 0.5)
 	elif not at_end and s > LATCHED * 5.0 and s < high - LATCHED * 5.0:
@@ -229,7 +229,7 @@ func _physics_process(_dt: float) -> void:
 		var pull_in := minf(now, -CLOSING)   # a drawer shoved shut fast keeps its speed rather than braking
 		body.linear_velocity = _axis * pull_in
 		_speed = pull_in
-	if not _open and s > (opens_at if opens_at > 0.0 else maxf(shut_within, LATCHED)):
+	if not _open and s > maxf(shut_within, LATCHED):
 		_open = true
 		opened.emit()
 

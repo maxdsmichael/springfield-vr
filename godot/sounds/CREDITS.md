@@ -167,7 +167,7 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `vcr_latch.wav` | Impact Sounds `impactGeneric_light_000.ogg` (0 to 0.12 s, at 0.84 speed) + RPG Audio `metalLatch.ogg` (0.03 to 0.16 s, at 0.92 speed, 18 ms in, -1 dB) + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, at 1.05 speed, 65 ms in, -5 dB) | -2 dB |
 | `paper_rustle.wav` | RPG Audio `bookFlip3.ogg` | -10 dB |
 | `mitten_rub.wav` | RPG Audio `cloth4.ogg` (0 to 0.25 s, at 0.9 speed) | -8 dB |
-| `lisa_book_shelve.wav` | RPG Audio `bookPlace2.ogg` | -12 dB |
+| `lisa_book_shelve.wav` | RPG Audio `bookPlace2.ogg` (from 0.07 s: its knock, without the scrape before it) | -12 dB |
 | `lisa_globe_tick.wav` | Impact Sounds `impactGeneric_light_001.ogg` (0 to 0.04 s, at 1.3 speed) | -12 dB |
 | `punching_bag_thump.wav` | Impact Sounds `impactPunch_heavy_002.ogg` | -1 dB |
 | `punching_bag_thump_take2.wav` | Impact Sounds `impactPunch_heavy_000.ogg` | -1 dB |

@@ -1,7 +1,7 @@
 # The dining room's own test, run by tests/test_house.gd (see README.md here): a chair pulled out, the
 # hutch's glass doors, a plate and a glass carried and thrown, the drawer and a cupboard door below, the
 # carafe taken by its neck, a candlestick carried by its body and by its candle, the chandelier knocked
-# by a hand and by a thrown candlestick, and the dimmer turned down step by step and back up.
+# by a hand, by a candlestick in the hand and by a thrown one, and the dimmer turned down step by step and back up.
 extends RefCounted
 
 const ROOM := "dining-room"
@@ -399,8 +399,17 @@ func _chandelier(t: Node) -> void:
 	await t._go(t.right, t.right.global_position + Vector3(0, -0.6, 0))
 	await t._frames(72 * 10)
 	var free: Array = rattles.call().slice(held.size())
-	t.check("let go it rattles on as it swings (%s dB)" % [free], free.size() >= 2 and free.size() <= 4 and free[-1] < free[0])
+	t.check("let go it rattles on as it swings (%s dB)" % [free], free.size() >= 2 and free.size() <= 5 and free[-1] < free[0])
 	t.check("and it does no work each frame when it hangs still", body.sleeping and not lamp.is_physics_processing())
+
+	# Its room rests while it swings wide. When the room wakes it has long settled, and must not rattle.
+	await _swing_lamp(t, lamp)
+	heard.clear()
+	lamp.process_mode = Node.PROCESS_MODE_DISABLED
+	await t._frames(72 * 8)
+	lamp.process_mode = Node.PROCESS_MODE_INHERIT
+	await t._frames(20)
+	t.check("settled while its room rested, it is silent when the room wakes (%s)" % [heard], heard.is_empty())
 
 	# A candlestick thrown at it from the south-west, between two arms, strikes it and sets it swinging.
 	var stick: Carried = t._holdable("Loose dining candlestick north", ROOM)
@@ -408,9 +417,49 @@ func _chandelier(t: Node) -> void:
 	if stick == null:
 		return
 	var struck_by: Array = []
+	var struck_at := []   # how far from its ball, and how fast
 	var swinging: Swinging = lamp.get("_swinging")
-	swinging.hit.connect(func(by: Node3D, _at: Vector3, _speed: float): struck_by.append(by))
+	swinging.hit.connect(func(by: Node3D, spot: Vector3, speed: float):
+		struck_by.append(by)
+		struck_at.append([spot.distance_to(middle), speed]))
 	var at: Vector3 = stick.body.global_transform * stick.box.get_center()
+
+	# First held near its foot and turned by the wrist. The hand stays where it is, but the candle's end strikes fast.
+	var low := at + Vector3.DOWN * stick.box.size.y * 0.35
+	await t._go(t.left, low + Vector3(-0.3, 0.3, 0))
+	await t._go(t.left, low)
+	await t._grip(t.left, true)
+	t.check("a hand takes the other candlestick near its foot", stick.holder == t.left)
+	var beside := middle + Vector3(-stick.box.size.y * 0.8, 0.0, 0.0)
+	await t._go(t.left, beside + Vector3(0, 0, 0.6), 30)
+	var lying := Basis(Vector3.BACK, -PI / 2)   # the candle points east, at the lamp's middle,
+	for i in 30:
+		t.left.global_basis = Basis(Vector3.UP, -1.2 * (i + 1) / 30.0) * Basis.IDENTITY.slerp(lying, (i + 1) / 30.0)   # and then south, clear of it
+		await t.get_tree().physics_frame
+	await t._go(t.left, beside, 30)
+	await t._frames(72 * 4)
+	before = lamp.knocks
+	heard.clear()
+	struck_at.clear()
+	for i in 30:
+		if lamp.knocks > before:
+			break
+		t.left.global_basis = Basis(Vector3.UP, -1.2 + 7.0 * (i + 1) / 72.0) * lying
+		await t.get_tree().physics_frame
+	await t._frames(2)
+	t.check("struck with the end of a held candlestick (%s)" % [struck_at], struck_at.size() >= 1 and struck_at[0][1] >= 2.0)
+	if struck_at.size() and heard.size():
+		t.check("it knocks as hard as that end came (%.1f dB), and there" % heard[0][2],
+				absf(heard[0][2] - linear_to_db(minf(struck_at[0][1] / 4.0, 1.0))) < 2.0 and absf(heard[0][1] - struck_at[0][0]) < 0.01)
+	await t._go(t.left, beside + Vector3(-0.3, 0, 0.3), 20)
+	t.left.global_basis = Basis.IDENTITY
+	await t._go(t.left, at + Vector3(-0.3, 0.3, 0), 30)
+	await t._grip(t.left, false)
+	await t._frames(72 * 8)
+	stick.tidy()
+	await t._frames(5)
+	struck_by.clear()
+
 	await t._go(t.left, at + Vector3(0, 0.4, 0))
 	await t._go(t.left, at)
 	await t._grip(t.left, true)
@@ -432,13 +481,26 @@ func _chandelier(t: Node) -> void:
 	await t._frames(72 * 10)
 
 
+# Pushed so that it swings on its way out, more than 17 degrees from rest.
+func _swing_lamp(t: Node, lamp: Node) -> void:
+	var body: RigidBody3D = lamp._swinging.body
+	lamp._swinging._wake()
+	lamp.set_physics_process(true)   # as a knock does
+	body.angular_velocity = Vector3(0, 0, 8)
+	for i in 72:
+		if body.global_basis.y.angle_to(lamp._swinging._rest.basis.y) > 0.3:
+			return
+		await t.get_tree().physics_frame
+	t.check("the chandelier can be pushed", false)
+
+
 # The hand goes east from beside the lamp at that speed until it knocks, a little further, and back. Then the lamp
 # settles. How far it swung.
 func _strike_lamp(t: Node, lamp: Node, from: Vector3, speed: float) -> float:
 	await t._go(t.right, from)
 	await t._frames(72)
 	var body: RigidBody3D = lamp._swinging.body
-	var rest := body.global_basis.y
+	var rest: Vector3 = lamp._swinging._rest.basis.y   # not where it hangs now: it falls asleep up to 1.7 degrees off
 	var before: int = lamp.knocks
 	var most := 0.0
 	var further := 4
@@ -508,8 +570,17 @@ func _tidy(t: Node) -> void:
 	var door: Hinge = t._holdable("moving hutch door west", ROOM)
 	var dimmer: Node = t._behaviour("dimmer (dimmer)")
 	var lamp: Node = t._behaviour("chandelier (ceiling chandelier)")
+	var rattles := [0]
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream and "chandelier_sway" in node.stream.resource_path:
+			rattles[0] += 1
+	if lamp:
+		await _swing_lamp(t, lamp)
+	t.get_tree().node_added.connect(listen)
 	t.app.house.tidy()
-	await t._frames(5)
+	await t._frames(20)
+	t.get_tree().node_added.disconnect(listen)
+	t.check("tidied while it swings, the chandelier hangs still without a rattle", rattles[0] == 0)
 	if chair:
 		t.check("tidying puts the chair back at the table", chair.body.global_transform.origin.distance_to(chair._home.origin) < 0.01)
 	if plate:

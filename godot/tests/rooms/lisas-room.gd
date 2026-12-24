@@ -131,6 +131,7 @@ func _sliding_book(t: Node) -> void:
 	await t._go(t.left, spine)
 	await t._grip(t.left, true)
 	t.check("a hand takes a book by its spine", book.holder == t.left)
+	var since := heard.size()
 	var quick := await _watch(t, book, INF, func():
 		await t._pull(t.left, book, spine, 0.13)
 		await t._frames(20))
@@ -142,7 +143,12 @@ func _sliding_book(t: Node) -> void:
 	await t._go(t.left, out + Vector3(0.1, 0.1, 0))
 	await t._go(t.left, out)
 	await t._grip(t.left, true)
-	var since := heard.size()
+	await t._go(t.left, out + book._axis * (book.high - book.offset() + 0.02), 10)
+	await t._frames(20)
+	t.check("pulled as far as it goes it just stops, with no sound but the scrape (%.3f m) %s" % [book.offset(), heard.slice(since)],
+			book.offset() > book.high - 0.003 and heard.size() == since)
+	await t._go(t.left, out, 10)
+	since = heard.size()
 	var back := await _watch(t, book, INF, func():
 		await t._pull(t.left, book, out, -(book.offset() - 0.01))
 		await t._grip(t.left, false)
@@ -181,11 +187,11 @@ func _loose_book(t: Node) -> void:
 	await t._go(t.right, at)
 	await t._grip(t.right, true)
 	t.check("a hand takes a book from the bottom shelf", book.holder == t.right)
-	var drawn := await _watch(t, book, 0.09, func():
+	var drawn := await _watch(t, book, book.box.size.x * 0.8, func():
 		await t._go(t.right, at + Vector3(0.3, 0, 0), 60)    # out of the shelf
 		await t._go(t.right, at + Vector3(0.3, 0.6, 0), 30))  # and up to look at
 	t.check("it comes out of the shelf (%.2f m)" % book.body.global_position.distance_to(home.origin), book.body.global_position.distance_to(home.origin) > 0.4)
-	_check_scrape(t, "drawn out of its gap, the papery scrape", drawn, 10)
+	_check_scrape(t, "drawn out of its gap, the papery scrape", drawn, 25)
 	var back := [false]
 	var on_back := func(): back[0] = true
 	book.put_back.connect(on_back)
