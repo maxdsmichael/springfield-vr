@@ -2397,6 +2397,40 @@ func _ways_off() -> void:
 			driver.request(&"door")
 			await _tick(144)
 			_check(not ride.riding and Player.carrier == null and not app.get_meta("town_driving", false), "and out of it nobody drives")
+	# X as you roll by: you sit in the car, and the board rolls on alone. In there no board takes you on.
+	var pink: Node3D = driver._pink
+	var parked := Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(26, 0, 17.76))
+	pink._feel(26, 17.76, parked.basis, pink._heights)
+	pink.go(pink._ride(parked))
+	pink._show(0)
+	for car: Node3D in [app.car, pink]:
+		var ahead: Vector3 = -car.global_basis.z
+		var door: Vector3 = car.global_transform * (Vector3(-1.6, 0, 0) if car == app.car else car.DOOR + Vector3(-.7, 0, 0))
+		var start := door - ahead * 1.6
+		if await _mount(_on_land(start.x, start.z), car.global_rotation.y):
+			ride.speed = 2.0
+			while ride.riding and (_deck() - door).dot(ahead) < -.4:
+				await _tick()
+			var rolls := ride.speed
+			await _control(left, "ax_button", true)
+			await _control(left, "ax_button", false)
+			var rolled_from := _deck()
+			for i in 72:
+				if not ride.riding and Player.carrier == car:
+					break
+				rolled_from = _deck()
+				await _tick()
+			var leaves := Vector2(body.linear_velocity.x, body.linear_velocity.z).length()
+			await _tick(36)
+			_check(rolls > 1.5 and not ride.riding and Player.carrier == car and leaves > .8 and (_deck() - rolled_from).dot(ahead) > .3 and body.global_basis.y.y > .99,
+					"X at %.1f m/s beside %s: you sit in it, and the board rolls on at %.1f m/s, %.2f m in half a second" % [rolls, car.name, leaves, (_deck() - rolled_from).dot(ahead)])
+			await _tick(144)
+			ride.step_on()
+			await _tick(20)
+			_check(not ride._may() and not ride.riding and Player.carrier == car, "and none takes you on in there")
+			driver.request(&"door")
+			await _tick(144)
+	pink.go_home()
 	ride.step_off(false)
 
 

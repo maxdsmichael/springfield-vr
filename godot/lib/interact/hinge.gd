@@ -18,8 +18,10 @@
 class_name Hinge
 extends Holdable
 
-signal opened   # it has left its shut position
-signal shut     # it is back, and latched
+signal opened     # it has left its shut position: it is past `shut_within`
+signal shut       # it is back, and latched
+signal unlatched  # it has just come free of its latch. The click belongs here: `opened` comes 6 degrees later
+signal shutting   # `lead` seconds before `shut`, so that the blow in a recording falls together with the leaf
 
 const FOLLOW := 20.0      # how eagerly a held door goes to the hand's angle, per second
 const TOP_SPEED := 12.0   # radians a second: the fastest a hand can swing it
@@ -40,6 +42,7 @@ var high := deg_to_rad(110.0)         # radians: fully open
 var shut_within := deg_to_rad(6.0)    # nearer than this to shut, it closes itself. 0: it never latches
 var stay_open_within := 0.0          # a supported lid rests on its upper stop until taken again
 var stays := false                    # it moves only in a hand, and stands still wherever it is let go: a tap's spout
+var lead := 0.0                       # seconds: so long before the blow its recording begins
 var body: RigidBody3D
 var _rest: Transform3D                # the body when shut
 var _pivot: Vector3                   # a point on the hinge line, in the world
@@ -47,6 +50,8 @@ var _axis: Vector3                    # along the line: a positive angle turns c
 var _across: Vector3                  # any direction square to the axis, to measure angles from
 var _offset := 0.0                    # the hand's angle minus the door's, when it was taken
 var _open := false
+var _free := false                    # `unlatched` has been said,
+var _told := false                    # and `shutting`
 var _box := AABB()                    # the leaf, in its own frame
 var _thin := 0                        # which of the leaf's own axes goes through it, face to face
 var _face := Vector3.ZERO             # out of the leaf's face, in the world, when shut
@@ -300,10 +305,17 @@ func set_angle(radians: float) -> void:
 	body.angular_velocity = Vector3.ZERO
 	_latch(stays or (shut_within > 0.0 and absf(radians) < LATCHED))
 	_open = absf(radians) > LATCHED
+	_free = _open
+	_told = false
 	_balls.clear()
 	if not body.freeze:
 		body.sleeping = false
 		set_physics_process(true)
+
+
+# How long it still takes to come home as fast as it goes there now. Ask when it says `shutting`.
+func until_shut() -> float:
+	return absf(angle()) / maxf(closing_speed, CLOSING)
 
 
 func tidy() -> void:
@@ -465,6 +477,10 @@ func _physics_process(dt: float) -> void:
 		_rest_now()
 		return
 	var a := angle()
+	if not _free and absf(a) > LATCHED:
+		_free = true
+		unlatched.emit()
+	_told = _told and holder == null and absf(a) < shut_within
 	if holder:
 		var want := clampf(a + wrapf(_hand_angle(holder) - _offset - a, -PI, PI), low, high)
 		if _from_line(holder.global_position) < ON_LINE:
@@ -482,6 +498,8 @@ func _physics_process(dt: float) -> void:
 	elif shut_within > 0.0 and absf(a) < LATCHED:
 		closing_speed = maxf(closing_speed, absf(body.angular_velocity.dot(_axis)))
 		_let_hands_out()
+		if not _told:
+			shutting.emit()
 		set_angle(0.0)
 		shut.emit()
 		return
@@ -491,6 +509,9 @@ func _physics_process(dt: float) -> void:
 		var speed := maxf(CLOSING, toward * body.angular_velocity.dot(_axis))   # a slammed door keeps its speed into the frame
 		closing_speed = maxf(closing_speed, speed)
 		_swing_at(toward * speed)
+		if not _told and absf(a) <= speed * lead:
+			_told = true
+			shutting.emit()
 	if _in_face and (felt or not _balls.is_empty()):
 		_push(a, dt)
 	if not _open and absf(a) > maxf(shut_within, LATCHED):

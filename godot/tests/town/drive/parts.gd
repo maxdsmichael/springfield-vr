@@ -135,7 +135,11 @@ func _paints(car: Node3D) -> void:
 			_check(_washes(paint, wash._coats[part], CarWash.GLASS_PAINT if i in panes else CarWash.PAINT) and not paint in worn,
 					"%s: surface %d of %s wears a paint of its own that shows the dirt" % [title, i, part.name])
 			worn.append(paint)
-		_check(panes.size() == int(part == car.prop or "door" in String(part.name) or "liftgate" in String(part.name)), "and %d of them is glass" % panes.size())
+		var winds := "door front" in String(part.name)      # that glass is a part of its own, in the door's paint
+		_check(panes.size() == int(part == car.prop or "door rear" in String(part.name) or "liftgate" in String(part.name)), "and %d of them is glass" % panes.size())
+		if winds:
+			var pane := part.get_node_or_null("window glass") as MeshInstance3D
+			_check(pane != null and pane.mesh.get_surface_count() == 1 and _washes(pane.get_surface_override_material(0) as ShaderMaterial, wash._coats[part], CarWash.GLASS_PAINT), "%s: the window of %s wears the door's dirt" % [title, part.name])
 	for tyre: MeshInstance3D in car.tyres:
 		for i in tyre.mesh.get_surface_count():
 			_check(_washes(tyre.get_surface_override_material(i) as ShaderMaterial, wash._coats[car.prop], CarWash.PAINT),
