@@ -332,7 +332,7 @@ func _sun_shell() -> void:
 		var room := String(house.get_path_to(part).get_name(0))
 		var kind: String = House.extras(part).get("kind", "")
 		if kind == "ceiling":
-			faces.append_array(_lid(part, .05))
+			faces.append_array(_lid(part, .05 if room in town else .13))
 		elif room in town or not part.visible or part.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			continue
 		elif house._yards.has(room):
@@ -377,8 +377,8 @@ func _shade(title: String, faces: PackedVector3Array) -> MeshInstance3D:
 
 # The sun's shadow begins a few centimetres past what throws it (shadow_bias), and a ceiling is a sheet without
 # thickness: the sun shone on the top of every wall as a bright line. A second sheet, unseen, a hand's breadth
-# higher in the floor or the loft, stops it. It reaches a little further than the ceiling, and has its holes for the
-# stairs.
+# higher in the floor or the loft, stops it. It reaches past the middle of the 24 cm walls, or a low sun slips through
+# the slot over them into the next room. Only its outline moves: the holes for the stairs stay as they are.
 func _lid(ceiling: MeshInstance3D, reach: float) -> PackedVector3Array:
 	var faces := ceiling.global_transform * ceiling.mesh.get_faces()
 	var box := ceiling.global_transform * ceiling.get_aabb()

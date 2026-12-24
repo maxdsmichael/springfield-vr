@@ -87,7 +87,8 @@ func _shell() -> void:
 	_lids(sheet)
 
 
-# The sun's shadow starts a few centimetres late. A lid above each ceiling keeps it off the tops of the walls.
+# The sun's shadow starts a few centimetres late. A lid above each ceiling keeps it off the tops of the walls. In the
+# house it reaches past the middle of the 24 cm walls: two rooms' lids leave no slot for a low sun.
 func _lids(sheet: TriangleMesh) -> void:
 	var ceilings := 0
 	var bare := []
@@ -96,11 +97,13 @@ func _lids(sheet: TriangleMesh) -> void:
 			continue
 		ceilings += 1
 		var box := part.global_transform * part.get_aabb()
+		if not view._town_boxes.has(String(app.house.get_path_to(part).get_name(0))):
+			box = AABB(box.position - Vector3(.121, 0, .121), box.size + Vector3(.242, 0, .242))
 		for i in 4:
 			var corner := box.position + Vector3(box.size.x * (i % 2), .04, box.size.z * (i / 2))
 			if sheet.intersect_segment(corner, corner + Vector3.UP * .2).is_empty():
 				bare.append("%s/%s" % [part.owner.name if part.owner else &"?", part.name])
-	_check(ceilings > 20 and bare.is_empty(), "each of the %d ceilings has a lid up to its corners: %s" % [ceilings, bare])
+	_check(ceilings > 20 and bare.is_empty(), "each of the %d ceilings has a lid over its corners: %s" % [ceilings, bare])
 
 
 func run(the_app: Node) -> void:
