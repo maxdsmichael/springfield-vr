@@ -26,6 +26,7 @@ const PAUSE := 0.12      # ...and seconds that pass as well, so that a fast one 
 const FAST := 1.0        # metres a second: a ring this fast is at its loudest and brightest
 const LOUD := -12.0      # decibels: how loud that is
 const DULL := -12.0      # decibels: the treble that a very slow ring lacks (the player's own filter, above 5 kHz)
+const LEAD := 0.024      # seconds of silence before each take, of which a ring skips a chance part (_with_lead)
 const APART := 0.005     # metres past Cloth.GATHERS: rings that touched and came this far apart can clink again
 const HEAVY := 0.85      # the pitch of a stage curtain's hooks: they are bigger than a shower curtain's rings
 const RESTED := 5        # physics steps without a move: the curtain has stopped
@@ -55,8 +56,8 @@ var _used := 0                    # ...and a bit for each take they play
 
 func setup(the_prop: Node3D, _main: Node) -> void:
 	prop = the_prop
-	_slides = Sounds.takes("curtain_ring_slide")
-	_clinks = Sounds.takes("curtain_ring_clink")
+	_slides = _with_lead(Sounds.takes("curtain_ring_slide"))
+	_clinks = _with_lead(Sounds.takes("curtain_ring_clink"))
 	if prop.find_child("stage curtain rod", true, false):
 		_pitch = HEAVY
 	for cloth: Cloth in prop.find_children("*", "Cloth", true, false):
@@ -76,6 +77,20 @@ func setup(the_prop: Node3D, _main: Node) -> void:
 		voices.append(voice)
 		add_child(voice)
 		voice.global_position = curtains[0].part.global_position   # in the room whose walls muffle it
+
+
+# A player begins only with a block of the mixer, some 40 to 90 times a second, and a quick run of rings that all
+# begin on that beat buzzes at its pitch. So every take gets a little silence in front, here, once.
+func _with_lead(takes: Array[AudioStream]) -> Array[AudioStream]:
+	var quiet := PackedByteArray()
+	quiet.resize(int(LEAD * AudioServer.get_mix_rate()) * 2)   # 16 bits, one channel
+	var made: Array[AudioStream] = []
+	for take in takes:
+		var wav := Sounds._as_samples(take)
+		if wav:
+			wav.data = quiet + wav.data
+			made.append(wav)
+	return made
 
 
 func _rings_of(cloth: Cloth) -> Rings:
@@ -146,13 +161,14 @@ func _ring(rings: Rings, i: int, takes: Array[AudioStream], bits: int, speed: fl
 		_used |= bit
 		_begun += 1
 		var voice := voices[v]
-		voice.stream = Sounds.decoded(takes[pick])
+		voice.stream = takes[pick]
 		voice.pitch_scale = _pitch * (1.0 + 0.06 * sin(i * 2.4)) * lerpf(0.95, 1.05, fast)
 		voice.volume_db = loud
 		voice.attenuation_filter_db = DULL * (1.0 - fast)
 		voice.global_position = rings.cloth._corner + rings.cloth._across.normalized() * rings.was[i]
-		voice.play()
-		_busy[v] = now + ceili(voice.stream.get_length() / voice.pitch_scale * Engine.physics_ticks_per_second)
+		var skipped := randf() * LEAD
+		voice.play(skipped)
+		_busy[v] = now + ceili((voice.stream.get_length() - skipped) / voice.pitch_scale * Engine.physics_ticks_per_second)
 		rang.emit(voice)
 		return
 

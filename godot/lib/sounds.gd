@@ -108,12 +108,12 @@ static func _decode(oggs: Array[AudioStreamOggVorbis], made: Dictionary) -> void
 			made[ogg] = samples
 
 
-# An Ogg decoded, as the mixer would play it, into 16-bit samples at the mix rate: a WAV in memory.
-static func _as_samples(ogg: AudioStreamOggVorbis) -> AudioStreamWAV:
+# A sound (an Ogg, mostly) decoded, as the mixer would play it, into 16-bit samples at the mix rate: a WAV in memory.
+static func _as_samples(sound: AudioStream) -> AudioStreamWAV:
 	var rate := int(AudioServer.get_mix_rate())
-	var playback := ogg.instantiate_playback()
+	var playback := sound.instantiate_playback()
 	playback.start(0.0)
-	var data := playback.mix_audio(1.0, ceili(ogg.get_length() * rate)).to_byte_array()   # 32-bit float, left and right
+	var data := playback.mix_audio(1.0, ceili(sound.get_length() * rate)).to_byte_array()   # 32-bit float, left and right
 	var head := PackedByteArray()   # a WAV file's header, for float stereo at that rate
 	head.resize(44)
 	head.encode_u32(0, 0x46464952)    # "RIFF"
@@ -133,7 +133,7 @@ static func _as_samples(ogg: AudioStreamOggVorbis) -> AudioStreamWAV:
 	var wav := AudioStreamWAV.load_from_buffer(head + data, {"force/mono": true, "force/8_bit": false, "force/max_rate": false,
 			"edit/trim": false, "edit/normalize": false, "edit/loop_mode": 1, "compress/mode": 0})
 	if wav:
-		wav.set_path_cache(ogg.resource_path)   # without taking over the file in the resource cache
+		wav.set_path_cache(sound.resource_path)   # without taking over the file in the resource cache
 	return wav
 
 

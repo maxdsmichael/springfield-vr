@@ -367,6 +367,9 @@ func _curtain(t: Node) -> void:
 	var sounds := rang.size()
 	await t._frames(72)
 	t.check("hanging still, it is silent", rang.size() == sounds and not curtain.voices.any(func(v: AudioStreamPlayer3D) -> bool: return v.playing))
+	var quiet := int(curtain.LEAD * AudioServer.get_mix_rate()) * 2
+	t.check("each take begins with a little silence, so that a quick run does not keep the mixer's beat",
+			(curtain._slides + curtain._clinks).all(func(take: AudioStreamWAV) -> bool: return take.data.slice(0, quiet).count(0) == quiet and take.data.size() > quiet * 2))
 	t.check("drawn aside, its rings are gathered off the taps' end (from %.2f m along)" % cloth._rings.min(), cloth._rings.min() > 0.4)
 	reach = await _reach(t, cloth, spot)
 	t.check("and now a hand reaches into the tub where it hung (%.2f m past it)" % -reach, reach < -0.08)
