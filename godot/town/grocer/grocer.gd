@@ -25,6 +25,10 @@ var _labels: Batch
 
 
 func setup(app: Node, lots: Array) -> void:
+	var goods := preload("res://town/grocer/goods.gd").new()
+	goods.name = "Market goods"
+	add_child(goods)
+	goods.setup(lots[app.index["E3-s2"]], app.shells.paint)
 	for site: Dictionary in lots:
 		if site.id != "kwik":
 			continue

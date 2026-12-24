@@ -400,7 +400,8 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader",
 			"res://shaders/pc_hand.gdshader" if Settings.pc_detail else "res://shaders/hand_skin.gdshader",
 			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
-			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader"]:
+			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader",
+			"res://shaders/hung_cloth.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)

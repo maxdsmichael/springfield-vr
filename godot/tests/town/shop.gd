@@ -13,6 +13,7 @@ var _failures := 0
 
 func run(app: Node) -> void:
 	await _frames(10)
+	Sounds.finish_warming(true)   # or a take could be swapped for its samples after the names are noted
 	for sound: String in NAMES:
 		_check(not Sounds.takes(sound).is_empty(), sound + " is shipped")
 		for take in Sounds.takes(sound):

@@ -2,11 +2,29 @@
 #
 # Pat or grab the canvas sling to lounge back in the hammock facing across the lawn toward Bart's
 # treehouse and the barbecue patio; push the stick to hop out onto the grass beside it.
+#
+# The canvas and its cords swing about the line between the two hooks when somebody gets in or out,
+# brushes past or throws something into it. Only what you see swings: the eye of whoever lies in it
+# never moves, which would make a headset sickening. It stops working as soon as it hangs still.
+# Its name in the spec starts with "moving ", so the cords bring their own outline along.
 extends Node3D
+
+const PULL := 13.0      # how hard its weight brings it back
+const FRICTION := 0.85
+const STRETCH := 0.045  # how much deeper it hangs with somebody in it, as a share
 
 var app: Node
 var prop: MeshInstance3D
 var seat: Holdable
+var _canvas: Array[Node3D] = []        # the sling and its cords
+var _still: Array[Transform3D] = []
+var _hook: Vector3                     # a point on the line it swings about
+var _along: Vector3
+var _angle := 0.0
+var _speed := 0.0
+var _load := 0.0
+var _eye: Vector3
+var _look := Timer.new()               # while somebody lies in it: are they still there?
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -47,7 +65,97 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	seat.allowed = func(_hand: XRController3D) -> bool:
 		return not app.player.seated and not eye.is_equal_approx(app.player.seat_eye)
 	seat.taken.connect(func(_hand: XRController3D):
-		app.player.sit(eye, yaw, stand))
+		app.player.sit(eye, yaw, stand)
+		_push(0.75)
+		_look.start())
 	spot.add_child(seat)
 	spot.add_to_group("seats")
 	spot.set_meta("seat", {"holdable": seat})
+	_eye = eye
+	_hang_free()
+
+
+func _hang_free() -> void:
+	set_process(false)
+	var cords := prop.get_parent().get_node_or_null(NodePath(String(prop.name) + " cords")) as MeshInstance3D
+	if cords == null:
+		return
+	var box := cords.global_transform * cords.mesh.get_aabb()
+	_hook = Vector3(box.get_center().x, box.end.y, box.get_center().z)
+	_along = Vector3.BACK if box.size.z > box.size.x else Vector3.RIGHT
+	for node: Node3D in [prop, cords]:
+		_canvas.append(node)
+		_still.append(node.global_transform)
+	_look.wait_time = 0.25
+	_look.timeout.connect(_check_seat)
+	add_child(_look)
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = (prop.global_transform * prop.mesh.get_aabb()).size
+	var near := Area3D.new()
+	near.collision_layer = 0
+	near.collision_mask = FoliageTouch.PLAYER | Layers.ITEMS
+	near.monitorable = false
+	near.add_child(shape)
+	add_child(near)
+	near.global_position = (prop.global_transform * prop.mesh.get_aabb()).get_center()
+	near.body_entered.connect(_brushed)
+
+
+func _brushed(by: Node3D) -> void:
+	var going := Vector3.ZERO
+	if by is CharacterBody3D:
+		going = by.velocity
+	elif by is RigidBody3D:
+		going = by.linear_velocity * minf(by.mass, 1.0)
+	# Below its hooks, a push toward +X turns it the positive way about Z.
+	_push(clampf(_along.cross(Vector3.DOWN).dot(going) * 0.35, -0.8, 0.8))
+
+
+func _push(speed: float) -> void:
+	if _canvas.is_empty() or absf(speed) < 0.03:
+		return
+	_speed += speed
+	set_process(true)
+
+
+func _occupied() -> bool:
+	return app.player.seat_eye.is_equal_approx(_eye)
+
+
+func _check_seat() -> void:
+	if not _occupied() and not app.player._changing:
+		_look.stop()
+		_push(-0.75)   # they pushed off it to get out
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	_speed -= (PULL * _angle + FRICTION * _speed) * dt
+	_angle += _speed * dt
+	var heavy := 1.0 if _occupied() else 0.0
+	_load = lerpf(_load, heavy, 1.0 - exp(-4.0 * dt))
+	if absf(_angle) < 0.0015 and absf(_speed) < 0.004 and absf(_load - heavy) < 0.01:
+		_angle = 0.0
+		_speed = 0.0
+		_load = heavy
+		set_process(false)
+	_pose()
+
+
+func _pose() -> void:
+	var swing := Basis(_along, _angle)
+	if _load > 0.0:
+		swing *= Basis.from_scale(Vector3(1, 1 + STRETCH * _load, 1))
+	var about := Transform3D(swing, _hook - swing * _hook)
+	for i in _canvas.size():
+		_canvas[i].global_transform = about * _still[i]
+
+
+func tidy() -> void:
+	_look.stop()
+	_angle = 0.0
+	_speed = 0.0
+	_load = 0.0
+	set_process(false)
+	_pose()

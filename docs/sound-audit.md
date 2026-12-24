@@ -129,6 +129,7 @@ Listen through two full repeats in each place on the headset. The longest repeat
 - Move between the kitchen window and the rumpus room window. Listen for changes with the wind. Check the front door open and shut, then listen from upstairs and the basement.
 - Listen for the delay between lightning and thunder in a storm. Steady rain should have no thunder.
 - Scatter dry leaves in autumn. Listen for a short swish or crackle where the leaves move. The [park rustles](https://freesound.org/people/SpinOpel/sounds/771130/) and [dry leaf crackles](https://freesound.org/people/Garuda1982/sounds/528853/) should vary without a separate shoe thump.
+- Walk through a hedge with PC detail on, or throw a ball into it. Listen for a soft swish with each stride. In winter, throw a snowball into it too. It should swish and crumble (`snow_scoop.ogg`), not thud. The three park rustles are dry leaves standing in for green ones. A recording of a living hedge would suit it better.
 - Listen at noon and after dark in summer. Check for a quieter winter and wind in the autumn leaves.
 
 ## Shopping list

@@ -27,6 +27,11 @@ const WEAVE := 0.065         # metres between the points of small cloths/rags.
 const WEAVE_CURTAIN := 0.068 # metres for large curtains (<= 1.4 * Hands.PUSH = 0.084 so balls never slip through)
                              # It must stay under 1.4 times the size of a hand's balls (Hands.PUSH = 0.06), or hands slip through
 const PLEAT := 0.012         # how far alternate columns stand out, so a hanging cloth shows folds
+const GATHER := 0.018        # metres: how far back a curtain's pleats go, gathered on its rings
+const FOREFOLD := 0.009      # metres: and how far forward. Less, or a hand's ball could get behind them (GAP)
+const SCALLOP := 0.012       # metres: how much lower a curtain's hem hangs at the front of a pleat
+const BOW := 0.018           # metres: how far a curtain's sides draw in half way down
+const PASSING := 0.5         # metres: a walker this near a curtain draws it after them
 const SWINGS := 1.5          # seconds a rag swings after the door it hangs on has stopped
 const KNOCKED := 0.12        # a rag pushed this far out of place comes off its rail
 const NEAR := 0.3            # hands further than this from where it hangs aren't measured point by point
@@ -45,7 +50,7 @@ const GATHERS := 0.02        # metres: how close together its rings bunch up
 const BACKSTOP := 0.4        # metres: how thick the block behind a curtain is. Thick, so no point swings through in one step
 const HANGS_OFF := 0.05      # metres: how far a curtain hangs in front of what is behind it: its room to be knocked back
 const GAP := 0.01            # metres: the room a hand's ball leaves the cloth, between itself and what is behind a curtain.
-                             # With a ball's size it must come to more than HANGS_OFF + PLEAT, or a fast hand's ball gets behind the cloth
+                             # With a ball's size it must come to more than HANGS_OFF + FOREFOLD, or a fast hand's ball gets behind the cloth
 const IN_WALL := 0.2         # metres: a ball this far behind a curtain is not a hand pressing on it: it is out of the window
 const BACKING := 0.1         # metres: how thick the slab behind a curtain that stops hands is
 
@@ -85,6 +90,8 @@ var _wall: Vector3           # a point on the back of the pattern: a curtain goe
 var _pushed := {}            # a hand's ball near a curtain, by id -> where it was last step
 var _rings: Array[float] = []   # how far along the rail each of a curtain's pins is, metres
 var _slid := false           # a ring has moved this step
+var _slack := 0.0            # metres: how far a rag pegged on a line dips between its two pegs
+var _holds := KNOCKED        # how far a rag is pushed before it comes off
 var _rehang := Vector3.INF    # a coat can be returned by putting its collar over the peg
 var _shirt := false
 var _garment := false
@@ -168,7 +175,7 @@ static func make(pattern: MeshInstance3D, sort: String, on: Node3D = null, rail 
 		cloth._paint.set_shader_parameter("picture", preload("res://textures/corn.svg"))
 	else:
 		cloth._colour = Matter.colour_of(pattern)
-		var picture := _drawing(cloth._colour, Vector2(box.size[wide], drop), 0 if cloth.rag else roundi(box.size[wide] / 0.08))   # no fold strokes on a rag: one would run over the rail and look like a slit
+		var picture := _drawing(cloth._colour, Vector2(box.size[wide], drop), 0 if cloth.rag else cloth._columns - 1)   # no fold strokes on a rag: one would run over the rail and look like a slit
 		if (look == "coat" or cloth._shirt) and cloth.rag:   # the front starts just past the rail
 			_coat(picture, cloth._colour, (cloth._flap + 1.0) / (cloth._total - 1.0), cloth._shirt)
 			if rail.has_volume():
@@ -209,11 +216,37 @@ static func _drawing(colour: Color, size: Vector2, folds: int) -> Image:
 	var h := picture.get_height()
 	for edge: Rect2i in [Rect2i(0, 0, w, line), Rect2i(0, h - line, w, line), Rect2i(0, 0, line, h), Rect2i(w - line, 0, line, h)]:
 		picture.fill_rect(edge, INK)
-	for fold in folds:   # each a different length, the same every time
-		var top := 0.05 + 0.12 * ((fold * 37) % 5) / 5.0
-		var bottom := 0.45 + 0.45 * ((fold * 53) % 7) / 7.0
-		picture.fill_rect(Rect2i(int(w * (fold + 0.5) / folds), int(h * top), line, int(h * (bottom - top))), INK)
+	if folds:
+		_pleats(picture, colour, folds)
 	return picture
+
+
+# Shade between a curtain's pleats, one for every two columns of its points, so the paint lies in the
+# real folds. Tight where it is gathered on the rings and wider toward the hem, each a little different.
+# Every band is laid on in a few narrower coats, so it has no hard edge, and the line in the deepest
+# part of a fold tapers away below the rings.
+static func _pleats(picture: Image, colour: Color, gaps: int) -> void:
+	const COATS := 5
+	var w := picture.get_width()
+	var h := picture.get_height()
+	var line := maxi(2, int(LINE * DRAWN))
+	var gap := w / float(gaps)
+	for y in range(line, h - line, 4):
+		var t := y / float(h)
+		var tall := mini(4, h - line - y)
+		for column in gaps + 1:
+			var middle := column * gap
+			var front := column % 2 == 0   # the front of a pleat catches the light
+			var wide := gap * (0.30 * (1.0 - 0.4 * t) if front else 0.42 + 0.16 * t + 0.05 * sin(5.0 * t + column * 2.1))
+			for coat in COATS:
+				var share := (coat + 1.0) / COATS
+				var half := wide * (1.0 - 0.75 * coat / COATS)
+				var left := maxi(line, int(middle - half))
+				picture.fill_rect(Rect2i(left, y, mini(w - line, int(middle + half)) - left, tall),
+						colour.lightened(0.13 * share) if front else colour.darkened(0.24 * share))
+			var ends := 0.13 + 0.16 * fposmod(column * 0.37, 1.0)
+			if not front and t < ends:
+				picture.fill_rect(Rect2i(int(middle), y, maxi(1, roundi(line * (1.0 - t / ends))), tall), colour.darkened(0.62))
 
 
 # A coat, drawn on the part of a rag that hangs in front of its rail (from `front`, a share of the
@@ -311,12 +344,58 @@ func _ready() -> void:
 	if rag:
 		Water.register_wiper(self)
 	part = _pattern
-	within = 0.07
+	within = 0.07 if rag else 0.08   # the back of a pleat is further from a hand that presses on it
 	locks_hand = false   # the cloth comes with the hand, not the hand with the cloth
 	priority = 1         # a hand on a rag takes the rag, not the door it hangs on
 	taken.connect(_on_taken)
 	released.connect(_on_released)
 	hit.connect(func(_by: Node3D, _at: Vector3, _speed: float): _wake_loose())
+	_hang()
+	if not rag and _on == null and Settings.pc_detail:
+		_feel_passers()
+
+
+# Somebody walking close by pulls a curtain after them, once. The physics engine says when, so a
+# curtain nobody passes does no work for it, and the push dies away by itself.
+func _feel_passers() -> void:
+	var box := BoxShape3D.new()
+	box.size = _across.abs() + _down.abs() + _out.abs() * PASSING
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	var near := Area3D.new()
+	near.collision_layer = 0
+	near.collision_mask = FoliageTouch.PLAYER
+	near.monitorable = false
+	near.add_child(shape)
+	add_child(near)
+	near.global_transform = Transform3D(Basis.IDENTITY, _sheet_mid + _out * PASSING * 0.5)
+	near.body_entered.connect(_passed)
+
+
+func _passed(walker: Node3D) -> void:
+	var going: Vector3 = walker.velocity if walker is CharacterBody3D else Vector3.ZERO
+	var along := going.dot(_across.normalized())
+	if going.length() > 0.3:
+		nudge(_across.normalized() * clampf(along, -2.0, 2.0) * 0.16 + _out * minf(going.length(), 2.0) * 0.22)
+
+
+# A breath of air on all of it at once, metres a second.
+func nudge(push: Vector3) -> void:
+	if is_instance_valid(soft) and soft.can_process() and _point < 0 and not _sleeping_loose:
+		PhysicsServer3D.soft_body_apply_central_impulse(soft.get_physics_rid(), push * soft.total_mass)
+
+
+# A rag on a washing line. Only its edge goes over the line, or the wind would beat one half through
+# the other. It dips between its two pegs, and only a hand gets it off. `draw` is given its width and
+# whole length in metres and the share of that behind the line, and returns its picture.
+func peg_up(draw: Callable, slack: float) -> void:
+	_total += 1 - _flap
+	_flap = 1
+	var picture: Image = draw.call(Vector2(_across.length(), _down.length() * (_total - 1.0) / (_rows - 1.0)), (_flap + 0.5) / (_total - 1.0))
+	picture.generate_mipmaps()
+	_paint.set_shader_parameter("picture", ImageTexture.create_from_image(picture))
+	_slack = slack
+	_holds = INF
 	_hang()
 
 
@@ -359,6 +438,10 @@ func _hang() -> void:
 			var u := column / (_columns - 1.0)
 			var d := absf(u - 0.5) * 2.0
 			var pleat := _out * (PLEAT if column % 2 == 0 else -PLEAT) * minf(below, 1.0)
+			if not rag:   # gathered on its rings, so the pleats start at the very top
+				pleat = _gather(column)
+				if row == rows - 1 and column % 2 == 0:
+					pleat += _down.normalized() * SCALLOP
 			if rag:   # a rag's folds stand out from its rail on both sides, never into it
 				pleat = _out * (PLEAT if column % 2 == 0 else 0.0) * minf(below, 1.0) * (-1.0 if behind else 1.0)
 			st.set_normal(_out)
@@ -366,7 +449,11 @@ func _hang() -> void:
 			var across := _across * u
 			if _shirt or _garment:
 				across = _across * 0.5 + (across - _across * 0.5) * width
+			if not rag and (column == 0 or column == _columns - 1):   # hung cloth is never ruler straight
+				across += _across.normalized() * (BOW * sin(PI * t) * (1.0 if column == 0 else -1.0))
 			var pos := _corner + across + _down * t + pleat - (_out * _fold if behind else Vector3.ZERO)
+			if _slack > 0.0:
+				pos += _down.normalized() * (_slack * sin(PI * clampf((u - 0.1) / 0.8, 0.0, 1.0)) * (1.0 - 0.6 * t))
 			if _garment:
 				var span_ratio := absf(across.length() - _across.length() * 0.5) if false else (across - _across * 0.5).length() / maxf(_across.length() * 0.5, 0.001)
 				var peg_clear := smoothstep(0.10, 0.28, maxf(span_ratio, (below - 1.4) * 0.22))
@@ -788,10 +875,10 @@ func _physics_process(_dt: float) -> void:
 		drawn.emit()
 		_back()
 		for column in _columns:
-			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[column], _corner + _across.normalized() * _rings[column])
+			PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[column], _corner + _gather(column) + _across.normalized() * _rings[column])
 	if rag and not loose and (_on == null or _swung > SWINGS):
 		var active_check := _point >= 0 or (_on != null and _swung <= SWINGS + 0.5) or _any_pusher_near(0.08)
-		if (active_check or ((Engine.get_physics_frames() + get_instance_id()) & 15) == 0) and out_of_place() > KNOCKED:
+		if (active_check or ((Engine.get_physics_frames() + get_instance_id()) & 15) == 0) and out_of_place() > _holds:
 			_come_off()
 
 
@@ -828,6 +915,10 @@ func _keep_off() -> void:
 				var ahead := (_rings[column] - middle) * signf(moved)
 				if ahead > 0.0 and ahead < Hands.PUSH:
 					_shove(column, middle + Hands.PUSH * signf(moved))
+
+
+func _gather(column: int) -> Vector3:
+	return _out * (FOREFOLD if column % 2 == 0 else -GATHER)
 
 
 # What stops a hand behind a curtain reaches as far along the rail as the curtain's rings do.

@@ -106,6 +106,7 @@ func shake(p: Vector3, strength: float, play: Node) -> bool:
 	for tree in trees:
 		if not tree.wood.grow(.06).has_point(p) and not tree.leaves.grow(.06).has_point(p):
 			continue
+		FoliageTouch.knock(p, Vector3.DOWN * strength)
 		if tree.load < .06 or tree.spots.is_empty():
 			return true
 		var lost := tree.load * lerpf(.12, .98, smoothstep(1.0, 6.4, strength))
