@@ -5,6 +5,8 @@
 #   pictures:  the same without --headless, and --pictures <folder> to keep them
 extends Node
 
+const Home := preload("res://town/home/home.gd")
+
 # What it is, the join, and which way is out of the lot.
 const JOINS := [
 	["road, west", Vector2(-1, 16), Vector2(-1, 0)], ["road, east", Vector2(18, 16), Vector2(1, 0)],
@@ -107,8 +109,9 @@ func _barbecue(app: Node) -> void:
 				pan += 1
 	var coals: Node3D = grill.get_node("CharcoalBed/AshBed")
 	_tell(pan > 200 and coals.global_position.y + .34 > dry.y, "the bowl of the barbecue keeps the snow off its pan (%d points)" % pan)
-	for thing: String in ["front-porch/mailbox/mailbox floor", "back-yard/cellar bulkhead/cellar dark well"]:
-		_tell(not app.landscape._coated.has(app.house.get_node(thing)), "no weather in there: " + thing)
+	for thing: String in Home.SHELTERED:
+		var mesh: Node = app.house.find_child(thing, true, false)
+		_tell(mesh != null and not app.landscape._coated.has(mesh), "no weather in there: " + thing)
 
 
 # The blanket of snow at 742 leaves untouched ground alone and knows a shovel's cut.
