@@ -104,7 +104,7 @@ func _store(edge: float, height: float) -> void:
 	_box(0,(height-.44)*.5,-8.93,w,height-.44,.14,PEACH)
 	for side: int in [-1,1]:
 		_box(side*(edge-.07),(height-.16)*.5,-4.43,.14,height-.16,8.86,PEACH)
-		_box(side*(edge-.07),height-.32,-4.43,.146,.28,8.86,TEAL)
+		_box(side*(edge-.07),height-.32,-4.43,.146,.28,8.868,TEAL)     # its ends stand clear of the wall's
 		_box(side*(edge-.15),.217,-4.5,.02,.42,8.72,TEAL)
 		_box(side*(edge-.15),2.679,-4.5,.022,.143,8.72,BRICK)
 		_box(side*(edge-.15),2.823,-4.5,.022,.071,8.72,GOLD)

@@ -1,5 +1,5 @@
 # What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter, no gutter inside the works,
-# no two window rooms in one plane and no daylight behind a gutter.
+# no two window rooms in one plane, no two painted ends in one plane and no daylight behind a gutter.
 extends Node
 
 const Grammar := preload("res://town/exteriors/grammar.gd")
@@ -15,6 +15,7 @@ func run(app: Node) -> void:
 	_ice()
 	_works()
 	_window_rooms()
+	_painted_ends()
 	_daylight()
 	print("WALLS failures=", _failed)
 	get_tree().quit(1 if _failed else 0)
@@ -103,6 +104,24 @@ func _window_rooms() -> void:
 			planes.get_or_add(key, []).append(sheet)
 	if rooms < 500:
 		_failure("Only %d window rooms in the town" % rooms)
+
+
+# The two ends of the grocery's side walls, under the roof: the nearest face is alone in its plane.
+func _painted_ends() -> void:
+	var lot := _lot("E3-s2")
+	var faces := _faces("Buildings E3")
+	for side: float in [-1.0, 1.0]:
+		for up: float in [-.42, -.24]:
+			var at := Vector3(lot.rect.get_center().x + side * (lot.rect.size.x / 2 - .05), lot.floor + lot.height + up, lot.rect.end.y)
+			var hits := []
+			for i in range(0, faces.size(), 3):
+				var hit: Variant = Geometry3D.segment_intersects_triangle(at + Vector3.BACK * .15, at + Vector3.FORWARD * .05,
+						faces[i], faces[i + 1], faces[i + 2])
+				if hit != null:
+					hits.append(hit.z)
+			hits.sort()
+			if hits.size() < 2 or hits[-1] - hits[-2] < .003:
+				_failure("Two faces in one plane at a front corner of the grocery: %s" % [hits])
 
 
 # Look straight down between the wall and the gutter: a roof, a coping or a board has to be in the way.
