@@ -12,6 +12,7 @@ extends Node3D
 
 const ShowVoice := preload("res://lib/show_voice.gd")
 const IN_GAP := 0.03   # metres: a book taken this near its place is being drawn out of the shelf
+const STARTS := 0.004  # metres: it scrapes as it starts, not once it is far enough out to stay there
 const HALF_ROUND := PI    # radians: a globe turned less than this was only touched
 const AFTER := 0.5        # seconds from its last tick to the voice
 const REST := 120.0       # seconds of quiet after it
@@ -34,6 +35,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 			continue
 		if String(part.name).begins_with("moving book"):
 			var slide: Slide = part.find_children("*", "Slide", false, false)[0]
+			slide.opens_at = STARTS
 			slide.opened.connect(func(): Sounds.play("lisa_book_slide", slide.part.global_position, -4.0))
 			slides += 1
 		elif part.has_meta("carried"):

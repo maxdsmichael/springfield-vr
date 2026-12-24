@@ -29,6 +29,7 @@ var high := 0.4             # metres: how far it runs out
 var inside := 0.0           # metres of it, along its line, hidden in the furniture when shut. Hands take only what shows
 var shut_sound := "slide_shut"
 var shut_within := 0.03     # metres: nearer than this to shut, it closes itself. 0: it never does
+var opens_at := 0.0         # metres: so far out it tells that it is `opened`. 0: where it no longer closes itself
 var body: RigidBody3D
 var riders: Array[Carried] = []   # loose things lying in it (Carried.sit_on)
 var _rest: Transform3D      # the body when shut
@@ -228,7 +229,7 @@ func _physics_process(_dt: float) -> void:
 		var pull_in := minf(now, -CLOSING)   # a drawer shoved shut fast keeps its speed rather than braking
 		body.linear_velocity = _axis * pull_in
 		_speed = pull_in
-	if not _open and s > maxf(shut_within, LATCHED):
+	if not _open and s > (opens_at if opens_at > 0.0 else maxf(shut_within, LATCHED)):
 		_open = true
 		opened.emit()
 
