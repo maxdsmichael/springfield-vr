@@ -300,17 +300,25 @@ func _insects() -> void:
 func _butterfly(paint: Material) -> Mesh:
 	var s := Shapes.new()
 	s.tube([Vector3(0, 0, -.034), Vector3(0, 0, -.02), Vector3(0, .001, 0), Vector3(0, .002, .014), Vector3(0, .003, .022)],
-			[0.0, .0042, .0050, .0052, .0], INK, 6)
-	s.ball(Vector3(0, .003, .025), Vector3.ONE * .0052, INK, Basis.IDENTITY, Color.TRANSPARENT, 0.0, 6, 4)
+			[0.0, .0042, .0050, .0052, .0], INK, 10)
+	s.ball(Vector3(0, .003, .025), Vector3.ONE * .0052, INK, Basis.IDENTITY, Color.TRANSPARENT, 0.0, 10, 6)
+	var fore := [Vector2(.004, .012), Vector2(.022, .030), Vector2(.046, .045), Vector2(.061, .045), Vector2(.064, .034), Vector2(.056, .016), Vector2(.042, .003), Vector2(.022, -.003), Vector2(.004, .0)]
+	var hind := [Vector2(.004, .002), Vector2(.022, -.002), Vector2(.040, -.007), Vector2(.049, -.019), Vector2(.044, -.032), Vector2(.034, -.036), Vector2(.026, -.044), Vector2(.015, -.039), Vector2(.005, -.018)]
 	for side: float in [-1.0, 1.0]:
-		s.tube([Vector3(side * .002, .006, .028), Vector3(side * .010, .013, .044), Vector3(side * .015, .014, .051)], [.0008, .0007, .0016], INK, 3)
-		# The front wing sweeps forward to a round tip. The hind wing is a fan with a scalloped hem.
-		for wing: Array in [
-				[Vector2(.004, .012), Vector2(.022, .030), Vector2(.046, .045), Vector2(.061, .045), Vector2(.064, .034), Vector2(.056, .016), Vector2(.042, .003), Vector2(.022, -.003), Vector2(.004, .0)],
-				[Vector2(.004, .002), Vector2(.022, -.002), Vector2(.040, -.007), Vector2(.049, -.019), Vector2(.044, -.032), Vector2(.034, -.036), Vector2(.026, -.046), Vector2(.015, -.041), Vector2(.005, -.018)]]:
+		s.tube([Vector3(side * .002, .006, .028), Vector3(side * .010, .013, .044), Vector3(side * .015, .014, .051)], [.0008, .0007, .0016], INK, 4)
+		# Closed 27-point smooth outlines so the forewing sweeps cleanly and the hindwing fan stays rounded.
+		for wing_i in 2:
+			var ctrl: Array = fore if wing_i == 0 else hind
+			var count := ctrl.size()
 			var line := []
-			for v: Vector2 in wing:
-				line.append(Vector3(v.x * side, 0, v.y))
+			for idx in count:
+				var p0: Vector2 = ctrl[(idx - 1 + count) % count]
+				var p1: Vector2 = ctrl[idx]
+				var p2: Vector2 = ctrl[(idx + 1) % count]
+				var p3: Vector2 = ctrl[(idx + 2) % count]
+				for step in 3:
+					var q := p1.cubic_interpolate(p2, p0, p3, float(step) / 3.0)
+					line.append(Vector3(q.x * side, 0, q.y))
 			if side < 0.0:
 				line.reverse()
 			s.part(2)
@@ -323,14 +331,17 @@ func _butterfly(paint: Material) -> Mesh:
 			for v: Vector3 in line:
 				fill.append(heart + (v - heart) * .80)
 			for face: float in [-1.0, 1.0]:
-				s.frame.origin.y = face * .0018
+				s.frame.origin.y = face * .0004
 				s.card(fill, Color.WHITE)
+			# Place a smooth 14-point pale spot squarely inside the coloured field, flush against the wing membrane.
+			var spot_at: Vector3 = heart.lerp(Vector3(side * .046, 0, .028), .35) if wing_i == 0 else heart.lerp(Vector3(side * .026, 0, -.020), .20)
+			var spot_r := .0050 if wing_i == 0 else .0038
 			s.part(2)
 			for face: float in [-1.0, 1.0]:
-				s.frame.origin.y = face * .0030
+				s.frame.origin.y = face * .0008
 				var dot := []
-				for k in 7:
-					dot.append(heart + (heart - Vector3(0, 0, heart.z * .4)) * .32 + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 7.0) * .0052)
+				for k in 14:
+					dot.append(spot_at + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 14.0) * spot_r)
 				s.card(dot, Color("#fff6da"))
 			s.frame = Transform3D.IDENTITY
 		s.part(0)
