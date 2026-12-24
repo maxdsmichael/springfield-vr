@@ -42,7 +42,7 @@
   ],
   "cupboards": [
     {"name": "console", "face": "west", "drawers": 1, "colours": {"cabinet": "coat rail", "door": "railing", "knob": "brass"}, "box": [[0.851, 1.97, 0.58], [1.153, 2.84, 0.724]]},
-    {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "shelves": 0, "swing": 95, "closet": true}
+    {"name": "closet", "box": [[0.15, 4.4, 0], [1.05, 5.0, 2.05]], "face": "south", "doors": 1, "shelves": 0, "swing": 90, "closet": true}
   ],
   "railings": [
     {"name": "banister", "from": [1.218, 1.08, 0], "to": [1.218, 3.91, 2.74], "height": 0.90, "meets_above": true}

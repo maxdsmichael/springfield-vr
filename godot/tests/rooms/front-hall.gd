@@ -15,6 +15,7 @@ func run(t: Node) -> void:
 	for jacket in ["moving jacket brown", "moving coat green", "moving jacket red"]:
 		await _jacket(t, jacket)
 	_closet_clears_table(t)
+	await _closet_spares_picture(t)
 	await _lights(t)
 	await _console(t)
 	await _grandfather(t)
@@ -393,6 +394,38 @@ func _closet_clears_table(t: Node) -> void:
 		gap = minf(gap, box.position.z - leaf.end.z)   # the table is south of the door: larger z
 	door.tidy()
 	t.check("the closet door, swung right open, misses the side table by %.0f cm" % (gap * 100), gap > 0.04)
+
+
+# The valley picture hangs on the west wall, where the closet door comes round. A hand swings the door to
+# its stop and past it: the door stops short of the picture, which stays on its nail.
+func _closet_spares_picture(t: Node) -> void:
+	var door: Hinge = t._holdable("closet door 1", ROOM)
+	var picture: Carried = t._holdable("Loose valley picture", ROOM)
+	t.check("a picture hangs beside the closet", door != null and picture != null)
+	if door == null or picture == null:
+		return
+	picture.tidy()
+	var hung: Transform3D = picture.body.global_transform
+	var shut: AABB = door.part.global_transform * (door.part as MeshInstance3D).get_aabb()
+	var knob := Vector3(shut.end.x - 0.05, t.app.house.get_node(ROOM).global_position.y + 1.0, shut.end.z)
+	await t._go(t.left, knob + Vector3(0, 0, 0.3))
+	await t._go(t.left, knob)
+	await t._grip(t.left, true)
+	await t._swing(t.left, door, knob, 60)
+	await t._swing(t.left, door, knob, 110, 60)
+	await t._frames(60)
+	t.check("a hand swings the closet door to its stop (%.0f degrees)" % rad_to_deg(door.angle()), door.high - door.angle() < 0.02)
+	var frame: AABB = picture.looks.global_transform * picture.looks.get_aabb()
+	var leaf: AABB = door.part.global_transform * (door.part as MeshInstance3D).get_aabb()
+	var gap := leaf.position.x - frame.end.x
+	t.check("wide open, it stops %.1f cm short of the picture" % (gap * 100), gap > 0.02)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.3, 0.3))
+	await t._frames(90)
+	var fell: float = picture.body.global_position.distance_to(hung.origin)
+	t.check("and the picture stays on its nail (%.3f m off)" % fell, fell < 0.01)
+	door.tidy()
+	picture.tidy()
 
 
 # The light switch by the front door puts the hall's ceiling lamp out, and on again, with a soft click
