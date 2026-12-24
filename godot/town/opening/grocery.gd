@@ -18,18 +18,27 @@ const SHADE := Color("182959")
 const BLUE := Color("4a88c0")
 const TEAL := Color("327270")
 const MINT := Color("99daab")
+const Stock := preload("res://town/grocer/stock.gd")
+# Plain made-up lines. A word goes with a colour, so one product looks the same everywhere.
+const BOXES := [["RICE","OATS","PASTA","CRACKERS","TEA","BEANS","BARLEY"],["BRAN","FLAKES","PUFFS","WHEAT","MALT","CORN","CRISPS"]]
+const JARS := ["JAM","PLUM","HONEY","OLIVES","BEETS","SAUCE","PICKLES"]
+const COLD := ["MILK","JUICE","SALTED","PLAIN","VANILLA","PEAS"]
+const PRICES := ["39¢","35¢","29¢","49¢","45¢","25¢"]
 const STOCK := [BRICK, BLUE, GOLD, TEAL, Color("994d91"), RED, Color("8aba50")]
 
 var _b: RefCounted
 var _d: RefCounted
 var _lights: Node
 var _origin: Transform3D
+var _rng := RandomNumberGenerator.new()
+var _made := {}    # each product is drawn once, then copied along its shelf
 
 
 func build(shell: RefCounted, detail: RefCounted, lights: Node, lot: Dictionary) -> void:
 	_b = shell
 	_d = detail
 	_lights = lights
+	_rng.seed = 742   # the film and every visit see the same shelves
 	_origin = shell.frame
 	var prev: Transform3D = detail.frame
 	_store(lot.rect.size.x * .5, lot.height)
@@ -181,9 +190,6 @@ func _checkout(lane: int) -> void:
 	_box(-1.206,.726,.584,1.219,.047,.029,BRICK)
 	_periodicals(lane)
 	_register(lane)
-	_bags()
-	if lane==0:
-		_groceries()
 
 
 func _register(lane: int) -> void:
@@ -268,50 +274,6 @@ func _periodicals(lane: int) -> void:
 		_box(-2.195+j*.3325,1.26,-.194,.012,.244,.019,STEEL)
 
 
-func _bags() -> void:
-	for i in 2:
-		var x := 1.745+i*.291
-		var y := .942
-		var h := .421-i*.053
-		var z := -.214+i*.139
-		var kraft := Color("d8a563") if i==0 else Color("bd804b")
-		_box(x,y+.01,z,.273,.02,.336,WALNUT)
-		for side: int in [-1,1]:
-			_box(x,y+h*.5,z+side*.164,.281,h,.012,kraft)
-			_box(x+side*.134,y+h*.5,z,.011,h-.025,.317,kraft.darkened(.18))
-			_d.box(Vector3(x,y+h-.03,z+side*.168),Vector3(.285,.045,.014),Color("f6d28a"))
-		_d.panel(x,y+.204,z+.171,.17,.102,TEAL)
-		_d.lettering("FRESH",Vector3(x,y+.204,z+.175),.146,.036,CREAM)
-		for j in 5:
-			_box(x,1.048+j*.063,z,.245,.061,.276,WALNUT)
-
-
-func _groceries() -> void:
-	# The items ride inside the stainless rim, in front of the till.
-	var floor_y := .938
-	_box(-.269,floor_y+.126,.159,.19,.252,.126,BLUE)
-	_d.panel(-.269,1.143,.224,.168,.061,GOLD)
-	_d.panel(-.269,1.011,.225,.151,.054,GOLD)
-	_d.lettering("OATS",Vector3(-.269,1.143,.228),.142,.038,BRICK)
-	_box(-.192,.981,.334,.307,.086,.109,CREAM)
-	for i in 5:
-		_box(-.312+i*.059,1.022,.334,.045,.009,.112,RED if i%2 else GOLD)
-	_d.lettering("ROLLS",Vector3(-.192,.98,.392),.208,.049,BRICK)
-	for i in 2:
-		var p := Vector3(-.081+.353*i,floor_y,.193+.045*i)
-		_round(p,.069,.067,.184,Color("efc97b"))
-		_round(p+Vector3.UP*.184,.069,.071,.021,CREAM)
-		_round(p+Vector3.UP*.205,.062,.062,.004,Color("dfa853"))
-	var bottle := Vector3(.096,floor_y,.239)
-	var green := Color("205537")
-	_round(bottle,.074,.074,.221,green,14)
-	_round(bottle+Vector3.UP*.221,.074,.031,.054,green,14)
-	_round(bottle+Vector3.UP*.275,.031,.031,.071,green)
-	_round(bottle+Vector3.UP*.346,.037,.037,.019,BRICK)
-	_d.panel(.096,1.061,.315,.114,.124,CREAM)
-	_d.lettering("POP",Vector3(.096,1.06,.319),.096,.051,INK)
-
-
 func _aisle(index: int) -> void:
 	_box(0,.096,0,.94,.176,4.22,INK)
 	_box(0,.934,0,.092,1.50,4.184,TEAL)
@@ -327,15 +289,8 @@ func _aisle(index: int) -> void:
 			_d.panel(0,y,.461,4.083,.032,CREAM)
 			for j in 6:
 				var x := (j-2.5)*.68
-				var label: Color = STOCK[(i+row*2+index+j)%7]
 				_d.panel(x,y,.466,.112,.051,GOLD)
-				for k in 3:
-					var cx := x+(k-1)*.214
-					var h := .305-.026*((j+row*2+k%2)%4)
-					_box(cx,y+.023+h*.5,.269,.204,h,.305,label)
-					_d.panel(cx,y+.63*h,.425,.154,.077,CREAM)
-					_d.panel(cx,y+.63*h,.428,.096,.021,BRICK)
-					_d.panel(cx,y+.266*h,.424,.198,.032,INK)
+				_facing(x,y+.023,(i+row*2+index+j)%7,(i+j+row*2+index)%4,j+row*2,index)
 	_b.frame = pose
 	_d.frame = pose
 	for i in 2:
@@ -354,11 +309,123 @@ func _aisle(index: int) -> void:
 	_d.frame = pose
 
 
+# One product across three facings. Shoppers have turned a few, taken others
+# and pushed the rest to the back, so no two lengths of shelf repeat.
+func _facing(x: float, y: float, line: int, kind: int, step: int, aisle: int) -> void:
+	var tint: Color = STOCK[line]
+	if kind%2==1:
+		var jars := kind==3
+		for k in 4 if jars else 5:
+			for n in 1 if jars or _rng.randf()>.72 else 2:
+				var at := Vector3(x+((k-1.5)*.15 if jars else (k-2)*.124)+_rng.randf_range(-.006,.006),
+						y+n*.122,.394+_rng.randf_range(-.03,.012))
+				# People leave a jar with its label not quite to the front.
+				_set_down("jar" if jars else "tin",line,at,_rng.randf_range(-.35,.35))
+		# The next cases stand behind them in the shade.
+		_d.box(Vector3(x,y+.1,.2),Vector3(.6,.2,.17),tint.darkened(.5))
+		return
+	for k in 3:
+		if _rng.randf()<.09:
+			continue
+		var lean := 0.
+		if _rng.randf()<.08:
+			lean = -.13 if k==2 else .13 if k==0 else 0.
+		# A leaning box turns on its lower edge and rests on the one beside it.
+		var foot := Vector3(-.09*signf(lean)*(1-cos(lean)),sin(absf(lean))*.09,0)
+		var at := Vector3(x+(k-1)*.216,y,.262+_rng.randf_range(-.035,.028))
+		_set_down("box %d %d" % [aisle,step%4],line,at+foot,_rng.randf_range(-.075,.075),lean)
+
+
+func _set_down(kind: String, line: int, at: Vector3, turned: float, lean := 0.) -> void:
+	var key := "%s/%d" % [kind,line]
+	if not _made.has(key):
+		_made[key] = _ware(kind,line)
+	_made[key].stamp(_d,Transform3D(Basis(Vector3.UP,turned)*Basis(Vector3.BACK,-lean),at))
+
+
+func _ware(kind: String, line: int) -> Stock:
+	var b := Stock.new()
+	var tint: Color = STOCK[line]
+	var pale := tint.get_luminance()>.42
+	match kind.get_slice(" ",0):
+		"box":
+			var size := Vector3(.184,.305-.026*int(kind.get_slice(" ",2)),.305)
+			b.packet(size,tint)
+			b.box(Vector3(0,size.y+.0005,.02),Vector3(.172,.0015,.005),tint.darkened(.45))
+			_front(b,size,BOXES[int(kind.get_slice(" ",1))][line],tint,line%3)
+		"tin":
+			b.tin(.052,.12,tint,12)
+			b.band(.03,.052,.0535,CREAM,12)
+			b.band(.05,.012,.0545,tint.darkened(.25),12)
+		"jar":
+			b.jar(.066,.2,tint.lerp(GOLD,.2),CREAM if line%2 else BRICK,14)
+			b.band(.036,.076,.0668,CREAM,14)
+			b.band(.036,.01,.0674,tint.darkened(.2),14)
+			b.wrapped(JARS[line],.08,.0678,.094,.026,INK)
+		"carton":
+			b.carton(Vector3(.196,.335,.196),tint,Color("f4efe0"))
+			b.lettering(COLD[int(kind.get_slice(" ",1))],Vector3(0,.166,.1015),.124,.034,INK)
+		"bottle":
+			b.bottle(.078,.325,tint.lerp(GOLD,.35),CREAM,14)
+			b.band(.055,.09,.0788,CREAM,14)
+			b.wrapped("JUICE",.1,.0798,.1,.034,INK)
+		"butter":
+			b.packet(Vector3(.226,.082,.3),tint.lerp(CREAM,.25),.007)
+			b.panel(0,.041,.151,.17,.044,CREAM)
+			b.lettering(COLD[2] if line%2 else "BUTTER",Vector3(0,.041,.152),.14,.026,BRICK)
+		"yogurt":
+			b.tub(.062,.112,Color("f4efe0"),tint)
+			b.band(.036,.034,.0585,tint,12)
+			b.wrapped(COLD[3],.053,.0594,.062,.018,INDIGO if pale else CREAM)
+		"tub":
+			b.tub(.116,.168,tint,CREAM,16)
+			b.band(.05,.062,.111,CREAM,16)
+			b.wrapped(COLD[4],.081,.1122,.15,.034,BRICK)
+		"frozen":
+			var size := Vector3(.238,.314-.055*(line%3),.13)
+			b.packet(size,tint)
+			_front(b,size,["PEAS","CORN","FRIES","PIES","BEANS","PIZZA","SPINACH"][line],tint,(line+1)%3)
+	# A shelf hides the back and the foot of everything on it. The limit allows for
+	# a jar that is turned a little.
+	var seen := PackedInt32Array()
+	for i in range(0,b._indices.size(),3):
+		var normal := (b._normals[b._indices[i]]+b._normals[b._indices[i+1]]+b._normals[b._indices[i+2]])/3
+		if normal.z>-.4 and normal.y>-.7:
+			seen.append_array(b._indices.slice(i,i+3))
+	b._indices = seen
+	return b
+
+
+# Three plain fronts: a name on a card, a sun over a stripe, a slanted flash.
+func _front(b: Stock, size: Vector3, name: String, tint: Color, layout: int) -> void:
+	var z := size.z*.5+.001
+	var w := size.x
+	var dark: Color = INK if tint.get_luminance()>.3 else tint.darkened(.45)
+	match layout:
+		0:
+			b.panel(0,.64*size.y,z,w*.84,size.y*.36,CREAM)
+			b.lettering(name,Vector3(0,.68*size.y,z+.001),w*.74,size.y*.17,BRICK)
+			b.panel(0,.535*size.y,z+.001,w*.5,.006,INK)
+			b.panel(0,.2*size.y,z,w*.9,size.y*.1,dark)
+		1:
+			b.turn(Vector3(0,.64*size.y,z-.001),Vector3.BACK,[GOLD if tint!=GOLD else BRICK,Vector2(w*.33,0),Vector2(w*.33,.002),Vector2(0,.002)],16)
+			b.panel(0,.3*size.y,z+.0015,w*.94,size.y*.24,CREAM)
+			b.lettering(name,Vector3(0,.3*size.y,z+.0025),w*.8,size.y*.16,dark if tint!=GOLD else INK)
+			b.panel(0,.1*size.y,z,w*.6,.007,CREAM)
+		2:
+			var low := size.y*.2
+			var high := size.y*.52
+			b.face(Vector3(-w*.47,low,z),Vector3(w*.47,low+size.y*.16,z),Vector3(w*.47,high+size.y*.16,z),CREAM,Vector3(-w*.47,high,z))
+			b.face(Vector3(-w*.47,low-.014,z),Vector3(w*.47,low+size.y*.16-.014,z),Vector3(w*.47,low+size.y*.16-.004,z),dark,Vector3(-w*.47,low-.004,z))
+			b.lettering(name,Vector3(0,.84*size.y,z),w*.8,size.y*.16,INK if tint.get_luminance()>.3 else CREAM)
+			for i in 2:
+				b.ball(Vector3((i-.5)*w*.3,.44*size.y+(i-.5)*size.y*.05,z),Vector3(w*.1,w*.1,.002),[BRICK,TEAL][i] if tint!=BRICK else [GOLD,TEAL][i],10,4)
+
+
 func _produce() -> void:
 	_box(0,.377,0,4.22,.738,.98,TEAL)
 	_box(0,.813,-.233,4.218,.137,.512,WALNUT)
 	_box(0,.995,-.454,4.214,.51,.069,TEAL)
-	var colors := [Color("97bd43"),RED,Color("fc903a"),Color("85344d"),Color("7ba658"),GOLD]
 	for col in 6:
 		var x := (col-2.5)*.698
 		for row in 2:
@@ -367,16 +434,11 @@ func _produce() -> void:
 			_box(x,h+.056,z+.211,.676,.112,.019,Color("c78a52"))
 			for s: int in [-1,1]:
 				_box(x+s*.328,h+.055,z,.019,.11,.401,WALNUT)
+			_box(x,h+.004,z,.65,.01,.41,INK)
 			_d.panel(x,h+.059,z+.225,.182,.083,CREAM)
-			_d.panel(x,h+.06,z+.23,.103,.038,INK)
-			for k in 8:
-				var fruit := Vector3(x+((k%4)-1.5)*.151,h+.022,z+(.091 if k<4 else -.091))
-				var tint: Color = colors[(col+row*2)%6]
-				if k%3==0:
-					tint = tint.lightened(.19)
-				_round(fruit,.059,.078,.071,tint,7)
-				_round(fruit+Vector3.UP*.071,.078,.041,.057,tint.lightened(.08),7)
-				_d.box(fruit+Vector3.UP*.134,Vector3(.014,.036,.014),WALNUT)
+			var kind := (col+row*2)%6
+			_d.lettering(Stock.FRUIT[kind].to_upper(),Vector3(x,h+.084,z+.226),.13,.018,BRICK)
+			_d.lettering(PRICES[kind],Vector3(x,h+.049,z+.226),.13,.036,INK)
 
 
 func _chillers() -> void:
@@ -394,16 +456,39 @@ func _chillers() -> void:
 		for row in 4:
 			var y := .242+row*.412
 			_box(x,y,.061,2.324,.039,.553,RIM)
+			# The rows behind are only a dark mass through the glass.
+			_box(x,y+.12,-.12,2.2,.2,.15,(STOCK[(bay+row)%7] as Color).darkened(.55))
 			for i in 8:
-				var cx := x+.282*(i-3.5)
-				var h := .314-.037*((bay+i%2+row)%3)
-				var hue: Color = STOCK[(bay+row+int(i/3.0))%7]
-				_box(cx,y+.02+h*.5,.068,.257,h,.374,CREAM if bay%2 else hue)
-				_d.panel(cx,y+h*.49,.258,.223,.095,hue if bay%2 else CREAM)
-				_d.panel(cx,y+h*.49,.261,.143,.024,INDIGO)
+				if _rng.randf()<.07:
+					continue
+				_chilled(bay,(bay+row+int(i/3.0))%7,Vector3(x+.282*(i-3.5),y+.02,.1+_rng.randf_range(-.035,.03)))
 		_lights.clear(_b.frame,x,1.072,2.336,1.7,.376)
 		_box(x,1.069,.387,.041,1.708,.051,INK)
 		for side: int in [-1,1]:
 			_box(x+side*.066,1.107,.421,.028,.472,.046,STEEL)
 	for side: int in [-1,1]:
 		_box(side*7.171,1.07,.075,.058,1.702,.697,STEEL)
+
+
+func _chilled(bay: int, line: int, at: Vector3) -> void:
+	var turned := _rng.randf_range(-.06,.06)
+	match bay:
+		0:
+			_set_down("carton 0",line,at,turned)
+		1:
+			if line%2:
+				_set_down("carton 1",line,at,turned)
+			else:
+				_set_down("bottle",line,at,turned*4)
+		2:
+			for n in _rng.randi_range(1,3):
+				_set_down("butter",line,at+Vector3(0,n*.082,0),_rng.randf_range(-.05,.05))
+		3:
+			for side: float in [-.066,.066]:
+				for n in _rng.randi_range(1,2):
+					_set_down("yogurt",line,at+Vector3(side,n*.112,.05),turned*4)
+		4:
+			for n in _rng.randi_range(1,2):
+				_set_down("tub",line,at+Vector3(0,n*.168,0),turned*4)
+		5:
+			_set_down("frozen",line,at,turned)

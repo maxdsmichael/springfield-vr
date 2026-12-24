@@ -163,7 +163,7 @@ def leaf_layout(spec: dict, ox: float, oy: float, oz: float) -> dict:
     for prop in spec.get('props', []):
         if prop.get('tag') not in ('fixed', 'opens'):
             continue
-        if prop['name'] in ('mailbox', 'cellar bulkhead'):
+        if prop['name'] in ('mailbox post', 'cellar bulkhead'):
             at, fit = prop['at'], prop['fit']
             x, y = at['x'], at['y']
             w, d = fit['x'] / 2, fit['y'] / 2

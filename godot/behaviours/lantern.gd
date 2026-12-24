@@ -9,7 +9,9 @@ var prop: MeshInstance3D
 var carried: Carried
 var light: OmniLight3D
 var lit := true
-var hanging := true
+var hanging: bool:
+	get: return hook.hangs()
+var hook: Hung
 var _grabber: HandGrabber
 var _rest: Transform3D
 var _phase := 0.0
@@ -23,12 +25,10 @@ func setup(the_prop: Node3D, app: Node) -> void:
 	prop = the_prop
 	carried = prop.get_meta("carried")
 	_rest = carried.body.global_transform
+	hook = Hung.on(carried, BAIL, Vector3.BACK, 0.0, 0.0, 0.16)
 	_grabber = app.grabber
-	carried.taken.connect(func(hand):
-		hanging = false
-		_trigger_was = _grabber.pulling_trigger(hand))
-	carried.hit.connect(func(_by, _at, _speed): hanging = false)
-	carried.put_back.connect(_hang)
+	carried.taken.connect(func(hand): _trigger_was = _grabber.pulling_trigger(hand))
+	carried.put_back.connect(func(): _phase = 0.0)
 
 	_glow.shader = preload("res://shaders/lantern_globe.gdshader")
 	for i in prop.mesh.get_surface_count():
@@ -101,13 +101,8 @@ func _project() -> void:
 		paint.set_shader_parameter("world_to_globe", to_globe)
 
 
-func _hang() -> void:
-	hanging = true
-	_phase = 0.0
-
-
 func tidy() -> void:
-	_hang()
+	_phase = 0.0
 	_trigger_was = false
 	_switch(true)
 
@@ -122,10 +117,10 @@ func _physics_process(dt: float) -> void:
 	elif hanging:
 		if (prop.layers & ~RoomView.PARKED) == 0:
 			return  # RoomView has put the yard away.
-		# A slow cross breeze and a smaller drift. Rotate around the clip, never the fuel tank.
+		# A slow cross breeze and a smaller drift, under whatever swing a touch has given it.
 		_phase += dt
-		var sway := Basis.from_euler(Vector3(0.042 * sin(_phase * 1.29), 0, 0.112 * sin(_phase * 1.78)))
-		carried.body.global_transform = _rest * Transform3D(sway, BAIL - sway * BAIL)
+		hook.wind = Vector2(0.112 * sin(_phase * 1.78), 0.042 * sin(_phase * 1.29))
+		hook.pose()
 	elif carried.lies_still():
 		return
 	if lit:

@@ -213,14 +213,22 @@
      "source": {"model": "crooked_rack"}, "fit": {"x": 0.148}, "rot": 7, "at": {"x": 5.335, "y": 4.703, "z": {"bottom": 0.935}}},
     {"name": "socket set", "tag": "grabbable", "material": "metal", "mass": 0.73,
      "source": {"model": "socket_strip"}, "fit": {"y": 0.333}, "at": {"x": 5.16, "y": 4.76, "z": {"bottom": 0.786}}},
-    {"name": "extension lead", "tag": "fixed", "surface": "rubber",
-     "source": {"model": "extension_lead"}, "fit": {"z": 0.7465}, "at": {"y": 4.89, "flush": "east", "z": {"bottom": 1.18}}},
+    {"name": "extension lead", "tag": "fixed", "surface": "metal",
+     "note": "The prop itself is the hook on the wall. The lead is five uneven turns tied with a strap, and lifts off in one piece.",
+     "source": {"model": "extension_lead"}, "fit": {"z": 0.6958}, "at": {"y": 4.90, "flush": "east", "z": {"bottom": 1.2527}},
+     "split": [
+       {"name": "extension coil", "pieces": "whole", "loose": true, "material": "rubber", "mass": 1.1, "box": [[5.44, 4.62, 1.18], [5.590, 5.18, 1.93]]}
+     ]},
     {"name": "primer tin", "tag": "grabbable", "material": "metal", "mass": 3, "has_place": true,
      "source": {"model": "paint_tin"}, "fit": {"z": 0.265}, "rot": 31, "at": {"x": 0.236, "y": 0.71, "z": {"bottom": 0.651}}},
 
     {"name": "trash can", "tag": "grabbable", "material": "metal", "mass": 6.5,
-     "note": "A corrugated galvanized-steel garage trash can with side handles (models/trash_can.glb, CC0), heavy enough to lag one-handed and easy to lift two-handed.",
-     "source": {"model": "trash_can"}, "fit": {"z": 0.56}, "at": {"x": 0.30, "y": 1.88}},
+     "note": "A corrugated galvanized-steel garage trash can with side handles and a bag folded over its rim (models/trash_can_lined.glb, CC0), heavy enough to lag one-handed and easy to lift two-handed.",
+     "source": {"model": "trash_can_lined"}, "fit": {"z": 0.5655}, "at": {"x": 0.30, "y": 1.88}},
+
+    {"name": "trash lid", "tag": "grabbable", "material": "sheet_metal", "mass": 0.9, "has_place": true,
+     "note": "Rests on the can by its brim. behaviours/yard_tools.gd seats it there, and drops it when the can tips.",
+     "source": {"model": "trash_lid"}, "fit": {"z": 0.14}, "rot": 78, "at": {"x": 0.30, "y": 1.88, "z": {"bottom": 0.5375}}},
 
     {"name": "lighter fluid 2", "tag": "grabbable", "material": "plastic", "mass": 0.55, "has_place": true, "behaviour": "lighter_fluid",
      "note": "A spare bottle of charcoal lighter fluid (models/lighter_fluid.glb, CC0) stored on garage shelf 3.",

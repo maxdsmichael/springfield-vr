@@ -282,11 +282,17 @@ The top of a climb is different, because in VR your legs can't step you up onto 
 
 The treehouse has grips beside the landing opening that reach about 1 m above the deck, like the rails of a real ladder. One pull on one, from the shoulder to the hip, brings your feet near the deck; let go and you are stood on it. To climb down, stand on the landing with your back to the edge, take a grip, push it away (your body goes back over the edge) and up, then go down the rungs. Sit on the hammock using the same fade as a couch. The fabric keeps still while you sit.
 
+### Things on hooks
+
+A loose thing on a hook gets a `Hung` (`godot/lib/interact/hung.gd`) from its behaviour: `Hung.on(carried, hook, outward, gap, lean, limit)`. `hook` is the point it hangs from, in its own frame. `outward` is the way out from the wall. `gap` is how far its lower end hangs from that wall, and `lean` is how many degrees off plumb it rests, so a row of tools doesn't hang dead parallel.
+
+A hand, a walker or a light hit swings it about the hook. It knocks on the wall, settles where it was and sleeps. A hard hit takes it off the hook: a loose thing is judged by its weight and speed together (`JOLT`), so a tossed screwdriver only swings a shovel, and a door or a hand by its speed (`COMES_OFF`). It stays frozen while it swings, so it can't slide off by itself. `Carried` still does the grabbing, dropping and hanging up. The garage's tools and extension lead (`behaviours/yard_tools.gd`) and the camping lantern use it.
+
 ### Hanging lantern
 
 Take the camping lantern by its handle. It comes off the ceiling clip with its light and ink. Pull the trigger while holding it by grip to switch it off or back on. Drop it away from its clip and it lands like any other metal prop. Release it near the clip and it goes back to swaying. "Tidy the house" hangs it up and lights it.
 
-`Carried` handles the grab, drop and return. The breeze moves the frozen body around the handle only while it hangs. One small light travels with the globe. The fixed wood near the hanger uses `lantern_wood.gdshader` to draw soft shadows from the four bars, hoop and cap, with a warm fill for reflected light. It projects from the moving globe in both eyes. Other props receive light without casting shadows. There is no shadow map.
+`Carried` handles the grab, drop and return. `Hung` swings the frozen body about the handle, and the breeze adds a slow lean to that, only while it hangs. One small light travels with the globe. The fixed wood near the hanger uses `lantern_wood.gdshader` to draw soft shadows from the four bars, hoop and cap, with a warm fill for reflected light. It projects from the moving globe in both eyes. Other props receive light without casting shadows. There is no shadow map.
 
 ### Cords
 

@@ -982,7 +982,7 @@ def build_tape_measure() -> None:
 
 
 # ---------- 9. Corrugated Galvanized Steel Garage Trash Can ----------
-def build_trash_can() -> None:
+def build_trash_can(lined=False) -> None:
     clear_scene()
     mats = [
         make_mat('galvanized', '#9DA6AE'),   # 0: galvanized steel drum & ribs
@@ -1038,14 +1038,75 @@ def build_trash_can() -> None:
         ]
         sweep_tube(bm, h_pts, [0.0065] * 4, sides=8, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 1, 0)))
 
+    name = 'trash_can_lined' if lined else 'trash_can'
+    if lined:
+        mats.append(make_mat('bin_bag', '#5B5578'))
+        _bin_bag(bm)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new('trash_can')
+    me = bpy.data.meshes.new(name)
     for m in mats:
         me.materials.append(m)
     bm.to_mesh(me)
     bm.free()
-    bpy.context.scene.collection.objects.link(bpy.data.objects.new('trash_can', me))
-    export_glb('trash_can.glb')
+    if lined:   # folds in the bag, not facets. The can keeps its look
+        for p in me.polygons:
+            p.use_smooth = p.material_index == 3
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
+    export_glb(name + '.glb')
+
+
+def _bin_bag(bm: bmesh.types.BMesh) -> None:
+    """A bag folded over the rim. It hangs lower on one side, and rides up over the two handles."""
+    around, rows = 60, []
+    for i in range(around):
+        a = math.tau * i / around
+        hang = 0.082 + 0.024 * math.sin(a + 0.7) + 0.011 * math.sin(3 * a + 2.0) + 0.005 * math.sin(8 * a)
+        hang = min(hang, 0.062 + 0.06 * abs(math.sin(a)))
+        fold = math.sin(11 * a + 0.8 * math.sin(2 * a))
+        rows.append([(r * math.cos(a), r * math.sin(a), z) for r, z in (
+            (0.148, 0.038), (0.166 + 0.004 * fold, 0.20), (0.181 + 0.003 * fold, 0.42),
+            (0.190, 0.535), (0.194, 0.5605), (0.203, 0.5655), (0.2105, 0.561),
+            (0.2125 + 0.0012 * fold, 0.560 - hang * 0.45), (0.2115 + 0.0065 * fold, 0.560 - hang),
+            (0.2075 + 0.0065 * fold, 0.5605 - hang))])
+    verts = [[bm.verts.new(p) for p in row] for row in rows]
+    for i in range(around):
+        for k in range(len(verts[i]) - 1):
+            bm.faces.new((verts[i-1][k], verts[i][k], verts[i][k+1], verts[i-1][k+1])).material_index = 3
+    bm.faces.new([row[0] for row in verts]).material_index = 3
+
+
+def build_trash_can_lined() -> None:
+    build_trash_can(lined=True)
+
+
+def build_trash_lid() -> None:
+    """The lid for the lined can. z = 0 is where its brim rests on the rim."""
+    clear_scene()
+    mats = [make_mat('galvanized', '#A8B1B9'), make_mat('can_inside', '#646C74'), make_mat('can_handle', '#7D868E'),
+            make_mat('lid_brim', '#C6CED4')]
+    bm = bmesh.new()
+    top = [(0.0, 0.066), (0.045, 0.0645), (0.095, 0.057), (0.132, 0.046), (0.140, 0.036), (0.150, 0.034), (0.158, 0.040),
+           (0.168, 0.0335), (0.190, 0.0165), (0.206, 0.0085), (0.2205, 0.0065), (0.2245, 0.002), (0.2245, -0.017)]
+    under = [(0.2275, -0.020), (0.2275, -0.0245), (0.2235, -0.026), (0.2195, -0.022), (0.2195, 0.0), (0.206, 0.003),
+             (0.166, 0.0235), (0.135, 0.030), (0.095, 0.0515), (0.0, 0.060)]
+    lathe(bm, top + under, Vector((0, 0, 0)), sides=40, 
+          mat_idx=[0] * 3 + [2] * 3 + [0] * 3 + [3] * 7 + [1] * (len(under) - 4))
+    # A strap handle, bowed up from two feet and bent a little by years of use.
+    sweep_tube(bm, [Vector(p) for p in ((-0.072, 0, 0.058), (-0.062, 0, 0.066), (-0.054, 0.001, 0.090), (-0.034, 0.003, 0.104),
+                                        (0.0, 0.004, 0.107), (0.036, 0.003, 0.102), (0.055, 0.001, 0.088), (0.062, 0, 0.066),
+                                        (0.072, 0, 0.058))], [0.0085, 0.0075] + [0.007] * 5 + [0.0075, 0.0085],
+               sides=8, cap_start=True, cap_end=True, mat_idx=2, ref_normal=Vector((0, 1, 0)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('trash_lid')
+    for m in mats:
+        me.materials.append(m)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(40))
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('trash_lid', me))
+    export_glb('trash_lid.glb')
 
 
 # ---------- 10. Squeezable Simpsons-Style Charcoal Lighter Fluid Bottle ----------
@@ -1898,7 +1959,7 @@ def build_tv_remote() -> None:
 if __name__ == '__main__':
     ONLY = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     for build in (build_saxophone, build_rubber_duck, build_mug, build_bowl, build_sheet_music, build_wrench,
-                  build_spirit_level, build_tape_measure, build_trash_can, build_lighter_fluid, build_grill_lighter,
+                  build_spirit_level, build_tape_measure, build_trash_can, build_trash_can_lined, build_trash_lid, build_lighter_fluid, build_grill_lighter,
                   build_saucepan, build_soap_bar, build_hand_saw, build_barbecue, build_tv_remote, build_hairbrush):
         if not ONLY or build.__name__[len('build_'):] in ONLY:
             build()

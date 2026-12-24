@@ -47,6 +47,38 @@ town_film_time={
 "type": "float",
 "value": -1.0
 }
+foliage_push_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+foliage_lean_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+foliage_push_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+foliage_lean_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+foliage_push_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+foliage_lean_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+foliage_push_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+foliage_lean_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [threading]
 
