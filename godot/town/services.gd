@@ -24,6 +24,8 @@ func _exit_tree() -> void:
 
 
 func draw(room: String, litres: float) -> float:
+	if room.begins_with("hydrant/"):
+		return _grid.draw_hydrant(room.get_slice("/", 1), litres)
 	return _grid.draw_water(site_of(room), litres)
 
 
@@ -35,6 +37,12 @@ func dry(room: String) -> bool:
 # The rooms of 742 have no lot of their own.
 func site_of(room: String) -> int:
 	return _sites.get(room, _sites.get(room.get_slice("-", 0), _sites.home))
+
+
+# The storm drain that takes what runs off out of doors: the one of the nearest lot. 742's is its yard's.
+func storm_at(at: Vector3) -> StringName:
+	var site: int = get_parent().nearest_site(at)
+	return &"yard/storm_runoff" if site == _sites.home else StringName(get_parent().lots[site].id + "/storm_runoff")
 
 
 # Let the water already in the connecting pipe through first. A full

@@ -18,6 +18,11 @@ static func supply(request: float, site := "home") -> float:
 		return 0.0
 	return municipal.draw(site, request) if is_instance_valid(municipal) else request
 
+
+# Which storm drain takes the water that runs off out of doors, at `at`. The house by itself has one.
+static func storm_at(at: Vector3) -> StringName:
+	return municipal.storm_at(at) if is_instance_valid(municipal) else &"yard/storm_runoff"
+
 static var total_drained_litres := 0.0
 static var total_evaporated_litres := 0.0
 static var total_wiped_litres := 0.0

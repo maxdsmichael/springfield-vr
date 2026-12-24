@@ -69,6 +69,9 @@ const SERVICE := {
 	"school": {"service_lps": 4.0, "lateral_lps": 6.0, "stack_l": 600.0, "inlet_lps": 10.0, "load_kw": 14.0},
 	"mansion": {"service_lps": 2.0, "lateral_lps": 3.0, "stack_l": 260.0, "inlet_lps": 8.0, "load_kw": 7.5},
 	"plant": {"service_lps": 6.0, "lateral_lps": 12.0, "stack_l": 900.0, "inlet_lps": 12.0, "load_kw": 0.0},
+	# A street hydrant has nothing but the pipe. A fire hose takes 3 L/s of it. The rest is for the 0.2 s
+	# windows, which hold 14 physics ticks one time and 15 the next.
+	"hydrant": {"service_lps": 4.0},
 }
 
 var reservoir_litres := RESERVOIR_START_LITRES
@@ -87,6 +90,7 @@ var streets: RefCounted             # the water in the street gutters, or null w
 var _app: Node
 var _lots: Array = []        # LotRecord, by index
 var _by_id := {}             # id String -> index
+var _hydrants := {}          # block name -> LotRecord. They stand on the main in the street and are nobody's lot
 var _blocks := {}            # name String -> BlockMains
 var _block_list: Array = []
 var _active: Array[int] = [] # lots with water moving
@@ -109,6 +113,7 @@ func setup(app: Node, lots: Array) -> void:
 	_app = app
 	_lots.clear()
 	_by_id.clear()
+	_hydrants.clear()
 	_blocks.clear()
 	_block_list.clear()
 	_active.clear()
@@ -197,7 +202,21 @@ func litres_per_second(index: int) -> float:
 # the service connection per 0.2 s window, scaled by district pressure, and
 # drawn from the reservoir (pumps live) or the block's own tank (pumps dead).
 func draw_water(index: int, requested: float) -> float:
-	var l: RefCounted = _lot(index)
+	return _draw(_lot(index), requested)
+
+
+# The same from the hydrant of a block, ahead of every house meter. It has a meter of its own.
+func draw_hydrant(block: String, requested: float) -> float:
+	if not _hydrants.has(block):
+		var h: RefCounted = LotRecord.new()
+		h.id = "hydrant/" + block
+		h.block = _block(block).block_name
+		h.service_lps = float(SERVICE["hydrant"]["service_lps"])
+		_hydrants[block] = h
+	return _draw(_hydrants[block], requested)
+
+
+func _draw(l: RefCounted, requested: float) -> float:
 	if l == null or requested <= 0.0:
 		return 0.0
 	_wake()
@@ -500,8 +519,9 @@ func _step() -> void:
 				l.stack_litres -= move
 				if l.stack_litres < 1e-9:
 					l.stack_litres = 0.0
+		# A lot that let water out in this step rests in the next, so that the kerb shows what came out.
 		if not raining and l.film_litres <= 0.0 and l.line_litres <= 0.0 \
-				and l.ponded_litres <= 1e-9 and l.stack_litres <= 0.0:
+				and l.ponded_litres <= 1e-9 and l.stack_litres <= 0.0 and l.inlet_used <= 0.0:
 			l.spout_lps = 0.0
 			l.ponded_litres = 0.0
 			l.active = false

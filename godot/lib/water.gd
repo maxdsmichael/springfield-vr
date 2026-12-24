@@ -538,6 +538,7 @@ static var _spray_mat: ShaderMaterial
 static var _puddle_shader: Shader
 static var _sheet_shader: Shader
 static var _puddle_quad: PlaneMesh
+static var _spilling := 0.0   # while a pool takes its step: its `soaks`, for the pools it spills into
 
 var from_main := ""   # the room whose tap this is, for its water meter. Empty: not from the main.
 var flow := 0.0:
@@ -553,6 +554,8 @@ var past: Array[RID] = []
 var from: Vessel
 var runoff := false
 var windblown := false  # batched window spray shares the sound of rain at the glass
+var falls := FALLS      # as far down as this one looks. A fire hose has a whole house front to run down
+var lands := Callable() # (hit, litres, impact) -> the spill, or null: lays its water down in place of place_puddle
 var arc_points := PackedVector3Array() # optional upstream ballistic jet path (e.g. garden hose) for systemic flame dousing
 var incoming_dir := Vector3.DOWN       # arrival direction of Stage 0 (Vector3.DOWN for taps/pours; jet tangent for hose)
 var incoming_speed := 0.0
@@ -1640,10 +1643,11 @@ func _pulse_water_patter(hand: XRController3D, dt: float, strength_scale := 1.0)
 func _land(start: Vector3, hit: Dictionary, litres: float, dt: float, direction := Vector3.DOWN, speed := 0.0) -> void:
 	_landing.measure(start, hit, litres / dt, direction, speed)
 	_landing.cue = _sound.impact_at(hit)
-	var spill := place_puddle(get_tree().current_scene, hit.position, litres, liquid, hit.collider, true, _landing)
+	var spill: Node3D = lands.call(hit, litres, _landing) if lands.is_valid() \
+			else place_puddle(get_tree().current_scene, hit.position, litres, liquid, hit.collider, true, _landing)
 	if _pool.wakes:
 		var trim := (-7.0 if runoff else 0.0) - (6.0 if not deflectors.is_empty() else 0.0)
-		_landing.present(_pool.wakes, spill, litres, dt, not windblown, trim)
+		_landing.present(_pool.wakes, spill if spill else self, litres, dt, not windblown, trim)
 
 
 func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, into: Vessel, dt: float, share: float, stage_past: Array[RID], direction: Vector3, elapsed: float) -> Vector3:
@@ -1697,17 +1701,17 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 			var below := hit
 			for i in 3:
 				var start: Vector3 = below.position + below.normal * 0.032 + Vector3.UP * 0.004
-				below = _ray_hit(start, start + Vector3.DOWN * FALLS, stage_past)
+				below = _ray_hit(start, start + Vector3.DOWN * falls, stage_past)
 				if below.is_empty():
 					break
 				if below.normal.y > 0.7:
 					_land(start, below, litres, elapsed)
 					return end
-			WaterDrain.record_drain(&"yard/storm_runoff", litres, liquid, &"storm_runoff")
+			WaterDrain.record_drain(WaterDrain.storm_at(end), litres, liquid, &"storm_runoff")
 	else:
 		if tree and litres > 0.0 and _fire_near(tree, end, 0.16):
 			Fire.douse(tree, end, 0.16, litres)
-		WaterDrain.record_drain(&"yard/storm_runoff", litres, liquid, &"storm_runoff")   # nothing under it as far as it falls
+		WaterDrain.record_drain(WaterDrain.storm_at(end), litres, liquid, &"storm_runoff")   # nothing under it as far as it falls
 	return end
 
 
@@ -1909,7 +1913,7 @@ func advance(dt: float) -> void:
 	var first_cue := ""
 
 	for stage_idx in MAX_DEFLECTIONS + 1:
-		var seg_end := seg_start + Vector3(slope_xz.x * FALLS, -FALLS, slope_xz.y * FALLS)
+		var seg_end := seg_start + Vector3(slope_xz.x, -1.0, slope_xz.y) * falls
 		var in_dir := incoming_dir if stage_idx == 0 and not spray else (seg_end - seg_start).normalized()
 		var probe_hit := _ray_hit(seg_start, seg_end, stage_past)
 		var raw_floor_y: float = (probe_hit["position"] as Vector3).y if not probe_hit.is_empty() else seg_end.y
@@ -2106,6 +2110,7 @@ class Puddle extends MeshInstance3D:
 	const INTERVAL := 0.05
 	const SIDES := 4
 	var water := 0.0
+	var soaks := 0.0              # the share of a sheet that runs off to the storm drain each second. None indoors
 	var colour := Water.COLOUR
 	var surface_bounds := Rect2()
 	var cliff_m := PackedFloat32Array([2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0])
@@ -2143,6 +2148,7 @@ class Puddle extends MeshInstance3D:
 
 	func _enter_tree() -> void:
 		Water._puddles.append(self)
+		soaks = Water._spilling       # what a pool that runs off spills over a kerb or a bench runs off as well
 		if Settings.pc_detail and is_instance_valid(Water._pool):
 			_paths.resize(TRAILS)
 			_motion.resize(TRAILS)
@@ -2186,7 +2192,7 @@ class Puddle extends MeshInstance3D:
 				var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * Water.FALLS, Layers.WORLD | Layers.HAND_WORLD)
 				var hit := space.intersect_ray(ray)
 				if hit.is_empty():
-					WaterDrain.record_drain(&"yard/storm_runoff", litres, tint, &"storm_runoff")
+					WaterDrain.record_drain(WaterDrain.storm_at(at), litres, tint, &"storm_runoff")
 				else:
 					Water.place_puddle(get_tree().current_scene, hit.position, litres, tint, hit.collider)
 				return litres
@@ -2363,7 +2369,9 @@ class Puddle extends MeshInstance3D:
 		return not hit.is_empty() and hit.normal.y > 0.68 and absf(hit.position.y - surface_y) < 0.022
 
 	func _physics_process(dt: float) -> void:
+		Water._spilling = soaks
 		_step_puddle(dt)
+		Water._spilling = 0.0
 
 	func _step_puddle(dt: float) -> void:
 		_elapsed += dt
@@ -3179,10 +3187,11 @@ class WaterSheet extends Puddle:
 			var dz := maxf(absf(eye.z - mid.z) - scale.z * 0.5, 0.0)
 			if dx * dx + dz * dz < NEAR_EYE * NEAR_EYE and absf(eye.y - sheet_y) < NEAR_EYE:
 				return true
-		for room: String in view.rooms_at(mid):
+		var rooms := view.rooms_at(mid)
+		for room: String in rooms:
 			if view.drawn.has("room " + room) or view.impostor_rooms.has(room):
 				return true
-		return false
+		return rooms.is_empty()      # out of doors no wall hides it, and a hose throws far
 
 	func _process(dt: float) -> void:
 		_since_upload += dt
@@ -3520,7 +3529,7 @@ class WaterSheet extends Puddle:
 				if not bhit.is_empty() and (bhit["normal"] as Vector3).y > 0.65:
 					Water.place_puddle(tree.current_scene, bhit["position"], bl, bcol, bhit.get("collider"))
 				else:
-					WaterDrain.record_drain(&"yard/storm_runoff", bl, bcol, &"storm_runoff")
+					WaterDrain.record_drain(WaterDrain.storm_at(Vector3(bx, sheet_y, bz)), bl, bcol, &"storm_runoff")
 			else:
 				Water.place_puddle(tree.current_scene, Vector3(bx, sheet_y, bz), bl, bcol, null)
 		water -= gone_l
@@ -3582,9 +3591,11 @@ class WaterSheet extends Puddle:
 		var tree := get_tree()
 		var has_wipers := not _wipers.is_empty()
 		var fire := _check_fire and (_fire_all or not _fire_pts.is_empty())
-		var preserve := not Water.auto_dry and not has_wipers and not fire
+		var soak := soaks * _step_dt
+		var preserve := not Water.auto_dry and not has_wipers and not fire and soak == 0.0
 		var dry_open := 0.004 * _step_dt
 		var evap_l := 0.0
+		var soaked_l := 0.0
 		var wiped_l := 0.0
 		var into_cloth := 0.0
 		var n := _touched.size()
@@ -3638,6 +3649,11 @@ class WaterSheet extends Puddle:
 					wiped_l += actual_dry * cell_full_l
 			else:
 				evap_l += actual_dry * cell_full_l
+			if soak > 0.0:
+				# The film goes soonest: behind a jet that moves about, it is most of what there is to step.
+				var gone := minf(nd, (nd + 0.3) * soak)
+				soaked_l += gone * cell_full_l
+				nd -= gone
 
 			if nd > 0.0 and (nd > 0.002 or not Water.auto_dry):
 				_depth[idx] = nd
@@ -3660,7 +3676,9 @@ class WaterSheet extends Puddle:
 			WaterDrain.record_evaporation(evap_l)
 		if wiped_l > 0.0:
 			WaterDrain.record_wiped(wiped_l)
-		water -= evap_l + wiped_l + into_cloth
+		if soaked_l > 0.0:
+			WaterDrain.record_drain(WaterDrain.storm_at(global_position), soaked_l, colour, &"storm_runoff")
+		water -= evap_l + wiped_l + into_cloth + soaked_l
 		_wiped_l += wiped_l + into_cloth
 		if _dirty_tex:
 			set_process(true)
@@ -3718,7 +3736,7 @@ class WaterSheet extends Puddle:
 		# simulation step. Keep the entire volume and resume on the next contact.
 		var settled := _moved <= 0.0 or (not Water.auto_dry and not _has_open \
 				and _deepest < 0.65 and _moved <= total_units * 0.035)
-		var calm := not _added and settled and _swallowed <= 0.0 and _wiped_l <= 0.0 \
+		var calm := not _added and soaks == 0.0 and settled and _swallowed <= 0.0 and _wiped_l <= 0.0 \
 				and count == 0 and _bound_l.is_empty() and _probes_left > 0 \
 				and (not Water.auto_dry or _has_open or _deepest < 0.14) and not _fire_near_water()
 		_added = false

@@ -179,6 +179,12 @@ At home, watch the gauge above the laundry sink as a shower ends. The blue needl
 
 Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
+## The fire hydrant
+
+A red hydrant stands on the lawn in front of Town Hall, all year round. Its nozzle hangs on the post beside it, where you can reach it standing or sitting. Take it with either hand and pull the trigger. The further you pull, the harder it sprays, and at full trigger the water reaches the roof. On the desktop, hold the left mouse button on the nozzle and press F. It sprays where you look. The hose is nine metres long. Walk past its end and the nozzle slips out of your hand. A few seconds after you let go, it is back on its post.
+
+The hydrant has a pipe of its own on the water main and uses three litres a second. Nobody's house meter counts them. A roof sheds the water at once. On the ground it lies in a pool that runs off in about ten seconds. All of it comes out at the kerb of the nearest building and goes down the grate. In snow it does the same. The hose is `godot/town/streetscape/fire_hose.gd`. Its stream is the garden hose's, thrown harder.
+
 ## Number 742 in the town
 
 The trees and hedges at 742 are the same plants as next door. The treehouse oak and the two hammock trees keep their own trunks, because things hang from them. In winter they are bare. Hit one with a snowball and its snow comes down.
@@ -239,6 +245,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `hills.gd` | | Landing, standing, sitting, driving and dropping things on slopes |
 | `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
+| `fire_hose.gd` | | The hydrant in front of Town Hall: taking the nozzle, reaching the roof, where every litre goes, the end of the hose, and the nozzle back on its post |
 | `shelter.gd` | | Walk from 744 to the shelter and back, open the door from each side, sit, try the supplies, lights and TV, and walk on the roof. In a window, add `--views` and an existing private folder for six inspection views. |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
 | `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
