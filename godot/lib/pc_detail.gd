@@ -17,7 +17,8 @@ const FLOOR := preload("res://shaders/pc_floor.gdshader")
 const UNDERFOOT := {"carpet": "carpet", "wood": "floorboards", "ceramic": "china", "concrete": "concrete"}
 const CEILING_ENERGY := 1.7
 const PENDANT_ENERGY := 1.2
-const PARTY_WALL := 1 << 17     # drawing layer of the one thing that shades the half-bath's lights
+const PARTY_WALL := 1 << 17     # drawing layer of the unseen walls that keep the light of a lamp in its room
+const SOLID := ["wall", "partition", "head", "stairs well"]   # what the walls of a room are called. Its rails, posts and tiles are not
 
 var house: House
 var sun: DirectionalLight3D
@@ -30,6 +31,7 @@ var _flash := 0.0
 var _bearing := Vector2.ZERO
 var _key_light: SpotLight3D
 var _screens := {}
+var _kept := []     # [a light, the name of its room] for each that the walls keep in
 var _ceiling := {}  # room -> its lamps that follow its dimmer -> their full energy
 var _sources := {}
 var _meshes := {}
@@ -41,6 +43,7 @@ func setup(home: House, app: Node) -> void:
 	house = home
 	sun = app.sun
 	_environment(app._env)
+	house.finished_loading.connect(_next_door, CONNECT_ONE_SHOT)
 	preload("res://lib/pc_foliage.gd").new().dress(house)
 	house.distance_lod = 1.25
 	var count := 0
@@ -126,6 +129,7 @@ func setup(home: House, app: Node) -> void:
 	app.weather.cloud_cover_changed.connect(_sunlight)
 	app.weather.lightning_changed.connect(_lightning)
 	_sun_shell()
+	_walls()
 	_sunlight()
 	print("PC DETAIL %d props, %d windows, %d ceiling groups" % [count, _windows.size(), _ceiling.size()])
 
@@ -234,11 +238,8 @@ func _window(room: String, pane: MeshInstance3D) -> void:
 	light.spot_angle_attenuation = 0.7
 	light.light_specular = 0.6
 	light.shadow_blur = 2.5
-	light.shadow_enabled = room in ["tv-room", "kitchen"]
-	light.shadow_caster_mask &= ~house.view.camera_exclusions
 	_limit_range(light)
-	if room == "half-bath":
-		_keep_in(light)
+	_keep_in(light, room, room in ["tv-room", "kitchen"])
 	var inward := -pane.global_basis.z
 	pane.get_parent().add_child(light)
 	light.global_position = pane.global_position + inward * 0.13 + Vector3.UP * 0.28
@@ -311,11 +312,11 @@ func _window_shape() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-# Keep the light through the window after its shadows are too small to
-# see. The renderer fades these in both eyes without a script tick.
+# The renderer fades these in both eyes without a script tick. The shadow lasts as
+# long as the light, or the light would come through the walls again from far off.
 func _limit_range(light: Light3D) -> void:
 	light.distance_fade_enabled = true
-	light.distance_fade_shadow = 5.5
+	light.distance_fade_shadow = 14.0
 	light.distance_fade_begin = 14.0
 	light.distance_fade_length = 3.5
 
@@ -400,23 +401,99 @@ func _lid(ceiling: MeshInstance3D, reach: float) -> PackedVector3Array:
 	return faces
 
 
-# The half-bath is so narrow that its lights would shine through its west wall and its back wall, onto the
-# patio and the lawn. An unseen sheet inside each stops them. A shadow of everything near costs 0.3 ms.
-func _keep_in(light: SpotLight3D) -> void:
+# A light must not shine through a closed wall into the next room. So every wall, floor and ceiling is there once
+# more, unseen, for the shadow maps of the lamps alone. Only the far side of a wall throws the shadow, or the side
+# that you see would shade itself in stripes. A hand that moves near a lamp makes the engine draw its map again: so
+# there is no more in these maps than that, and they do not cost much.
+func _walls() -> void:
+	sun.shadow_caster_mask &= ~PARTY_WALL    # it has the real walls
+	var paint := StandardMaterial3D.new()
+	paint.cull_mode = BaseMaterial3D.CULL_FRONT
+	for room in house.get_children():
+		if house._yards.has(String(room.name)):
+			continue
+		var corners := PackedVector3Array()
+		for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+			var kind: String = House.extras(part).get("kind", "")
+			var title := String(part.name)
+			if not part.mesh or not (kind in ["floor", "ceiling"] or kind == "wall" and SOLID.any(func(word: String) -> bool: return word in title)):
+				continue
+			var sheet := part.global_transform * part.mesh.get_faces()
+			if kind != "ceiling":
+				corners.append_array(sheet)
+			if kind != "wall":        # well over the walls, or a lamp draws a bright line at the gap between them
+				var box := part.global_transform * part.get_aabb()
+				var wider := Vector3.ONE + Vector3(0.16, 0.0, 0.16) / box.size.max(Vector3.ONE * 0.1)
+				var off := box.get_center() * (Vector3.ONE - wider)
+				if kind == "ceiling":     # for the lamps upstairs, so it is higher than the ceiling that you see
+					off.y += 0.12
+				else:                     # a floor stops a lamp below it. Turned over, it also stops the lamps of its own room
+					off.y -= 0.05
+					sheet.reverse()
+				corners.append_array(Transform3D(Basis.from_scale(wider), off) * sheet)
+		if corners:
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = corners
+			var made := ArrayMesh.new()
+			made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			house.add_child(_lamp_wall(made, paint), true)
+
+
+func _lamp_wall(mesh: Mesh, paint: Material) -> MeshInstance3D:
+	var shade := MeshInstance3D.new()
+	shade.name = "Lamp wall"
+	shade.mesh = mesh
+	shade.material_override = paint
+	shade.layers = PARTY_WALL
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	shade.set_meta("no_ink", true)
+	return shade
+
+
+func _keep_in(light: Light3D, room: String, furniture := false) -> void:
 	light.shadow_enabled = true
-	light.shadow_caster_mask = PARTY_WALL
-	light.distance_fade_shadow = light.distance_fade_begin    # as far off as the light itself shows
-	if house.has_node("Party wall"):
-		return
-	for sheet: AABB in [AABB(Vector3(9.0, -0.3, -7.06), Vector3(0.04, 3.0, 7.06)), AABB(Vector3(9.0, -0.3, -7.06), Vector3(5.1, 3.0, 0.04))]:
-		var wall := MeshInstance3D.new()
-		wall.name = "Party wall"
-		wall.mesh = BoxMesh.new()
-		wall.mesh.size = sheet.size
-		wall.position = sheet.get_center()
-		wall.layers = PARTY_WALL
-		wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		house.add_child(wall)
+	light.shadow_caster_mask = ~house.view.camera_exclusions & 0xffffffff if furniture else PARTY_WALL
+	_kept.append([light, room])
+
+
+# RoomView puts a lamp away with its room. Through an open door it still lit the wall in front of you, and that wall
+# went dark in one step. So a lamp also belongs to the rooms next door that it reaches. One that you can carry about
+# belongs to the place where it is, and RoomView sees to that. Doors are walls as well, and they move.
+func _next_door() -> void:
+	var view := house.view
+	var loose := {}
+	for entry: Dictionary in view._loose:
+		for n: int in entry.nodes:
+			loose[n] = true
+	for way: Dictionary in view.portals:
+		for entry: Array in _kept:
+			var here: int = way.rooms.find(entry[1])
+			var n: int = entry[0].get_meta("room_view")
+			if here >= 0 and not loose.has(n) and _reaches(entry[0], way.box):
+				view._join_room(way.rooms[1 - here], n)
+	var paint := StandardMaterial3D.new()
+	paint.cull_mode = BaseMaterial3D.CULL_FRONT
+	for way: Dictionary in view.portals:
+		for leaf: MeshInstance3D in [way.door.part] if way.door else way.shutter.sections if way.shutter else []:
+			var box := BoxMesh.new()
+			var shape := leaf.get_aabb()
+			box.size = shape.size
+			var shade := _lamp_wall(box, paint)
+			shade.position = shape.get_center()
+			shade.set_meta("room_view", -1)    # there also while its room is away
+			leaf.add_child(shade)
+
+
+# Whether a light still shows behind a doorway: in the last fifth of its range it is too weak to see.
+func _reaches(light: Light3D, way: AABB) -> bool:
+	var spot := light as SpotLight3D
+	var reach := (spot.spot_range if spot else (light as OmniLight3D).omni_range) * 0.8
+	for i in 9:
+		var to := (way.get_endpoint(i) if i < 8 else way.get_center()) - light.global_position
+		if to.length() < reach and (not spot or (-spot.global_basis.z).angle_to(to) < deg_to_rad(spot.spot_angle)):
+			return true
+	return false
 
 
 # Use the lamp's own halo as the parent. The light moves and goes out with
@@ -451,8 +528,6 @@ func _lamp(lamp: Node3D) -> void:
 		down.spot_angle_attenuation = 0.5
 		down.spot_attenuation = 1.22
 		down.spot_range = 4.1
-		down.shadow_enabled = lamp.room.name in [&"tv-room", &"kitchen", &"dining-room"]
-		down.shadow_caster_mask &= ~house.view.camera_exclusions
 		down.shadow_blur = 2.0
 		light = down
 	else:
@@ -462,8 +537,7 @@ func _lamp(lamp: Node3D) -> void:
 		light = bulb
 	light.name = "BulbLight"
 	_limit_range(light)
-	if lamp.lights_room and lamp.room.name == &"half-bath":
-		_keep_in(light)
+	_keep_in(light, lamp.room.name, lamp.lights_room and lamp.room.name in [&"tv-room", &"kitchen", &"dining-room"])
 	light.light_color = Color("#ffdbac")
 	light.light_specular = 0.55
 	light.light_energy = CEILING_ENERGY if lamp.lights_room else 0.64
@@ -504,6 +578,7 @@ func _screen(tv: Node3D) -> void:
 	light.spot_attenuation = 1.0
 	light.light_specular = 0.3
 	light.visible = false
+	_keep_in(light, tv.get_meta("room").name)
 	tv.screen.add_child(light)
 	light.global_position = tv.screen_middle() + tv.front * 0.08
 	light.look_at(light.global_position + tv.front)

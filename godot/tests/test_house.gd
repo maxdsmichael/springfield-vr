@@ -905,8 +905,8 @@ func _room_view() -> void:
 	camera.fov = 90.0
 	add_child(camera)
 	camera.make_current()
-	var drawn_in := func(room: String) -> int:   # how many of the room's own meshes are drawn
-		return app.house.get_node(room).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return (m.layers & camera.cull_mask) != 0).size()
+	var drawn_in := func(room: String) -> int:   # how many of the room's own meshes are drawn: a mesh that only throws a shadow never is
+		return app.house.get_node(room).find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return (m.layers & camera.cull_mask) != 0 and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY).size()
 
 	# In the upstairs hall, looking east along it, past Bart's shut door.
 	var door: Door = _holdable("upstairs hall door", "barts-room")

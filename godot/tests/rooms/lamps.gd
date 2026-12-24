@@ -2,6 +2,7 @@
 extends RefCounted
 
 const LAMP := preload("res://behaviours/lamp.gd")
+const Detail := preload("res://lib/pc_detail.gd")
 
 
 func run(t: Node) -> void:
@@ -12,6 +13,7 @@ func run(t: Node) -> void:
 	var screen: Viewport = t.get_viewport()
 	var sizes := range(4).map(screen.get_positional_shadow_atlas_quadrant_subdiv)
 	t.check("a lamp keeps the size of its shadow map when you look away %s" % [sizes], sizes.min() == sizes.max())
+	await _stays_in(t)
 
 
 # A shade, a glass or a candle that hangs lower than the light stands in it, and the table stays dark.
@@ -36,3 +38,56 @@ func _below(t: Node) -> void:
 	var light := chandelier.find_child("BulbLight", true, false) as Node3D if chandelier else null
 	t.check("the chandelier's light hangs under the middle of its candles", body and light
 			and Vector2(light.global_position.x - body.global_position.x, light.global_position.z - body.global_position.z).length() < 0.02)
+
+
+# A lamp must not shine through a closed wall, and must not go out because you look away from its room.
+func _stays_in(t: Node) -> void:
+	var house: House = t.app.house
+	var walls: Array = house.get_children() \
+			.filter(func(node: Node) -> bool: return node is MeshInstance3D and node.layers & Detail.PARTY_WALL) \
+			.map(func(wall: MeshInstance3D) -> TriangleMesh: return wall.mesh.generate_triangle_mesh())
+	var leaks: Array[String] = []
+	var lights: Array[Light3D] = []
+	for named: String in ["BulbLight", "WindowLight", "ScreenLight"]:
+		for light: Light3D in house.find_children(named, "Light3D", true, false):
+			lights.append(light)
+			if not light.shadow_enabled or not light.shadow_caster_mask & Detail.PARTY_WALL \
+					or light.distance_fade_enabled and light.distance_fade_shadow < light.distance_fade_begin:
+				leaks.append(String(house.get_path_to(light)))
+			elif light is SpotLight3D and light.name == &"BulbLight":
+				var met := 0
+				for i in 16:
+					var far := light.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * 12.0
+					if walls.any(func(wall: TriangleMesh) -> bool: return not wall.intersect_segment(light.global_position, far).is_empty()):
+						met += 1
+				if met < 9:     # the rest are doorways and windows
+					leaks.append("%s meets a wall in %d directions of 16" % [house.get_path_to(light), met])
+	t.check("walls hold the light of all %d lamps, windows and screens %s" % [lights.size(), leaks], lights.size() > 30 and leaks.is_empty())
+	# A room can stand over the garden. A shadow map only has the back of a face, so the back is what must be hit.
+	var faces: Array = house.get_children().filter(func(node: Node) -> bool: return node is MeshInstance3D and node.layers & Detail.PARTY_WALL) \
+			.map(func(wall: MeshInstance3D) -> PackedVector3Array: return wall.mesh.get_faces())
+	var through: Array[String] = []
+	for light in lights:
+		var aim := (-light.global_basis.z if light is SpotLight3D else Vector3.DOWN) * 12.0
+		if not faces.any(func(wall: PackedVector3Array) -> bool:
+			for i in range(0, wall.size(), 3):
+				if Plane(wall[i], wall[i + 1], wall[i + 2]).normal.dot(aim) > 0.0 \
+						and Geometry3D.segment_intersects_triangle(light.global_position, light.global_position + aim, wall[i], wall[i + 1], wall[i + 2]) != null:
+					return true
+			return false):
+			through.append(String(house.get_path_to(light)))
+	t.check("a floor or a wall stops the middle of each light %s" % [through], through.is_empty())
+	t.check("the sun does not see the walls of the lamps", not t.app.sun.shadow_caster_mask & Detail.PARTY_WALL)
+	var bare: Array = house.view.portals.filter(func(way: Dictionary) -> bool: return way.door and not way.door.part.has_node("Lamp wall"))
+	t.check("a shut door stops the light too", bare.is_empty())
+	await t._frames(120)     # RoomView puts the rooms away that are out of view
+	var gone: Array[String] = []
+	for way: Dictionary in house.view.portals:
+		for here in 2:
+			if house.view.drawn.has("room " + way.rooms[1 - here]):
+				for light in lights:
+					if house.get_node(way.rooms[here]).is_ancestor_of(light) and not light.layers & 1 and t.app.get_node("PCDetail")._reaches(light, way.box):
+						gone.append(String(house.get_path_to(light)))
+	t.check("a lamp stays while the room next door is in view %s" % [gone], not house.view.drawn.is_empty() and gone.is_empty())
+	t.check("the lamps far away are put away (%d of %d)" % [lights.filter(func(light: Light3D) -> bool: return not light.layers & 1).size(), lights.size()],
+			lights.any(func(light: Light3D) -> bool: return not light.layers & 1))
