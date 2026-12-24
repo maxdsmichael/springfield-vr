@@ -1,0 +1,268 @@
+extends Node3D
+
+const Coachwork := preload("res://town/vehicle/coachwork.gd")
+const EYE := Vector3(-.40, 1.17, 0)
+const SIZE := Vector3(1.89, 1.34, 4.53)
+const CENTER := Vector3(0, .82, 0)
+const SOLID := Layers.WORLD | Layers.FURNITURE | Layers.STEPS | Layers.DOORS
+const MAX_SPEED := 8.0
+
+var driving := false
+var speed := 0.0
+var _steer := 0.0
+var _app: Node
+var _player: Player
+var _start: Transform3D
+var _seat: Transform3D
+var _walking_offset: Transform3D
+var _look: Basis
+var _side := -1.0
+var _model := Coachwork.new()
+var _body := StaticBody3D.new()
+var _test := PhysicsShapeQueryParameters3D.new()
+var _clearance := PhysicsShapeQueryParameters3D.new()
+var _floor := PhysicsRayQueryParameters3D.new()
+var _toggle := false
+var _reset := false
+var _neutral := false
+var _walk_enabled: bool
+var _turn_enabled: bool
+
+
+func setup(app: Node, start: Vector3) -> void:
+	_app = app
+	_player = app.player
+	_start = Transform3D(Basis(Vector3.UP, -PI/2), start)
+	global_transform = _start
+	_model.build(self)
+	_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
+	_body.collision_mask = 0
+	add_child(_body)
+	var shape := BoxShape3D.new()
+	shape.size = SIZE
+	var solid := CollisionShape3D.new()
+	solid.shape = shape
+	solid.position = CENTER
+	_body.add_child(solid)
+	_test.shape = shape
+	_test.collision_mask = SOLID
+	_test.exclude = [_body.get_rid()]
+	var space := BoxShape3D.new()
+	space.size = Vector3(.54, 1.95, .54)
+	_clearance.shape = space
+	_clearance.collision_mask = SOLID
+	_floor.collision_mask = Layers.WORLD | Layers.STEPS
+	_player.left.button_pressed.connect(_left_button)
+	_player.right.button_pressed.connect(_right_button)
+	_app.set_meta("town_driving", false)
+	set_physics_process(false)
+
+
+func _left_button(button: String) -> void:
+	if button == "ax_button":
+		request_toggle()
+
+
+func _right_button(button: String) -> void:
+	if driving and button == "by_button":
+		request_reset()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_E:
+			request_toggle()
+		elif event.keycode == KEY_R:
+			request_reset()
+
+
+# Defer all space queries until the physics step.
+func request_toggle() -> void:
+	_toggle = true
+	set_physics_process(true)
+
+
+func request_reset() -> void:
+	_reset = true
+	set_physics_process(true)
+
+
+func _physics_process(dt: float) -> void:
+	if _player.pointer.enabled:
+		speed = 0
+		_neutral = true
+		_instruments(0)
+	elif _app.grabber.holding.is_empty():
+		if _reset:
+			_reset_pose()
+		elif _toggle:
+			if driving:
+				_leave()
+			else:
+				_enter()
+	_toggle = false
+	_reset = false
+	if not driving:
+		set_physics_process(false)
+		return
+	# Menu dismissal enables both providers again. Driving retains ownership until exit.
+	_player.body.enabled = false
+	_player.walker.enabled = false
+	_player.turner.enabled = false
+	if _app.grabber.resting.size() != 2:
+		_app.grabber.resting.assign(_player.hands)
+	if not _player.pointer.enabled:
+		var stick := _player.left.get_vector2("primary")
+		stick.x += float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
+		stick.y += float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
+		if _neutral and stick.length() < .16:
+			_neutral = false
+		if not _neutral:
+			_drive(_axis(stick.x), _axis(stick.y), dt)
+	_player.global_transform = global_transform * _seat
+
+
+func _axis(value: float) -> float:
+	return signf(value) * clampf((absf(value) - .14) / .86, 0, 1)
+
+
+func _notify_travel() -> void:
+	_app.set_meta("town_driving", driving)
+	if _app.has_meta("town_travel"):
+		_app.get_meta("town_travel").driving_changed(driving)
+
+
+func _enter() -> void:
+	var p := to_local(_player.head.global_position)
+	if absf(p.x) > 2.3 or absf(p.z) > 1.65 or p.y < .3 or p.y > 2.4:
+		return
+	if _player.seated or _player._changing or not _player.body.enabled:
+		return
+	_side = -1 if p.x < 0 else 1
+	_walk_enabled = _player.walker.enabled
+	_turn_enabled = _player.turner.enabled
+	_look = _player.head.basis
+	_walking_offset = _player.body.global_transform.affine_inverse() * _player.global_transform
+	_player.climber.stop()
+	if not get_viewport().use_xr:
+		_player.head.basis = Basis.IDENTITY
+	# The parking collider encloses the whole cabin. Leave tracked hands free inside.
+	_body.collision_layer = Layers.WORLD
+	driving = true
+	_notify_travel()
+	_place_driver()
+
+
+func _place_driver() -> void:
+	# Only sample the tracked offset on entry or reset. Turning and leaning stay head tracked.
+	var forward := -_player.head.basis.z
+	var yaw := Basis(Vector3.UP, -atan2(-forward.x, -forward.z))
+	_seat = Transform3D(yaw, EYE - yaw * _player.head.position)
+	_player.global_transform = global_transform * _seat
+	_player.reset_physics_interpolation()
+	_neutral = true
+
+
+func _leave() -> void:
+	if absf(speed) > .12:
+		return
+	for side: float in [_side, -_side]:
+		for offset: float in [0.0, .65, -.65]:
+			var spot := _exit_point(side, offset)
+			if not spot.is_finite():
+				continue
+			speed = 0
+			driving = false
+			_body.collision_layer = Layers.WORLD | Layers.HAND_WORLD
+			_app.grabber.resting.clear()
+			_player.walker.enabled = _walk_enabled
+			_player.turner.enabled = _turn_enabled
+			_player.body.enabled = true
+			if not get_viewport().use_xr:
+				_player.head.basis = _look
+			# XR Tools teleport preserves the body-to-origin offset. The disabled body
+			# stayed behind, so restore the walking offset before it is sampled.
+			_player.global_transform = _player.body.global_transform * _walking_offset
+			_player.spawn(spot, global_rotation.y)
+			_player.reset_physics_interpolation()
+			_notify_travel()
+			_instruments(0)
+			return
+
+
+func _exit_point(side: float, offset: float) -> Vector3:
+	var spot := to_global(Vector3(1.49 * side, 0, offset))
+	var world := get_world_3d().direct_space_state
+	_floor.from = spot + Vector3.UP * .35
+	_floor.to = spot - Vector3.UP * .30
+	_floor.collision_mask = Layers.WORLD | Layers.STEPS
+	var hit := world.intersect_ray(_floor)
+	if hit.is_empty() or hit.normal.y < .86:
+		return Vector3.INF
+	spot = hit.position
+	# Include the gap to the door so a narrow wall cannot be crossed on dismount.
+	_clearance.transform = Transform3D(global_basis, spot + Vector3.UP * 1.01)
+	if not world.intersect_shape(_clearance, 1).is_empty():
+		return Vector3.INF
+	_floor.from = to_global(Vector3(side * .96, .84, offset))
+	_floor.to = spot + Vector3.UP * .84
+	_floor.collision_mask = SOLID
+	if not world.intersect_ray(_floor).is_empty():
+		return Vector3.INF
+	return spot
+
+
+func _blocked(pose: Transform3D) -> bool:
+	_test.transform = pose.translated_local(CENTER)
+	return not get_world_3d().direct_space_state.intersect_shape(_test, 1).is_empty()
+
+
+func _reset_pose() -> void:
+	if not driving:
+		var p := _start.affine_inverse() * _player.head.global_position
+		if absf(p.x) < 1.25 and absf(p.z) < 2.58:
+			return
+	if _blocked(_start):
+		return
+	speed = 0
+	_steer = 0
+	global_transform = _start
+	reset_physics_interpolation()
+	_instruments(0)
+	if driving:
+		_place_driver()
+
+
+func _drive(steer: float, pedal: float, dt: float) -> void:
+	if speed == 0 and pedal == 0 and _steer == steer:
+		return
+	_steer = move_toward(_steer, steer, dt * 2.4)
+	var target := pedal * (MAX_SPEED if pedal > 0 else 3.2)
+	var rate := 5.4 if target * speed < 0 else (1.95 if target == 0 else 2.7)
+	speed = move_toward(speed, target, dt * rate)
+	# Bicycle model. Bound each step even on a long frame, including bumper swing.
+	var steps := maxi(1, ceili(absf(speed * dt) / .075))
+	var distance := speed * dt / steps
+	for i in steps:
+		if distance == 0:
+			break
+		var yaw := clampf(-speed * tan(_steer * .55) / 2.78, -.78, .78) * dt / steps
+		var next := global_transform.translated_local(Vector3(0, 0, 1.39))
+		next = next.rotated_local(Vector3.UP, yaw).translated_local(Vector3(0, 0, -1.39 - distance))
+		if _blocked(next):
+			speed = 0
+			break
+		global_transform = next
+		_instruments(distance)
+	if speed == 0:
+		_instruments(0)
+
+
+func _instruments(distance: float) -> void:
+	_model.steering.rotation.z = -_steer * 2.38
+	_model.needle.rotation.z = 2.15 - absf(speed) * 4.3 / MAX_SPEED
+	for wheel in _model.wheels:
+		if wheel.position.z < 0:
+			wheel.rotation.y = -_steer * .55
+		if distance != 0:
+			wheel.get_child(0).rotate_x(-distance / .322)
