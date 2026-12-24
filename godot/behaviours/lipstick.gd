@@ -108,7 +108,7 @@ func twist(hand: XRController3D = null) -> void:
 	if cap_on():
 		return
 	_want = 0.0 if _want > 0.5 else 1.0
-	Sounds.play("knob_click", tip_world(), -16.0, 1.4)
+	Sounds.play("knob_click", tip_world(), -25.0, 1.4)
 	if hand != null:
 		Haptics.tap(hand, 0.25)
 

@@ -482,7 +482,7 @@ func _update_active_state() -> void:
 			position_sum += burner_roots[i].global_position * level
 			total += level
 		_burn_loop.global_position = position_sum / total
-		_burn_loop.volume_db = lerpf(-18.0, -9.0, hottest)
+		_burn_loop.volume_db = lerpf(-20.0, -9.0, hottest)
 		if not _burn_loop.playing and _burn_loop.stream != null:
 			_burn_loop.play()
 	else:

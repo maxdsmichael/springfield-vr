@@ -5,9 +5,9 @@ extends Area3D
 const EYE := preload("res://town/fronts/swing.gd").EYE
 # Loop, room place (east, north, up), level in dB, seconds into the loop.
 const PLACES := [
-	["cooler_hum", Vector3(.6, 5.3, 1.1), -17.0, 0.0],
-	["cooler_hum", Vector3(6.9, 8.9, 1.1), -17.0, 13.0],
-	["cooler_hum", Vector3(13.4, 7.0, 1.1), -19.0, 21.0],
+	["cooler_hum", Vector3(.6, 5.3, 1.1), -18.0, 0.0],
+	["cooler_hum", Vector3(6.9, 8.9, 1.1), -18.0, 13.0],
+	["cooler_hum", Vector3(13.4, 7.0, 1.1), -20.0, 21.0],
 	["vending_hum", Vector3(13.4, 3.7, .7), -19.0, 0.0],
 	["slush_motor", Vector3(9.2, 5.85, 1.2), -17.0, 0.0],
 ]

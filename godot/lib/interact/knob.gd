@@ -117,7 +117,7 @@ func _process(_dt: float) -> void:
 			else:
 				_at_stop = false
 				if ticks > 0 and _step_at(angle) != _tick:   # it passed a step
-					Sounds.play(TICK, part.global_position, -16.0, 1.5)
+					Sounds.play(TICK, part.global_position, -26.0, 1.5)
 					Haptics.tick(holder, 0.38, 190.0)
 			_tick = _step_at(angle)
 			turned.emit(way)

@@ -18,6 +18,68 @@ float exposure(vec3 p) {
 	return outside || roams ? 1.0 : smoothstep(1.42, 2.34, p.z);
 }
 
+#ifdef STUFF
+#include "res://shaders/speck.gdshaderinc"
+#include "res://shaders/film_clock.gdshaderinc"
+
+// What the lacquer, the chrome and the glass of a car drawn for the PC mirror: the sky, a bright horizon, the dark line
+// of the houses and trees, and the pale street. Nothing here has a real mirror image. A dull thing sees it all soft.
+uniform float daylight = 0.0;
+uniform float open_air = 1.0;      // how far the door of its garage is open (CarWash.weather)
+
+vec3 street(vec3 ray, float dull) {
+	float soft = 0.015 + dull * 0.45;
+	float way = atan(ray.x, ray.z + 1e-5);
+	float roofs = 0.13 + 0.05 * sin(way * 3.0 + 1.0) + 0.025 * sin(way * 7.0 + 2.0);
+	vec3 sky = mix(vec3(0.80, 0.91, 0.98), vec3(0.22, 0.47, 0.84), smoothstep(0.10, 0.85, ray.y));
+	vec3 homes = mix(vec3(0.10, 0.14, 0.12), vec3(0.24, 0.20, 0.19), 0.5 + 0.5 * sin(way * 5.0));
+	vec3 ground = mix(vec3(0.42, 0.40, 0.38), vec3(0.17, 0.16, 0.17), smoothstep(-0.10, -0.95, ray.y));
+	vec3 low = mix(ground, homes, smoothstep(-0.04 - soft, -0.02 + soft, ray.y));
+	vec3 seen = mix(low, sky, smoothstep(roofs - soft, roofs + soft, ray.y));
+	seen = mix(seen, vec3(dot(seen, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 0.76, 0.82), weather.x);
+	// By night there is still a little of the sky, and of the street under its lamps.
+	return seen * mix(vec3(0.030, 0.034, 0.055), vec3(1.0), daylight);
+}
+
+// The same for a car in its garage: a dark floor, walls and a paler ceiling, and the street only where the door is open.
+vec3 around(vec3 ray, float dull, vec3 p) {
+	float share = outside ? 1.0 : open_air * exposure(p);
+	if (share > 0.99) { return street(ray, dull); }
+	float soft = 0.12 + dull * 0.5;
+	vec3 hall = mix(vec3(0.09, 0.085, 0.10), vec3(0.25, 0.24, 0.30), smoothstep(-0.2 - soft, soft, ray.y));
+	hall = mix(hall, vec3(0.44, 0.43, 0.46), smoothstep(0.55 - soft, 0.55 + soft, ray.y));
+	return share < 0.01 ? hall : mix(hall, street(ray, dull), share);
+}
+
+// Rain that stands in drops. One drop in each square of a net, in its own place and of its own size, and some squares are
+// empty. Answers which way the drop leans here (xy, 1 at its edge) and how much of it there is (z).
+vec3 beads(vec2 at, float share) {
+	vec2 cell = floor(at);
+	float size = speck(cell + 113.0);
+	float r = 0.09 + 0.33 * size * size;
+	vec2 middle = mix(vec2(r), vec2(1.0 - r), vec2(speck(cell), speck(cell + 57.0)));
+	vec2 d = (fract(at) - middle) / r;
+	float far = length(d);
+	float small = 1.0 - smoothstep(0.3, 0.8, length(fwidth(at)));    // too small for a pixel: it melts away and does not crawl
+	return vec3(d, step(speck(cell + 211.0), share) * (1.0 - smoothstep(0.8, 1.0, far)) * small);
+}
+
+// Drops that got too heavy and run down in lanes, each with a wet trail behind it. at: metres along the panel, and up.
+vec3 runs(vec2 at, float share) {
+	float lane = floor(at.x * 17.0);
+	float own_way = speck(vec2(lane, 5.0));
+	float down = at.y * 1.7 + own_way * 9.0 + film_seconds() * (0.07 + 0.25 * own_way * own_way);
+	float side = fract(at.x * 17.0) - 0.5 - 0.13 * sin(at.y * 21.0 + own_way * 40.0);
+	float up = fract(down);
+	vec2 d = vec2(side, (up - 0.12) * 7.0) / (0.09 + 0.07 * own_way);
+	float head = 1.0 - smoothstep(0.75, 1.0, length(d));
+	float thin = 0.055 * (1.0 - 0.6 * up);
+	float trail = (1.0 - smoothstep(thin * 0.5, thin, abs(side))) * smoothstep(0.10, 0.17, up) * (1.0 - smoothstep(0.35, 0.95, up));
+	float here = step(speck(vec2(lane, floor(down))), share) * (1.0 - smoothstep(0.3, 0.8, fwidth(at.x) * 17.0));
+	return vec3(head > trail ? d : vec2(side / thin, 0.0), max(head, trail * 0.55) * here);
+}
+#endif
+
 // A narrow moving highlight follows the initial flash across a freshly finished section.
 float polish(vec3 p, int zone, float flash) {
 	if (zone != shine_section || flash <= 0.0) { return 0.0; }

@@ -25,7 +25,8 @@
 # In a car that you drive all of it comes through the car's own glass and doors as well (cabin).
 #
 # Sounds also fall off with distance indoors. Godot's default reach (unit_size 10) means none inside a
-# house, so a 3D sound left at it gets Sounds.REACH. One that sets its own reach keeps it.
+# house, so a 3D sound left at it gets Sounds.REACH. One that sets its own reach keeps it. The same goes for
+# Godot's own treble filter, which dulls every quiet sound, near or far: Sounds.clear takes it off.
 class_name SoundWalls
 extends Node
 
@@ -672,6 +673,7 @@ func _join(p) -> void:
 	var start := Time.get_ticks_usec()
 	if is_equal_approx(p.unit_size, 10.0):   # Godot's default: as loud across the house as next to it
 		p.unit_size = Sounds.REACH
+	Sounds.clear(p)
 	if on:
 		var source := Source.new()
 		source.point = p.global_position

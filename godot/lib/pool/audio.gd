@@ -65,7 +65,7 @@ func step(dt: float) -> void:
 
 
 func hit(kind: String, p: Vector2, speed: float) -> void:
-	var loud := clampf(linear_to_db(maxf(0.012, speed / 2.0)) * 0.7, -23, 0)
+	var loud := clampf(linear_to_db(maxf(0.012, speed / 2.0)) * 0.8, -26, 0)
 	if kind == "ball":
 		if opening and speed > 2.4:
 			kind = "break"

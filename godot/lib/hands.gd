@@ -153,6 +153,8 @@ static func sync_pointing_colliders(c: XRController3D, seen: XRToolsCollisionHan
 # is, and the fingers shut until they touch it (lib/finger_wrap.gd).
 static func hold_on(c: XRController3D, part: Node3D, owner: Object, at := Transform3D.IDENTITY, touches := Callable()) -> Node3D:
 	var hand := collision_hand(c)
+	if fingers(c):
+		fingers(c).slide()
 	var anchor := Node3D.new()
 	part.add_child(anchor)
 	anchor.global_transform = hand.global_transform if at == Transform3D.IDENTITY else at   # `at`: somewhere a little off, chosen by the thing

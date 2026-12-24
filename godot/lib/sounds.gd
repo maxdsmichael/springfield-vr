@@ -29,9 +29,17 @@ const REACH := 2.2
 const CARRY := {"doorbell_ding": 6.0, "doorbell_dong": 6.0, "laundry_done": 5.0, "door_knocker": 5.0,
 		"fireball_surge": 5.0}
 
+# Godot takes the treble from a 3D sound by how softly it plays, not by how far away it is: left alone, a quiet
+# click beside your ear is as dull as one down the street. So that filter is off for every sound (clear). Walls,
+# doors and floors muffle instead (lib/sound_walls.gd). Only the air is left: a far sound loses this many decibels
+# at 5 kHz for each metre, and twice as many far above it. In a room you do not hear it. At 30 m it is 3 dB.
+const AIR := 0.1
+const GODOTS_FILTER := -24.0   # what a player has when nobody chose. One that chose its own keeps it
+
 # An Ogg up to this long, in seconds, is decoded to samples: every one but the running water, which
 # plays as a loop (looping) and starts once a stream.
 const QUICK_UP_TO := 5.0
+const SHORT_LOOP := 1.0   # seconds: an Ogg loop shorter than this is closed by hand (_closed)
 
 static var _streams := {}
 static var _loops := {}
@@ -148,12 +156,36 @@ static func looping(sound: String) -> AudioStream:
 		var loop := source.duplicate() as AudioStream
 		if loop is AudioStreamWAV:
 			loop.loop_begin = 0
-			loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
+			# The mixer still plays the sample AT loop_end. One past the last it finds nothing there, and that ticks.
+			loop.loop_end = roundi(loop.get_length() * loop.mix_rate) - 1
 			loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		elif loop is AudioStreamOggVorbis:
 			loop.loop = true
+			if loop.get_length() < SHORT_LOOP:
+				loop = _closed(source)
 		_loops[sound] = loop
 	return _loops[sound]
+
+
+# A loop of a quarter of a second whose end does not meet its beginning ticks four times a second (a pool ball on
+# its cloth). So its last fifth is faded over into its first, once, as it is read: what follows the end is then
+# what the recording has there.
+static func _closed(ogg: AudioStreamOggVorbis) -> AudioStreamWAV:
+	var wav := _as_samples(ogg)
+	if wav == null:
+		return null
+	var data := wav.data   # 16 bits, one channel
+	var fade := data.size() / 10
+	var length := data.size() / 2 - fade
+	for i in fade:
+		var part := PI / 2.0 * i / fade
+		var mixed := sin(part) * data.decode_s16(i * 2) + cos(part) * data.decode_s16((length + i) * 2)
+		data.encode_s16(i * 2, clampi(roundi(mixed), -32768, 32767))
+	wav.data = data.slice(0, length * 2) + data.slice(0, 2)   # and the first sample once more: the mixer reads it at loop_end
+	wav.loop_begin = 0
+	wav.loop_end = length
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	return wav
 
 
 static func _load(sound: String) -> AudioStream:
@@ -195,7 +227,8 @@ static func decoded(take: AudioStream) -> AudioStream:
 
 
 # `loud` is in decibels (0 as recorded); `pitch` 1 as recorded, 2 an octave up. Gives back the player, or
-# null when there is no such sound.
+# null when there is no such sound. At arm's length everything from -8 up is equally loud (the +3 dB cap), so
+# a small click that must stay small asks for -14 or less.
 static func play(sound: String, at: Vector3, loud := 0.0, pitch := 1.0, bus := &"Master") -> AudioStreamPlayer3D:
 	var all := takes(sound)
 	if all.is_empty():
@@ -225,11 +258,20 @@ static func play_stream(sound: AudioStream, at: Vector3, loud := 0.0, pitch := 1
 	player.finished.connect(player.queue_free)
 	tree.current_scene.add_child(player)
 	player.global_position = at
+	var camera := player.get_viewport().get_camera_3d()
+	clear(player, at.distance_to(camera.global_position) if camera else 0.0)
 	var walls := tree.get_first_node_in_group(SoundWalls.GROUP) as SoundWalls
 	if walls:
 		walls.place(player)
 	player.play()
 	return player
+
+
+# A player keeps its treble however softly it plays. `metres` is how far off you are as it starts, for the air.
+# SoundWalls does this for every player that a script made itself.
+static func clear(player: AudioStreamPlayer3D, metres := 0.0) -> void:
+	if is_equal_approx(player.attenuation_filter_db, GODOTS_FILTER):
+		player.attenuation_filter_db = -minf(AIR * metres, 12.0)
 
 
 # One recorded note played as another, so a xylophone or a music box needs one sample:

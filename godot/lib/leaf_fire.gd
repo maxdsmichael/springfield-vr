@@ -50,8 +50,8 @@ func setup(leaves: Node, house: House) -> void:
 	for i in LIMIT:
 		var bed := Bed.new()
 		bed.voice.stream = Sounds.looping("leaf_burn")
-		bed.voice.unit_size = 2.1
-		bed.voice.max_distance = 20
+		bed.voice.unit_size = 1.1   # it is all treble, and that carries: as loud as ever where you stand to light it...
+		bed.voice.max_distance = 9   # ...and gone across the yard
 		add_child(bed.voice)
 		beds.append(bed)
 	var tongue := CylinderMesh.new()
@@ -166,7 +166,7 @@ func ignite(point: Vector3) -> bool:
 	free.water = 0.0
 	free.going = true
 	free.voice.global_position = free.point
-	free.voice.volume_db = -11
+	free.voice.volume_db = -17
 	_house.walls.place(free.voice)
 	if free.voice.stream:
 		# Starting at the beginning avoids a seek in a long Ogg at ignition.
@@ -280,7 +280,7 @@ func _process(dt: float) -> void:
 		active = true
 		var heat := smoothstep(0.0, .38, bed.hot)
 		var fade := 1.0 - smoothstep(.0, .9, bed.quiet)
-		bed.voice.volume_db = -10.0 + 7.0 * heat - 42.0 * (1.0 - fade)
+		bed.voice.volume_db = -15.5 + 13.5 * heat - 42.0 * (1.0 - fade)
 		bed.voice.pitch_scale = .93 + heat * .13
 		if fade > .01:
 			fire_count = _flicker(bed, fire_count, heat, fade)

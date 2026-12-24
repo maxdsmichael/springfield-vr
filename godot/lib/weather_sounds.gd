@@ -242,7 +242,7 @@ func _song() -> void:
 		var b: AABB = _walls.view.rooms[yard]
 		var spread := 1.0 + 0.5 * chorus
 		var branch := _branch() if _walls.open_air else b.get_center() + Vector3(randf_range(-5.0, 5.0) * spread, 0.9, randf_range(-2.0, 2.0) * spread)
-		Sounds.play("birds", branch, -6.0 - 7.0 * chorus * randf(), randf_range(0.97, 1.03) + randf_range(-0.03, 0.03) * chorus)
+		Sounds.play("birds", branch, -19.0 - 7.0 * chorus * randf(), randf_range(0.97, 1.03) + randf_range(-0.03, 0.03) * chorus)
 	_bird.start(60.0 / rate * randf_range(0.45, 1.55))
 
 
@@ -354,7 +354,7 @@ func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Arra
 		roof = eye + Vector3.UP * 0.9
 		leaves = eye + Vector3.UP * 1.6
 	_level("rain_wood", maxf(near_tree, 0.8 * porch) * (0.69 + 0.18 * gust), roof)
-	_level("rain_leaves", maxf(near_tree, branches) * (0.58 + 0.35 * gust), leaves)
+	_level("rain_leaves", maxf(near_tree, branches) * (0.41 + 0.25 * gust), leaves)
 	var outdoors := _walls.outside()
 	var wind_bed := (.045 + .34 * gust * gust) * exposure
 	if _mode == "hurricane":
@@ -368,7 +368,7 @@ func nearby(eye: Vector3, wind: Vector2, gust: float, outlets: PackedVector3Arra
 			nearest = point
 			distance = d
 	var gutter := _within("rain_gutter", distance if outdoors else INF, GUTTER)
-	_level("rain_gutter", (1.0 - smoothstep(1.9, 3.8, distance)) * (0.36 + gust * 0.12) * _rain_level(gust) if gutter else 0.0, nearest)
+	_level("rain_gutter", (1.0 - smoothstep(1.9, 3.8, distance)) * (0.25 + gust * 0.085) * _rain_level(gust) if gutter else 0.0, nearest)
 	_pane(eye, wind, gust, 2, "rain_glass", outdoors)
 	_pane(eye, wind, gust, 0, "rain_side", outdoors)
 

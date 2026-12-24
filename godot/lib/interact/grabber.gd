@@ -459,4 +459,6 @@ func _unlock(c: XRController3D) -> Holdable:
 		Hands.let_go(c, h.anchor, self)
 	elif Hands.collision_hand(c):
 		Hands.clear_pose(c, self)
+		if Hands.fingers(c):
+			Hands.fingers(c).open()
 	return h.thing

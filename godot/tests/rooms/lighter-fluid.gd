@@ -82,7 +82,7 @@ func _puff_sizes(t: Node, coals: Vector3) -> Array[float]:
 	var pool: Node = t.get_tree().root.get_node_or_null("Fire puffs")
 	if pool != null:
 		for puff in pool.get_children():
-			if puff.visible and puff.global_position.distance_to(coals) < 0.7 and puff.material_override.albedo_color.is_equal_approx(Color(0.92, 0.95, 0.98)):
+			if puff.visible and puff.global_position.distance_to(coals) < 0.7 and Color(Fire._puff_paint.find_key(puff.material_override), 1.0).is_equal_approx(Color(0.92, 0.95, 0.98)):
 				sizes.append(puff.max_radius)
 	return sizes
 

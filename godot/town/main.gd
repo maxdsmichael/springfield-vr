@@ -19,6 +19,9 @@ var travel := preload("res://town/travel/travel.gd").new()
 var organ := preload("res://town/organ/organ.gd").new()
 var car := preload("res://town/vehicle/car.gd").new()
 var family: Array[Node3D] = []      # cars: the pink sedan and the wagon (town/vehicle/family_car.gd)
+# board
+var board_ride := preload("res://lib/interact/board_ride.gd").new()
+# board end
 var console := preload("res://town/console/console.gd").new()
 var opening := preload("res://town/opening/director.gd").new()
 var landscape := preload("res://town/seasons/landscape.gd").new()
@@ -232,6 +235,14 @@ func _build_city() -> void:
 	add_child(driver)
 	driver.setup(self, car, family)
 	# cars end
+	# board: it waits by the front walk, nose to the street and clear of the letter box, and it carries you
+	_attach(board_ride, "Board ride")
+	for b: Node in house.behaviours:
+		if b.name.begins_with("skateboard"):
+			board_ride.setup(self, player, b)
+			board_ride.lay(Vector3(6.6, -.34, 8.6), PI - .26)
+	opening.visibility_changed.connect(func() -> void: board_ride.leave_picture(opening.visible))
+	# board end
 	if not get_viewport().use_xr:
 		var meter := preload("res://town/instruments/panel.gd").new()
 		_attach(meter, "Public works")

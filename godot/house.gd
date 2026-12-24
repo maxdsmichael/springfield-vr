@@ -407,14 +407,13 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	if Settings.pc_detail:
 		out.append(Water.spray_paint())
 	out.append(Fire.Patch.paint())
-	var puff := StandardMaterial3D.new()   # as Fire.spawn_puff paints smoke and steam
-	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.append(puff)
+	out.append(Fire.puff_paint())   # smoke and steam
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader",
 			"res://shaders/pc_hand.gdshader" if Settings.pc_detail else "res://shaders/hand_skin.gdshader",
+			"res://shaders/car_lamp.gdshader" if Settings.pc_detail else "", "res://shaders/car_beam.gdshader" if Settings.pc_detail else "",
 			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
 			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader"]:
 		if ResourceLoader.exists(path):

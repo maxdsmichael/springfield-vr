@@ -243,6 +243,8 @@ func _skateboard(t: Node) -> void:
 	_push(board, Vector3(-0.8, 0, 0))
 	await t._frames(20)
 	t.check("set rolling along its length on its wheels, it rolls and its wheels rumble", sk.on_wheels() and sk._rumble.playing)
+	var off := _wheels_off(t, board)
+	t.check("each wheel is on the floor you see, or on the rug (%.1f mm off)" % off, off < 1.0)
 	await t._frames(300)
 	var rolled := start.distance_to(board.body.global_position)
 	var off_line := absf(board.body.global_position.z - start.z)
@@ -265,6 +267,75 @@ func _skateboard(t: Node) -> void:
 	await t._frames(120)
 	slid = start.distance_to(board.body.global_position)
 	t.check("upside down, it is off its wheels and slides only %.2f m like wood" % slid, not sk.on_wheels() and slid < 0.25)
+	await _slaps(t, board)
+
+
+# The most that the lowest point of a wheel is over or under what a hand would feel there, in millimetres.
+func _wheels_off(t: Node, board: Carried) -> float:
+	var most := 0.0
+	for wheel in board.body.get_node("Wheels").wheels:
+		var low: Vector3 = wheel.part.global_position + Vector3.DOWN * wheel.radius
+		var ray := PhysicsRayQueryParameters3D.create(low + Vector3.UP * 0.03, low + Vector3.DOWN * 0.05, Layers.WORLD | Layers.HAND_WORLD, [board.body.get_rid()])
+		var met: Dictionary = t.app.get_world_3d().direct_space_state.intersect_ray(ray)
+		most = maxf(most, absf(low.y - met.position.y) * 1000.0 if met else INF)
+	return most
+
+
+# Is it real? A hand swings its tail at the floor: one sound each time, the harder the louder, and the hand feels it. On this
+# carpet it is a thud. How it slaps on stone and on wood: tests/town/drive/board.gd.
+func _slaps(t: Node, board: Carried) -> void:
+	var middle := _put_down(board, at(1.4, 1.2, 0.0), false)
+	await t._frames(30)
+	var rail := middle + Vector3(0.1, board.box.end.y - 0.04, 0.1)
+	await t._go(t.left, rail + Vector3(0, 0.4, 0))
+	await t._go(t.left, rail)
+	await t._grip(t.left, true)
+	t.check("a hand takes the skateboard by its rail", board.holder == t.left)
+	if board.holder != t.left:
+		return
+	var stands := Basis(Vector3(0.8, 0.6, 0), Vector3(-0.6, 0.8, 0), Vector3.BACK)   # its nose up in the air
+	var tail := Vector3.ZERO
+	var looks := board.looks as MeshInstance3D
+	for i in looks.mesh.get_surface_count():
+		for point: Vector3 in looks.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			if (stands * point).y < (stands * tail).y:
+				tail = point
+	var heard := []
+	var listen := func(n: Node) -> void:
+		if n is AudioStreamPlayer3D and n.stream and not n.stream.resource_path.contains("bell"):   # the front door's rings by itself
+			heard.append([n.stream.resource_path.get_file(), n.volume_db])
+	t.get_tree().node_added.connect(listen)
+	var wield := func(high: float) -> void:
+		t.left.global_transform = Transform3D(stands, at(1.0, 1.2, high) - stands * tail) * board._grip.affine_inverse()
+	Haptics.recording = true
+	var loud := []
+	for fast: float in [1.0, 2.0, 4.0]:
+		var from: float = board.body.global_transform.translated_local(tail).origin.y - at(0, 0, 0).y
+		for i in 30:
+			wield.call(lerpf(from, 0.25, (i + 1) / 30.0))
+			await t.get_tree().physics_frame
+		await t._frames(10)
+		heard.clear()
+		Haptics.clear_recorded()
+		var high := 0.25
+		var speed := 0.0
+		while high > -0.05:
+			speed = minf(speed + 40.0 / 72.0, fast)
+			high -= speed / 72.0
+			wield.call(high)
+			await t.get_tree().physics_frame
+		await t._frames(6)
+		var under := (at(0, 0, 0).y - board.body.global_transform.translated_local(tail).origin.y) * 1000.0
+		var felt := Haptics.recorded.any(func(one: Dictionary) -> bool: return one.hand == t.left)
+		t.check("the tail slapped on the floor at %.0f m/s: one sound %s, it stops there (%.1f mm under) and the hand feels it" % [fast, heard, under],
+				heard.size() == 1 and heard[0][0].begins_with("knock_cloth") and under < 4.0 and felt)
+		loud.append(heard[0][1] if heard else NAN)
+	t.check("and the harder, the louder (%s dB)" % [loud], loud[0] < loud[1] and loud[1] < loud[2])
+	Haptics.recording = false
+	t.get_tree().node_added.disconnect(listen)
+	await t._grip(t.left, false)
+	await t._go(t.left, t.left.global_position + Vector3(0, 0.4, 0.3))
+	await t._frames(40)
 
 
 # A knock that sets the board moving: a foot, a thrown ball.
