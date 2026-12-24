@@ -48,7 +48,8 @@ var _nips := {}                  # the same for a pinch, in which a finger comes
 var _nip_backs := {}             # with more of them at the fingertips
 var _rows := {}                  # "round", "flat", "pinch" -> finger -> its skin at each step from open to shut, in the hand's frame
 var _palm := PackedVector3Array()
-var _spread := PackedVector3Array()   # the palm and the inside of the straight fingers
+var _spread := PackedVector3Array()   # the palm and the inside of the straight fingers,
+var _straight := PackedVector3Array() # and only those fingers
 var _pads := []                       # for each step of a pinch, between the pads: [how wide it is there, its middle, the way from the fingers to the thumb, the way it points],
 var _ends := []                       # and the same between the very ends of the fingers, for something low
 var _pieces := []                # of the thing in hand: [its triangles, from the world to them, and back, the box a finger must be in to meet them]
@@ -125,7 +126,8 @@ func learn(fit: GripFit) -> void:
 	_spread = _palm.duplicate()
 	for finger: String in ["Index", "Middle", "Ring"]:
 		for i: int in _picks[finger]:
-			_spread.append(_rows["flat"][finger][0][i])
+			_straight.append(_rows["flat"][finger][0][i])
+	_spread.append_array(_straight)
 	for s in STEPS + 1:
 		_measure_pinch(s)
 
@@ -390,32 +392,35 @@ func _is_handle(thing: Holdable) -> bool:
 
 
 # A hand lets go of something fixed and glides from its hold to where your real hand is. Straight there, its open fingers
-# may go through what they held. Then this is how far it swings out on the way, in the controller's frame: off the
-# back of the hand, or back along its fingers. ZERO: straight on, for that is clear, or no other way is either.
-func way_out(thing: Node3D, from: Transform3D, to: Transform3D) -> Vector3:
+# may go through what they held. Then this is how far it swings out on the way, in the controller's frame (`real`): off
+# the back of the hand, or back along its fingers. ZERO: straight on, for that is clear, or no other way is any better.
+func way_out(thing: Node3D, from: Transform3D, to: Transform3D, real: Basis) -> Vector3:
 	if _rows.is_empty() or not thing is MeshInstance3D or thing.has_meta("carried"):
 		return Vector3.ZERO
 	if from.origin.distance_to(to.origin) > .3 or not _look(thing, AABB(from.origin, Vector3.ZERO).expand(to.origin).grow(.14)):
 		return Vector3.ZERO
 	var side: float = _fit._side
+	var best := Vector3.ZERO
+	var least := 1 << 30
 	for way: Vector3 in [Vector3.ZERO, Vector3(.045 * side, 0, 0), Vector3(.03 * side, 0, .045), Vector3(0, 0, .07)]:
-		var clear := true
-		var last := from
+		var through := 0
+		var was := from * _straight
 		for still: float in [.75, .4, 0.0]:
 			var next := to.interpolate_with(from, still)
-			next.origin += to.basis * way * sin(PI * still)
-			var was := last * _spread
-			var now := next * _spread
+			next.origin += real * way * sin(PI * still)
+			var now := next * _straight
 			for i in was.size():
 				if ray(was[i], now[i]) < INF:
-					clear = false
-					break
-			if not clear:
+					through += 1
+			if through >= least:
 				break
-			last = next
-		if clear:
-			return way
-	return Vector3.ZERO
+			was = now
+		if through < least:
+			least = through
+			best = way
+		if least == 0:
+			break
+	return best
 
 
 func _size(mesh: MeshInstance3D) -> Vector3:

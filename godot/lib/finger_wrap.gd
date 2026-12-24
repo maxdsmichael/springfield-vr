@@ -23,6 +23,9 @@ const THICK := 0.008      # metres: half a finger's thickness
 const SPEED := 10.0       # the fingers close in a tenth of a second, and open in one
 const SLIDE := 18.0       # and the hand you see is in its hold in an eighteenth: four pictures,
 const GLIDE := 10.0       # and out of it, back where your real hand is, in a tenth
+const HANGS := 0.06       # metres: a hand that let go and is still this far behind the real one hangs on something
+const CLEAR := 0.15       # metres: until it is this far from where it let go
+const FAR_OFF := 0.8      # metres: this far behind, you were moved by a step or a turn, and XR Tools brings the hand after you at once
 const INSIDE := 0.002     # metres: an open finger's joint whose middle is in the thing, or this near it, starts inside it
 const TURNS := [20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120]   # degrees: the turns about the palm that are tried, least first
 const THUMB_BACK := -12   # steps: the thumb starts this far further open than the open hand (as far back as it goes), so it comes onto the near side of a thing the open thumb would be inside
@@ -43,6 +46,8 @@ var _slides_fast := SLIDE            # It goes this much of the way in a second.
 var _slides_from := Transform3D()   # It began there, in the controller's frame,
 var _slides_round := Vector3.ZERO   # and swings out so far on the way, in the same frame: round what it held
 var _slides_after := 0    # and the hand itself is in its hold one step of the physics after this one
+var _hangs := false       # it has let go, and is not yet clear of where it did:
+var _hangs_at := Vector3.ZERO   # here
 var _fitted := Transform3D()   # the placing the fingers were last tried on (clear_of), and what they found there,
 var _fit := {}                 # so close_round does not work it out a second time
 var _surface := GripFit.new()
@@ -251,6 +256,14 @@ func cup(bends: Dictionary) -> void:
 
 # The hand lets go. Its fingers open from where you see them now, and it may take hold again meanwhile.
 func open() -> void:
+	_from_here()
+	curl.clear()
+	_fit = {}
+	_around = false
+
+
+# From where you see them now, the fingers go on to what comes next, in a tenth of a second.
+func _from_here() -> void:
 	for finger: String in _poses:
 		for pose: Array in _poses[finger]:
 			var now := get_skeleton().get_bone_pose_rotation(pose[0])
@@ -258,14 +271,12 @@ func open() -> void:
 				now = _turned(finger, pose, curl[finger] * _closed) if _around else now.slerp(_turned(finger, pose, curl[finger]), _closed)
 			_was[pose[0]] = now.slerp(_was.get(pose[0], now), _opens)
 	_opens = 1.0
-	curl.clear()
-	_fit = {}
-	_around = false
 
 
 # The hand is about to be put into its hold (Hands.hold_on). It is there at once, and so is all that it feels.
-# Only what you see of it slides there, from where you see it now.
+# Only what you see of it slides there, from where you see it now, and so do its fingers.
 func slide() -> void:
+	_from_here()
 	_slides_from = hand.global_transform.affine_inverse() * _seen_at()
 	_slides = 1.0
 	_slides_fast = SLIDE
@@ -273,14 +284,34 @@ func slide() -> void:
 	_slides_after = Engine.get_physics_frames()
 
 
-# The hand is about to let go of `thing` (Hands.let_go), and goes back to where the controller is. That again happens
-# at once, and what you see of it glides there. The way it still has to go belongs to the controller, not to the place
-# it left, so it never trails a hand that moves fast. Straight on it might go through the bar it was shut round: then
-# it goes round it.
-func glide(thing: Node3D) -> void:
+# The hand is about to let go of `thing` (Hands.let_go), and goes back to where the controller is, by way of `clear`.
+# That again happens at once, and what you see of it glides there. The way it still has to go belongs to the
+# controller, not to the place it left, so it never trails a hand that moves fast. Straight on it might go through the
+# bar it was shut round: then it goes round it.
+func glide(thing: Node3D, clear: Transform3D) -> void:
 	slide()
 	_slides_fast = GLIDE
-	_slides_round = _drawn.way_out(thing, _seen_at(), hand.global_transform)
+	_slides_after = -1       # the hand itself is there already
+	_hangs = true
+	_hangs_at = clear.origin
+	_slides_round = _drawn.way_out(thing, _seen_at(), clear, hand.global_basis)
+
+
+# A hand that let go may be caught where it was: its open fingers under a lid, or in a rack. It stays there while your
+# real hand goes off, and would jump after it from a metre away. So as soon as it is behind and there is room for it at
+# the real hand, it is there, and what you see of it glides after it.
+func _come_loose() -> void:
+	var solid := Hands.collision_hand(hand)
+	var behind := solid.global_position.distance_to(hand.global_position)
+	if solid.mode != XRToolsCollisionHand.CollisionHandMode.COLLIDE or behind > FAR_OFF or solid.global_position.distance_to(_hangs_at) > CLEAR:
+		_hangs = false
+	elif behind > HANGS and not solid.test_move(hand.global_transform, Vector3.ZERO, null, .001, true):
+		_slides_from = hand.global_transform.affine_inverse() * _seen_at()
+		_slides = 1.0
+		_slides_fast = GLIDE
+		_slides_round = Vector3.ZERO
+		_slides_after = -1
+		solid.global_transform = hand.global_transform
 
 
 func _seen_at() -> Transform3D:
@@ -313,6 +344,8 @@ func _bend(finger: String, shut: float, weight: float) -> void:
 
 
 func _process_modification() -> void:
+	if _hangs:
+		_come_loose()
 	if not curl.is_empty():
 		_closed = move_toward(_closed, 1.0, get_process_delta_time() * SPEED)
 		for finger: String in curl:

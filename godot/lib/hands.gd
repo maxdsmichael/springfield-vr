@@ -158,6 +158,8 @@ static func hold_on(c: XRController3D, part: Node3D, owner: Node, at := Transfor
 	var anchor := Node3D.new()
 	part.add_child(anchor)
 	anchor.global_transform = hand.global_transform if at == Transform3D.IDENTITY else at   # `at`: somewhere a little off, chosen by the thing
+	if not part.has_meta("carried"):       # where it came from, on the thing: there nothing was in its way (let_go)
+		anchor.set_meta("came", anchor.global_transform.affine_inverse() * hand.global_transform)
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.TELEPORT  # held on the part, not pushed off it
 	hand.add_target_override(anchor, 10)
 	set_pose(c, owner, HOLDING)
@@ -196,11 +198,14 @@ static func add_pusher(seen: Node3D, skeleton: Skeleton3D = null) -> void:
 
 
 # The hand lets go: it is at the controller again in the next step of the physics. What you see of it glides there as
-# its fingers open (FingerWrap.glide).
+# its fingers open (FingerWrap.glide). Its hold on something fixed may have turned it into a place that it cannot get
+# out of by itself, between a lid and the wall. So it goes back first to where it was on the thing as it took it.
 static func let_go(c: XRController3D, anchor: Node3D, owner: Node) -> void:
 	var hand := collision_hand(c)
+	var clear: Transform3D = anchor.global_transform * anchor.get_meta("came") if anchor.has_meta("came") else hand.global_transform
 	if fingers(c):
-		fingers(c).glide(anchor.get_parent() as Node3D)
+		fingers(c).glide(anchor.get_parent() as Node3D, clear)
+	hand.global_transform = clear
 	hand.remove_target_override(anchor)
 	hand.mode = XRToolsCollisionHand.CollisionHandMode.COLLIDE
 	anchor.queue_free()

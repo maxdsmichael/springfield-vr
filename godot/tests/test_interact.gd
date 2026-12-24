@@ -1542,13 +1542,16 @@ func _glide_checks(c: XRController3D, wrap: FingerWrap, reach: Transform3D) -> v
 	Hands.collision_hand(c).global_transform = reach
 	var at := wrap.fit(hold, reach)
 	check("a hand shuts round what is drawn of a bar (%s, %s)" % [drawn.what, wrap._fit], drawn.what == "wrap" and wrap._fit.size() == 4)
-	check("a straight way back is taken if it is clear", drawn.way_out(bar, at, reach.translated(reach.basis.z * .1)) == Vector3.ZERO)
+	var past: Vector3 = drawn.way_out(bar, at, reach, reach.basis)
+	check("its way back goes off the back of the hand, not through the bar (%s)" % past, past != Vector3.ZERO)
+	var off := reach.translated(reach.basis.z * .1)
+	check("a straight way back is taken if it is clear", drawn.way_out(bar, off, reach.translated(reach.basis.z * .15), reach.basis) == Vector3.ZERO)
 	bar.mesh.top_radius = .02          # and now a knob, whose stem comes toward the hand
 	bar.mesh.bottom_radius = .02
 	bar.mesh.height = .026
 	bar.global_transform = reach * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -.03, -.16))
 	at = wrap.fit(hold, reach)
-	var past: Vector3 = drawn.way_out(bar, at, reach)
+	past = drawn.way_out(bar, at, reach, reach.basis)
 	check("it pinches a knob (%s), and its way back goes past it (%s)" % [drawn.what, past], drawn.what == "pinch" and past != Vector3.ZERO)
 	wrap.open()
 	bar.free()

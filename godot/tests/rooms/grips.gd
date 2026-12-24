@@ -48,11 +48,12 @@ func run(tt: Node) -> void:
 		if not listing and not thing.locks_hand:
 			continue
 		for way: Dictionary in ways(thing):
-			var row := await grip(thing, way)
+			var row := await grip(thing, way, t.right if listing or thing is Carried or rows.size() % 3 else t.left)       # of what is fixed, now and then the left one
 			if not listing:
 				var sort := "loose" if thing is Carried else "fixed"
 				t.check("%s: the hand holds what is drawn (nearest finger %.0f mm off, deepest %.0f mm in)" % [row.name, row.get("gap", INF) * 1000, row.get("deep", 0.0) * 1000],
 						not row.has("lost") and row.gap * 1000 < GAP[sort] and row.deep * 1000 < DEEP[sort])
+				t.check("%s: let go, it is with the real hand again (%.0f mm off, %.0f degrees turned)" % [row.name, row.after_off * 1000, row.after_turn], row.after_ok and row.after_turn < 3.0)
 	if not listing:
 		t.check("premise: it took a good number of things (%d)" % rows.size(), rows.size() > 40)
 	for c in rulers:
@@ -311,21 +312,34 @@ func grip(thing: Holdable, way: Dictionary, c: XRController3D = null) -> Diction
 		row["thumb"] = found["Thumb"][0]
 		row["on"] = Ruler.DIGITS.filter(func(f: String) -> bool: return found[f][0] < .004).size()
 		row["off"] = seen.global_position.distance_to(c.global_position)
+		row["turn"] = _apart(seen, c)
 		if views:
 			await _pictures(top, c, String(row.name))
 	t.squeezing[c] = false
 	await t._frames(2)
 	app.grabber.release(c)
-	c.global_position -= way.fingers * .3
-	await t._frames(2)
+	for i in 12:      # the real hand goes off, as a hand does
+		c.global_position -= way.fingers * .025
+		await t._frames(1)
+	await t._frames(12)
+	row["after_off"] = seen.global_position.distance_to(c.global_position)
+	row["after_turn"] = _apart(seen, c)
+	var solid := Hands.collision_hand(c)
+	var hit := KinematicCollision3D.new()      # or the test led the real hand through a wall or a bench: then it waits before that, like any hand
+	row["after_ok"] = row.after_off < .03 or solid.test_move(solid.global_transform, c.global_position - solid.global_position, hit) \
+			and hit.get_collider() != thing.get("body") and not thing.part.is_ancestor_of(hit.get_collider())
 	thing.tidy()
 	rows.append(row)
 	if row.has("lost"):
 		print("GRIP %s | %s | the hand does not hold it" % [row.kind, row.name])
 	else:
-		print("GRIP %s | %s | %s | on %d | deep %.0f palm %.0f | gaps %s | hand moved %.0f | %.1f ms" % [row.kind, row.name, how, row.on, row.deep * 1000, row.palm * 1000,
-				" ".join(Ruler.DIGITS.map(func(f: String) -> String: return "%s %.0f/%.0f" % [f[0], row.found[f][0] * 1000, row.found[f][1] * 1000])), row.off * 1000, took / 1000.0])
+		print("GRIP %s | %s | %s | on %d | deep %.0f palm %.0f | gaps %s | hand moved %.0f, turned %.0f | %.1f ms | let go %.0f, %.0f" % [row.kind, row.name, how, row.on, row.deep * 1000, row.palm * 1000,
+				" ".join(Ruler.DIGITS.map(func(f: String) -> String: return "%s %.0f/%.0f" % [f[0], row.found[f][0] * 1000, row.found[f][1] * 1000])), row.off * 1000, row.turn, took / 1000.0, row.after_off * 1000, row.after_turn])
 	return row
+
+
+func _apart(a: Node3D, b: Node3D) -> float:       # in degrees
+	return rad_to_deg(a.global_basis.get_rotation_quaternion().angle_to(b.global_basis.get_rotation_quaternion()))
 
 
 # How bad a grip looks, in millimetres: what is stuck in the thing, and the air under the thumb and under the nearest finger.
