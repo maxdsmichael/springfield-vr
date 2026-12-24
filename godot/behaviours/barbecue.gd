@@ -63,12 +63,11 @@ var _coal_mat: StandardMaterial3D
 var _ash_dust_mat: StandardMaterial3D
 var _wet_sheen: MeshInstance3D
 var _wet_sheen_mat: ShaderMaterial
-var _flame_tongues: Array[Node3D] = []
+var _flame := Fire.Flame.new()
 var _crackle_loop: AudioStreamPlayer3D
 var _flicker_t := 0.0
 var _smoke_cd := 0.0
 var _vapour_cd := 0.0
-var _cook_cd := 0.0
 var _glow_fade := 0.0
 var _glow_cd := 0.0
 var _burn_heat := 0.0
@@ -112,7 +111,7 @@ func setup(p: Node3D, main: Node) -> void:
 	_blast_area.shape = sphere
 	_blast_area.collision_mask = Layers.ITEMS
 	_blast_area.exclude = [carried.body.get_rid()]
-	for cue in ["fluid_ignite", "fireball_boom", "fireball_surge", "hand_sizzle", "piezo_click"]:
+	for cue in ["fluid_ignite", "fireball_boom", "fireball_surge", "hand_sizzle"]:
 		Sounds.takes(cue)
 
 	_crackle_loop = AudioStreamPlayer3D.new()
@@ -240,39 +239,21 @@ func _build_charcoal_bed() -> void:
 	_wet_sheen.visible = false
 	_coals_root.add_child(_wet_sheen)
 
-	# 5. Seven two-layer sculpted Simpsons cartoon flame tongues (outer vibrant orange + inner bright yellow):
-	var tongue_mesh := _make_flame_tongue_mesh()
-	var outer_mat := StandardMaterial3D.new()
-	outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outer_mat.albedo_color = Color(1.0, 0.50, 0.10)
-	var inner_mat := StandardMaterial3D.new()
-	inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	inner_mat.albedo_color = Color(1.0, 0.90, 0.24)
+	# 5. Seven tongues of one flame, felt and drawn as every other flame is (lib/flame.gd). The bowl and the
+	#    lid keep it in: they stand in its way.
+	_flame.feed = self
+	_flame.on = prop
+	_flame.at = _coals_local + Vector3.UP * 0.036
 	for i in 7:
-		var ang := TAU * float(i) / 6.0
-		var r := 0.095 if i < 6 else 0.0
-		var holder := Node3D.new()
-		holder.position = Vector3(cos(ang) * r, 0.036, sin(ang) * r)
-		holder.visible = false
-		_coals_root.add_child(holder)
-
-		var outer_fl := MeshInstance3D.new()
-		outer_fl.set_meta("no_ink", true)
-		outer_fl.mesh = tongue_mesh
-		outer_fl.material_override = outer_mat
-		outer_fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(outer_fl)
-
-		var inner_fl := MeshInstance3D.new()
-		inner_fl.set_meta("no_ink", true)
-		inner_fl.mesh = tongue_mesh
-		inner_fl.material_override = inner_mat
-		inner_fl.scale = Vector3(0.56, 0.62, 0.56)
-		inner_fl.position = Vector3(0.0, 0.004, 0.0)
-		inner_fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(inner_fl)
-
-		_flame_tongues.append(holder)
+		var ang := TAU * (i + randf_range(-0.2, 0.2)) / 6.0
+		_flame.tongues.append(Vector3(cos(ang), 0.0, sin(ang)) * (randf_range(0.08, 0.11) if i < 6 else 0.0))
+	_flame.tall = 0.17
+	_flame.wide = 0.42
+	_flame.power = 4.0
+	_flame.fierce = 0.5
+	_flame.own = [carried.body.get_rid()]
+	if _lid:   # on the rim or on its hook, it is made for this fire and stays clean
+		_flame.own.append(_lid.body.get_rid())
 
 
 static func _append_tube_segment(st: SurfaceTool, a: Vector3, b: Vector3, rad: float, sides := 6) -> void:
@@ -386,45 +367,6 @@ static func _make_briquette_mound_mesh(offsets: Array[Vector3]) -> ArrayMesh:
 	return mesh
 
 
-static func _make_flame_tongue_mesh() -> ArrayMesh:
-	# Smooth sculpted cartoon teardrop flame tongue (base at y = 0, curved tip at y = 0.165 m):
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prof := [
-		Vector2(0.008, 0.000),
-		Vector2(0.036, 0.022),
-		Vector2(0.040, 0.052),
-		Vector2(0.030, 0.090),
-		Vector2(0.017, 0.128),
-		Vector2(0.006, 0.154),
-		Vector2(0.0005, 0.168),
-	]
-	var sides := 9
-	var rings: Array = []
-	for k in prof.size():
-		var r: float = prof[k].x
-		var y: float = prof[k].y
-		var bend_x := 0.007 * sin(y * 22.0)
-		var ring: Array[Vector3] = []
-		for s in sides:
-			var a := TAU * float(s) / float(sides)
-			ring.append(Vector3(bend_x + cos(a) * r, y, sin(a) * r * 0.82))
-		rings.append(ring)
-	for k in range(prof.size() - 1):
-		var r0: Array[Vector3] = rings[k]
-		var r1: Array[Vector3] = rings[k + 1]
-		for s in sides:
-			var sn := (s + 1) % sides
-			st.add_vertex(r0[s])
-			st.add_vertex(r1[sn])
-			st.add_vertex(r0[sn])
-			st.add_vertex(r0[s])
-			st.add_vertex(r1[s])
-			st.add_vertex(r1[sn])
-	st.generate_normals()
-	return st.commit()
-
-
 func coals_world() -> Vector3:
 	return prop.to_global(_coals_local) if prop != null else global_position
 
@@ -453,7 +395,6 @@ func add_lighter_fluid(amount: float) -> void:
 	if amount <= 0.0:
 		return
 	fluid_litres = clampf(fluid_litres + amount, 0.0, MAX_SOAK)
-	Fire.changed()   # soaked: water can dry it now
 	if lit:
 		# Squirting lighter fluid onto ALREADY burning coals flares immediately!
 		if fluid_litres >= FIREBALL_THRESHOLD:
@@ -465,7 +406,24 @@ func add_lighter_fluid(amount: float) -> void:
 			Fire.spawn_puff(self, coals_world() + Vector3(0.0, 0.14, 0.0), Color(1.0, 0.58, 0.12), 0.16, 1.05, 0.65, true)
 	else:
 		_update_coal_colour()
-		set_physics_process(true)
+		Fire.waits(self, true)   # for a flame to light it, and for water to wash it off
+		set_physics_process(fluid_litres >= FIREBALL_THRESHOLD)
+		Fire.ask(self, coals_world() + Vector3(0.0, 0.06, 0.0), 0.45)
+
+
+# A flame has come near (lib/blaze.gd). Burning fluid that licks into the coals lights any fluid on them.
+# Another flame needs a little more of it there, and a way in: over the rim, not through the bowl or a lid.
+func kindle(by: Fire.Flame) -> bool:
+	if lit or fluid_litres <= 0.0:
+		return false
+	var middle := coals_world() + Vector3(0.0, 0.06, 0.0)
+	if by.fluid:
+		if not AABB(coals_world() + Fire.BED.position, Fire.BED.size).intersects(by.box()):
+			return false
+	elif fluid_litres <= 0.005 or not Fire.reaches(by, middle, 0.28, [carried.body.get_rid()]) or not Fire.seen_hit(_seen.slice(0, 1), by.nearest(middle), middle).is_empty():
+		return false
+	ignite()
+	return true
 
 
 func _update_coal_colour() -> void:
@@ -529,10 +487,7 @@ func ignite() -> void:
 	var c := coals_world()
 	var soaked := fluid_litres >= FIREBALL_THRESHOLD
 	lit = true
-	Fire.changed()
 	_burn_heat = 1.0
-	for fl in _flame_tongues:
-		fl.visible = true
 	_crackle_loop.global_position = c
 	if not _crackle_loop.playing:
 		_crackle_loop.play()
@@ -552,6 +507,9 @@ func ignite() -> void:
 				Color(1.0, 0.56, 0.14), 0.13, 0.85, 0.65, true)
 		_refresh_room_glow(0.0)
 
+	_flame.strength = 1.0
+	Fire.waits(self, false)
+	Fire.light(_flame)
 	_update_coal_colour()
 	set_physics_process(true)
 
@@ -638,33 +596,20 @@ func _refresh_room_glow(flash_amount: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	var c := coals_world()
-
-	if not lit:
-		if fluid_litres > 0.005:
-			if fluid_litres >= FIREBALL_THRESHOLD:
-				_vapour_cd -= dt
-				if _vapour_cd <= 0.0:
-					_vapour_cd = 0.45
-					Fire.spawn_puff(self, c + Vector3(randf_range(-0.10, 0.10), 0.06, randf_range(-0.10, 0.10)),
-						Color(0.92, 0.94, 0.98), 0.028, 0.22, 0.55, false)
-			if Fire.any_flame_near(get_tree(), c + Vector3(0.0, 0.06, 0.0), 0.28, self):
-				ignite()
-				return
-		else:
+	if not lit:   # soaked through, and its vapour rises until something lights it
+		if fluid_litres < FIREBALL_THRESHOLD:
 			set_physics_process(false)
 			return
-
-	if not lit:
+		_vapour_cd -= dt
+		if _vapour_cd <= 0.0:
+			_vapour_cd = 0.45 * randf_range(0.6, 1.4)
+			Fire.spawn_puff(self, c + Vector3(randf_range(-0.10, 0.10), 0.06, randf_range(-0.10, 0.10)),
+				Color(0.92, 0.94, 0.98), 0.028, 0.22, 0.55, false)
 		return
 
 	_flicker_t += dt * 7.5
 	_crackle_loop.global_position = c
 	_update_coal_colour()
-
-	for i in _flame_tongues.size():
-		var fl := _flame_tongues[i]
-		var s := (0.85 + 0.30 * sin(_flicker_t * 2.2 + float(i) * 1.3)) * clampf(_burn_heat, 0.22, 1.0)
-		fl.scale = Vector3(0.9 + 0.15 * cos(_flicker_t + i), s, 0.9 + 0.15 * sin(_flicker_t + i))
 
 	if _glow_fade > 0.0:
 		_glow_fade = maxf(0.0, _glow_fade - dt * 0.72)
@@ -678,72 +623,52 @@ func _physics_process(dt: float) -> void:
 
 	_smoke_cd -= dt
 	if _smoke_cd <= 0.0:
-		_smoke_cd = 0.34
+		_smoke_cd = 0.34 * randf_range(0.6, 1.4)
 		if prop == null or (prop.layers & 1) != 0:
 			Fire.spawn_puff(self, c + Vector3(randf_range(-0.12, 0.12), 0.22, randf_range(-0.12, 0.12)),
 				Color(0.32, 0.31, 0.34), 0.055, 0.52, 1.25, true)
 
-	# Singe VR hands held right over the burning coals:
-	if app != null and "player" in app and app.player != null:
-		for hand: XRController3D in app.player.hands:
-			if hand == null:
-				continue
-			var palm := hand.global_transform * Hands.GRIP
-			var d_xz := Vector2(palm.x - c.x, palm.z - c.z).length()
-			if d_xz < 0.26 and palm.y > c.y - 0.04 and palm.y < c.y + 0.34:
-				app.player.singe_hand(hand, dt, 1.0)
 
-	_cook_cd -= dt
-	if _cook_cd <= 0.0:
-		_cook_cd = 0.20
-		Fire.scorch_above(get_world_3d(), c, 0.25, 0.36, _cook_cd * _burn_heat, carried)
-
-
-func douse_at(at: Vector3, radius: float, litres: float) -> bool:
+# Water reaches the coals: they take what cools them, and it goes up as steam. Returns how much that was;
+# a cup puts out a full bed. Unlit, it washes the fluid off them.
+func douse_at(at: Vector3, radius: float, litres: float) -> float:
 	var c := coals_world()
 	if Vector2(at.x - c.x, at.z - c.z).length() > radius + 0.30 or absf(at.y - c.y) > radius + 0.34:
-		return false
+		return 0.0
 	if not lit:
 		if fluid_litres > 0.0:
 			fluid_litres = maxf(0.0, fluid_litres - litres * 1.6)
+			Fire.waits(self, fluid_litres > 0.0)
 			_update_coal_colour()
-		return false
-	_burn_heat = maxf(0.0, _burn_heat - litres * 18.0)
+		return 0.0
+	var took := minf(litres, _burn_heat / 18.0)
+	_burn_heat -= took * 18.0
 	Fire.spawn_steam_burst(self, c + Vector3(0.0, 0.12, 0.0), clampf(litres * 22.0, 0.45, 1.0))
 	if _burn_heat > 0.001:
-		return false
+		_flame.strength = clampf(_burn_heat, 0.22, 1.0)
+		return took
+	_go_out()
+	Fire.spawn_steam_burst(self, c + Vector3(0.0, 0.16, 0.0), 1.0)
+	return took
+
+
+func _go_out() -> void:
 	lit = false
-	Fire.changed()
 	_burn_heat = 0.0
 	fluid_litres = 0.0
 	_glow_fade = 0.0
-	for fl in _flame_tongues:
-		fl.visible = false
-	if _crackle_loop != null:
-		_crackle_loop.stop()
+	Fire.put_out(_flame)
+	Fire.waits(self, false)
+	_crackle_loop.stop()
 	_update_coal_colour()
 	_refresh_room_glow(0.0)
-	Fire.spawn_steam_burst(self, c + Vector3(0.0, 0.16, 0.0), 1.0)
 	set_physics_process(false)
-	return true
 
 
 func tidy() -> void:
 	_stop_surge()
-	lit = false
-	Fire.changed()
-	_burn_heat = 0.0
-	fluid_litres = 0.0
-	_glow_fade = 0.0
-	for fl in _flame_tongues:
-		fl.visible = false
-	if _crackle_loop != null:
-		_crackle_loop.stop()
-	_update_coal_colour()
-	_refresh_room_glow(0.0)
-	if _fireball_pool != null and is_instance_valid(_fireball_pool):
-		_fireball_pool.deactivate()
-	set_physics_process(false)
+	_go_out()
+	_fireball_pool.deactivate()
 
 
 # Volumetric 3D cel-shaded Mushroom-Cloud Fireball (Treehouse of Horror I, Season 2).

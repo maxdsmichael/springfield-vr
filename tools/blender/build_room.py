@@ -451,7 +451,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
         properties['portal_key'] = prop['name']
     if 'behaviour' in prop:
         properties['behaviour'] = prop['behaviour']
-    for key in ('swings', 'material', 'surface', 'mass', 'has_place', 'switches', 'silhouette'):
+    for key in ('swings', 'material', 'surface', 'burns', 'mass', 'has_place', 'switches', 'silhouette'):
         if key in prop:
             properties[key] = prop[key]
     if prop.get('behaviour') == 'spirit_level':
@@ -1162,7 +1162,7 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         tag = prop['tag']
     child = link(scene, piece['name'], part, centre, kind='part', tag=tag, solid=True)
     child.parent = ob
-    for key in ('swings', 'cloth', 'look', 'material', 'surface', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
+    for key in ('swings', 'cloth', 'look', 'material', 'surface', 'burns', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd, matter.gd and fuel.gd
         if key in piece:
             child[key] = piece[key]
     if 'rail' in piece:              # the bar a rag is folded over, in the part's own frame (godot/lib/interact/cloth.gd)
@@ -2314,7 +2314,7 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
             add_dots(me, b['name'], lo - foot, hi - foot, b['dots'])
         ob = link(scene, b['name'], me, foot,
                   kind='wall' if b.get('wall') else 'prop', tag=b.get('tag', 'fixed'), solid=True, closed='plan' not in b)
-        for key in ('material', 'surface', 'mass', 'climb', 'decoration', 'swattable', 'behaviour'):
+        for key in ('material', 'surface', 'burns', 'mass', 'climb', 'decoration', 'swattable', 'behaviour'):
             if key in b:
                 ob[key] = b[key]
         note(b['name'], b['box'][0], b['box'][1], b.get('tag', 'fixed'))

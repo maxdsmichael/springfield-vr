@@ -897,8 +897,8 @@ func _spray(flow: float, hand: XRController3D) -> void:
 	tube(_stream.mesh, jet, r0, r1, JET_SIDES, Vector2.ZERO, true)
 	_stream.visible = true
 	# The Water falls from just off what the stream struck, carrying the jet's arrival direction, runoff tint
-	# and upstream arc path so hands and tilted props deflect pressurized hose spray while systemic Fire.douse
-	# extinguishes flames anywhere along the jet.
+	# and upstream arc path so hands and tilted props deflect pressurized hose spray, and so it wets any
+	# flame it passes on its way (lib/water.gd, Fire.wet_along).
 	var runoff_colour := Water.COLOUR.lerp(Color("#6E4E32", Water.COLOUR.a), _runoff_tint)
 	water.set_liquid(runoff_colour)
 	water.arc_points = jet

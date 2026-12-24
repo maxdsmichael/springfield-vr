@@ -75,11 +75,13 @@ static func register_wiper(item: Holdable) -> void:
 static func wipe_point(item: Holdable) -> Vector3:
 	if item is Carried:
 		var carried := item as Carried
+		if carried.broken:
+			return Vector3.INF
 		var bounds := carried.body.global_transform * carried.box
 		var point := bounds.get_center()
 		point.y = bounds.position.y
 		return point
-	if item is Cloth and item.loose:
+	if item is Cloth and item.loose and item.enabled:   # not one that has burnt up
 		if item.linen:
 			return item.linen.low_point() if item.dampness() < 1.0 else Vector3.INF
 		return item.where()
@@ -591,83 +593,6 @@ var return_grate := AABB()
 var poured := 0.0                      # litres it has carried since whoever feeds it last looked: a puddle, a sheet or a vessel running over
 
 
-# Where fire is, looked at once a physics tick for every stream, splash and sheet. Fire.douse* goes
-# through every fire source and asks each for its flames, and the house always has some lit (the
-# furnace). Water that could not reach any of them does not ask: Fire.douse would have done nothing.
-const FIRE_SLACK := 0.02          # metres more than Fire.douse reaches, so float rounding never misses a flame
-const COAL_REACH := 0.40          # metres round coals that any douse_at reacts within (barbecue and fireplace use 0.26 to 0.34)
-static var _fire_tick := -1
-static var _fire_flames := PackedVector3Array()   # every lit flame point
-static var _fire_coals := PackedVector3Array()    # coals: of lit fires, and of fires soaked in lighter fluid
-static var _fire_soaked := false                  # a soaked fire with no coals to say where it is: always ask
-
-
-static func _fire_look(tree: SceneTree) -> void:
-	var tick := Engine.get_physics_frames()
-	if tick == _fire_tick:
-		return
-	_fire_tick = tick
-	_fire_flames.clear()
-	_fire_coals.clear()
-	_fire_soaked = false
-	Fire._gather(tree)
-	for i in Fire._sources.size():
-		var src := Fire._sources[i]
-		var pts: Array = Fire._source_points[i]
-		if pts.is_empty():
-			# Fire.douse hands every unlit soaked fire the water wherever it lands; it looks at its own coals.
-			if src.has_method("douse_at") and "fluid_litres" in src and float(src.fluid_litres) > 0.0:
-				if src.has_method("coals_world"):
-					_fire_coals.append(src.coals_world())
-				else:
-					_fire_soaked = true
-			continue
-		for pt: Vector3 in pts:
-			_fire_flames.append(pt)
-		if src.has_method("coals_world"):
-			_fire_coals.append(src.coals_world())
-
-
-# Whether Fire.douse(tree, at, radius) could do anything.
-static func _fire_near(tree: SceneTree, at: Vector3, radius: float) -> bool:
-	_fire_look(tree)
-	if _fire_soaked:
-		return true
-	var reach := radius + 0.08 + FIRE_SLACK
-	for pt: Vector3 in _fire_flames:
-		if pt.distance_to(at) <= reach:
-			return true
-	var coal := radius + COAL_REACH
-	for c: Vector3 in _fire_coals:
-		if Vector2(c.x - at.x, c.z - at.z).length() <= coal and absf(c.y - at.y) <= coal:
-			return true
-	return false
-
-
-# Whether a lit flame is near the line from `a` to `b`, or through `points`: Fire.douse_segment and
-# douse_path only act on flames within radius + 0.06 of it.
-static func _fire_near_segment(tree: SceneTree, a: Vector3, b: Vector3, radius: float) -> bool:
-	return _fire_in_box(tree, AABB(a, Vector3.ZERO).expand(b), radius + 0.06)
-
-
-static func _fire_near_line(tree: SceneTree, points: PackedVector3Array, radius: float) -> bool:
-	var box := AABB(points[0], Vector3.ZERO)
-	for p: Vector3 in points:
-		box = box.expand(p)
-	return _fire_in_box(tree, box, radius + 0.06)
-
-
-static func _fire_in_box(tree: SceneTree, box: AABB, reach: float) -> bool:
-	_fire_look(tree)
-	if _fire_flames.is_empty():
-		return false
-	box = box.grow(reach + FIRE_SLACK)
-	for pt: Vector3 in _fire_flames:
-		if box.has_point(pt):
-			return true
-	return false
-
-
 static func paint(colour := COLOUR) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = colour
@@ -740,7 +665,12 @@ static func puddle_paint(colour := COLOUR, puddle_seed := 1.0) -> ShaderMaterial
 	return m
 
 
+const LANDS := 0.98   # of a splash, at most this much is taken by what burns under it: a little always lies there
+
+
 static func splash(world: World3D, scene_root: Node, at: Vector3, litres: float, colour := COLOUR, ignore: Array[RID] = []) -> MeshInstance3D:
+	if world and scene_root:
+		litres -= Fire.splash(at, litres * LANDS, ignore)
 	var made := _splash_onto(world, scene_root, at, litres, colour, ignore)
 	if made == null and litres > 0.0:
 		WaterDrain.record_evaporation(litres)   # too little to see, or nothing under it to lie on: written down as dried
@@ -750,8 +680,6 @@ static func splash(world: World3D, scene_root: Node, at: Vector3, litres: float,
 static func _splash_onto(world: World3D, scene_root: Node, at: Vector3, litres: float, colour: Color, ignore: Array[RID]) -> MeshInstance3D:
 	if litres <= 0.0 or world == null or scene_root == null:
 		return null
-	if scene_root.is_inside_tree() and _fire_near(scene_root.get_tree(), at, 0.18):
-		Fire.douse(scene_root.get_tree(), at, 0.18, litres)
 	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.08, 0), at + Vector3.DOWN * FALLS, Layers.WORLD | Layers.HAND_WORLD | Layers.DOORS | Layers.HINGED, ignore)
 	var hit := world.direct_space_state.intersect_ray(ray)
 	if hit.is_empty():
@@ -823,8 +751,8 @@ static func place_puddle(scene_root: Node, at: Vector3, litres: float, colour :=
 	var tree := scene_root.get_tree()
 	if not is_instance_valid(_pool):
 		prepare_runoff(tree.current_scene if tree.current_scene else scene_root)
-	if check_fire and tree and _fire_near(tree, at, 0.16):
-		Fire.douse(tree, at, 0.16, litres)
+	if check_fire:
+		litres -= Fire.wet(at, Vector3.UP, 0.16, litres * LANDS, collider, -1, false)
 	if _use_floor_sheet(at, collider):
 		if tree:
 			var existing := floor_sheet_at(at)
@@ -1623,8 +1551,7 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 		for towel in held_towels:
 			litres -= towel.intercept(seg_start, seg_end, floor_y, litres)
 	var tree := get_tree()
-	if tree and litres > 0.0 and _fire_near_segment(tree, seg_start, end, 0.12):
-		Fire.douse_segment(tree, seg_start, end, 0.12, litres)
+	litres -= Fire.wet_along(seg_start, end, 0.12, litres)
 	if into != null:
 		into.add(litres, liquid, temperature)
 		var surf_y := into.surface().y
@@ -1654,8 +1581,7 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 		elif (hit["normal"] as Vector3).y > 0.7:
 			place_puddle(tree.current_scene, end, litres, liquid, hit_col)
 		else:
-			if tree and litres > 0.0 and _fire_near(tree, end, 0.16):
-				Fire.douse(tree, end, 0.16, litres)
+			litres -= Fire.wet(end, hit["normal"], 0.16, litres, hit_col, hit.get("shape", -1))
 			# A bevel or a wall can interrupt the last fall. Follow the wet face
 			# down to its foot, even if the floor shares the same collider.
 			var below := hit
@@ -1669,8 +1595,6 @@ func _deliver_terminal(seg_start: Vector3, seg_end: Vector3, hit: Dictionary, in
 					return end
 			WaterDrain.record_drain(&"yard/storm_runoff", litres, liquid, &"storm_runoff")
 	else:
-		if tree and litres > 0.0 and _fire_near(tree, end, 0.16):
-			Fire.douse(tree, end, 0.16, litres)
 		WaterDrain.record_drain(&"yard/storm_runoff", litres, liquid, &"storm_runoff")   # nothing under it as far as it falls
 	return end
 
@@ -1838,7 +1762,7 @@ func _distant_sink() -> bool:
 	for hand in _tap_player.hands:
 		if hand.global_position.distance_squared_to(at) < 2.0 * 2.0:
 			return false
-	return not _fire_near_segment(get_tree(), at, diverted_to, 0.12)
+	return not Fire.beside(at, diverted_to, 0.18)
 
 
 func _physics_process(dt: float) -> void:
@@ -1854,13 +1778,19 @@ func advance(dt: float) -> void:
 	_direct = false
 	if flow <= 0.0 or not is_visible_in_tree():
 		return
-	poured += flow * FULL * dt
+	var due := flow * FULL * dt
+	poured += due
+	var cur_share := 1.0   # of what is due: what burns on the way takes some, and the rest runs on
+	if arc_points.size() >= 2:
+		var left := due
+		var last := arc_points.size() - 1
+		for k in 8:   # a jet falls a centimetre or two between the ends of an eighth of it
+			@warning_ignore("integer_division")
+			left -= Fire.wet_along(arc_points[last * k / 8], arc_points[last * (k + 1) / 8], 0.14, left)
+		cur_share = left / due
 	var tree := get_tree()
-	if arc_points.size() >= 2 and tree and _fire_near_line(tree, arc_points, 0.14):
-		Fire.douse_path(tree, arc_points, 0.14, flow * FULL * dt)
 	var seg_start := global_position
 	var cur_thick := stream_radius(flow)
-	var cur_share := 1.0
 	var slope_xz := Vector2.ZERO
 	if spray:
 		slope_xz = spray.next_jet()
@@ -1902,8 +1832,7 @@ func advance(dt: float) -> void:
 				hand.set_meta("wet_until_ms", Time.get_ticks_msec() + DAMP_MS)
 				_pulse_water_patter(hand, dt, 1.0)
 
-				if tree and _fire_near_segment(tree, seg_start, hit_pt, 0.12):
-					Fire.douse_segment(tree, seg_start, hit_pt, 0.12, flow * FULL * cur_share * dt)
+				cur_share -= Fire.wet_along(seg_start, hit_pt, 0.12, due * cur_share) / due
 				_place_segment(_fall_columns[used_falls], seg_start, hit_pt, cur_thick)
 				used_falls += 1
 				_place_segment(_sheet_columns[used_sheets], hit_pt, spill_from, cur_thick * 1.15)
@@ -1950,8 +1879,10 @@ func advance(dt: float) -> void:
 					if hold is Carried and (hold as Carried).second_holder != null:
 						_pulse_water_patter((hold as Carried).second_holder, dt, 0.58)
 
-				if tree and _fire_near_segment(tree, seg_start, hit_pt_o, 0.12):
-					Fire.douse_segment(tree, seg_start, hit_pt_o, 0.12, flow * FULL * cur_share * dt)
+				cur_share -= Fire.wet_along(seg_start, hit_pt_o, 0.12, due * cur_share) / due
+				# The page or the board it runs over holds some of it.
+				cur_share -= Fire.wet(hit_pt_o, probe_hit["normal"], clampf(hit_pt_o.distance_to(spill_from_o), 0.05, 0.16),
+						due * cur_share, collider, probe_hit.get("shape", -1)) / due
 				_place_segment(_fall_columns[used_falls], seg_start, hit_pt_o, cur_thick)
 				used_falls += 1
 				_place_segment(_sheet_columns[used_sheets], hit_pt_o, spill_from_o, cur_thick * 1.18)
@@ -1984,6 +1915,8 @@ func advance(dt: float) -> void:
 				split_active = true
 				var va: Vessel = split["a"]
 				var vb: Vessel = split["b"]
+				if due > 0.0:
+					cur_share -= Fire.wet_along(seg_start, saddle_pt, 0.12, due * cur_share) / due
 				var share_a: float = float(split["share_a"])
 				var share_b: float = float(split["share_b"])
 				va.add(flow * FULL * cur_share * share_a * dt, liquid, temperature)
@@ -2588,9 +2521,7 @@ class WaterSheet extends Puddle:
 	var _wipe_cloth: Array[Cloth] = []
 	var _wipe_box := Rect2()
 	var _wick_from := -1
-	var _check_fire := false                 # a flame burns near this sheet's height
-	var _fire_all := false                   # a fire soaked in lighter fluid with nothing to say where it is
-	var _fire_pts := PackedVector3Array()    # douse targets: x, z, and in y how far across they reach
+	var _fire_pts := PackedVector3Array()    # what burns in it: x, z, and in y how far off water still reaches it
 	var _fire_box := Rect2()
 
 	# What a step adds up as it goes.
@@ -3026,55 +2957,23 @@ class WaterSheet extends Puddle:
 		if not _wipers.is_empty():
 			_wipe_box = _wipe_box.grow(0.17)
 
-	# Flames near this sheet's height turn dousing on (as before); then only the cells near a flame or
-	# coals, the only ones Fire.douse could reach, call it.
-	func _gather_fire(tree: SceneTree) -> void:
-		_check_fire = false
-		_fire_all = false
-		_fire_pts.clear()
-		Water._fire_look(tree)
-		for fp: Vector3 in Water._fire_flames:
-			if absf(fp.y - sheet_y) < 0.35:
-				_check_fire = true
-				break
-		if not _check_fire:
-			return
-		_fire_all = Water._fire_soaked
-		var at_y := sheet_y + 0.02
-		var r := cell_m * 1.35
-		for fp: Vector3 in Water._fire_flames:
-			var reach := r + 0.08 + Water.FIRE_SLACK
-			if absf(fp.y - at_y) <= reach:
-				_fire_pts.append(Vector3(fp.x, reach, fp.z))
-		for cp: Vector3 in Water._fire_coals:
-			if absf(cp.y - at_y) <= r + Water.COAL_REACH:
-				_fire_pts.append(Vector3(cp.x, r + Water.COAL_REACH, cp.z))
+	# What burns in this sheet: the cells round it give it their water.
+	func _gather_fire() -> void:
+		var lo := _cell_to_world(_min_cx, _min_cz)
+		var hi := _cell_to_world(_max_cx, _max_cz)
+		_fire_pts = Fire.in_water(AABB(lo, hi - lo).grow(cell_m), cell_m * 1.35)
 		for i in _fire_pts.size():
 			var t := _fire_pts[i]
 			var box := Rect2(t.x - t.y, t.z - t.y, t.y * 2.0, t.y * 2.0)
 			_fire_box = box if i == 0 else _fire_box.merge(box)
 
 	func _fire_near_cell(wx: float, wz: float) -> bool:
-		if _fire_all:
-			return true
-		if _fire_pts.is_empty() or not _fire_box.has_point(Vector2(wx, wz)):
+		if not _fire_box.has_point(Vector2(wx, wz)):
 			return false
 		for t: Vector3 in _fire_pts:
 			if Vector2(wx - t.x, wz - t.z).length() <= t.y:
 				return true
 		return false
-
-	# Whether a flame could reach any wet cell: then the sheet stays awake, so it keeps dousing.
-	func _fire_near_water() -> bool:
-		if not _check_fire:
-			return false
-		if _fire_all:
-			return true
-		if _fire_pts.is_empty():
-			return false
-		var lo := _cell_to_world(_min_cx, _min_cz)
-		var hi := _cell_to_world(_max_cx, _max_cz)
-		return _fire_box.intersects(Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z).grow(cell_m))
 
 	func _wipers_near_water() -> bool:
 		if is_instance_valid(_towel):
@@ -3237,7 +3136,7 @@ class WaterSheet extends Puddle:
 		_refresh_drains()
 		_ensure_drain_cells(_min_cx - 1, _max_cx + 1, _min_cz - 1, _max_cz + 1)
 		_gather_wipers()
-		_gather_fire(tree)
+		_gather_fire()
 		_probes_left = MAX_PROBES_PER_STEP
 		_wet.sort()   # row by row, as the step always went: the order water is shared out in stays the same
 		_touched.clear()
@@ -3565,14 +3464,14 @@ class WaterSheet extends Puddle:
 		var next_r := _next_r
 		var next_g := _next_g
 		var next_b := _next_b
-		var tree := get_tree()
 		var has_wipers := not _wipers.is_empty()
-		var fire := _check_fire and (_fire_all or not _fire_pts.is_empty())
+		var fire := not _fire_pts.is_empty()
 		var preserve := not Water.auto_dry and not has_wipers and not fire
 		var dry_open := 0.004 * _step_dt
 		var evap_l := 0.0
 		var wiped_l := 0.0
 		var into_cloth := 0.0
+		var burnt_l := 0.0   # taken by what burns, and written down there
 		var n := _touched.size()
 		var i := _cursor
 		while i < n and budget > 0:
@@ -3625,6 +3524,10 @@ class WaterSheet extends Puddle:
 			else:
 				evap_l += actual_dry * cell_full_l
 
+			if fire and nd > 0.04 and _fire_near_cell(wx, wz):
+				var took := Fire.wet(Vector3(wx, sheet_y + 0.02, wz), Vector3.UP, cell_m * 1.35, nd * cell_full_l, null, -1, false)
+				nd -= took / cell_full_l
+				burnt_l += took
 			if nd > 0.0 and (nd > 0.002 or not Water.auto_dry):
 				_depth[idx] = nd
 				_col_r[idx] = next_r[idx]
@@ -3635,8 +3538,6 @@ class WaterSheet extends Puddle:
 				_mark[idx] = _list_id + 1
 				if nd > _deepest:
 					_deepest = nd
-				if fire and nd > 0.04 and _fire_near_cell(wx, wz):
-					Fire.douse(tree, Vector3(wx, sheet_y + 0.02, wz), cell_m * 1.35, nd * cell_full_l)
 			else:
 				evap_l += nd * cell_full_l
 				_depth[idx] = 0.0
@@ -3646,7 +3547,7 @@ class WaterSheet extends Puddle:
 			WaterDrain.record_evaporation(evap_l)
 		if wiped_l > 0.0:
 			WaterDrain.record_wiped(wiped_l)
-		water -= evap_l + wiped_l + into_cloth
+		water -= evap_l + wiped_l + into_cloth + burnt_l
 		_wiped_l += wiped_l + into_cloth
 		if _dirty_tex:
 			set_process(true)
@@ -3706,7 +3607,7 @@ class WaterSheet extends Puddle:
 				and _deepest < 0.65 and _moved <= total_units * 0.035)
 		var calm := not _added and settled and _swallowed <= 0.0 and _wiped_l <= 0.0 \
 				and count == 0 and _bound_l.is_empty() and _probes_left > 0 \
-				and (not Water.auto_dry or _has_open or _deepest < 0.14) and not _fire_near_water()
+				and (not Water.auto_dry or _has_open or _deepest < 0.14) and _fire_pts.is_empty()
 		_added = false
 		_calm = _calm + _step_dt if calm else 0.0
 		if _calm >= CALM_SECS:
@@ -3726,8 +3627,8 @@ class WaterSheet extends Puddle:
 		if _refresh_drains():
 			return true
 		_gather_wipers()
-		_gather_fire(get_tree())
-		return _wipers_near_water() or _fire_near_water()
+		_gather_fire()
+		return _wipers_near_water() or not _fire_pts.is_empty()
 
 	func wake_spill() -> void:
 		super()

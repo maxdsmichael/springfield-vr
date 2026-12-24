@@ -152,9 +152,11 @@ func _powder() -> Mesh:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	shape.append_from(grain, 0, Transform3D.IDENTITY)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 24
 	for i in 6:
-		var angle := 2.4 * i
-		var offset := Vector3(sin(angle), sin(i * 3.9) * .84, cos(angle)) * (.054 + i * .023)
+		var angle := rng.randf() * TAU
+		var offset := Vector3(sin(angle), rng.randf_range(-.84, .84), cos(angle)) * (.054 + i * .023)
 		var size := .39 - i * .048
 		shape.append_from(grain, 0, Transform3D(Basis.from_scale(Vector3.ONE * size), offset))
 	return shape.commit()
@@ -345,7 +347,8 @@ func _eject(i: int, rpm: float) -> void:
 	var axis := Basis(Vector3.UP, chute.angle)
 	var mouth := Vector3(0, .67, .26) + axis * Vector3(-.185, 0, 0)
 	_at[i] = to_local(thrower.body.to_global(mouth))
-	var spray := Vector3(-5.26 - .18 * (i % 5), 3.96 + .31 * (i % 4), -.42 + .16 * (i % 6))
+	# Every clump its own way, or the plume repeats itself like a fan of wires.
+	var spray := Vector3(-randf_range(5.26, 5.98), randf_range(3.96, 4.89), randf_range(-.42, .38))
 	_speed[i] = thrower.body.global_basis * axis * spray * rpm
 	_load_time = .27
 

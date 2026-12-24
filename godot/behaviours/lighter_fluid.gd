@@ -115,6 +115,7 @@ var _gauge_span_y := 0.097
 var _gauge_x := 0.0402
 
 var stream_alight := false     # the stream is on fire: it passed a flame, a lit fire's bed or a burning trail
+var _flame := Fire.Flame.new() # the end of it then: what it is held at gets that heat
 var spilt_litres := 0.0        # poured where it lies on nothing you can see: on water, where it spreads too thin to see or
                                # light, or off the edge of the world. Every litre poured is in a fire, on the trail or here.
 
@@ -136,6 +137,13 @@ var _fire_targets_of := -1     # how many behaviours the house had when that lis
 func setup(p: Node3D, main: Node) -> void:
 	app = main
 	prop = p as MeshInstance3D
+	_flame.feed = self
+	_flame.fluid = true
+	_flame.on = prop
+	_flame.tall = 0.1
+	_flame.wide = 0.04
+	_flame.power = 2.0
+	_flame.fierce = 0.6
 	if prop != null:
 		_rest_scale = prop.scale
 		if prop.mesh != null:
@@ -387,6 +395,7 @@ func _stop_squirt_audio(trim_short_onset: bool) -> void:
 
 func _hide_stream() -> void:
 	stream_alight = false
+	Fire.put_out(_flame)
 	if _stream_mi != null and _stream_mi.visible:
 		_stream_mesh.clear_surfaces()
 		_stream_mi.visible = false
@@ -613,10 +622,15 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres
 	var was_alight := stream_alight
 	var lit_from := -1
 	for i in pts.size():
-		if Fire.burning_at(tree, pts[i], 0.13 if was_alight else 0.09):
+		if Fire.burning_at(tree, pts[i], 0.13 if was_alight else 0.09, self):
 			lit_from = i
 			break
 	stream_alight = lit_from >= 0
+	if stream_alight:
+		_flame.at = prop.to_local(pts[pts.size() - 1])
+		Fire.light(_flame)
+	else:
+		Fire.put_out(_flame)
 	var lit_v := float(lit_from) / float(pts.size() - 1) if stream_alight else 2.0
 
 	_stream_mat.set_shader_parameter("sputter", sputter)
@@ -630,7 +644,7 @@ func _update_continuous_stream(squeeze: float, sputter: float, dt: float, litres
 			_catch_cd = 0.3
 			Sounds.play("fluid_ignite", pts[lit_from], -4.5, randf_range(1.04, 1.18))
 		if _flare_cd <= 0.0:
-			_flare_cd = 0.07
+			_flare_cd = 0.07 * randf_range(0.6, 1.4)
 			Fire.spawn_puff(self, pts[randi_range(lit_from, pts.size() - 1)], Color(1.0, 0.56, 0.12), 0.03, 0.55, 0.3, false)
 
 	_land(landing, litres, space, excl, seen_fire)
@@ -700,6 +714,8 @@ func _land(landing: Dictionary, litres: float, space: PhysicsDirectSpaceState3D,
 	if app and app.weather.leaves.visible and app.weather.leaves.soak(lies, litres):
 		if stream_alight:
 			app.weather.leaves.fires.ignite(lies)
+		else:
+			Fire.ask(app.weather.leaves.fires, lies, 0.3)
 		return
 	var trail := FluidTrail.for_house(app.house if app and "house" in app else null, app)
 	if trail == null:

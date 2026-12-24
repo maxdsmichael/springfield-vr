@@ -74,7 +74,8 @@ func advance(depth: float, dt: float) -> void:
 		var litres := depth * area * THROUGH
 		var along := pane.global_basis.x
 		var reach := minf(.51, gap * .75 * into)
-		var offset := sin(float(_phase) * 2.4) * width * .28
+		# Every gust lands somewhere else along the sill. The first comes through the middle.
+		var offset := (fposmod(sin(_phase * 127.1) * 43758.5 + .5, 1.0) - .5) * width * .56
 		_stream.global_position = center + along * offset - facing * (.14 + reach * .75)
 		_stream.incoming_dir = -_cover.upstream.normalized()
 		_stream.flow = litres / (dt * Water.FULL)
@@ -87,13 +88,11 @@ func advance(depth: float, dt: float) -> void:
 		if not camera or center.distance_squared_to(camera.global_position) > 81.0:
 			continue
 		var count := clampi(roundi(litres * 15500.0), 1, MAX_SPRAY)
-		var basis := Basis(along, Vector3.UP, facing)
+		var opening := Transform3D(Basis(along * width, Vector3.UP, facing), center)
+		var first := openings.find(sash) * MAX_SPRAY
 		for i in count:
-			var x := fposmod(.5 + i * .61803, 1.0) - .5
-			var y := fposmod(.5 + i * .41421, 1.0) - .5
-			var origin := center + along * x * width + Vector3.UP * y * gap * .85
-			multimesh.set_instance_transform(used, Transform3D(basis, origin))
-			multimesh.set_instance_custom_data(used, Color(reach + .12, gap, fposmod(i * .2679, 1.0), _cover.upstream.dot(along)))
+			multimesh.set_instance_transform(used, opening)
+			multimesh.set_instance_custom_data(used, Color(reach + .12, gap, first + i, _cover.upstream.dot(along)))
 			used += 1
 	_phase = (_phase + 1) % 1024
 	multimesh.visible_instance_count = used

@@ -45,6 +45,7 @@ class Leaf:
 	var fuel := 0.0
 	var spent := false
 	var stored := false
+	var alight := false   # taken out of a pile that burns: it carries the fire along
 	var tint: Color
 
 
@@ -82,7 +83,7 @@ var _takes: Array[AudioStream]
 var _last := -1
 
 
-func setup(app: Node, weather: Node, cover: Cover) -> void:
+func setup(app: Node, weather: Node, _cover: Cover) -> void:
 	hide()
 	set_process(false)
 	add_to_group("autumn_leaves")
@@ -100,7 +101,7 @@ func setup(app: Node, weather: Node, cover: Cover) -> void:
 		if not _house.layout.get("yards", {}).is_empty():
 			push_warning("No leaf_yards in the house layout, so autumn has no leaves. Run: python tools/build.py")
 		return
-	ground.bake(_house.layout, cover)
+	ground.bake(_house.layout)
 	art.setup(_house)
 	var garage := _house.get_node_or_null("garage")
 	var bin := garage.find_child("trash can", true, false) if garage else null
@@ -164,12 +165,12 @@ func change(autumn: bool, raining: bool) -> void:
 	visible = autumn
 	if can:
 		_can_draw.visible = autumn
+	fires.season(autumn)
 	_feet = Vector3.INF
 	if autumn:
 		_timer.start()
 		_pulse()
 	else:
-		fires.stop()
 		_timer.stop()
 		for voice in _voices:
 			voice.stop()
@@ -214,6 +215,7 @@ func tidy() -> void:
 		leaf.layer = leaf.initial_layer
 		leaf.stored = false
 		leaf.spent = false
+		leaf.alight = false
 		leaf.fuel = 0.0
 	_moved.clear()
 	_feet = Vector3.INF
@@ -336,6 +338,8 @@ func _settle(leaf: Leaf, point: Vector3) -> void:
 	leaf.point = point
 	_rest(leaf, pile.size())
 	pile.append(leaf)
+	if leaf.alight:
+		fires.brings(leaf)
 
 
 func _recycle(key: Vector2i) -> void:
@@ -388,9 +392,12 @@ func _store(leaf: Leaf) -> void:
 	_fill.set_instance_transform(slot, Transform3D(pose.scaled(Vector3.ONE * leaf.size), p))
 	_fill.set_instance_custom_data(slot, leaf.tint.darkened(.36) if leaf.fuel > 0.0 else leaf.tint)
 	_fill.visible_instance_count = contents.size()
+	if leaf.alight:
+		fires.brings(leaf)
 
 
 func take_from_can() -> Leaf:
+	contents.back().alight = not contents.back().spent and fires.burns(contents.back())
 	var leaf: Leaf = contents.pop_back()
 	leaf.stored = false
 	_fill.visible_instance_count = contents.size()
@@ -472,16 +479,17 @@ func soak(point: Vector3, litres: float) -> bool:
 
 
 func consume(leaf: Leaf) -> void:
+	leaf.spent = true
 	if leaf.stored:
 		take_from_can()
 	else:
 		_lift(leaf)
-	leaf.spent = true
 	amount -= 1
 	leaf.batch.set_instance_transform(leaf.slot, Transform3D().scaled(Vector3.ZERO))
 
 
 func _lift(leaf: Leaf) -> void:
+	leaf.alight = not leaf.spent and fires.burns(leaf)
 	_moved[leaf] = true
 	var key := _key(leaf.point)
 	_changed_bins[key] = true
@@ -738,7 +746,6 @@ func _pulse() -> void:
 	_wind = Vector3(_weather.wind.x, 0, _weather.wind.y)
 	if can:
 		_scoop()
-	fires.probe()
 	var yard_seen := false
 	for tree in _trees:
 		if _house.view.drawn.has(tree.room_key):

@@ -1,71 +1,59 @@
-# A few active beds share their flame, smoke and ash draws. Idle piles
-# are just the settled leaves in autumn_leaves, with no fire bodies.
+# What burning leaves have of their own: the ash they leave, and how they crackle. The rest is as for
+# anything else (lib/blaze.gd): each square of the lawn with leaves in it, and what lies in the trash can,
+# is a patch (burn_leaves.gd) that a flame, an ember or a burning fence can light.
 extends Node3D
 
-const LIMIT := 4
+const Piles := preload("res://lib/burn_leaves.gd")
+const VOICES := 4
 const ASH := 96
-const PUFFS := 12
-const STEP := 1.0 / 30.0
-const Ground := preload("res://lib/leaf_ground.gd")
+const TOP := 0.55          # no pile stands higher than this in the world
+const NEAR := 1.2          # metres: what burns this near a voice is heard in it
 
 
-class Bed:
-	var point: Vector3
-	var anchor: Vector3
-	var in_can := false
-	var voice := AudioStreamPlayer3D.new()
-	var hot := 0.0
-	var next := 0.0
-	var quiet := 0.0
-	var age := 0.0
-	var going := false
-	var water := 0.0
+class Voice:
+	var player := AudioStreamPlayer3D.new()
+	var power := 0.0       # kilowatts burning round it, when they were last counted
 
 
 var field: Node
-var sources: Array[Node] = []
-var beds: Array[Bed] = []
 var burnt := 0
-var _heat_time := 0.0
 var _house: House
-var _flames: MultiMesh
-var _smoke: MultiMesh
+var _voices: Array[Voice] = []
+var _due := 0.0
 var _ash: MultiMesh
-var _can_ash: MeshInstance3D
-var _elapsed := 0.0
-var _points: Array[Vector3] = []
 var _ash_count := 0
+var _can_ash: MeshInstance3D
 var _has_can_ash := false
-
-
-func _ready() -> void:
-	set_physics_process(false)
 
 
 func setup(leaves: Node, house: House) -> void:
 	set_process(false)
 	field = leaves
 	_house = house
-	add_to_group(Fire.GROUP)
-	for i in LIMIT:
-		var bed := Bed.new()
-		bed.voice.stream = Sounds.looping("leaf_burn")
-		bed.voice.unit_size = 2.1
-		bed.voice.max_distance = 20
-		add_child(bed.voice)
-		beds.append(bed)
-	var tongue := CylinderMesh.new()
-	tongue.top_radius = .025
-	tongue.bottom_radius = .5
-	tongue.height = 1
-	tongue.radial_segments = 6
-	tongue.rings = 5
+	for i in VOICES:
+		var voice := Voice.new()
+		voice.player.stream = Sounds.looping("leaf_burn")
+		voice.player.unit_size = 2.1
+		voice.player.max_distance = 20
+		add_child(voice.player)
+		_voices.append(voice)
 	var ball := SphereMesh.new()
 	ball.radial_segments = 7
 	ball.rings = 3
-	_flames = _batch(tongue, LIMIT * 7, 1)
-	_smoke = _batch(ball, LIMIT * PUFFS, 2)
-	_ash = _batch(ball, ASH, 0)
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.vertex_color_use_as_albedo = true
+	var draw := MultiMeshInstance3D.new()
+	_ash = MultiMesh.new()
+	_ash.transform_format = MultiMesh.TRANSFORM_3D
+	_ash.use_colors = true
+	_ash.mesh = ball
+	_ash.instance_count = ASH
+	_ash.visible_instance_count = 0
+	draw.multimesh = _ash
+	draw.material_override = paint
+	draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(draw)
 	if field.can:
 		_can_ash = MeshInstance3D.new()
 		_can_ash.set_meta("no_ink", true)
@@ -80,41 +68,22 @@ func setup(leaves: Node, house: House) -> void:
 		field.can.add_child(_can_ash)
 
 
-static func paint(kind: int) -> ShaderMaterial:
-	var ink := ShaderMaterial.new()
-	ink.shader = preload("res://shaders/leaf_fire.gdshader")
-	ink.set_shader_parameter("kind", kind)
-	return ink
-
-
-func _batch(mesh: Mesh, size: int, kind: int) -> MultiMesh:
-	var draw := MultiMeshInstance3D.new()
-	var copies := MultiMesh.new()
-	copies.transform_format = MultiMesh.TRANSFORM_3D
-	copies.use_colors = true
-	copies.mesh = mesh
-	copies.instance_count = size
-	copies.visible_instance_count = 0
-	draw.multimesh = copies
-	draw.material_override = paint(kind)
-	draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(draw)
-	return copies
+# There are leaves to burn only in autumn.
+func season(autumn: bool) -> void:
+	Fire.blaze.litter = self if autumn else null
+	Fire.waits(self, autumn)
+	if _can_ash:
+		_can_ash.visible = autumn and _has_can_ash
+	if not autumn:
+		stop()
 
 
 func stop() -> void:
-	set_process(false)
-	set_physics_process(false)
-	_heat_time = 0.0
-	for bed in beds:
-		bed.going = false
-		bed.voice.stop()
-	if _flames:
-		_flames.visible_instance_count = 0
-		_smoke.visible_instance_count = 0
-	if _can_ash:
-		_can_ash.hide()
-	Fire.changed()
+	for skin in _alight():
+		Fire.blaze.drop(skin)
+	for voice in _voices:
+		voice.player.stop()
+	_rest()
 
 
 func tidy() -> void:
@@ -128,104 +97,113 @@ func tidy() -> void:
 		_can_ash.hide()
 
 
-func probe() -> void:
-	if _has_can_ash and not _can_ash.visible:
-		_can_ash.show()
-	for source in sources:
-		if source != self and is_instance_valid(source):
-			for point: Vector3 in source.flame_points():
-				ignite(point)
+# --- the piles ---
+
+func _piles(in_can: bool) -> Piles:
+	var key := _can_ash.get_instance_id() if in_can else get_instance_id()
+	var known: Piles = Fire.blaze.skins.get(key)
+	if known == null:
+		known = Piles.new()
+		known.lay(field, in_can)
+		Fire.blaze.skins[key] = known
+	return known
 
 
-func ignite(point: Vector3) -> bool:
-	if not field.visible:
+# The two there are, or fewer: neither is made before fire or water comes near.
+func _alight() -> Array[Piles]:
+	var all: Array[Piles] = []
+	for key: Node in [self, _can_ash]:
+		var known: Piles = Fire.blaze.skins.get(key.get_instance_id()) if key else null
+		if known:
+			all.append(known)
+	return all
+
+
+func _pile_of(leaf) -> Piles.Pile:
+	if leaf.stored:
+		return _piles(true).pile_at(Vector3i.ZERO)
+	var key: Vector2i = field._key(leaf.point)
+	return _piles(false).pile_at(Vector3i(key.x, 0, key.y))
+
+
+# The leaves that heat gets at where it strikes `body`, or null. What strikes the inside of the can goes
+# through the leaves in it. Its outside keeps them safe, and so does a board laid over its mouth.
+func struck(body: Object, at: Vector3, out: Vector3) -> Piles.Pile:
+	if body == field.can:
+		at += out * 0.03
+		return _piles(true).pile_at(Vector3i.ZERO) if field.at_can(at) else null
+	return lies_at(at, body) if out.y > 0.5 else null
+
+
+# The leaves that something comes down on at a place, on top of `on`, or null. A lid or a tray that lies on
+# them keeps them safe.
+func lies_at(at: Vector3, on: Object = null) -> Piles.Pile:
+	if field.at_can(at):
+		return _piles(true).pile_at(Vector3i.ZERO) if on == null or on == field.can else null
+	if on is RigidBody3D:
+		return null
+	var leaf = field.nearest(at, .105) if at.y < TOP else null
+	return _pile_of(leaf) if leaf else null
+
+
+func within(at: Vector3, radius: float, on: Object) -> Array[Piles.Cell]:
+	if field.at_can(at):
+		var only: Array[Piles.Cell] = []
+		if on == field.can:
+			only.append(_piles(true).pile_at(Vector3i.ZERO))
+		return only
+	if on is RigidBody3D:
+		return []
+	return _piles(false).cells_within(at, Vector3.UP, radius)
+
+
+# A flame has come near (lib/blaze.gd). It warms what it licks at of them, and fluid on them catches.
+func kindle(by: Fire.Flame) -> bool:
+	if by.along != Vector3.ZERO or by.cell and by.cell.skin is Piles:   # these are told what they reach
 		return false
-	var in_can: bool = field.at_can(point)
-	if not in_can and (point.y > .55 or field.ground.height(point) == Ground.OUT):
+	var in_can: bool = field.at_can(by.spot)
+	if not in_can and by.spot.y > TOP:
 		return false
-	var free: Bed
-	for bed in beds:
-		if not bed.going:
-			free = bed
-		elif bed.in_can == in_can and (in_can or bed.point.distance_squared_to(point) < .16):
-			return false
-	if not free:
+	var leaf = field.contents.back() if in_can else field.nearest(by.spot, .14)
+	if leaf == null:
 		return false
-	var leaf = field.contents.back() if in_can else field.nearest(point, .105)
-	if not leaf or (field._damp > .65 and leaf.fuel == 0.0):
+	var pile := _pile_of(leaf)
+	if pile.flame:
+		return true
+	var top: Vector3 = field.can_surface() if in_can else leaf.point + Vector3.UP * field._depth(leaf.layer)
+	if leaf.fuel > 0.0 and Fire.licks(by, top, .14):
+		Fire.blaze.start(pile)
+		return true
+	if not Fire.blaze.open_way(by, top):   # not through a tray
 		return false
-	free.in_can = in_can
-	free.anchor = field.can_surface() if in_can else leaf.point
-	free.point = free.anchor
-	free.hot = 0.0
-	free.age = 0.0
-	free.next = 0.0
-	free.quiet = 0.0
-	free.water = 0.0
-	free.going = true
-	free.voice.global_position = free.point
-	free.voice.volume_db = -11
-	_house.walls.place(free.voice)
-	if free.voice.stream:
-		# Starting at the beginning avoids a seek in a long Ogg at ignition.
-		free.voice.play()
-	_eat(free, leaf)
-	set_process(true)
-	set_physics_process(true)
-	Fire.changed()
+	var area := by.tall * by.strength * by.wide
+	var off := maxf(by.spot.distance_to(top) - by.wide * .5, 0.0)
+	Fire.blaze.warm(pile, Fire.blaze.GLOWS * by.fierce * area / (PI * off * off + area), by.lasts, maxf(by.wide, .03))
 	return true
 
 
-# A pile leaves its own ash. Check only for things held above active
-# flames, and leave the can itself out when the leaves burn inside it.
-func _physics_process(dt: float) -> void:
-	_heat_time += dt
-	if _heat_time < 0.20:
-		return
-	var active := false
-	for bed in beds:
-		if bed.going and bed.quiet == 0.0:
-			active = true
-			var can := Holdable.of(field.can) as Carried if bed.in_can else null
-			var hot := bed.hot > 0
-			Fire.scorch_above(get_world_3d(), bed.point, 0.17 if hot else 0.11, 0.36 if hot else 0.19, _heat_time, can)
-	_heat_time = 0.0
-	if not active:
-		set_physics_process(false)
+# Burning fluid has come down on them.
+func ignite(point: Vector3) -> bool:
+	var pile := lies_at(point) if field.visible else null
+	return pile != null and Fire.blaze.start(pile)
 
 
-func flame_points() -> Array[Vector3]:
-	_points.clear()
-	for bed in beds:
-		if bed.going and bed.quiet <= 0.0:
-			_points.append(bed.point + Vector3.UP * .055)
-	return _points
+# Whether a leaf lies in a fire: raked or blown away, it carries it along.
+func burns(leaf) -> bool:
+	var known: Piles = Fire.blaze.skins.get(_can_ash.get_instance_id() if leaf.stored else get_instance_id())
+	return known != null and known.burning > 0 and _pile_of(leaf).flame != null
 
 
-func douse_at(at: Vector3, radius: float, litres: float) -> bool:
-	var hit := false
-	for bed in beds:
-		if not bed.going or bed.point.distance_to(at) > radius + .17:
-			continue
-		bed.water += litres
-		if bed.water > .007:
-			bed.going = false
-			bed.voice.stop()
-			Sounds.play("hand_sizzle", bed.point, -7.0)
-			Fire.changed()
-			hit = true
-	return hit
+# And lights what it comes down on.
+func brings(leaf) -> void:
+	leaf.alight = false
+	var pile := _pile_of(leaf)
+	if pile and pile.flame == null:
+		Fire.blaze.warm(pile, 45.0, 1.0, .05, true)
 
 
-func _eat(bed: Bed, leaf) -> void:
-	if leaf.fuel > 0.0:
-		if bed.hot <= 0:
-			Sounds.play("fluid_ignite", bed.point, -5.0)
-		bed.hot = minf(5.0, bed.hot + .8 + leaf.fuel * 150.0)
-	if not bed.in_can:
-		bed.point = leaf.point + Vector3.UP * field._depth(leaf.layer)
-	field.consume(leaf)
-	if bed.in_can:
+func ash(leaf) -> void:
+	if leaf.stored:
 		_has_can_ash = true
 		_can_ash.show()
 	else:
@@ -236,98 +214,64 @@ func _eat(bed: Bed, leaf) -> void:
 		_ash.set_instance_color(slot, Color("#443940") if burnt % 2 else Color("#867A77"))
 		_ash.visible_instance_count = mini(ASH, _ash.visible_instance_count + 1)
 	burnt += 1
-	bed.next = .096 if bed.hot > 0 else .38
 
 
+# --- how they crackle ---
+
+# Each fire has a voice, as long as there are some. It stays where that fire began.
 func _process(dt: float) -> void:
-	_elapsed += dt
-	if _elapsed < STEP:
-		return
-	dt = minf(.15, _elapsed)
-	_elapsed = 0.0
-	var fire_count := 0
-	var cloud_count := 0
-	var active := false
-	for bed in beds:
-		if not bed.going:
+	_due -= dt
+	if _due <= 0.0:
+		_due = .12
+		_listen()
+	var heard := false
+	for voice in _voices:
+		var player := voice.player
+		if not player.playing:
 			continue
-		bed.age += dt
-		bed.hot = maxf(0.0, bed.hot - dt)
-		bed.next -= dt
-		if bed.in_can:
-			bed.point = field.can_surface()
-			bed.voice.global_position = bed.point
-		if bed.next <= 0.0 and bed.quiet == 0.0:
-			var leaf
-			if bed.in_can:
-				if not field.contents.is_empty():
-					leaf = field.contents.back()
-			else:
-				leaf = field.nearest(bed.anchor, .34)
-			if leaf:
-				_eat(bed, leaf)
-			else:
-				bed.quiet = .001
-				Fire.changed()
-		if bed.quiet > 0.0:
-			bed.quiet += dt
-			if bed.quiet > 2.2:
-				bed.going = false
-				bed.voice.stop()
-				continue
-		active = true
-		var heat := smoothstep(0.0, .38, bed.hot)
-		var fade := 1.0 - smoothstep(.0, .9, bed.quiet)
-		bed.voice.volume_db = -10.0 + 7.0 * heat - 42.0 * (1.0 - fade)
-		bed.voice.pitch_scale = .93 + heat * .13
-		if fade > .01:
-			fire_count = _flicker(bed, fire_count, heat, fade)
-		cloud_count = _drift(bed, cloud_count, heat)
-	_flames.visible_instance_count = fire_count
-	_smoke.visible_instance_count = cloud_count
-	if not active:
-		set_process(false)
+		var loud := -10.0 + 7.0 * minf(1.0, voice.power / 25.0) if voice.power > 0.0 else -60.0
+		player.volume_db = move_toward(player.volume_db, loud, dt * 45.0)
+		player.pitch_scale = .93 + .13 * minf(1.0, voice.power / 60.0)
+		if voice.power == 0.0 and player.volume_db < -50.0:
+			player.stop()
+		else:
+			heard = true
+	if not heard:
+		_rest()
 
 
-func _flicker(bed: Bed, index: int, heat: float, fade: float) -> int:
-	var time := bed.age * 13.0
-	var spread := .058 + heat * .052
-	var h := (.155 + heat * .41) * fade
-	for i in 7:
-		var a := i * 2.4
-		var high := h * (.81 + .19 * sin(time + i * 1.56)) * (1.0 if i == 0 else .72)
-		var width := spread * (1.6 if i == 0 else 1.04) * fade
-		var pos := bed.point + Vector3.UP * high * .45
-		if i > 0:
-			pos += Vector3(sin(a), 0, cos(a)) * spread * .77
-		var shape := Basis.from_scale(Vector3(width, high, width))
-		shape.y.x = high * .19 * sin(a + time * .58)
-		shape.y.z = high * .09 * cos(time + a)
-		_flames.set_instance_transform(index, Transform3D(shape, pos))
-		_flames.set_instance_color(index, Color("#FFF391") if i % 3 == 0 else Color("#FF892A") if i % 2 else Color("#F35020"))
-		index += 1
-	return index
+# The next fire is heard at once.
+func _rest() -> void:
+	_due = 0.0
+	set_process(false)
 
 
-# Overlapping low-poly lobes swell, lean into the breeze and thin out.
-# Use the same small batch for all the beds, even as the last one dies.
-func _drift(bed: Bed, index: int, heat: float) -> int:
-	var plume := bed.point
-	if bed.in_can:
-		plume.y = maxf(plume.y, field.can.to_global(Vector3.UP * .49).y)
-	for i in PUFFS:
-		var age := fposmod(bed.age - i * .18, 2.16)
-		if age > bed.age or age < bed.quiet:
-			continue
-		var t := age / 2.16
-		var width := (.19 + heat * .09) * (.32 + sin(PI * t)) * (1.0 - smoothstep(.68, 1.0, t))
-		var p := plume + Vector3.UP * (.09 + heat * .21 + age * (.61 + heat * .31))
-		p += field._wind * (.17 * age * age)
-		p.x += .069 * sin(i * 4.3 + age * 3.5)
-		p.z += .056 * cos(i * 1.7 + age * 2.4)
-		var colour := Color("#857C7C") if i % 2 else Color("#9B918E")
-		colour = colour.lerp(Color("#DCD6D3"), t)
-		_smoke.set_instance_color(index, colour)
-		_smoke.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3(1.17,.95,1.0) * width), p))
-		index += 1
-	return index
+func _listen() -> void:
+	for voice in _voices:
+		voice.power = 0.0
+	for skin in _alight():
+		if skin.burning > 0:
+			for pile: Piles.Pile in skin.cells.values():
+				if pile.flame:
+					_hear(pile, skin.in_can)
+
+
+func _hear(pile: Piles.Pile, in_can: bool) -> void:
+	var at := pile.where()
+	var idle: Voice = null
+	for voice in _voices:
+		if not voice.player.playing:
+			idle = voice
+		elif voice.player.global_position.distance_to(at) < NEAR:
+			if in_can:
+				voice.player.global_position = at
+			voice.power += pile.flame.power * pile.flame.strength
+			return
+	if idle:
+		idle.power = pile.flame.power * pile.flame.strength
+		idle.player.global_position = at
+		idle.player.volume_db = -11
+		_house.walls.place(idle.player)
+		if idle.player.stream:
+			# Starting at the beginning avoids a seek in a long Ogg at ignition.
+			idle.player.play()

@@ -61,6 +61,8 @@
 class_name RoomView
 extends Node
 
+signal changed              # what is drawn is no longer what it was
+
 const NEAR := 0.25          # metres: a point this near a room counts as in it, so a head in a doorway is in both
 const BEHIND := 0.1         # metres: the view is worked out from this far behind the eye, so it covers both eyes
 const STEREO_MARGIN := 0.04 # metres: half-IPD + frame-turn slack around portal/window jambs
@@ -384,12 +386,28 @@ func add_room_effect(room: String, visual: VisualInstance3D, previous := -1) -> 
 	var n := _index(visual)
 	_wants.append(0)
 	_shown.append(1)
-	_join_room(room, n)
+	_join(_key_of[room], n)
 	return n
 
 
-func _join_room(room: String, n: int) -> void:
-	var key: String = _key_of[room]
+# One more mesh laid over another, drawn whenever that one is: a door is in both its rooms, and in the
+# doorway between them. Returns whether that one is in any list.
+func add_over(mesh: VisualInstance3D, visual: VisualInstance3D) -> bool:
+	if not on or not mesh.has_meta("room_view") or visual.has_meta("room_view"):
+		return false
+	var under: int = mesh.get_meta("room_view")
+	var keys := _groups.keys().filter(func(key: String) -> bool: return under in _groups[key])
+	if keys.is_empty():
+		return false
+	var n := _index(visual)
+	_wants.append(0)
+	_shown.append(1)
+	for key: String in keys:
+		_join(key, n)
+	return true
+
+
+func _join(key: String, n: int) -> void:
 	_groups[key].append(n)
 	if drawn.has(key) or (_held.has(key) and not _early.has(key)):
 		_wants[n] += 1
@@ -409,7 +427,19 @@ func add_window_effect(i: int, visual: VisualInstance3D) -> void:
 		return
 	for yard: String in _windows_into:
 		if _key_of.has(yard) and _windows_into[yard].has(i):
-			_join_room(yard, n)
+			_join(_key_of[yard], n)
+
+
+# One more mesh on a loose thing: it is drawn, and put away, with the thing.
+func add_loose_effect(thing: Holdable, visual: VisualInstance3D) -> void:
+	var entry: Variant = _entry_of.get(thing)
+	if not on or entry == null or visual.has_meta("room_view"):
+		return
+	entry.nodes.append(_index(visual))
+	_wants.append(0)
+	_shown.append(1)
+	if not entry.shown:
+		visual.layers = hidden_layer
 
 
 # Weather builds its batches after begin(), before the first view. A leaf
@@ -1160,6 +1190,8 @@ func _switch_groups(frame: int) -> void:
 		var things: Dictionary = _loose_by.get(g, {})
 		for thing: Object in things:
 			_show_loose(things[thing])
+	if not _changed.is_empty():
+		changed.emit()
 
 
 # What is held past the frame `frame` is let go: its things go on the list to be put away. Of a group
@@ -1401,7 +1433,7 @@ func _adopt() -> void:
 				vi.layers = _layers[n] if entry.shown else hidden_layer
 				_shown[n] = 0   # its entry, not its room, switches it
 				continue
-			_join_room(room, n)
+			_join(_key_of[room], n)
 
 
 # The rooms that are drawn, that the eye or a hand is in, and those next to them, are awake; and the

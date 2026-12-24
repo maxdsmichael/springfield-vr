@@ -65,10 +65,8 @@ func setup(app: Node) -> void:
 	sound.setup(_house, cover)
 	add_child(leaves)
 	leaves.setup(app, self, cover)
-	# Register the leaf fire before rain records its list of things to douse.
 	add_child(runoff)
 	runoff.setup(app, self)
-	leaves.fires.sources = runoff._sources
 	_house.daylight_changed.connect(fall.sunlight)
 	_house.daylight_changed.connect(sound.sunlight)
 	if Settings.pc_detail:

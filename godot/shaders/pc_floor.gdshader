@@ -1,6 +1,7 @@
 // Use the spec's paint and tile spacing. The pattern follows room coordinates
 // so the two checkerboard colours meet at the very same grout line.
 shader_type spatial;
+#include "res://shaders/dice.gdshaderinc"
 uniform vec4 tint : source_color = vec4(1.0);
 uniform vec4 dye : source_color = vec4(1.0);
 uniform int style = 0;
@@ -13,7 +14,7 @@ void vertex() {
 
 float grain(vec2 p) {
 	float footprint = max(length(dFdx(p)), length(dFdy(p)));
-	float r = fract(52.982 * fract(dot(floor(p), vec2(0.0671, 0.00584))));
+	float r = dice(floor(p)).x;
 	return (r - 0.5) * (1.0 - smoothstep(0.35, 1.25, footprint));
 }
 
@@ -37,7 +38,7 @@ void fragment() {
 		vec2 board = vec2(p.x + mod(floor(p.y / 0.145), 3.0) * 0.41, p.y);
 		float ring = p.y * 380.0 + sin(p.x * 3.0 + p.y * 47.0) * 2.4;
 		vec2 plank = floor(board / vec2(1.23, 0.145));
-		float stain = fract(52.982 * fract(dot(plank, vec2(0.0671, 0.00584)))) - 0.5;
+		float stain = dice(plank).x - 0.5;
 		stain *= 1.0 - smoothstep(0.04, 0.14, footprint.y);
 		float seam = joint(board, vec2(1.23, 0.145), footprint);
 		variation = -0.26 * seam + 0.075 * stain

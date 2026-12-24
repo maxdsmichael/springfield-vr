@@ -6,7 +6,8 @@
 #
 # The prop needs one split part with a "button" that is pushed down (rooms/kitchen/spec.json):
 #   "moving toaster lever"
-# Only the detailed appliance has a heat fade and a browning control.
+# Only the detailed appliance has a glow that fades and a browning control. The wires of both shine straight up
+# out of the slots: a page left lying over them smokes, and catches after a few goes.
 extends Node3D
 
 const TOASTS := 2.0   # seconds
@@ -21,6 +22,7 @@ var duration := TOASTS
 var _case: MeshInstance3D
 var _timer: Timer
 var _powered := true
+var _over := 0.0   # seconds of heat due to what lies over the slots
 var bread: Array[Carried] = []
 var shade := PackedFloat32Array([0.0, 0.0])
 var _slots := PackedInt32Array([0, 1])
@@ -29,6 +31,7 @@ const FACING := Basis(Vector3.UP, PI / 6.0)
 
 func setup(prop: Node3D, _main: Node) -> void:
 	set_process(false)
+	_case = prop as MeshInstance3D
 	lever = PushButton.on(prop.find_child("moving toaster lever", true, false))
 	_timer = Timer.new()
 	_timer.one_shot = true
@@ -156,15 +159,33 @@ func _process(dt: float) -> void:
 		for i in bread.size():
 			if bread[i].seat == lever.thing and shade[i] < 1.0:
 				_brown(i, shade[i] + dt / 4.5)
+		_over += dt
+		if _over >= .125:
+			_warm_over(_over)
+			_over = 0.0
 	var was_warm := heat > WARM
 	heat = move_toward(heat, 1.0 if lever.stays else 0.0, dt * (2.75 if lever.stays else 1.28))
 	# Tell the shared grip feedback only on a change. A second pulse
 	# here would cut the first one short on a physical controller.
 	if lever.thing and was_warm != (heat > WARM):
 		lever.thing.body.set_meta(&"warm_case", heat > WARM)
-	_case.set_instance_shader_parameter(&"coil_heat", heat)
-	if heat == 0.0 or (heat == 1.0 and bread.is_empty()):
+	if dial:
+		_case.set_instance_shader_parameter(&"coil_heat", heat)
+	if heat == 0.0:
 		set_process(false)
+
+
+func _warm_over(seconds: float) -> void:
+	var but: Array[RID] = []
+	for slice in bread:
+		but.append(slice.body.get_rid())
+	if lever.thing:
+		but.append(lever.thing.body.get_rid())
+	for i in 2:
+		var slot := _case.global_transform * (FACING * Vector3(-.022 if i == 0 else .022, .15, 0))
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(slot, slot + _case.global_basis.y.normalized() * .12, Layers.ITEMS | Layers.HAND_WORLD, but))
+		if not hit.is_empty():
+			Fire.heat(hit, 11.0, seconds, .06)
 
 
 func supply_changed(powered: bool) -> void:
@@ -187,7 +208,7 @@ func _on_pressed(hand: XRController3D) -> void:
 		Haptics.clack(hand, 0.75)
 	Sounds.play("toaster_down", lever.part.global_position)
 	_timer.start(duration)
-	set_process(dial != null)
+	set_process(true)
 
 
 func _pop() -> void:
@@ -204,6 +225,11 @@ func tidy() -> void:
 	if _timer:
 		_timer.stop()
 	lever.stays = false
+	heat = 0.0
+	_over = 0.0
+	if lever.thing:
+		lever.thing.body.set_meta(&"warm_case", false)
+	set_process(false)
 	if dial:
 		for i in bread.size():
 			_slots[i] = i
@@ -215,8 +241,4 @@ func tidy() -> void:
 			_separate()
 		dial.turn_to(0.0)
 		duration = TOASTS
-		heat = 0.0
-		if lever.thing:
-			lever.thing.body.set_meta(&"warm_case", false)
 		_case.set_instance_shader_parameter(&"coil_heat", 0.0)
-		set_process(false)

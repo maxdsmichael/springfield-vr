@@ -109,7 +109,7 @@ func _weigh() -> void:
 
 
 func _replace(hand: XRController3D, bottle: Bottle) -> void:
-	if bottle.jagged or bottle.carried.broken or carried.body.global_basis.y.y < Carried.SEAT_TILT:
+	if bottle.jagged or bottle.carried.broken or carried.broken or carried.body.global_basis.y.y < Carried.SEAT_TILT:
 		return
 	var pose := carried.body.global_transform
 	var local := pose.affine_inverse() * bottle.body.global_transform

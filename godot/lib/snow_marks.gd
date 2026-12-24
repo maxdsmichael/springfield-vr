@@ -30,11 +30,14 @@ func setup(paint: Material) -> void:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	shape.append_from(piece, 0, Transform3D(Basis.from_scale(Vector3(.88, 1, .24)), Vector3.ZERO))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 14
 	for i in 14:
-		var angle := i * 2.4
+		# Seven lumps round the rim, seven crumbs thrown further. Each lies anywhere in its share of the circle.
+		var angle := TAU * (i + rng.randf()) / 7
 		var ray := Vector3(cos(angle), sin(angle), 0)
-		var distance := .82 if i < 7 else 1.43 + .50 * sin(i * 14.4)
-		var scale := .18 + .11 * sin(i * 1.53) if i < 7 else .058 + .037 * sin(i)
+		var distance := rng.randf_range(.72, .92) if i < 7 else rng.randf_range(.93, 1.93)
+		var scale := rng.randf_range(.07, .29) if i < 7 else rng.randf_range(.021, .095)
 		shape.append_from(piece, 0, Transform3D(Basis.from_scale(Vector3(scale, scale, scale * .73)), ray * distance))
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D

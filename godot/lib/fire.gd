@@ -1,10 +1,14 @@
-# Shared cel-shaded fire, cartoon smoke/steam puffs, vessel boiling, and flammable prop scorching.
-# Uses low-poly unshaded meshes with the house's inverted-hull ink outlines so there is zero alpha-sorting
-# overdraw on Quest 3 and every puff reads like classic Simpsons cel animation.
+# The front door to everything that burns, smokes, steams or scorches. What burns and what that does to
+# the things round it is one simulation for the whole world (lib/blaze.gd). An appliance hands its
+# flames to it with light() and takes them back with put_out(); water comes in through wet() and
+# douse(); and the small black mark a wick leaves is made here (scorch_mark).
 class_name Fire
 extends RefCounted
 
-const GROUP := "fire_sources"   # nodes providing `flame_points() -> Array[Vector3]`; each calls Fire.changed() when it lights or goes out
+const Flame := preload("res://lib/flame.gd")
+static var blaze: Node          # everything that burns (lib/blaze.gd), made with the house (here)
+
+const GROUP := "fire_sources"   # the appliances that burn. Each has `flame_points() -> Array[Vector3]`, and `douse_at` for water
 const SCORCHED_META := "fire_oven_paints"
 const FLAMMABLE_KINDS := ["paper", "wood", "picture_frame", "cloth"]
 const MARK_REACH := 0.035       # metres: a flame held this near a solid thing leaves a scorch mark on it
@@ -15,8 +19,6 @@ const MARK_GROWS := 0.72        # seconds per unit of wick exposure
 const Patch := preload("res://lib/scorch_patch.gd")
 const DIRECTIONS := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 
-static var _puff_mesh: SphereMesh
-static var _flame_mesh: PrismMesh
 static var hood_suction_at := Vector3.INF   # set by range_hood.gd while its exhaust fan runs
 static var marks := []          # the scorch marks (MeshInstance3D), oldest first. One may have gone with what it was on
 static var _marks_made := 0
@@ -26,141 +28,145 @@ static var _last_owner := RID()
 static var _mark_probe: PhysicsShapeQueryParameters3D
 static var _steam_sound_ms := 0
 
-# What burns, asked of every source at most once a frame (_gather). Water asks Fire.douse many times a
-# tick (each stream, each falling segment, each wet cell of a spreading floor sheet), and candles and a
-# lighter-fluid trail ask any_flame_near: asking every source each time, and each making a new list of
-# its flame points, cost more than the water itself. A source that lights or goes out calls changed(),
-# so the next question asks again at once; and a new frame always asks again, as things move.
-const SOAK_REACH := Vector3(0.30, 0.34, 0.30)   # metres round a soaked, unlit bed of coals that water dries (barbecue, fireplace douse_at)
-static var _seen_physics := -1
-static var _seen_process := -1
-static var _sources: Array[Node] = []   # the sources lit, or soaked and unlit, in the group's order
-static var _source_points: Array = []   # each one's flame points (empty: soaked, unlit)
-static var _has_sweeps := false   # a moving source can cross a point outside its current box
-static var _flame_box := AABB()         # round every flame point
-static var _reach_box := AABB()         # round all that douse could reach: flames, coal beds, soaked coals
-static var _any_flame := false
-static var _any_reach := false
-static var _reach_all := false          # a soaked source with no coal bed: douse must ask it wherever the water is
-static var _beds: Array[AABB] = []      # the beds (BED) of the lit fires: lighter fluid catches anywhere in them
-
 # A fire's bed, round its coals_world(): the logs on the fireplace's andirons, the barbecue's coals. Fluid
 # squirted into it soaks the fire; fluid touching it while it burns catches (burning_at), not just fluid
 # near one of its few flame points.
 const BED := AABB(Vector3(-0.22, -0.10, -0.22), Vector3(0.44, 0.36, 0.44))
 
-# Puffs are used again rather than made and freed: a sizzling fire made dozens a second, each a new node,
-# a new material and an outline. They live under one node at the world's origin (_puff_root).
-static var _puffs: Array = []           # puffs that are done, ready to be used again
-static var _puff_root: Node3D
-static var _puff_paint := {}            # one unshaded material per colour, shared by every puff of it
-static var _house: Node                 # for its ink material
 static var _bursts: Array = []          # [place, msec, strength] of the steam bursts just made (spawn_steam_burst)
 
 static var _heat_probe: PhysicsShapeQueryParameters3D
 static var _heat_box: BoxShape3D
 
 
-static func _ensure_meshes() -> void:
-	if _puff_mesh == null:
-		_puff_mesh = SphereMesh.new()
-		_puff_mesh.radial_segments = 8
-		_puff_mesh.rings = 5
-		_puff_mesh.radius = 0.5
-		_puff_mesh.height = 1.0
-	if _flame_mesh == null:
-		_flame_mesh = PrismMesh.new()
-		_flame_mesh.size = Vector3(1.0, 1.0, 1.0)
+# Made once, as the house is built (House.build), with what draws it.
+static func here(app: Node) -> void:
+	blaze = load("res://lib/blaze.gd").new()
+	blaze.app = app
+	blaze.view = load("res://lib/blaze_view.gd").new()
+	blaze.view.app = app
+	blaze.view.blaze = blaze
+	app.add_child(blaze)
+	app.add_child(blaze.view)
 
 
-# Spawns a cel-shaded cartoon smoke or steam puff that rises, wobbles, swells, and shrinks cleanly to zero.
-# `parent` only says which world it is in: every puff hangs under one node at the origin, and moves in the world.
-static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032, rise := 0.36, life := 1.0, outlined := true) -> MeshInstance3D:
-	if parent == null or not parent.is_inside_tree():
-		return null
-	_ensure_meshes()
-	var tree := parent.get_tree()
-	if _puff_root == null or not is_instance_valid(_puff_root) or not _puff_root.is_inside_tree():
-		_puff_root = Node3D.new()   # under the root, not the House: the House takes each Node3D child of its own for a room
-		_puff_root.name = "Fire puffs"
-		tree.root.add_child(_puff_root)
-		_puffs.clear()
-	var puff: _Puff = null
-	while puff == null and not _puffs.is_empty():
-		puff = _puffs.pop_back()
-		if not is_instance_valid(puff):
-			puff = null
-	if puff == null:
-		puff = _Puff.new()
-		puff.mesh = _puff_mesh
-		_puff_root.add_child(puff)
-	var mat: StandardMaterial3D = _puff_paint.get(colour)
-	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = colour
-		_puff_paint[colour] = mat
-	puff.material_override = mat
-	puff.max_radius = radius
-	puff.rise_speed = rise
-	puff.life = maxf(life, 0.15)
-	puff.age = 0.0
-	puff.phase = randf() * TAU
-	puff.drift = Vector3(randf_range(-0.08, 0.08), 0.0, randf_range(-0.08, 0.08))
-	puff.position = at   # the root is at the origin
-	puff.scale = Vector3.ONE * (radius * 0.45)
-	if outlined and puff.hull == null:
-		if _house == null or not is_instance_valid(_house):
-			_house = tree.root.find_child("House", true, false)
-		if _house and _house.has_method("outline"):
-			puff.hull = MeshInstance3D.new()
-			puff.hull.mesh = _puff_mesh
-			puff.hull.material_override = _house.ink_material
-			puff.add_child(puff.hull)
-	if puff.hull != null:
-		puff.hull.visible = outlined
-	puff.visible = true
-	puff.set_process(true)
-	return puff
+# A flame is lit: from now on it heats what it touches and what hangs over it, lights what waits to be
+# lit, singes hands, and is drawn. Safe to call for one that is lit already.
+static func light(flame: Flame) -> void:
+	if is_instance_valid(blaze):
+		blaze.light(flame)
 
 
-# Checks if any active fire source (lit lighter, stove burner, candle, fireplace, BBQ) has a flame within `within` m of `at`.
-static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null, sources := GROUP) -> bool:
-	if sources != GROUP:   # another group (the fireplace asks only its lighters): ask them now
-		for src in tree.get_nodes_in_group(sources):
-			if src == ignore or not src.has_method("flame_points"):
-				continue
-			if src.has_method("flame_near"):
-				if src.flame_near(at, within):
-					return true
-				continue
-			for pt: Vector3 in src.flame_points():
-				if pt.distance_to(at) <= within:
-					return true
-		return false
-	_gather(tree)
-	if not _any_flame or (not _has_sweeps and not _flame_box.grow(within).has_point(at)):
-		return false
-	for k in _sources.size():
-		if _sources[k] == ignore:
-			continue
-		var src: Node = _sources[k]
-		if src.has_method("flame_near"):
-			if src.flame_near(at, within):
-				return true
-			continue
-		for pt: Vector3 in _source_points[k]:
-			if pt.distance_to(at) <= within:
-				return true
-	return false
+static func put_out(flame: Flame) -> void:
+	if is_instance_valid(blaze):
+		blaze.put_out(flame)
+
+
+# A door between a flame and the room: shut in, it burns on and reaches nothing.
+static func shut_in(flame: Flame, on: bool) -> void:
+	if is_instance_valid(blaze):
+		blaze.shut(flame, on)
+
+
+# This waits to be lit: a wick, soaked coals, leaves. While it waits, each flame that takes its turn is
+# handed to its kindle(flame), which says whether that flame is anywhere near.
+static func waits(thing: Node, yes: bool) -> void:
+	if is_instance_valid(blaze):
+		blaze.wait_for(thing, yes)
+
+
+static func waiting(thing: Node) -> bool:
+	return is_instance_valid(blaze) and blaze.waiting.has(thing)
+
+
+# It has just got fluid on it, or just come here: does a flame light it now? `reach` metres round `at`.
+static func ask(thing: Node, at: Vector3, reach: float) -> bool:
+	return is_instance_valid(blaze) and blaze.ask(thing, at, reach)
+
+
+# Whether a flame can get at a place: near enough, and nothing between them. `but`: the bodies of what
+# asks, which are not in its own way.
+static func reaches(flame: Flame, at: Vector3, within: float, but: Array[RID] = []) -> bool:
+	return blaze.reaches(flame, at, within, but)
+
+
+# Whether a flame lights lighter fluid at a place: it gets at it, or the fluid is in the bed of the fire
+# it belongs to.
+static func licks(flame: Flame, at: Vector3, within: float) -> bool:
+	return not flame.shut and flame.feed and flame.feed.has_method(&"coals_world") and _bed(flame.feed).grow(within).has_point(at) or reaches(flame, at, within)
+
+
+# All the room in which a flame may light fluid.
+static func room_of(flame: Flame) -> AABB:
+	return flame.box().merge(_bed(flame.feed)) if flame.feed and flame.feed.has_method(&"coals_world") else flame.box()
+
+
+static func _bed(fire: Node) -> AABB:
+	return AABB(fire.coals_world() + BED.position, BED.size)
+
+
+# Heat on what a ray has met: `flux` kilowatts a square metre for some seconds, on a spot `across` metres in
+# radius. For heat without a flame of its own: an oven, a toaster, what a jet strikes. `spread`: it falls on
+# a wider space than one patch.
+static func heat(hit: Dictionary, flux: float, seconds: float, across: float, spread := false) -> void:
+	if is_instance_valid(blaze) and is_instance_valid(hit.collider):
+		hit = blaze.real(hit)
+		if not hit.is_empty():
+			blaze.heat_at(hit.collider, hit.shape, hit.position, hit.normal, flux, seconds, across, spread)
+
+
+# The bodies an appliance is made of: its own flames do not burn it. Asked once, as it is set up.
+static func own_bodies(house: Node, prop: Node3D) -> Array[RID]:
+	var own: Array[RID] = []
+	for body: CollisionObject3D in prop.find_children("*", "CollisionObject3D", true, false):
+		own.append(body.get_rid())
+	for body in house._solids.get_children() if house._solids else []:
+		if body is CollisionObject3D and body.has_meta(&"prop") and (body.get_meta(&"prop") == prop or prop.is_ancestor_of(body.get_meta(&"prop"))):
+			own.append(body.get_rid())
+	return own
+
+
+# Water lands on a disc of a surface: `litres` of it, on `solid`. What burns there, is hot, or can hold
+# water takes its share, each drop once. Returns the litres it took; the rest is still the caller's.
+# `film`: false where the rest stays and lies there as a puddle.
+static func wet(at: Vector3, out: Vector3, radius: float, litres: float, solid: Object = null, shape := -1, film := true) -> float:
+	return blaze.wet(at, out, radius, litres, solid, shape, film) if is_instance_valid(blaze) and litres > 0.0 else 0.0
+
+
+# The small black mark a flame leaves where it licks at a thing, finer than the patches the simulation
+# keeps. `at` and `out` are what the physics met; the mark lies on the nearest face that is drawn.
+static func leave_mark(body: Object, flame: Vector3, at: Vector3, out: Vector3, radius: float, dt: float, strength: float) -> void:
+	if body is SoftBody3D:
+		_singe(body, at, radius, dt * strength / MARK_GROWS)
+		return
+	var solid := body as CollisionObject3D
+	var thing := _receiver(solid)
+	if thing == null:
+		return
+	var face := _drawn(thing, at + out * 0.03, at - out * 0.03)
+	if face.is_empty():
+		face = _drawn(thing, flame, flame + (at - flame) * 1.5)
+	_expose(solid, face, radius, dt, strength / MARK_GROWS)
+
+
+# A round puff of smoke or steam that rises, wobbles, swells, and shrinks to nothing (lib/blaze_view.gd).
+# `parent` only says that whoever asks is still in the world.
+static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032, rise := 0.36, life := 1.0, outlined := true) -> void:
+	if parent and parent.is_inside_tree() and is_instance_valid(blaze):
+		blaze.view.puff(at, colour, radius, rise, life, outlined)
+
+
+# Whether a lit flame is within `within` metres of a place. `sources`: only flames of things in that group.
+static func any_flame_near(_tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null, sources := GROUP) -> bool:
+	return is_instance_valid(blaze) and blaze.any_near(at, within, ignore, &"" if sources == GROUP else StringName(sources))
 
 
 # Whether fire is at `at`, for lighter fluid: a flame within `within` of it, or a lit fire's bed (BED).
 static func burning_at(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null) -> bool:
-	if any_flame_near(tree, at, within, ignore):   # gathers this frame's sources and beds
+	if any_flame_near(tree, at, within, ignore):
 		return true
-	for bed: AABB in _beds:
-		if bed.grow(within).has_point(at):
+	for source: Object in blaze.fed if is_instance_valid(blaze) else {}:
+		if source != ignore and source.has_method(&"coals_world") and _bed(source).grow(within).has_point(at):
 			return true
 	return false
 
@@ -193,98 +199,6 @@ static func seen_hit(meshes: Array[MeshInstance3D], from: Vector3, to: Vector3) 
 	return best
 
 
-# Burning fluid whose flames fill `flames` (the spots of a lighter-fluid trail that burn): a fire whose
-# bed (BED) one of them licks into catches too, if any fluid at all is on its logs or coals. Not dry ones:
-# a few seconds of burning fluid beside them only blackens them, as a lighter's flame does (real charcoal
-# needs minutes of flame). The trail asks as a spot catches, and again a dozen times a second while it
-# burns, so fluid that reaches the logs after the flame beside them caught lights them too.
-static func light_soaked_beds(tree: SceneTree, flames: Array[AABB]) -> void:
-	if flames.is_empty():
-		return
-	_gather(tree)   # the soaked, unlit fires are among the sources, with no flame points
-	if not _any_reach:
-		return   # no fire lit or soaked anywhere
-	var all := flames[0]
-	for flame in flames:
-		all = all.merge(flame)
-	if not _reach_box.intersects(all):
-		return   # none near: most questions, as a trail burns away from any fire
-	var sources := _sources   # kept: a fire lit here makes the next _gather new lists
-	var points := _source_points
-	for k in sources.size():
-		var src = sources[k]
-		if not ((points[k] as Array).is_empty() and is_instance_valid(src) and src.has_method("coals_world") and src.has_method("ignite")):
-			continue
-		var bed := AABB(src.coals_world() + BED.position, BED.size)
-		if not bed.intersects(all):
-			continue
-		for flame in flames:
-			if bed.intersects(flame):
-				src.ignite()
-				break
-
-
-# Something lit, went out, or was soaked: the next question asks every source again (see _gather).
-static func changed() -> void:
-	_seen_physics = -1
-
-
-# Asks every source in GROUP for its flames, unless that was done this frame and nothing has changed since.
-static func _gather(tree: SceneTree) -> void:
-	var physics := Engine.get_physics_frames()
-	var process := Engine.get_process_frames()
-	if physics == _seen_physics and process == _seen_process:
-		return
-	_seen_physics = physics
-	_seen_process = process
-	# New lists, not cleared ones: a douse_path or douse_segment still walking the old ones keeps them.
-	_sources = []
-	_source_points = []
-	_has_sweeps = false
-	_any_flame = false
-	_any_reach = false
-	_reach_all = false
-	_beds = []
-	for src in tree.get_nodes_in_group(GROUP):
-		if not is_instance_valid(src) or not src.has_method("flame_points"):
-			continue
-		var pts: Array = src.flame_points()
-		if pts.is_empty():
-			if src.has_method("douse_at") and "fluid_litres" in src and float(src.fluid_litres) > 0.0:
-				_sources.append(src)
-				_source_points.append(pts)
-				if src.has_method("coals_world"):
-					_reach(src.coals_world(), SOAK_REACH)
-				else:
-					_reach_all = true
-			continue
-		_sources.append(src)
-		_source_points.append(pts)
-		_has_sweeps = _has_sweeps or src.has_method("flame_near")
-		for pt: Vector3 in pts:
-			_flame_box = _flame_box.expand(pt) if _any_flame else AABB(pt, Vector3.ZERO)
-			_any_flame = true
-			_reach(pt, Vector3.ONE * 0.08)
-		if src.has_method("coals_world"):
-			var coals: Vector3 = src.coals_world()
-			_reach(coals, Vector3(0.26, 0.30, 0.26))
-			_beds.append(AABB(coals + BED.position, BED.size))
-	_flame_box = _flame_box.grow(0.001)   # so a point on its edge is inside
-
-
-static func _reach(at: Vector3, half: Vector3) -> void:
-	var box := AABB(at - half - Vector3.ONE * 0.001, half * 2.0 + Vector3.ONE * 0.002)
-	_reach_box = _reach_box.merge(box) if _any_reach else box
-	_any_reach = true
-
-
-# A source's flame points as they are now: none if it has gone out since the frame began.
-static func _points_now(tree: SceneTree, src: Node) -> Array:
-	_gather(tree)
-	var k := _sources.find(src)
-	return _source_points[k] if k >= 0 else []
-
-
 # Emits a sizzle hiss and rising white cel-shaded steam cloud where water meets a live flame.
 static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> void:
 	if parent == null or not parent.is_inside_tree():
@@ -313,117 +227,31 @@ static func spawn_steam_burst(parent: Node, at: Vector3, strength := 0.6) -> voi
 		spawn_puff(parent, at + jitter, Color(0.95, 0.97, 1.0), lerpf(0.022, 0.085, s), lerpf(0.32, 0.72, s), lerpf(0.65, 1.15, s), s >= 0.45)
 
 
-# Systemic water-douses-fire engine interaction: any water emitter, stream, splash, vessel or spreading
-# sheet calls `Fire.douse*` with its world position and water volume, extinguishing or quenching any
-# `Fire.GROUP` flame within reach without emitter-specific hardcoding.
-static func douse(tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02, directly_hit: Node = null) -> int:
-	if tree == null or litres <= 0.0002:
-		return 0
-	# Rain checks each flame for shelter. A drop on this one mustn't also put
-	# out a different source just inside the umbrella or across a window.
-	if directly_hit:
-		return _quench(directly_hit, at, radius, litres, at)
-	_gather(tree)
-	if not _reach_all and not (_any_reach and _reach_box.grow(radius).has_point(at)):
-		return 0   # nothing lit or soaked anywhere near: most calls, as a sheet of water spreads
-	var put_out := 0
-	var sources := _sources
-	var points := _source_points
-	for i in sources.size():
-		var src = sources[i]
-		if not is_instance_valid(src):
-			continue
-		var pts: Array = points[i]
-		if pts.is_empty():
-			if float(src.fluid_litres) > 0.0:   # soaked, unlit: still soaked now?
-				src.douse_at(at, radius, litres)
-			continue
-		var near := false
-		var hit_pt := at
-		for pt: Vector3 in pts:
-			if pt.distance_to(at) <= radius + 0.08:
-				near = true
-				hit_pt = pt
-				break
-		if not near and src.has_method("coals_world"):
-			var c: Vector3 = src.coals_world()
-			if Vector2(c.x - at.x, c.z - at.z).length() <= radius + 0.26 and absf(c.y - at.y) <= radius + 0.30:
-				near = true
-				hit_pt = c
-		if not near:
-			continue
-		put_out += _quench(src, at, radius, litres, hit_pt)
-	return put_out
+# Water nobody counts, or whose litres the caller writes down itself: a mist, melting snow, rain on one
+# appliance (`directly_hit`). It cools what it reaches and is gone. Returns how many flames went out.
+static func douse(_tree: SceneTree, at: Vector3, radius := 0.16, litres := 0.02, directly_hit: Node = null) -> int:
+	return blaze.douse(at, radius, litres, directly_hit) if is_instance_valid(blaze) and litres > 0.0002 else 0
 
 
-static func _quench(src: Node, at: Vector3, radius: float, litres: float, hit_pt: Vector3) -> int:
-	if src.has_method("douse_at"):
-		return int(bool(src.douse_at(at, radius, litres)))
-	if src.has_method("extinguish"):
-		src.extinguish()
-		spawn_steam_burst(src, hit_pt, 0.5)
-	elif src.has_method("set_lit"):
-		src.set_lit(false)
-		spawn_steam_burst(src, hit_pt, 0.35)
-	else:
-		return 0
-	return 1
+# Water runs through the air from `a` to `b`. Returns the litres that what burns beside it took.
+static func wet_along(a: Vector3, b: Vector3, radius: float, litres: float) -> float:
+	return blaze.wet_along(a, b, radius, litres) if is_instance_valid(blaze) and litres > 0.0 else 0.0
 
 
-static func douse_segment(tree: SceneTree, from: Vector3, to: Vector3, radius := 0.12, litres := 0.02) -> int:
-	if tree == null or litres <= 0.0002:
-		return 0
-	_gather(tree)
-	if not _any_flame or not AABB(from, Vector3.ZERO).expand(to).grow(radius + 0.06).intersects(_flame_box):
-		return 0
-	var put_out := 0
-	var sources := _sources   # kept: a douse below that puts one out makes the next _gather new lists
-	for src in sources:
-		if not is_instance_valid(src):
-			continue
-		var pts := _points_now(tree, src)   # one doused a moment ago in this loop has none
-		if pts.is_empty():
-			continue
-		for pt: Vector3 in pts:
-			var q := Geometry3D.get_closest_point_to_segment(pt, from, to)
-			if q.distance_to(pt) <= radius + 0.06:
-				put_out += douse(tree, q, radius, litres)
-				break
-	return put_out
+# Whether a flame burns beside a line.
+static func beside(a: Vector3, b: Vector3, reach: float) -> bool:
+	return is_instance_valid(blaze) and not blaze.beside(a, b, reach).is_empty()
 
 
-static func douse_path(tree: SceneTree, points: PackedVector3Array, radius := 0.12, litres := 0.02) -> int:
-	if tree == null or points.size() < 2 or litres <= 0.0002:
-		return 0
-	_gather(tree)
-	if not _any_flame:
-		return 0
-	var n := points.size()
-	var path_box := AABB(points[0], Vector3.ZERO)
-	for i in range(1, n):
-		path_box = path_box.expand(points[i])
-	if not path_box.grow(radius + 0.06).intersects(_flame_box):
-		return 0   # no flame anywhere near the stream: every tick a tap or a hose runs
-	var active: Array[Node] = []
-	for k in _sources.size():
-		if not (_source_points[k] as Array).is_empty() and is_instance_valid(_sources[k]):
-			active.append(_sources[k])
-	var put_out := 0
-	for src in active:
-		var pts := _points_now(tree, src)   # one doused a moment ago in this loop has none
-		var hit := false
-		var i := 0
-		while i < n - 1 and not hit:
-			var a := points[i]
-			var b := points[mini(i + 2, n - 1)]
-			for pt: Vector3 in pts:
-				var q := Geometry3D.get_closest_point_to_segment(pt, a, b)
-				if q.distance_to(pt) <= radius + 0.06:
-					put_out += douse(tree, q, radius, litres)
-					hit = true
-					break
-			i += 2
-	return put_out
+# What burns in a sheet of water that fills `box`: x and z of each flame and bed, and in y how far from it
+# a cell of the sheet, `cell` metres round, still reaches it.
+static func in_water(box: AABB, cell: float) -> PackedVector3Array:
+	return blaze.in_water(box, cell) if is_instance_valid(blaze) else PackedVector3Array()
+
+
+# Water thrown over a place. Returns the litres it took; the rest falls on.
+static func splash(at: Vector3, litres: float, ignore: Array[RID] = []) -> float:
+	return blaze.splash(at, litres, ignore) if is_instance_valid(blaze) and litres > 0.0 else 0.0
 
 
 # A hot appliance samples just its cooking space a few times a second.
@@ -554,34 +382,6 @@ static func _singe(sheet: SoftBody3D, at: Vector3, radius: float, dose: float) -
 			_singed_cloth.append(cloth)
 
 
-# Look up from a burner, coals or logs. A pan shields anything resting on
-# top. Return how far the hottest flammable surface has charred, for smoke.
-static func scorch_above(world: World3D, base: Vector3, width: float, height: float, dt: float, own: Carried = null) -> float:
-	var half := Vector3(width, height * 0.5, width)
-	var hottest := 0.0
-	mark_looks += 1
-	for item in over_heat(world, base + Vector3.UP * half.y, half):
-		if item == own:
-			continue
-		var bounds := item.body.global_transform * item.box
-		var offset := bounds.get_center() - base
-		offset.y = 0.0
-		# Aim at the middle of the ring if it already lies under the pan.
-		var under := base
-		if base.x < bounds.position.x or base.x > bounds.end.x or base.z < bounds.position.z or base.z > bounds.end.z:
-			under += offset.limit_length(width)
-		var ray := PhysicsRayQueryParameters3D.create(under - Vector3.UP * 0.06, under + Vector3.UP * height, Layers.ITEMS)
-		if own:
-			ray.exclude = [own.body.get_rid()]
-		var hit := world.direct_space_state.intersect_ray(ray)
-		if hit.is_empty() or hit.collider != item.body:
-			continue
-		var mark := scorch_hit(hit, ray.from, ray.to, width * 0.72, dt, 0.82)
-		if mark and Matter.KINDS.find_key(item.kind) in FLAMMABLE_KINDS:
-			hottest = maxf(hottest, mark.heat)
-	return hottest
-
-
 static func _receiver(body: CollisionObject3D) -> Node3D:
 	if body == null:
 		return null
@@ -606,7 +406,7 @@ static func _trace(node: Node3D, from: Vector3, to: Vector3, span: AABB, face: D
 		return
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
-		if mi.name == &"Lines" or String(mi.name).begins_with("Ink"):
+		if mi.name == &"Lines" or mi.name == &"Burn" or String(mi.name).begins_with("Ink"):
 			return
 		if mi.mesh and mi.is_visible_in_tree() and span.intersects(mi.global_transform * mi.mesh.get_aabb()):
 			var faces := mi.mesh.generate_triangle_mesh()
@@ -628,13 +428,21 @@ static func _trace(node: Node3D, from: Vector3, to: Vector3, span: AABB, face: D
 			_trace(child, from, to, span, face)
 
 
+# Takes the marks off one mesh.
+static func unmark(on: MeshInstance3D) -> void:
+	for i in range(marks.size() - 1, -1, -1):
+		if is_instance_valid(marks[i]) and marks[i].get_parent() == on:
+			marks[i].queue_free()
+			marks.remove_at(i)
+
+
 static func _expose(solid: CollisionObject3D, face: Dictionary, radius: float, dt: float, strength: float) -> Patch:
 	if face.is_empty() or dt <= 0.0 or radius <= 0.0:
 		return null
 	var on: MeshInstance3D = face.on
 	var at: Vector3 = face.at
 	var normal: Vector3 = face.out
-	if _on_water(on.get_tree(), at):
+	if on.has_meta(&"burnt") or _on_water(on.get_tree(), at):   # burnt paper shows it all by itself
 		return null
 	var nearest: Patch
 	var distance := INF
@@ -703,9 +511,13 @@ static func clear_marks(only_on: Node = null) -> void:
 				continue
 			mark.queue_free()
 		marks.remove_at(i)
+	if only_on is Node3D and is_instance_valid(blaze):
+		blaze.clean(only_on)
 
 
 static func restore_all_scorched(tree: SceneTree) -> void:
+	if is_instance_valid(blaze):
+		blaze.clear()
 	clear_marks()
 	for h in tree.get_nodes_in_group(Holdable.GROUP):
 		if h is Carried and h.has_meta(SCORCHED_META):
@@ -713,34 +525,3 @@ static func restore_all_scorched(tree: SceneTree) -> void:
 	for v in tree.get_nodes_in_group(Vessel.GROUP):
 		if v.has_meta("water_temp"):
 			v.set_meta("water_temp", 0.0)
-
-
-class _Puff extends MeshInstance3D:
-	var max_radius := 0.035
-	var rise_speed := 0.36
-	var life := 1.0
-	var age := 0.0
-	var phase := 0.0
-	var drift := Vector3.ZERO
-	var hull: MeshInstance3D   # its ink outline, made the first time it is used outlined
-
-	func _process(dt: float) -> void:
-		age += dt
-		var t := age / life
-		if t >= 1.0:   # done: hidden, and kept to be used again
-			visible = false
-			set_process(false)
-			Fire._puffs.append(self)
-			return
-		var vel := Vector3(drift.x + sin(age * 4.5 + phase) * 0.05, rise_speed * (1.0 - 0.35 * t), drift.z + cos(age * 4.1 + phase) * 0.05)
-		if Fire.hood_suction_at != Vector3.INF:
-			var to_hood := Fire.hood_suction_at - position
-			if to_hood.length() < 0.85 and to_hood.y > -0.05:
-				vel = vel.lerp(to_hood.normalized() * 0.95, 0.65)
-		position += vel * dt   # its parent is at the origin, so this is where it is in the world
-		var env := sin(minf(t * 1.35, 1.0) * PI)
-		if t < 0.25:
-			env = lerpf(0.35, 1.0, t / 0.25)
-		else:
-			env = maxf(0.02, 1.0 - (t - 0.25) / 0.75)
-		scale = Vector3.ONE * (max_radius * 2.0 * env)

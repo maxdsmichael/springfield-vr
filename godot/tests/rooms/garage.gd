@@ -1016,7 +1016,7 @@ func _car_wash_drain_and_glass(t: Node) -> void:
 	t.check("opening the wall spigot all the way surges pressure well past half-open (half=%.2f, full=%.2f)" % [half_flow, full_flow],
 			half_flow > 0.30 and full_flow > half_flow * 2.5 and full_flow > 1.35)
 
-	# 3. Systemic water-puts-out-fire: aiming the live water stream across the lit piezo lighter extinguishes it via Fire.douse_path!
+	# 3. Systemic water-puts-out-fire: aiming the live water stream across the lit piezo lighter extinguishes it as it does any flame (lib/blaze.gd).
 	if lighter_b and lighter_b.carried:
 		t.app.player.spawn(at(2.8, 1.8, 0.0), 0.0)
 		await t._frames(3)

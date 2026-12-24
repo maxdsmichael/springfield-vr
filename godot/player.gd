@@ -519,7 +519,7 @@ func singe_hand(c: XRController3D, dt: float, intensity := 1.0) -> void:
 		Sounds.play("hand_sizzle", tip, -4.0, randf_range(0.94, 1.08))
 		Haptics.pulse(c, 0.68, 0.045, 165.0)
 	if float(_hand_smoke_cd.get(c, 0.0)) <= 0.0:
-		_hand_smoke_cd[c] = 0.14
+		_hand_smoke_cd[c] = 0.14 * randf_range(0.6, 1.4)
 		var smoke_at := Hands.fingertip(c) + Vector3(randf_range(-0.02, 0.02), 0.015, randf_range(-0.02, 0.02))
 		Fire.spawn_puff(get_parent(), smoke_at, Color(0.32, 0.31, 0.33), 0.024, 0.34, 0.95)
 

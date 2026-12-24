@@ -7,6 +7,7 @@ class_name House
 extends Node3D
 
 const RoomOccluder := preload("res://lib/room_occluder.gd")
+const Sheets := preload("res://lib/sheets.gd")
 const GENERATED := "res://generated/"
 const LIGHTS_OFF := Color(0.42, 0.45, 0.6)   # what a room's colours are multiplied by with its lights off by day
 const YARD_LAMP := 0.6   # how much darker a yard is with its lamp off, times how dark the sky makes it (none by day, a third at night)
@@ -95,6 +96,7 @@ func build(app: Node) -> void:
 	walls.name = "SoundWalls"
 	add_child(walls)
 	Water.prepare_runoff(app)
+	Fire.here(app)
 	var manifest_file := GENERATED + "house.json"
 	if not FileAccess.file_exists(manifest_file):
 		push_error("No built house. Run: python tools/build.py")
@@ -154,6 +156,7 @@ func _finalize_house(app: Node, layout: Dictionary, gym: bool) -> void:
 		_tree_hooked = true
 	_ground()
 	view.begin(layout, app)
+	view.changed.connect(Fire.blaze.view.room_seen)
 	walls.begin(view)
 	_prewarm_shaders()
 	finished_loading.emit()
@@ -378,16 +381,16 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	if Settings.pc_detail:
 		out.append(Water.spray_paint())
 	out.append(Fire.Patch.paint())
-	var puff := StandardMaterial3D.new()   # as Fire.spawn_puff paints smoke and steam
-	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.append(puff)
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader",
 			"res://shaders/pc_hand.gdshader" if Settings.pc_detail else "res://shaders/hand_skin.gdshader",
 			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
-			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader"]:
+			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader",
+			"res://shaders/char.gdshader", "res://shaders/char_sunlit.gdshader" if Settings.pc_detail else "",
+			"res://shaders/burnt_sheet.gdshader", "res://shaders/burnt_ink.gdshader",
+			"res://shaders/burnt_line.gdshader", "res://shaders/burnt_cloth.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)
@@ -446,16 +449,11 @@ func _warm_extra_copies() -> Array[Material]:
 	rain.shader = preload("res://shaders/rain.gdshader")
 	out.append(rain)
 	out.append(preload("res://lib/leaf_art.gd").material())
-	out.append(preload("res://lib/leaf_fire.gd").paint(1))
 	# Shaving foam and lipstick marks (lib/smears.gd), and a spray's mist (behaviours/spray_bottle.gd):
 	# made at load by their behaviours, but kept here too should those rooms ever load later.
 	out.append(Smears.paint(Smears.Kind.FOAM))
 	out.append(Smears.paint(Smears.Kind.LIPSTICK))
 	out.append(load("res://behaviours/spray_bottle.gd").mist_paint())
-	var flames := FluidTrail._build_flame_tongue_mesh()
-	for i in flames.get_surface_count():
-		if flames.surface_get_material(i) != null:
-			out.append(flames.surface_get_material(i))
 	return out
 
 
@@ -973,6 +971,7 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var info := extras(mi)
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky" or info.get("decoration", false):
+		_add_fuel(mi)
 		return
 	if info.has("hinge") or info.has("slide") or info.has("spin") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a wheel, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
@@ -1035,6 +1034,17 @@ func _add_collision(mi: MeshInstance3D) -> void:
 		_static_body(mi, Layers.WORLD, true).add_child(_shape(world_shape))
 	else:
 		_static_body(mi, Layers.FURNITURE, true).add_child(_box(mi))
+
+
+# Hedges, bushes and the crowns of trees stop nobody, so they have no shape for hands or feet. Fire and
+# water still find them.
+func _add_fuel(mi: MeshInstance3D) -> void:
+	if mi.mesh == null or not preload("res://lib/fuel.gd").of(preload("res://lib/fuel.gd").of_part(mi)).burns:
+		return
+	var leafy := ConcavePolygonShape3D.new()
+	leafy.backface_collision = true
+	leafy.set_faces(mi.mesh.get_faces())
+	_static_body(mi, Layers.FUEL, true).add_child(_shape(leafy))
 
 
 func _static_body(mi: MeshInstance3D, layer: int, in_solids: bool) -> StaticBody3D:
@@ -1446,6 +1456,7 @@ func _batch_static_rooms() -> void:
 		var room_node := child as Node3D
 		var room_inv := room_node.global_transform.affine_inverse()
 		var merged_sources: Array[MeshInstance3D] = []
+		var sheets: Array[MeshInstance3D] = []
 		var crowns := {}
 		for tree: Dictionary in layout.get("leaf_yards", {}).get(String(room_node.name), {}).get("trees", []):
 			crowns[tree.name] = true
@@ -1464,6 +1475,9 @@ func _batch_static_rooms() -> void:
 			if surf_mats.is_empty():
 				continue
 			merged_sources.append(mi)
+			var burns_away := Sheets.burns_away(mi)
+			if burns_away:
+				sheets.append(mi)
 			var local_xf := room_inv * mi.global_transform
 			var norm_xf := local_xf.basis.inverse().transposed()
 			for s in mi.mesh.get_surface_count():
@@ -1519,12 +1533,15 @@ func _batch_static_rooms() -> void:
 						b_uvs.append(src_uvs[vi] if vi < src_uvs.size() else Vector2.ZERO)
 					if use_vcol:
 						b_cols.append((src_cols[vi] * tint_col) if vi < src_cols.size() else tint_col)
+				var from := b_idx.size()
 				if not src_idx.is_empty():
 					for ii in src_idx:
 						b_idx.append(base + ii)
 				else:
 					for vi in src_verts.size():
 						b_idx.append(base + vi)
+				if burns_away:
+					bucket.get_or_add("sheets", []).append([mi, from, b_idx.slice(from)])
 				bucket.verts = b_verts
 				bucket.norms = b_norms
 				bucket.uvs = b_uvs
@@ -1557,6 +1574,8 @@ func _batch_static_rooms() -> void:
 				crown_surfaces.append([batch_mesh.get_surface_count(), bucket.crowns])
 				batch_mesh.set_meta("crowns", crown_surfaces)
 			batch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr, [], {}, flags)
+			for sheet: Array in bucket.get("sheets", []):
+				Sheets.note(sheet[0], batch_mesh, batch_mesh.get_surface_count() - 1, sheet[1], sheet[2])
 			if Settings.pc_detail and bucket.has("crowns"):
 				var leaves := _crown_paint()
 				crown_materials.append(leaves)
@@ -1591,6 +1610,9 @@ func _batch_static_rooms() -> void:
 		for mi: MeshInstance3D in merged_sources:
 			RenderingServer.instance_set_base(mi.get_instance(), RID())
 			mi.set_meta("batched", true)   # drawn by the batch now: a mirror reflects the batch, not it (behaviours/mirror.gd)
+		for outline in [get_node("Ink " + String(room_node.name)).get_node_or_null("Ink"), room_node.get_node_or_null("Lines")]:
+			for sheet in sheets if outline else []:
+				Sheets.note_outline(sheet, outline, self)
 
 
 func _can_batch_static_mesh(mi: MeshInstance3D, room_node: Node3D) -> bool:
@@ -1790,6 +1812,9 @@ func _line_mesh(parent: Node3D, verts: PackedVector3Array, other: PackedFloat32A
 # or opts out (FX shaders, unshaded lights/flames, transparent glass/water, SoftBody3D cloth, or `no_ink`).
 func _on_tree_node_added(node: Node) -> void:
 	if node is MeshInstance3D and is_ancestor_of(node):
+		if node.has_meta(&"joins_paint"):
+			_join_paint_list(node)
+			return
 		_forget_paint_list(node)
 		if node is SoftBody3D:
 			return
@@ -1908,6 +1933,10 @@ func show_ink(silhouette: float, line_width: float) -> void:
 			n.visible = line_width > 0.0
 	ink_material.set_shader_parameter("ink", silhouette)
 	line_material.set_shader_parameter("width_px", line_width)
+	if is_instance_valid(Fire.blaze):
+		Fire.blaze.view.show_ink(silhouette > 0.0, silhouette)
+		for skin: Object in Fire.blaze.all_skins():
+			skin.show_ink(silhouette, line_width)
 
 
 # A room's lights, off or on. No lamps are simulated: the house is drawn in flat colours, and lamps
@@ -2304,6 +2333,23 @@ func _forget_paint_list(node: Node) -> void:
 	_paint_lists.erase(top)
 	if top.has_meta("room"):   # a behaviour: its meshes are painted with its room
 		_paint_lists.erase(top.get_meta("room"))
+
+
+# One mesh more to paint in its room: what a fire has blackened (lib/burn_skin.gd). The rest of the list
+# still holds. Listing a kitchen anew for each burnt cupboard would be a hitch at the next change of light.
+func _join_paint_list(mi: MeshInstance3D) -> void:
+	var top: Node = mi
+	while top != null and top.get_parent() != self:
+		top = top.get_parent()
+	if top == null:
+		return
+	var list: Array = _paint_lists.get(top.get_meta("room") if top.has_meta("room") else top, [])
+	if list.is_empty():
+		return
+	list[0].append(mi)
+	var kinds: PackedByteArray = list[1]
+	kinds.append(0)
+	list[1] = kinds
 
 
 func tidy() -> void:

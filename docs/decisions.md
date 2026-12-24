@@ -48,6 +48,17 @@ How this works is in [interactions.md](interactions.md).
 - I8. **An empty hand can knock building blocks over.** This narrows I6 for toy blocks marked `swattable`. Slow reaches still pass through so a hand can pick up a single block. (2026-12-12)
 - I5. **The names holdables send (`taken`, `released`, `hit` and each kind's own) are a promise.** Renaming or removing one is a decision, with a new line here.
 
+## Fire
+
+How this works is in [fire.md](fire.md).
+
+- F1. **One fire for everything.** Every flame and every hot surface uses the same heat, water, damage and drawing. A behaviour keeps its own fuel, controls and sound, and never burns a thing itself. (2026-12-22)
+- F2. **What a thing is made of decides whether it burns.** No list of burnable props and no switch. A surface nobody named does not burn. That is on purpose: `Matter.surface()` says wood for anything unknown, which is right for a knock and would set brick walls on fire. (2026-12-22)
+- F3. **Hard things turn black and stay standing.** Only paper, cloth and leaves are eaten away. Why: hands, feet and shelves must always be able to trust what is still drawn, and nothing should bury the player. (2026-12-22)
+- F4. **Tidy is the only way back.** Burnt fuel stays spent, however long you wait. (2026-12-22)
+- F5. **Drawing limits never end a fire.** When there are more flames than can be drawn, the rest burn on unseen. (2026-12-22)
+- F6. **The grill's mushroom cloud is a show.** It plays exactly as it did and gives no heat. The coals under it are the only fire. (2026-12-22)
+
 ## Media and rights
 
 - M1. **Your own files only.** The house is built from your own copy of the game; the TV and record player play your own media from the headset's storage. The repo holds none of it.

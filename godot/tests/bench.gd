@@ -790,6 +790,9 @@ func _plan_weather() -> void:
 		_weather_steps.append({"name": "leaf fire", "secs": 6.0,
 			"path": [LEAF_PATCH + Vector3(.69, .93, 1.15), LEAF_PATCH + Vector3.UP * .35],
 			"start": _rake_pile, "action": _light_pile, "end": app.weather.leaves.tidy})
+		_weather_steps.append({"name": "spreading fire", "secs": 12.0,
+			"path": [Vector3(5.6, 1.6, 2.4), Vector3(5.6, .9, 5.2)],
+			"start": func(): app.weather.configure("clear", "summer"), "action": _light_door, "end": app.house.tidy})
 		var drive: Node = app.weather.fall.drive
 		if not drive.slabs.is_empty():
 			_weather_steps.append({"name": "blizzard drive", "secs": 5.0, "scrape": true,
@@ -830,6 +833,15 @@ func _light_pile() -> void:
 		field.soak(leaf.point, .025)
 		field.fires.ignite(leaf.point)
 	_say("BENCH leaf fire lit=%s count=%d" % [field.fires.is_processing(), field.amount])
+
+
+# The front door, from the hall, over most of its lower half at once.
+func _light_door() -> void:
+	var at := Vector3(5.65, .7, 4.9)
+	var hit: Dictionary = app.house.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.BACK * .7))
+	if not hit.is_empty():
+		Fire.blaze.strike(hit.position, hit.normal, .6, 1600.0, .5, hit.collider, hit.shape)
+	_say("BENCH fire patches=%d" % Fire.blaze.flames.size())
 
 
 # One weather step. Its name leaves out "weather": the pass's lines already start `BENCH weather:`.

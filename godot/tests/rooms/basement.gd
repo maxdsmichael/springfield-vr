@@ -538,6 +538,26 @@ func _scorchbug(t: Node) -> void:
 	await t._frames(3)
 	t.check("release leaves only the brief wind-down", not toy.plume.visible
 			and not toy._glow.visible and not roar.playing and tail.playing)
+	# What stops no hand stops the flame all the same: a bush.
+	var bush := StaticBody3D.new()
+	bush.collision_layer = Layers.FUEL
+	bush.set_meta(&"burns", "foliage")
+	var form := CollisionShape3D.new()
+	form.shape = BoxShape3D.new()
+	form.shape.size = Vector3(0.1, 0.8, 0.8)
+	bush.add_child(form)
+	t.app.add_child(bush)
+	bush.global_transform = Transform3D(toy.prop.global_basis.orthonormalized(), toy.prop.to_global(toy._mouth) + toy.prop.global_basis.x.normalized() * 0.9)
+	await t._frames(2)
+	t.triggering[t.right] = true
+	await t._frames(160)
+	t.triggering[t.right] = false
+	await t._frames(3)
+	var skin: Object = Fire.blaze.skins.get(bush.get_instance_id())
+	t.check("the flame sets a bush alight, and it burns on without it", skin != null and skin.burning > 0)
+	Fire.blaze.clear()
+	bush.queue_free()
+	await t._frames(2)
 	t.triggering[t.right] = true
 	await t._frames(5)
 	t.check("quick bursts cancel the last tail and reuse the batch", roar.playing and not tail.playing

@@ -123,7 +123,7 @@
      "fit": {"x": 0.012, "y": 0.012, "z": 0.025}, "at": {"x": 3.5, "y": 0.9, "z": {"bottom": 2.415}},
      "add": [
        {"name": "bag hook eye", "surface": "metal", "shape": "ring", "axis": [1, 0, 0], "box": [[3.494, 0.865, 2.35], [3.506, 0.935, 2.42]], "colour": "#5E5A55", "hole": 0.55},
-       {"name": "bag rope", "surface": "cloth", "shape": "round", "axis": [0, 0, 1], "box": [[3.482, 0.882, 1.6], [3.518, 0.918, 2.37]], "colour": "#8C221E"},
+       {"name": "bag rope", "surface": "cloth", "burns": "wood", "shape": "round", "axis": [0, 0, 1], "box": [[3.482, 0.882, 1.6], [3.518, 0.918, 2.37]], "colour": "#8C221E"},
        {"name": "bag rope ring", "surface": "metal", "shape": "ring", "axis": [0, 0, 1], "box": [[3.47, 0.87, 1.74], [3.53, 0.93, 1.78]], "colour": "#8C221E", "hole": 0.6},
        {"name": "bag strap plate", "surface": "metal", "shape": "round", "axis": [0, 0, 1], "box": [[3.4, 0.8, 1.55], [3.6, 1.0, 1.6]], "colour": "#8C221E"},
        {"name": "bag top band", "shape": "round", "axis": [0, 0, 1], "box": [[3.304, 0.704, 1.47], [3.696, 1.096, 1.556]], "colour": "#8C221E"},
