@@ -1,6 +1,6 @@
 # What wheels do to the ground, for every wheel there is: the cars, the bicycle and the skateboards, in
 # play and in the opening. Snow takes a rut and gives powder, standing water splashes, a wet street sprays,
-# and a locked wheel raises dust from a dry one.
+# a locked wheel raises dust from a dry one, and in autumn the leaves in the street fly up.
 #
 # Whoever owns a wheel calls roll() with the point where it touches the ground. Both the tracks and the
 # spray are one draw each. A mark is written once, with the moment it was made, and its shader does the
@@ -8,7 +8,7 @@
 # it rolls every wheel through its shots before the first frame, then shows the marks at any moment.
 extends Node3D
 
-enum { DROP, CLOD, MIST, POWDER, DUST }   # the order of PAINT in shaders/wheel_spray.gdshader
+enum { DROP, CLOD, MIST, POWDER, DUST, SHEET, LEAF }   # the order of PAINT in shaders/wheel_spray.gdshader
 const RAIN := {"rain": .55, "storm": 1.0, "hurricane": 1.0}
 const SNOW := {"flurries": .26, "snow": .72, "blizzard": .94, "snowed_in": 1.0}   # as town/weather/ground_state.gd
 const REFILL := {"flurries": 900.0, "snow": 420.0, "blizzard": 110.0, "snowed_in": 420.0}   # seconds until new snow has filled a track
@@ -24,6 +24,7 @@ class Trail:
 	var metres := 0.0      # since it touched down
 	var speed := 0.0
 	var owed := 0.0        # parts of a speck not thrown yet
+	var leaves := 0.0      # and of a leaf
 	var pooled := false
 
 var mode := "clear"        # the forecast. In the house app it decides what the ground is
@@ -320,6 +321,8 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 	trail.metres += gap
 	var slush: bool = _town and _town.ground.slush > .5   # old snow that melts flies as water
 	_throw(trail, from + rise, at + rise, along / gap, width, speed, slip, 0.0 if slush else snow, rain, pool)
+	if snow <= .02 and pool <= PUDDLE and speed > 1.5 and _town and _town.littered():
+		_scuff(trail, from + rise, at + rise, along / gap, width, speed)
 	if pool > PUDDLE and not trail.pooled and speed > .8:
 		var loud := clampf(speed / 7.0 * sqrt(width / .19) * lerpf(.5, 1.0, pool), .1, 1.0)
 		var pitch := 1.12 if width < .1 else .86
@@ -391,8 +394,8 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 	elif rain > 0:
 		rate += rain * minf(pace, 1.0) * 3.0
 		if pool > PUDDLE:
-			rate += (24.0 + 36.0 * pool) * minf(1.0, pace * 1.5)
-	trail.owed = minf(trail.owed + gap * rate, 14.0)
+			rate += (24.0 + 36.0 * pool) * minf(1.0, pace * 1.5) * maxf(1.0, 1.8 * big)
+	trail.owed = minf(trail.owed + gap * rate, 14.0 * maxf(1.0, 2.0 * big) if pool > PUDDLE else 14.0)
 	var side := ahead.cross(Vector3.UP).normalized()
 	while trail.owed >= 1.0:
 		trail.owed -= 1.0
@@ -401,27 +404,44 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 		var start := from.lerp(to, _chance.randf()) + out * width * .45 + Vector3.UP * .012
 		var up := _chance.randf()
 		if dice < slip * .8:
+			# On a wet street a sliding tyre raises thin spray. Thick white puffs would be smoke.
 			var kind := POWDER if snow > .02 else (MIST if rain > 0 else DUST)
 			_speck(kind, start, ahead * speed * .22 + out * (.3 + 1.3 * up) + Vector3.UP * (.4 + 1.5 * _chance.randf()),
-					.7 + .6 * up, (.42 + .75 * _chance.randf()) * big, .62, to.y)
+					.7 + .6 * up, (.42 + .75 * _chance.randf()) * big * (.7 if kind == MIST else 1.0), .22 if kind == MIST else .62, to.y)
 		elif snow > .02:
 			if dice > .62:
 				_speck(CLOD, start, ahead * speed * (.1 + .3 * up) + out * (.2 + .5 * pace) + Vector3.UP * (.5 + 1.9 * pace * up),
 						.7, (.008 + .016 * _chance.randf()) * big, 1.0, to.y)
 			else:
-				_speck(POWDER, start, ahead * speed * .30 + out * .4 * up + Vector3.UP * (.15 + .7 * pace * up),
-						.5 + .5 * up, (.10 + .26 * pace) * big, .20 + .35 * snow * minf(pace, 1.0), to.y)
+				_speck(POWDER, start, ahead * speed * .30 + out * .4 * up + Vector3.UP * (.25 + 1.3 * pace * up),
+						.5 + .5 * up, (.10 + .26 * pace) * big, .28 + .42 * snow * minf(pace, 1.0), to.y)
 		elif pool > PUDDLE and dice > .62:
-			# A white sheet leaves both sides of the tyre, low and wide, and tears at once.
-			_speck(POWDER, start, ahead * speed * .12 + out * speed * (.18 + .50 * up) + Vector3.UP * (.5 + speed * .34 * up * _chance.randf()),
-					.34 + .30 * up, (.10 + .26 * pace) * big, .95, to.y)
+			# A sheet of water leaves both sides of the tyre, low and wide, and tears at once.
+			_speck(SHEET, start, ahead * speed * .12 + (out * speed * (.18 + .40 * up) + Vector3.UP * (.7 + speed * (.10 + .24 * up * _chance.randf()))) * minf(big, 1.0),
+					.30 + .26 * up, (.10 + .24 * pace) * big, .95, to.y)
 		elif pool > PUDDLE:
 			# Then the drops. The fastest carry furthest.
 			_speck(DROP, start, ahead * speed * (.05 + .30 * _chance.randf()) + out * speed * (.10 + .24 * up) + Vector3.UP * (.35 + speed * (.09 + .17 * up)),
 					.95, (.012 + .036 * pow(_chance.randf(), 2.0)) * big, 1.0, to.y)
+		elif rain > 0 and dice > (.80 if width > .1 else .22):
+			# A small wheel flicks up drops. A wide tyre at speed makes mist as well, and a board with a trail of fog looks on fire.
+			_speck(DROP, start, ahead * speed * (.10 + .30 * _chance.randf()) + out * (.2 + .7 * up) + Vector3.UP * (.35 + speed * (.05 + .12 * up)),
+					.7, (.006 + .012 * _chance.randf()) * maxf(big, .75), .9, to.y)
 		elif rain > 0:
-			_speck(MIST, start, ahead * speed * .34 + out * .5 * up + Vector3.UP * (.2 + .9 * pace * up),
-					.35 + .4 * up, (.12 + .30 * pace) * big, .10 + .20 * rain * minf(pace, 1.0), to.y)
+			_speck(MIST, start, ahead * speed * .34 + out * .5 * up + Vector3.UP * (.2 + .7 * pace * up),
+					.35 + .4 * up, (.12 + .26 * pace) * big, .07 + .13 * rain * minf(pace, 1.0), to.y)
+
+
+# Dead leaves lie in drifts along the street, so they fly up in bursts and not in an even stream.
+func _scuff(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: float, speed: float) -> void:
+	var drift := smoothstep(.46, .60, _drift(Vector2(to.x, to.z) * .083)) if _pools else .5
+	trail.leaves += from.distance_to(to) * drift * minf(speed / 9.0, 1.0) * 1.1 * sqrt(width / .19)
+	while trail.leaves >= 1.0:
+		trail.leaves -= 1.0
+		var side := ahead.cross(Vector3.UP).normalized() * _chance.randf_range(-1.0, 1.0)
+		_speck(LEAF, from.lerp(to, _chance.randf()) + side * width * .5 + Vector3.UP * .02,
+				ahead * speed * _chance.randf_range(.10, .42) + side * (.6 + .09 * speed) + Vector3.UP * _chance.randf_range(.8, .8 + .17 * speed),
+				_chance.randf_range(2.6, 4.2), _chance.randf_range(.055, .090), 1.0, to.y)
 
 
 func _speck(kind: int, start: Vector3, velocity: Vector3, life: float, size: float, solid: float, ground: float) -> void:
