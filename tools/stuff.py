@@ -543,16 +543,37 @@ slices/vertical={down}
 """
 
 
+def stamp_of(room: str, source: Path, edges: dict | None) -> str:
+    """Changes with anything that a room's copies are made from."""
+    tables = [ROOMS / 'stuff.json', *(ROOMS / f'stuff-{name}.json' for name in ('fittings', 'tavern')),
+              *(ROOMS / name / 'stuff.json' for name in (room, room.removeprefix('town-')))]
+    files = [source, OUT / 'rooms' / room / 'tavern.glb', FOLDER / f'{room}.glb', *tables, Path(__file__)]
+    digest = hashlib.sha256(json.dumps(edges).encode())
+    for file in files:
+        digest.update(hashlib.sha256(file.read_bytes()).digest() if file.is_file() else b'none')
+    return digest.hexdigest()
+
+
 def dress_room(room: str) -> None:
     source = FOLDER / 'fittings.glb' if room == 'fittings' else GENERATED / room / 'room.glb'
     if not source.is_file():
         return
+    edges = json.loads((FOLDER / 'detail.json').read_text(encoding='utf-8')).get('edges', {}).get(room)
+    targets = [FOLDER / 'rooms' / f'{room}.glb']
+    if (OUT / 'rooms' / room / 'tavern.glb').is_file():
+        targets.append(FOLDER / 'rooms' / f'{room}-tavern.glb')
+    if edges and (FOLDER / f'{room}.glb').is_file():
+        targets.append(FOLDER / 'rooms' / f'{room}-edges.glb')
+    stamp, note = stamp_of(room, source, edges), FOLDER / 'rooms' / f'{room}.stamp'
+    if note.is_file() and note.read_text() == stamp and all(target.is_file() for target in targets):
+        return   # half a minute a room: only what changed is made again
+    note.unlink(missing_ok=True)
     if (OUT / 'rooms' / room / 'tavern.glb').is_file():
         dress('tavern', OUT / 'rooms' / room / 'tavern.glb', FOLDER / 'rooms' / f'{room}-tavern.glb')
     infos = dress(room, source, FOLDER / 'rooms' / f'{room}.glb')
-    edges = json.loads((FOLDER / 'detail.json').read_text(encoding='utf-8')).get('edges', {}).get(room)
     if edges and (FOLDER / f'{room}.glb').is_file():
         dress(room, FOLDER / f'{room}.glb', FOLDER / 'rooms' / f'{room}-edges.glb', edges, infos)
+    note.write_text(stamp)
 
 
 def show(room: str) -> None:

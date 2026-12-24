@@ -1072,6 +1072,30 @@ class Stuffs(unittest.TestCase):
                     steps = self.stuff.np.abs(sheet - self.stuff.np.roll(sheet, 1, axis)).mean(axis=(1 - axis, 2))
                     self.assertLess(steps[0], steps[1:].max() * 1.1 + 2, 'a seam where it repeats')
 
+    def test_only_a_changed_room_is_dressed_again(self):
+        stuff, made = self.stuff, []
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'den').mkdir()
+            (root / 'pc' / 'rooms').mkdir(parents=True)
+            (root / 'pc' / 'detail.json').write_text('{"edges": {"den": {"lid": "box"}}}')
+            (root / 'pc' / 'den.glb').write_bytes(b'round')
+
+            def dress(room, source, target, *more):
+                made.append(target.name)
+                target.write_bytes(source.read_bytes())
+
+            with mock.patch.multiple(stuff, GENERATED=root, OUT=root, FOLDER=root / 'pc', dress=dress):
+                for change in (lambda: (root / 'den' / 'room.glb').write_bytes(b'one'), lambda: None,
+                               lambda: (root / 'den' / 'room.glb').write_bytes(b'two'),
+                               lambda: (root / 'pc' / 'den.glb').write_bytes(b'rounder'),
+                               lambda: (root / 'pc' / 'rooms' / 'den-edges.glb').unlink()):
+                    change()
+                    made.append('|')
+                    stuff.dress_room('den')
+        both = 'den.glb den-edges.glb'
+        self.assertEqual(' '.join(made), f'| {both} | | {both} | {both} | {both}')
+
     def test_grain_runs_along_a_leg(self):
         leg = self.stuff.np.array([[x, y, z] for x in (0, .04) for y in (0, .7) for z in (0, .03)], float)
         self.assertAlmostEqual(abs(self.stuff.frame(leg, None)[0] @ [0, 1, 0]), 1)

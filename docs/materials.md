@@ -6,7 +6,7 @@ On the PC, wood has a grain, mugs have a glaze and steel is brushed. The Quest d
 
 1. `rooms/stuff.json` lists the **stuffs**: oak, china, brass, carpet and so on. Each one names a drawn pattern and some numbers.
 2. `tools/stuff_tiles/` draws the patterns. They are made from numbers, in Python. There are no photographs.
-3. `tools/stuff.py` copies every built room to `godot/generated/pc_detail/rooms/`. It finds each separate piece of a part: a leg, a seat, a rail. It lays the grain along the longest side of the piece and cuts every piece from another place in the wood. It writes that into the corners of the copy.
+3. `tools/stuff.py` copies every built room to `godot/generated/pc_detail/rooms/`. It skips a room where nothing changed. It finds each separate piece of a part: a leg, a seat, a rail. It lays the grain along the longest side of the piece and cuts every piece from another place in the wood. It writes that into the corners of the copy.
 4. `godot/lib/pc_stuff.gd` shows it, with `godot/shaders/pc_stuff.gdshaderinc`.
 
 `tools/build.py` does step 2 and 3 for you.
