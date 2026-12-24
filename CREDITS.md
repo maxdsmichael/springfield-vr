@@ -57,6 +57,10 @@ Recordings that replaced made sounds, each trimmed, mixed to mono and level-adju
 - [Green Toy Pig, Squeaking, A.wav](https://freesound.org/people/InspectorJ/sounds/439520/) by InspectorJ (www.jshaw.co.uk) of Freesound.org, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - [C2.aif](https://freesound.org/people/UbikPhonik/sounds/177951/) by UbikPhonik, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Music in this repo
+
+With no album of your own, the record player plays four tracks from *Blues Sampler* by Kevin MacLeod ([incompetech.com](https://incompetech.com)): "DD Groove", "Hustle", "Dirt Rhodes" and "Slow Burn", under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Their pages, and what was changed, are in [the album's credits](godot/music/Blues%20Sampler/CREDITS.md).
+
 ## Default TV channels in this repo
 
 When you have no converted episodes of your own, the TV plays a plain-text Channel 1 setup card (`tools/make_tv_setup_card.py`, CC0) and three short Public Domain film excerpts in `godot/episodes/`: Ub Iwerks' *Fiddlesticks* (1930), George A. Romero's *Night of the Living Dead* theatrical trailer (1968), and NASA's *Apollo 11* Saturn V liftoff film (1969). Full sources, rights notes and timestamps are in [godot/episodes/CREDITS.md](godot/episodes/CREDITS.md), and instructions for converting your own episodes are in [media-template/episodes/README.md](media-template/episodes/README.md).

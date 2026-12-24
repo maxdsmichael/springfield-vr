@@ -108,6 +108,8 @@ static func picture(path: String) -> Texture2D:
 
 
 static func audio(path: String) -> AudioStream:
+	if path.begins_with("res://"):   # shipped with the app: an imported resource, not a loose file
+		return load(path)
 	match path.get_extension().to_lower():
 		"mp3":
 			return AudioStreamMP3.load_from_file(path)

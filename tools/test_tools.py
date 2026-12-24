@@ -28,15 +28,27 @@ class SourceOnly(unittest.TestCase):
         for name in ('release/House.APK', 'game/PS3_GAME/USRDIR/texture.png', 'build.pck', 'local.json',
                      'Media/Pictures/frame.png', 'out/rooms/floor.png', '.env.local', 'keys/upload.jks',
                      'godot/generated/kitchen/room.glb', 'godot/episodes/my.ogv', 'music/song.wav',
-                     'godot/tests/media/music/song.ogg', 'album.mp3', '.github/workflows/test.yml'):
+                     'godot/tests/media/music/song.ogg', 'album.mp3', 'godot/music/song.ogg', 'godot/music/Album/front.png', '.github/workflows/test.yml'):
             with self.subTest(name=name):
                 self.assertTrue(validate.private_path(name))
 
     def test_project_inputs_and_test_signals_are_allowed(self):
         for name in ('rooms/kitchen/shots/1-sink.png', 'models/tray.glb', 'godot/sounds/tap.ogg',
-                     '.github/pull_request_template.md', '.env.example', *validate.MEDIA_FIXTURES):
+                     '.github/pull_request_template.md', '.env.example', 'godot/music/Album/1-01 Song.ogg', *validate.MEDIA_FIXTURES):
             with self.subTest(name=name):
                 self.assertFalse(validate.private_path(name))
+
+    def test_music_needs_a_credit_and_a_free_licence(self):
+        album = Path(tempfile.mkdtemp()) / 'Album'
+        album.mkdir()
+        (album / 'a.ogg').write_bytes(b'')
+        for text, count in (('', 2), ('`a.ogg` https://creativecommons.org/licenses/by-nc/4.0/', 1),
+                            ('`a.ogg` https://creativecommons.org/licenses/by/3.0/', 0)):
+            with self.subTest(text=text):
+                (album / 'CREDITS.md').write_text(text, encoding='utf-8')
+                problems = validate.Problems()
+                validate.check_music(problems, album.parent)
+                self.assertEqual(len(problems), count)
 
 
 class GameFiles(unittest.TestCase):

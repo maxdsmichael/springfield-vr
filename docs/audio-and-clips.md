@@ -1,6 +1,6 @@
 # Audio and Show Clip Cues
 
-How sound effects, music, and show-dialogue easter eggs work in Springfield VR without committing copyrighted media to the repository.
+How sound effects, music, and show-dialogue easter eggs work in Springfield VR without committing media to the repository that its licence does not allow.
 
 ## 1. Built-in Sound Effects (`godot/sounds/`)
 

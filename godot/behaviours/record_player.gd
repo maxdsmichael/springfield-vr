@@ -36,6 +36,7 @@
 # folder, as .jpg or .png: front, back, inside-left, inside-right, sleeve1-a, sleeve1-b, sleeve2-a,
 # sleeve2-b, and disc1 / disc2 (round labels, transparent outside the circle). Missing pictures are
 # drawn in plain colours. A file named "autostart" in the music folder puts disc one on and plays it.
+# With no album of your own, it has the one in godot/music (CC BY, credited there).
 #
 # With songs cut from your episodes (clips/tv-room/record) there is one more record, on a stand of its own on
 # the right speaker: 1 to 6 on its first side, 7 to 12 on the second. Turn it over in your hand and it lies on
@@ -62,6 +63,7 @@ const BODY_HEIGHT := 0.098   # the player's body, shelf top to deck
 const DISPLAY := Vector3(-0.0075, 0.863, 0.1693)     # the middle of the window in the front panel, a hair in front of the panel
 const DISPLAY_SIZE := Vector2(0.183, 0.024)
 const STAND := Vector3(0.35, 0.799, -0.06)          # the "now playing" stand, middle of its base
+const DEFAULT_ALBUM := "res://music/Blues Sampler"   # what you have with no album of your own (its CREDITS.md)
 
 const GRAB := 0.09                  # how near a hand must be to take something
 const LID_OPEN := deg_to_rad(40.0)  # the lid must be up this far to reach the platter
@@ -343,18 +345,13 @@ func _measure_arm() -> void:
 
 func _album_folder() -> String:
 	var music := Media.folder("music")
-	if not DirAccess.dir_exists_absolute(music):
-		return ""
-	var albums := Array(DirAccess.get_directories_at(music))
+	var albums := Array(DirAccess.get_directories_at(music)) if DirAccess.dir_exists_absolute(music) else []
 	albums.sort()
-	return music + "/" + albums[0] if not albums.is_empty() else ""
+	return music + "/" + albums[0] if not albums.is_empty() else DEFAULT_ALBUM
 
 
 # The tracks of each disc, at most two.
 func _discs(folder: String) -> Array:
-	if folder == "":
-		Media.detail("RECORDS no album in " + Media.folder("music"))
-		return []
 	var result := []
 	var subfolders := Array(DirAccess.get_directories_at(folder))
 	subfolders.sort()
@@ -383,7 +380,8 @@ func _discs(folder: String) -> Array:
 
 
 func _audio_files(folder: String) -> Array:
-	var files := Array(DirAccess.get_files_at(folder)).filter(func(f): return f.get_extension().to_lower() in Media.AUDIO_EXTENSIONS)
+	# In an exported app the default album's tracks are imported resources, which only ResourceLoader lists by name.
+	var files := Array(ResourceLoader.list_directory(folder) if folder.begins_with("res://") else DirAccess.get_files_at(folder)).filter(func(f): return f.get_extension().to_lower() in Media.AUDIO_EXTENSIONS)
 	files.sort()
 	return files.map(func(f): return folder + "/" + f)
 

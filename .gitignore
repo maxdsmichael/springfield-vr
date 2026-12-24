@@ -15,7 +15,6 @@ local.json
 # Keep local media and test captures outside source control.
 /media/
 /godot/media/
-/godot/music/
 /captures/
 *.mkv
 *.mov
@@ -29,6 +28,8 @@ local.json
 *.wav
 !godot/sounds/*.ogg
 !godot/sounds/*.wav
+# Albums under CC0 or CC BY, with their credits (tools/validate.py checks them)
+!godot/music/*/*.ogg
 
 # Build output (rebuilt by tools/build.py) and anything made from the game's files
 out/

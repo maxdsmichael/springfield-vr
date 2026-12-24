@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b7bs1r26jg4jy"
+path="res://.godot/imported/2-01 Dirt Rhodes.ogg-764e8af7ec2e5e07665d131fb191c58c.oggvorbisstr"
+
+[deps]
+
+source_file="res://music/Blues Sampler/2-01 Dirt Rhodes.ogg"
+dest_files=["res://.godot/imported/2-01 Dirt Rhodes.ogg-764e8af7ec2e5e07665d131fb191c58c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

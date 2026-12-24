@@ -13,7 +13,7 @@ Using Claude, Codex or another coding agent is welcome. Point it at [AGENTS.md](
 
 ## Ground rules
 
-1. **No game files, episodes, music or screenshots of the show or game in the repo.** Not in commits, not in PR descriptions. The house is built from each person's own copy. The comparison shots the build makes are plain clay with no game textures, so they're fine to commit. Link to reference pictures in your room sheet instead of adding them.
+1. **No game files, episodes, or music or screenshots of the show or game in the repo.** Other music may come in under CC0 or CC BY, in `godot/music/<album>/` with a `CREDITS.md` that names each track, its creator, source and licence. Not in commits, not in PR descriptions. The house is built from each person's own copy. The comparison shots the build makes are plain clay with no game textures, so they're fine to commit. Link to reference pictures in your room sheet instead of adding them.
 2. **Models need a licence that allows sharing and changing them** (CC BY 4.0 or CC0), listed in `models/models.json` with creator and URL. `tools/validate.py` rejects anything else.
 3. **Free forever.** No paid builds, no early access, no donation-locked features. That is what keeps a fan project alive.
 4. **Specs are the source of truth.** Change `rooms/<room>/spec.json` and rebuild. Never hand-edit anything in `out/` or `godot/generated/`.

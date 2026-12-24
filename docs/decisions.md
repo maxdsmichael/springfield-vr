@@ -67,3 +67,4 @@ How this works is in [interactions.md](interactions.md).
 - M2. **TV:** episodes copied onto the headset (Ogg Theora), a random one when switched on, knobs for season and episode.
 - M3. **Free forever.** No paid builds, early access or donation-locked features.
 - M4. **Sound effects are real recordings.** Each one is a recording of the real thing under CC0 or CC BY, credited in `godot/sounds/CREDITS.md`. Only tones that are electronic in origin (beeps, buzzers, dial tones, an alarm's buzz, TV static) may be synthesized. No code makes a sound at runtime. Why: made knocks, drops and splashes sounded fake in the headset. (2026-12-11)
+- M5. **Music may be in the repo if its licence allows it.** That means CC0 or CC BY, credited track by track in `godot/music/<album>/CREDITS.md`. Music of the show or the game stays out. The record player plays *Blues Sampler* by Kevin MacLeod (CC BY 3.0) when you have no album of your own. (2026-12-24)

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://btq1dql0yfay8"
+path="res://.godot/imported/1-01 DD Groove.ogg-aaabdf6dbcc47fae23c0ca5b38fee0af.oggvorbisstr"
+
+[deps]
+
+source_file="res://music/Blues Sampler/1-01 DD Groove.ogg"
+dest_files=["res://.godot/imported/1-01 DD Groove.ogg-aaabdf6dbcc47fae23c0ca5b38fee0af.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

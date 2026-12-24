@@ -856,8 +856,10 @@ def private_path(name: str) -> bool:
         return False
     path = Path(name.lower().replace('\\', '/'))
     if path.parts[:2] in (('.github', 'workflows'), ('godot', 'generated'), ('godot', '.godot'),
-                          ('godot', 'android'), ('godot', 'addons'), ('godot', 'media'), ('godot', 'music')):
+                          ('godot', 'android'), ('godot', 'addons'), ('godot', 'media')):
         return True
+    if path.parts[:2] == ('godot', 'music'):   # an album: tracks and credits, which check_music reads
+        return len(path.parts) != 4 or path.suffix not in ('.ogg', '.import', '.md')
     if path.parts[:3] == ('godot', 'tests', 'media') and path.name != '.gdignore' and path.suffix != '.import':
         return True
     if path.parts[:1] in (('out',), ('media',), ('captures',)) or 'ps3_game' in path.parts:
@@ -874,6 +876,17 @@ def private_path(name: str) -> bool:
         '.str', '.fbx', '.blend', '.zip', '.iso', '.mp4', '.mkv', '.mov', '.m4v', '.avi', '.ogv',
         '.mp3', '.m4a', '.aac', '.flac', '.webm',
     }
+
+
+def check_music(problems: Problems, folder: Path = ROOT / 'godot' / 'music') -> None:
+    """Every track in the repo is in its album's CREDITS.md, on a line of its own, under CC0 or CC BY."""
+    for track in sorted(folder.rglob('*.ogg')):
+        path = track.parent / 'CREDITS.md'
+        text = path.read_text(encoding='utf-8') if path.is_file() else ''
+        problems.need(f'`{track.name}`' in text, f'godot/music/{track.parent.name}/{track.name}', 'name the track in its album\'s CREDITS.md')
+        links = set(re.findall(r'creativecommons\.org/(licenses/[\w-]+|publicdomain/zero)/', text))
+        problems.need(bool(links) and links <= {'licenses/by', 'publicdomain/zero'}, f'godot/music/{track.parent.name}/CREDITS.md',
+                      'link the licence; music must be CC0 or CC BY')
 
 
 def check_index(problems: Problems) -> None:
@@ -897,6 +910,7 @@ def places_with_only_clips() -> list[str]:
 def main(rooms: list[str]) -> int:
     problems = Problems()
     check_index(problems)
+    check_music(problems)
     check_models(problems)
     models = load_models()
     clips_only = places_with_only_clips()

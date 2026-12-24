@@ -11,7 +11,7 @@
 - [ ] Checked support at rest, full travel, contact from either hand, release, tidy and nearby doorways
 - [ ] Reviewed `python tools/check_sweeps.py --sweep attached,travel,outline` for changed geometry
 - [ ] If the shots changed on purpose, the new ones are approved and committed, and I say why below
-- [ ] No game files, episodes, music, or screenshots of the show or game anywhere in this PR
+- [ ] No game files, episodes, or music or screenshots of the show or game anywhere in this PR (other music: CC0 or CC BY, credited in its album folder)
 - [ ] Any new model is in `models/models.json` with its creator, page and a CC BY 4.0 or CC0 licence, and in CREDITS.md
 - [ ] New sounds have a source URL, creator, CC0 or CC BY terms, edit notes, action index and listening audit
 - [ ] No builds, keys, hosted workflows, generated rooms, personal media or raw logs in any commit
