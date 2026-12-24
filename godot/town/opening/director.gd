@@ -14,6 +14,7 @@ const DRIVEWAY_ROOMS := ["garage","living-room","dining-room","front-porch","par
 const CUTS := [0,160,219,266,312,362,452,483,503,533,647,747,839,935,996,1045,1142,
 		1168,1196,1211,1233,1254,1297,1438,1454,1629,1726,1810]
 const Batch := preload("res://town/exteriors/batch.gd")
+const Sack := preload("res://town/grocer/sack.gd")
 var camera := Camera3D.new()
 var _drive := preload("res://town/opening/drive.gd").new()
 var _lesson := preload("res://town/opening/lesson.gd").new()
@@ -124,6 +125,7 @@ func open() -> void:
 		_app.travel._hud.hide()
 	_car_visible = _app.car.visible
 	_app.car.hide()
+	_app.get_node("Groceries/Market goods").film(true)
 	_previous = -1
 	active = true
 
@@ -138,6 +140,7 @@ func finish() -> void:
 
 func close() -> void:
 	active = false
+	_app.get_node("Groceries/Market goods").film(false)
 	_app.shells.lights.glazing.set_shader_parameter("camera_pass", false)
 	_school_entry(false, 0.)
 	_music_doors(false, 0.)
@@ -212,10 +215,8 @@ func pose(frame: float) -> void:
 		_cart.rotation.y = -.14-.11*u
 		# The second bag drops to the wire shelf on the dull impact.
 		var age := t-32.25
-		var drop := 4.905*(.80*.80-pow(maxf(0.,age+.80),2))
-		var bounce := sin(PI*clampf(age/.225,0,1))
-		_bag.position.y = maxf(0.,drop)+.052*bounce
-		_cart.position.y -= .029*sin(PI*clampf(age/.19,0,1))
+		Sack.ride(_cart.get_node("Trolley"),_bag,age,u)
+		_cart.position.y -= .011*sin(PI*clampf(age/.19,0,1))
 	# The camera reaches the doors before the kick. Let the board roll
 	# through from the hall along the same path, including on a seek.
 	_board.visible = start in [452,483,503,1168,1196,1211,1233,1254]
@@ -288,6 +289,8 @@ func pose(frame: float) -> void:
 			1629:
 				_move(Vector3(.97,1.18,-1.75),Vector3(1.16,1.06,-1.75),Vector3(4.23,.92,-1.75),
 						Vector3(4.23,.79,-1.75),52,49,u)
+	if start in [647,747]:
+		_app.get_node("Groceries/Market goods").stir(camera.position.x,t)
 	if parting:
 		_cards.part(camera,frame)
 	# The discarded capsule briefly crosses the camera before it rolls
@@ -411,20 +414,5 @@ func _basket() -> void:
 	# solid basket contents should cast onto the floor.
 	b.bake(_cart,"Wire basket",finish,0)
 	(_cart.get_node("Wire basket") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	b = Batch.new()
-	for j in 2:
-		var x := -.24+j*.49
-		# The folded lip breaks the straight edge of the kraft paper.
-		var top := 1.163 + .016*j
-		b.box(Vector3(x,(top+.524)*.5,0),Vector3(.435,top-.524,.507),Color("b97c40"))
-		b.box(Vector3(x,top-.008,0),Vector3(.442,.032,.514),Color("d09755"))
-		b.box(Vector3(x,top-.029,0),Vector3(.438,.009,.511),Color("985c32"))
-		b.panel(x,.87,.257,.383,.33,Color("edd381"))
-		b.lettering("SPRINGFIELD",Vector3(x,.935,.261),.329,.066,Color("902d3d"))
-		b.lettering("MALL",Vector3(x,.82,.261),.24,.116,Color("902d3d"))
-		for i in 3:
-			b.box(Vector3(x+(i-1)*.12,1.2,i*.078),Vector3(.097,.16+i*.036,.1),Color("708e3d") if i else Color("e17d26"))
-		b.bake(_cart,"Trolley" if j == 0 else "Second bag",finish,0)
-		if j == 0:
-			b = Batch.new()
+	Sack.trolley(_cart,finish)
 	_bag = _cart.get_node("Second bag")

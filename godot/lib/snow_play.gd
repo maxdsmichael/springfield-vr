@@ -211,6 +211,18 @@ func knock(before: Vector3, p: Vector3, velocity: Vector3) -> bool:
 
 
 func contact(before: Vector3, p: Vector3, velocity: Vector3, kind: int, radius: float) -> bool:
+	if kind == BALL or (kind == BLOWER and _shake <= 0):
+		var leaves: Variant = FoliageTouch.pierced(before, p)
+		if leaves != null:
+			FoliageTouch.knock(leaves, velocity * (.4 if kind == BLOWER else 1.0))
+			if kind == BALL:
+				# Twigs break a ball up. Its powder sifts on through the hedge.
+				Sounds.play("snow_scoop", leaves, -7, randf_range(.9, 1.05))
+				for i in 9:
+					var v := velocity * randf_range(.05, .3) + Vector3(randf_range(-.8, .8), randf_range(-.2, 1.2), randf_range(-.8, .8))
+					launch(leaves, v, randf_range(.012, .028), LOOSE)
+				return true
+			_shake = .38
 	var ray := _spray_ray if kind == BLOWER else _ray
 	ray.from = before
 	ray.to = p + velocity.normalized() * radius
@@ -340,6 +352,8 @@ func _thaw(dt: float) -> void:
 func _impact(body: Node3D, at: Vector3, normal: Vector3, velocity: Vector3, kind: int, radius: float) -> void:
 	var glass: bool = body.get_meta("surface", "") == "glass" or body.has_meta("sash")
 	var speed := maxf(velocity.length() * .3, -normal.dot(velocity))
+	if body.get_parent().has_meta("pc_canopy"):
+		speed = velocity.length()   # a bough takes the whole blow, whichever way one leaf faces
 	if not glass and (_shake <= 0 or kind == BALL):
 		if trees.shake(at, speed * (.22 if kind == BLOWER else 1.0), self):
 			_shake = .38

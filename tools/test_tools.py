@@ -624,7 +624,7 @@ class HouseLayout(unittest.TestCase):
             self.assertAlmostEqual(value, expected)
         wing = roofs['rumpus wing roof']
         self.assertEqual(len(wing['cut']), 1)
-        self.assertAlmostEqual(wing['cut'][0][0][2], -4.84)
+        self.assertAlmostEqual(wing['cut'][0][0][2], -4.79)
         self.assertTrue(all(low[1] == high[1] for low, high in layout['paving']))
 
     def test_stair_portals_require_a_matching_open_ceiling_and_landing(self):
@@ -672,6 +672,24 @@ class HouseLayout(unittest.TestCase):
         self.assertLess(vx0, yx0 - 1.0)                      # a head leaning out over the yard's sides
         self.assertGreater(vx1, yx1 + 1.0)
         self.assertGreater(vz1, yz1 + 3.0)                   # and the street, a few metres back from the kerb
+
+    def test_low_roofs_are_let_into_the_house_wall(self):
+        # A roof that only touches a wall, or thins to nothing there, lets a line of sun through the joint.
+        # Each low roof has to go into the wall and still be a roof where it does.
+        for room, name, axis, face, way in (
+                ('front-porch', 'porch roof', 1, 8.0, 1),
+                ('front-porch', 'garage roof', 0, 11.72, -1), ('front-porch', 'garage roof', 1, 12.32, -1),
+                ('back-yard', 'rumpus wing roof', 0, 10.52, -1), ('back-yard', 'rumpus wing roof', 1, 0.0, -1)):
+            spec = json.loads((validate.ROOMS / room / 'spec.json').read_text(encoding='utf-8'))
+            roof = next(r for r in spec['outdoors']['roofs'] if r['name'] == name)
+            low, high = roof['cut'][0]
+            into = ((low if way > 0 else high)[axis] - face) * way
+            self.assertTrue(0.04 <= into <= spec['wall_thickness'] - 0.03, (name, axis, into))
+            across = 0 if roof.get('axis') == 'north' else 1
+            if axis == across:
+                (a, b) = (roof['box'][0][across], roof['box'][1][across])
+                thick = (roof['ridge'] - roof['eave']) * (1 - abs(face - (a + b) / 2) / ((b - a) / 2))
+                self.assertGreater(thick, 0.12, name)
 
     def test_no_roof_reaches_into_a_room(self):
         rooms = json.loads((validate.ROOT / 'house.json').read_text(encoding='utf-8'))['rooms']
