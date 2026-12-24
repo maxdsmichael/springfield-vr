@@ -41,8 +41,10 @@ uniform float fade = 0.1;         // how far up it is no longer see-through
 uniform float sway = 0.01;        // metres at the tip
 uniform float shine = 1.3;
 uniform float opacity = 1.0;
+varying flat mat3 turn;           // how this fire stands. fragment() knows only the turn of a whole MultiMesh, not of one copy in it
 
 void vertex() {
+	turn = mat3(normalize(MODEL_MATRIX[0].xyz), normalize(MODEL_MATRIX[1].xyz), normalize(MODEL_MATRIX[2].xyz));
 	float own = MODEL_MATRIX[3].x * 31.0 + MODEL_MATRIX[3].z * 47.0 + UV.x * 2.4;
 	float up = UV.y;
 	VERTEX.x += sway * up * up * (sin(TIME * 5.3 - up * 4.6 + own) + 0.45 * sin(TIME * 9.1 - up * 8.0 + own * 1.7));
@@ -50,12 +52,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 w_eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
-	vec3 eye = normalize(vec3(
-		dot(w_eye, normalize(MODEL_MATRIX[0].xyz)),
-		dot(w_eye, normalize(MODEL_MATRIX[1].xyz)),
-		dot(w_eye, normalize(MODEL_MATRIX[2].xyz))
-	));
+	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz * turn);
 	vec2 to = eye.xz / max(length(eye.xz), 0.001);
 	float level = min(1.0, 1.6 * length(eye.xz));      // 0 when you look down on it
 	float off = length(UV2 - to * dot(UV2, to) * level);
