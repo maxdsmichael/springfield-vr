@@ -295,13 +295,16 @@ func _leaf_out() -> void:
 	var least := 0.4 if trunk > 0.0 else 0.24
 	var seats := PackedVector3Array()     # where a tuft of leaves can grow, and which way is out
 	var hosts := PackedVector2Array()     # the lobe under it, and the one that meets that lobe there, or -1
+	var far := PackedFloat32Array()       # how far each lobe reaches
+	for lobe: Array in _lobes:
+		far.push_back(_reach(lobe[0]))
 	for i in _lobes.size():
 		var lobe: Array = _lobes[i]
 		var part: float = lobe[3].a
 		if not fine and not lobe[6] and part == PETAL:
 			continue
 		var shape: Transform3D = lobe[0]
-		var reach := _reach(shape)
+		var reach := far[i]
 		if not fine and not lobe[6] and reach < least:
 			continue
 		var girth := sqrt(shape.basis.x.length() * shape.basis.z.length())
@@ -327,9 +330,9 @@ func _leaf_out() -> void:
 		if part != PETAL:
 			for j in _lobes.size():
 				var other: Array = _lobes[j]
-				if j == i or other[3].a == PETAL or not fine and not other[6] and _reach(other[0]) < least:
+				if shape.origin.distance_to(other[0].origin) > reach + far[j]:
 					continue
-				if shape.origin.distance_to(other[0].origin) > reach + _reach(other[0]):
+				if j == i or other[3].a == PETAL or not fine and not other[6] and far[j] < least:
 					continue
 				var q: PackedVector3Array = (other[0] as Transform3D).affine_inverse() * p
 				for k in q.size():
