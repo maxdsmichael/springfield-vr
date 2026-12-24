@@ -304,6 +304,19 @@ func run(town: Node) -> void:
 	for i in marks._spray.multimesh.visible_instance_count if drawn else 0:
 		_check(int(marks._spray.multimesh.get_instance_transform(i).basis.z.x) == marks.DUST, "a dry skid is dust, not mist")
 
+	# The leaves in the street fly up behind a car in autumn. A slow wheel leaves them where they lie.
+	town.weather.configure("clear", "autumn")
+	marks.clear()
+	for i in 300:
+		marks.roll(6, road + Vector3(i * .1, 0, 0), .19, 9.0)
+	var leaves: int = used.call().y
+	_check(leaves > 3 and leaves < 60, "leaves fly up behind a car (%d in 30 m)" % leaves)
+	marks.clear()
+	for i in 300:
+		marks.roll(6, road + Vector3(i * .1, 0, 0), .19, 1.0)
+	_check(used.call().y == 0, "and lie still when it creeps")
+	town.weather.configure("clear", "summer")
+
 	marks.clear()
 	for i in 20:
 		marks.roll(5, road + Vector3(i * .1, 0, 0), .19, 7.0, 0.0, true)
