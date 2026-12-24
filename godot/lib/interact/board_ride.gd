@@ -109,6 +109,11 @@ const Board := preload("res://behaviours/skateboard.gd")
 
 const KERBS := 1 << 25       # a layer for the ride alone: the slope over each kerb, up to the kerbstone as it is drawn,
 const KERB_LIFT := .012      # so many metres over the land's own. Your feet and eyes go up it, for a soft ride. The wheels do not
+const BANKS := 1 << 26       # a layer for the loose board alone: the ploughed snow banks along the kerbs
+const BANK_STOP := .08       # metres of snow above the ground or walk that stops a ride
+const BANK_EDGE := .03       # metres where the toe of the snow bank begins
+const BANK_BRAKE := 3.1      # metres a second squared: soft stop before a snow bank (< EASY.brake 3.6)
+const BANK_BRAKE_GENTLE := 2.2   # (< CALM.brake 2.6)
 const GROUND := Layers.WORLD | Layers.STEPS | Board.PAVED | KERBS
 
 # What draws paving in the town: these nodes, and in them the meshes of these names.
@@ -166,6 +171,16 @@ var player: Player
 var board: Node          # its behaviour (behaviours/skateboard.gd)
 var _wheels: Node
 var _land: RefCounted    # the town's ground (town/terrain/terrain.gd), if there is a town
+var _winter: Node        # the town's ploughed snow banks (town/weather/winter.gd)
+var _bank_snow := 0.0    # snow height above the ground found by the last _floor() call
+var _bank_ahead := false # the stop ahead found by _room_ahead() is a snow bank
+var _bank_body: StaticBody3D
+var _bank_faces: ConcavePolygonShape3D
+var _bank_at := Vector3.INF
+var _bank_depth := -1.0
+var _bank_grid := PackedFloat32Array()
+var _bank_tris := PackedVector3Array()
+var _bank_rest := 0
 
 var _stood := 0.0        # seconds you have stood on it
 var _left := true        # you were off the deck since the last ride
@@ -271,8 +286,26 @@ func setup(the_app: Node, the_player: Player, the_board: Node) -> void:
 		_radius = _wheels.wheels[0].radius
 	_find_corner()
 	_land = app.get("terrain")
+	_winter = app.landscape.winter if "landscape" in app and app.landscape else null
 	if _land:
 		_pave()
+		_bank_body = StaticBody3D.new()
+		_bank_body.name = "Snow bank"
+		_bank_body.collision_layer = 0
+		_bank_body.collision_mask = 0
+		_bank_body.set_meta("surface", "grass")
+		var soft_mat := PhysicsMaterial.new()
+		soft_mat.bounce = 0.0
+		soft_mat.friction = 1.0
+		_bank_body.physics_material_override = soft_mat
+		_bank_faces = ConcavePolygonShape3D.new()
+		_bank_faces.backface_collision = true
+		var bank_shape := CollisionShape3D.new()
+		bank_shape.shape = _bank_faces
+		_bank_body.add_child(bank_shape)
+		add_child(_bank_body)
+		board.body.collision_mask |= BANKS
+		_bank_grid.resize(33 * 33)
 	_ray.collision_mask = GROUND
 	_stone.collision_mask = GROUND & ~KERBS
 	_stone.exclude = _ray.exclude + [_land.solid[1]] if _land else _ray.exclude
@@ -520,6 +553,8 @@ func _may() -> bool:
 		return false
 	var deck: Transform3D = board.body.global_transform
 	var under := deck * _foot()
+	if _winter and _winter.visible and _winter.bank_at(Vector3(under.x, player.body.global_position.y, under.z)) > BANK_STOP:
+		return false
 	return absf(under.y - player.body.global_position.y) < .1 and _fits(under, deck.basis.x)
 
 
@@ -532,6 +567,7 @@ func _foot() -> Vector3:
 
 # Not riding, this one distance is all it does.
 func _wait(dt: float) -> void:
+	_keep_off_bank(dt)
 	var deck: Transform3D = board.body.global_transform
 	var far := deck.origin.distance_squared_to(player.body.global_position)
 	if _tip.visible:
@@ -812,12 +848,13 @@ func physics_movement(dt: float, body: XRToolsPlayerBody, disabled: bool) -> boo
 		_look = LOOK_EVERY
 		_inside = _indoors()
 		var far := minf(speed + STROKE, maxf(speed, _top))   # as fast as you can be before the next look
-		_gap = _room_ahead(far * (far + 1.5) / 6.0 + HALF + EDGE + LOOK * WINDOW)
+		var stop_rate := (BANK_BRAKE_GENTLE if _gentle else BANK_BRAKE) if _winter and _winter.visible else 3.0
+		_gap = _room_ahead(far * (far + 1.5) / (2.0 * stop_rate) + HALF + EDGE + LOOK * (WINDOW + 1))
 		_step_even()
 	_mind(dt)
 	_raise_front(dt, brake)
 
-	var step := minf(speed * dt, _gap)
+	var step := minf(speed * dt, maxf(_gap + .35, 0.0)) if _bank_ahead else minf(speed * dt, _gap)
 	_gap -= step
 	_ridden += step
 	var go := _way() * step
@@ -953,7 +990,8 @@ func _roll(dt: float, forward: float, brake: float) -> void:
 		_top = minf(_top, TOP_INDOORS)
 	_mire = move_toward(_mire, board.held, dt / GRASS_IN)
 	var ends := clampf(speed / .4, .15, 1.0)   # the last bit runs out: no jerk as it stands
-	var slows: float = ((GRASS_GENTLE if _gentle else GRASS) * _mire + board.snow_drag(_at) * .5) * ends
+	var soft_drag := (GRASS_GENTLE if _gentle else (GRASS if board._blades else BANK_BRAKE)) * _mire
+	var slows: float = maxf(soft_drag, board.snow_drag(_at) * .5) * ends
 	var want := -(DRAG + DRAG_SPEED * speed + slows)
 	var goal := minf(STICK_TOP, _top) * forward * lerpf(1.0, GRASS_TOP, _mire)
 	if speed > _top:
@@ -1434,7 +1472,172 @@ func _floor(at: Vector3, over: float, to_the_mm := false, ray := _ray) -> float:
 		return NAN
 	_normal = hit.normal
 	_on_slope = _slopes != null and hit.collider == _slopes
-	return board.tread(hit) if to_the_mm else hit.position.y
+	var base: float = board.tread(hit) if to_the_mm else hit.position.y
+	_bank_snow = 0.0
+	if _winter and _winter.visible and (ray.collision_mask & Board.PAVED) != 0:
+		_bank_snow = _winter.bank_at(Vector3(hit.position.x, base, hit.position.z))
+		if to_the_mm and _bank_snow > .02:
+			board.soft = maxf(board.soft, clampf(_bank_snow / .08, 0.0, 1.0))
+			board._blades = false
+	return base + _bank_snow
+
+
+# Gives the loose board (rolling or thrown alone) a small patch of the ploughed snow bank under it.
+# Does nothing when snow is shallow, or when the board sleeps in the same snow.
+func _keep_off_bank(dt: float) -> void:
+	if _bank_body == null:
+		return
+	if _winter == null or not _winter.visible:
+		_bank_rest = 0
+		if _bank_depth >= 0.0:
+			_bank_tris.clear()
+			_bank_faces.set_faces(_bank_tris)
+			_bank_body.collision_layer = 0
+			_bank_depth = -1.0
+			_bank_at = Vector3.INF
+			if board.body.sleeping:
+				board.body.sleeping = false
+		return
+	var level: float = _winter.snow_level()
+	if board.body.sleeping and board.carried.holder == null:
+		_bank_rest = 0
+		if _bank_depth >= 0.0 and absf(level - _bank_depth) > .02:
+			_build_bank_patch(_bank_at, level)
+			board.body.sleeping = false
+		return
+	var pos: Vector3 = board.body.global_position
+	if not _winter.near_bank(pos):
+		_bank_rest = 0
+		return
+	if Vector2(pos.x - _bank_at.x, pos.z - _bank_at.z).length_squared() > .25 or absf(level - _bank_depth) > .02:
+		_build_bank_patch(pos, level)
+	if board.carried.holder == null and not board.body.freeze:
+		var foot_y: float = (board.body.global_transform * _foot()).y
+		var v: Vector3 = board.body.linear_velocity
+		var w: Vector3 = board.body.angular_velocity
+		var flat_v := Vector3(v.x, 0, v.z)
+		var spd := flat_v.length()
+		var stopped_wall := false
+		# Stop a fast-rolling board one step before its thin nose tunnels under the steep front face.
+		if board.on_wheels() and spd > .01:
+			var way := flat_v / spd
+			var tip_ahead := pos + way * (HALF + spd * dt + .02)
+			var axle_ahead := pos + way * (TRUCK + spd * dt + .02)
+			var top_tip: float = _winter.bank_top_at(tip_ahead.x, tip_ahead.z)
+			var top_axle: float = _winter.bank_top_at(axle_ahead.x, axle_ahead.z)
+			if (is_finite(top_tip) and top_tip > foot_y + .06) or (is_finite(top_axle) and top_axle > foot_y + .05):
+				board._went = Vector3.INF
+				v = Vector3(0, minf(v.y, 0.0), 0)
+				w = w.move_toward(Vector3.ZERO, 20.0 * dt)
+				board.body.linear_velocity = v
+				board.body.angular_velocity = w
+				spd = 0.0
+				stopped_wall = true
+		var bx: Vector3 = board.body.global_basis.x
+		var bz: Vector3 = board.body.global_basis.z
+		var touching := stopped_wall
+		var lift := 0.0
+		for spot: Vector3 in [
+			pos,
+			pos + bx * .39 + bz * .09,
+			pos + bx * .39 - bz * .09,
+			pos - bx * .39 + bz * .09,
+			pos - bx * .39 - bz * .09,
+			pos + bx * .22,
+			pos - bx * .22,
+		]:
+			var top: float = _winter.bank_top_at(spot.x, spot.z)
+			if not is_finite(top):
+				continue
+			var ground_y: float = _land.G + _land.ground(spot.x, spot.z)
+			if top <= ground_y + .015:
+				continue
+			if spot.y - top < .10:
+				touching = true
+			if pos.y > top - .06 and spot.y < top + .012:
+				lift = maxf(lift, top + .012 - spot.y)
+		if lift > 0.0:
+			board.body.global_position.y += lift
+			if v.y < 0.0:
+				v.y = 0.0
+				board.body.linear_velocity = v
+		if touching:
+			board._went = Vector3.INF
+			var damped := Vector3(v.x, 0, v.z).move_toward(Vector3.ZERO, 30.0 * dt)
+			var vy := move_toward(v.y, 0.0, 20.0 * dt) if lift > 0.0 or not board.body.get_colliding_bodies().is_empty() else (minf(v.y, .2) if board.on_wheels() else v.y)
+			v = Vector3(damped.x, vy, damped.z)
+			w = w.move_toward(Vector3.ZERO, 16.0 * dt)
+			board.body.linear_velocity = v
+			board.body.angular_velocity = w
+			if v.length() < .06 and w.length() < .15 and (lift > 0.0 or not board.body.get_colliding_bodies().is_empty() or spd <= .01):
+				_bank_rest += 1
+				if _bank_rest >= 6:
+					board._rumbling(0.0, dt)
+					board.body.linear_velocity = Vector3.ZERO
+					board.body.angular_velocity = Vector3.ZERO
+					board.body.physics_material_override = board._wood
+					board.body.sleeping = true
+					board._landed = INF
+					board.set_physics_process(false)
+					_bank_rest = 0
+			else:
+				_bank_rest = 0
+		else:
+			_bank_rest = 0
+	else:
+		_bank_rest = 0
+
+
+func _build_bank_patch(at: Vector3, level: float) -> void:
+	const N := 32
+	const STEP := .075
+	var cx := snappedf(at.x, STEP)
+	var cz := snappedf(at.z, STEP)
+	var x0_base := cx - N * .5 * STEP
+	var z0_base := cz - N * .5 * STEP
+	var stride := N + 1
+	for gz in stride:
+		var z := z0_base + gz * STEP
+		var row := gz * stride
+		for gx in stride:
+			_bank_grid[row + gx] = _winter.bank_top_at(x0_base + gx * STEP, z)
+	_bank_tris.clear()
+	for gz in N:
+		var z0 := z0_base + gz * STEP
+		var z1 := z0 + STEP
+		var row0 := gz * stride
+		var row1 := row0 + stride
+		for gx in N:
+			var h00 := _bank_grid[row0 + gx]
+			var h10 := _bank_grid[row0 + gx + 1]
+			var h01 := _bank_grid[row1 + gx]
+			var h11 := _bank_grid[row1 + gx + 1]
+			if not (is_finite(h00) or is_finite(h10) or is_finite(h01) or is_finite(h11)):
+				continue
+			var x0 := x0_base + gx * STEP
+			var x1 := x0 + STEP
+			if not is_finite(h00):
+				h00 = _land.G + _land.ground(x0, z0) - .02
+			if not is_finite(h10):
+				h10 = _land.G + _land.ground(x1, z0) - .02
+			if not is_finite(h01):
+				h01 = _land.G + _land.ground(x0, z1) - .02
+			if not is_finite(h11):
+				h11 = _land.G + _land.ground(x1, z1) - .02
+			var p00 := Vector3(x0, h00, z0)
+			var p10 := Vector3(x1, h10, z0)
+			var p01 := Vector3(x0, h01, z1)
+			var p11 := Vector3(x1, h11, z1)
+			_bank_tris.append(p00)
+			_bank_tris.append(p10)
+			_bank_tris.append(p01)
+			_bank_tris.append(p10)
+			_bank_tris.append(p11)
+			_bank_tris.append(p01)
+	_bank_faces.set_faces(_bank_tris)
+	_bank_body.collision_layer = BANKS if not _bank_tris.is_empty() else 0
+	_bank_at = Vector3(cx, 0, cz)
+	_bank_depth = level
 
 
 func _fits(at: Vector3, along: Vector3) -> bool:
@@ -1467,6 +1670,7 @@ func _look_past() -> void:
 # or an edge, looking `far` metres. It goes along the ground in short steps: a box as big as the deck,
 # and you standing on it.
 func _room_ahead(far: float) -> float:
+	_bank_ahead = false
 	var space := player.get_world_3d().direct_space_state
 	_look_past()
 	var you := player.body.global_position - _at
@@ -1486,20 +1690,23 @@ func _room_ahead(far: float) -> float:
 		var swung := rod.rotated(Vector3.UP, bend)
 		var next := at + way * LOOK + swung - rod
 		var level := _floor(next, .5)
+		var in_bank := _bank_snow > BANK_STOP
 		next.y = at.y if is_nan(level) else level
-		# Up or down more than the wheels take: find where that begins.
-		if is_nan(level) or absf(level - first.y) > REACH_UP:
+		# Up or down more than the wheels take, or into a ploughed snow bank: find where that begins.
+		if is_nan(level) or absf(level - first.y) > REACH_UP or in_bank:
 			var back := Vector2(at.x - first.x, at.z - first.z).length()
 			var long := back + LOOK
 			var begin := 0.0
 			var pace := .05
 			while begin < long and pace > .001:
 				var h := _floor(first.lerp(next, (begin + pace) / long), .5)
-				if is_nan(h) or absf(h - first.y) > .06:
+				if is_nan(h) or absf(h - first.y) > .06 or (in_bank and _bank_snow > BANK_EDGE):
 					pace *= .5   # there it is: closer
 				else:
 					begin += pace
-			return clampf(gone - back + begin - HALF - EDGE, 0.0, free)
+			var stop_at := clampf(gone - back + begin - HALF - (.04 if in_bank else EDGE), 0.0, free)
+			_bank_ahead = in_bank and stop_at < free
+			return stop_at
 		_nose.transform = _box_at(at, way)
 		_you.transform = Transform3D(Basis.IDENTITY, at + you)
 		if free == INF:
@@ -1520,7 +1727,18 @@ func _room_ahead(far: float) -> float:
 
 
 # Brakes in time for what is ahead, 3 metres a second squared and soft at the end.
+# A ploughed snow bank stops more softly, like a lawn, without tipping onto the tail.
 func _mind(dt: float) -> void:
+	if _bank_ahead:
+		var rate := BANK_BRAKE_GENTLE if _gentle else BANK_BRAKE
+		var snow_way := maxf(_free_way(), 0.0)
+		var snow_most := sqrt(.09 + 2.0 * rate * snow_way) - .3 if snow_way < 100.0 else INF
+		if speed <= snow_most:
+			return
+		speed = maxf(snow_most, speed - rate * dt)
+		_stroke = 1.0
+		_pull = 0.0
+		return
 	var most := _most(_free_way())
 	if speed <= most:
 		if speed < .05 or most - speed > .5:

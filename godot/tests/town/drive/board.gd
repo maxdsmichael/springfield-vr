@@ -40,7 +40,7 @@ func run(the_app: Node) -> void:
 			_begun.append([n.stream, Engine.get_physics_frames(), n.pitch_scale, n.volume_db]))
 	var args := OS.get_cmdline_user_args()
 	var only := args[args.find("--only") + 1] if "--only" in args else ""
-	for part: String in ["waits", "label", "film", "key", "town", "still", "pushes", "arms", "steer", "stance", "balance", "looks", "ground", "kerb", "by_kerb", "clicks", "tail", "put_down", "contact", "grass", "stays", "lies", "holds", "slap", "claps", "by_hand", "doors", "stops", "ways_off", "things", "gentle", "steps", "cost"]:
+	for part: String in ["waits", "label", "film", "key", "town", "still", "pushes", "arms", "steer", "stance", "balance", "looks", "ground", "kerb", "by_kerb", "clicks", "tail", "put_down", "contact", "grass", "stays", "lies", "holds", "slap", "claps", "by_hand", "doors", "stops", "ways_off", "things", "gentle", "steps", "banks", "cost"]:
 		if only.is_empty() or part in only.split(","):
 			print("-- ", part)
 			await call("_" + part)
@@ -3416,6 +3416,231 @@ func _by_hand() -> void:
 			most = maxf(most, board._tar.volume_db if board._tar.playing else -INF)
 		_check(loud["on the street"] < most - 3.0, "softer than with you on it (%.1f and %.1f dB)" % [loud["on the street"], most])
 	ride.step_off(false)
+
+
+# ---------- ploughed snow banks ----------
+
+# Deepest point of the board deck below the drawn snow bank (where snow stands above the ground).
+func _under_bank(outline: PackedVector3Array) -> float:
+	var winter: Node = app.landscape.winter
+	var looks: Transform3D = board.carried.looks.global_transform
+	var deepest := 0.0
+	for p in outline:
+		var at := looks * p
+		var top: float = winter.bank_top_at(at.x, at.z)
+		if is_finite(top) and top > _on_land(at.x, at.z).y + .02:
+			deepest = maxf(deepest, top - at.y)
+	return deepest
+
+
+# Find a straight kerb stretch on Evergreen Terrace where the snow bank is high and both sides are clear.
+func _find_bank_spot(z_line: float, side: float) -> Dictionary:
+	var winter: Node = app.landscape.winter
+	var best_x := NAN
+	var best_h := 0.0
+	var bank_z: float = z_line + side * winter.OFF
+	for x_i in range(22, 62):
+		var x := float(x_i)
+		var g := _on_land(x, bank_z)
+		var h: float = winter.bank_at(g)
+		if h > best_h and ride._fits(_on_land(x, z_line + side * (winter.OFF + 2.8)), Vector3(0, 0, -side)) \
+				and ride._fits(_on_land(x, z_line - side * .5), Vector3(0, 0, side)):
+			best_h = h
+			best_x = x
+	return {"x": best_x, "z": bank_z, "h": best_h}
+
+
+# Find a midblock zebra crossing gap where the snow bank is completely open across the kerb.
+func _find_crossing_gap() -> Vector2:
+	var winter: Node = app.landscape.winter
+	for z_pt: Vector2 in land.midblock:
+		var clear := true
+		for dz in [-4.0, -3.32, -2.8, 2.8, 3.32, 4.0]:
+			var p := _on_land(z_pt.x, z_pt.y + dz)
+			if winter.bank_at(p) > .001:
+				clear = false
+				break
+		if clear and ride._fits(_on_land(z_pt.x, z_pt.y + 4.8), Vector3.BACK) and ride._fits(_on_land(z_pt.x, z_pt.y + 1.5), Vector3.BACK):
+			return z_pt
+	return Vector2.INF
+
+
+func _banks() -> void:
+	var winter: Node = app.landscape.winter
+	var outline := _outline()
+	var z_line: float = land.zs[3]
+	var Home := preload("res://town/home/home.gd")
+
+	# 1. Clear and flurries: no ploughed banks.
+	app.seasons.choose("clear")
+	await _frames(4)
+	_check(not winter.visible and winter.bank_at(_on_land(30, z_line + winter.OFF)) == 0.0, "clear weather: no snow bank")
+	app.seasons.choose("holidays")
+	await _frames(4)
+	_check(not winter.visible and winter.bank_at(_on_land(30, z_line + winter.OFF)) == 0.0, "flurries (depth .26 < .30): no snow bank")
+
+	var gap := _find_crossing_gap()
+	_check(gap.is_finite(), "found an open zebra crossing gap at %s" % gap)
+
+	for mode: String in ["winter", "blizzard"]:
+		app.seasons.choose(mode)
+		await _frames(6)
+		var spot := _find_bank_spot(z_line, 1.0)
+		var min_h := .25 if mode == "winter" else .40
+		_check(winter.visible and is_finite(spot.x) and spot.h > min_h, "%s: kerb bank stands %.2f m high at (%.0f, %.2f)" % [mode, spot.h, spot.x, spot.z])
+		if not is_finite(spot.x):
+			continue
+		# Open in 742's driveway (Evergreen Terrace, land.zs[2]) and at the crossing gap.
+		var drive_x: float = (Home.DRIVE.x + Home.DRIVE.y) * .5
+		_check(winter.bank_at(_on_land(drive_x, land.zs[2] - winter.OFF)) == 0.0, "%s: 742 driveway is open" % mode)
+		if gap.is_finite():
+			_check(winter.bank_at(_on_land(gap.x, gap.y + winter.OFF)) == 0.0, "%s: zebra crossing gap is open" % mode)
+			# Tapered end next to a crossing gap is lower than the middle of the same run.
+			var mid_h := 0.0
+			var edge_h := INF
+			var prev_h := 0.0
+			for dx_i in range(0, 120):
+				var tx: float = gap.x + 1.5 + dx_i * .25
+				var th: float = winter.bank_at(_on_land(tx, gap.y + winter.OFF))
+				if th > 0.0 and prev_h == 0.0:
+					edge_h = th
+				if th > mid_h:
+					mid_h = th
+				prev_h = th
+			_check(edge_h < mid_h * .6, "%s: bank tapers at crossing edge (%.3f m vs peak %.3f m)" % [mode, edge_h, mid_h])
+
+		var bx: float = spot.x
+		var bz: float = spot.z
+		var street_y := _on_land(bx, z_line + 1.0).y
+
+		# Measure riding step cost in winter/blizzard.
+		if await _mount(_on_land(bx - 6.0, z_line + 1.0), -PI / 2):
+			var sum_us := 0.0
+			for i in 72:
+				ride.speed = 3.0
+				var t0 := Time.get_ticks_usec()
+				ride.physics_movement(1.0 / 72.0, player.body, false)
+				sum_us += Time.get_ticks_usec() - t0
+				await _tick()
+			print("SNOW COST %s: %.0f us avg riding at 3.0 m/s" % [mode, sum_us / 72.0])
+			ride.step_off(false)
+
+		# 2. Ridden from the street into the snow bank (normal 3.0 & 4.5, gentle 2.5).
+		for run: Array in [[3.0, false], [4.5, false], [2.5, true]]:
+			var spd: float = run[0]
+			var gentle: bool = run[1]
+			var start_z := z_line - .9 if spd > 3.5 else z_line + .2
+			app.settings.gentle = gentle
+			if not await _mount(_on_land(bx, start_z), PI):
+				continue
+			ride.speed = spd
+			meter_start()
+			var max_under := 0.0
+			for i in 5 * 72:
+				await _tick()
+				await get_tree().process_frame
+				max_under = maxf(max_under, _under_bank(outline))
+				if ride.speed < .01 and i > 20:
+					break
+			var limits := CALM if gentle else EASY
+			var over := meter_stop(limits)
+			_check(ride.riding and ride.speed < .02 and _deck().z < bz + .35 and over.is_empty() and _held(),
+					"%s ridden from street at %.1f m/s%s: stops at z=%.2f (bank %.2f), %s %s" % [mode, spd, ", gentle" if gentle else "", _deck().z, bz, _fine(), over])
+			_check(max_under <= .002, "%s ridden from street at %.1f m/s%s: deck never under drawn snow (%.1f mm)" % [mode, spd, ", gentle" if gentle else "", max_under * 1000.0])
+			if not gentle and spd == 3.0:
+				var before := _deck()
+				ride._stroke = 1.0
+				ride.stroke()
+				var push_under := 0.0
+				for i in 72:
+					await _tick()
+					push_under = maxf(push_under, _under_bank(outline))
+				_check(_deck().distance_to(before) < .08 and push_under <= .002, "%s: pushing into bank moves %.3f m (%.1f mm under)" % [mode, _deck().distance_to(before), push_under * 1000.0])
+				await _eyes_stay("at the %s bank" % mode)
+			ride.step_off(false)
+		app.settings.gentle = false
+
+		# 3. Ridden from the pavement into the snow bank.
+		if await _mount(_on_land(bx, bz + 2.8), 0.0):
+			ride.speed = 3.0
+			meter_start()
+			var max_under := 0.0
+			for i in 5 * 72:
+				await _tick()
+				await get_tree().process_frame
+				max_under = maxf(max_under, _under_bank(outline))
+				if ride.speed < .01 and i > 20:
+					break
+			var over := meter_stop(EASY)
+			_check(ride.riding and ride.speed < .02 and _deck().z > bz - .35 and over.is_empty() and _held(),
+					"%s ridden from pavement at 3.0 m/s: stops at z=%.2f (bank %.2f), %s %s" % [mode, _deck().z, bz, _fine(), over])
+			_check(max_under <= .002, "%s ridden from pavement: deck never under drawn snow (%.1f mm)" % [mode, max_under * 1000.0])
+			ride.step_off(false)
+
+		# 4. Through the open zebra crossing gap: rides freely from street to pavement.
+		if gap.is_finite():
+			if await _mount(_on_land(gap.x, gap.y + 1.5), PI):
+				ride.speed = 2.5
+				meter_start()
+				var max_under := 0.0
+				for i in 4 * 72:
+					ride.speed = 2.5
+					await _tick()
+					await get_tree().process_frame
+					max_under = maxf(max_under, _under_bank(outline))
+					if _deck().z > gap.y + 4.4:
+						break
+				var over := meter_stop(EASY)
+				_check(ride.riding and _deck().z > gap.y + 4.3 and over.is_empty() and max_under <= .002,
+						"%s through crossing gap: reaches z=%.2f (%.1f mm under) %s" % [mode, _deck().z, max_under * 1000.0, over])
+				ride.step_off(false)
+
+		# 5. Board alone, rolling into the snow bank.
+		for spd: float in [3.0, 4.5]:
+			ride.step_off(false)
+			player.spawn(_on_land(bx + 1.8, z_line + 1.5), 0.0)
+			_lay(_on_land(bx, bz - 1.8), PI)
+			await _tick(30)
+			board.carried.hit.emit(null, body.global_position, 1.0)
+			await _tick()
+			body.sleeping = false
+			body.linear_velocity = body.global_basis.x * spd
+			var max_under := 0.0
+			for i in 5 * 72:
+				await _tick()
+				max_under = maxf(max_under, _under_bank(outline))
+				if body.sleeping and i > 20:
+					break
+			max_under = maxf(max_under, _under_bank(outline))
+			_check(body.sleeping and _deck().z < bz + .6 and max_under <= .005,
+					"%s alone rolling at %.1f m/s: sleeps at z=%.2f (bank %.2f), %.1f mm under" % [mode, spd, _deck().z, bz, max_under * 1000.0])
+
+		# 6. Board alone, thrown onto the top of the snow bank (upright and upside-down).
+		for flipped: bool in [false, true]:
+			ride.step_off(false)
+			player.spawn(_on_land(bx + 1.8, bz - 1.2), 0.0)
+			var drop_at := Vector3(bx, street_y + spot.h + .45, bz)
+			_lay(drop_at, -PI / 2)
+			if flipped:
+				body.global_transform = Transform3D(body.global_basis * Basis(Vector3.RIGHT, PI), drop_at)
+				body.force_update_transform()
+			body.sleeping = false
+			body.linear_velocity = Vector3(0, -.5, 1.2)
+			var max_under := 0.0
+			for i in 4 * 72:
+				await _tick()
+				if i > 15:
+					max_under = maxf(max_under, _under_bank(outline))
+				if body.sleeping and i > 30:
+					break
+			max_under = maxf(max_under, _under_bank(outline))
+			_check(body.sleeping and body.global_position.y > street_y + .15 and max_under <= .008,
+					"%s thrown %s onto bank: sleeps at y=%.3f (street %.3f, bank +%.2f), %.1f mm under" % [mode, "flipped" if flipped else "upright", body.global_position.y, street_y, spot.h, max_under * 1000.0])
+
+	app.settings.gentle = false
+	ride.step_off(false)
+	app.seasons.choose("clear")
+	await _frames(6)
 
 
 # ---------- what it costs ----------
