@@ -255,34 +255,37 @@ func _build(paint: Material) -> Mesh:
 	var fur := Color("#b5622f")
 	var dark := Color("#8b4523")
 	var cream := Color("#f3dcb8")
-	s.ball(Vector3(0, .055, -.030), Vector3(.042, .046, .058), fur, Basis.IDENTITY, cream, -.62, 12, 8)
-	s.ball(Vector3(0, .058, .032), Vector3(.034, .036, .056), fur, Basis(Vector3.RIGHT, -.12), cream, -.45, 12, 8)
+	s.ball(Vector3(0, .055, -.030), Vector3(.042, .046, .058), fur, Basis.IDENTITY, cream, -.62, 24, 16)
+	s.ball(Vector3(0, .058, .032), Vector3(.034, .036, .056), fur, Basis(Vector3.RIGHT, -.12), cream, -.45, 24, 16)
 	s.part(2)
-	s.ball(Vector3(0, .092, .092), Vector3(.029, .029, .036), fur, Basis(Vector3.RIGHT, .15), cream, -.5, 12, 8)
-	s.ball(Vector3(0, .084, .122), Vector3(.015, .013, .015), cream, Basis.IDENTITY, Color.TRANSPARENT, 0.0, 8, 5)
-	s.ball(Vector3(0, .089, .136), Vector3(.0058, .0050, .0045), Color("#2b2230"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 6, 4)
+	s.ball(Vector3(0, .092, .092), Vector3(.029, .029, .036), fur, Basis(Vector3.RIGHT, .15), cream, -.5, 24, 16)
+	s.ball(Vector3(0, .084, .122), Vector3(.015, .013, .015), cream, Basis.IDENTITY, Color.TRANSPARENT, 0.0, 16, 10)
+	s.ball(Vector3(0, .089, .136), Vector3(.0058, .0050, .0045), Color("#2b2230"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 12, 8)
 	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * .0235, .100, .108), Vector3(.0066, .0078, .0072), Color("#2b2230"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 7, 5)
-		s.ball(Vector3(side * .0285, .1035, .1115), Vector3(.0022, .0022, .0022), Color("#fff6e2"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 5, 3)
-		s.ball(Vector3(side * .019, .124, .078), Vector3(.0075, .0170, .0095), dark, Basis(Vector3.BACK, -side * .25), Color.TRANSPARENT, 0.0, 7, 5)
+		s.ball(Vector3(side * .0235, .100, .108), Vector3(.0066, .0078, .0072), Color("#2b2230"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 14, 10)
+		s.ball(Vector3(side * .0285, .1035, .1115), Vector3(.0022, .0022, .0022), Color("#fff6e2"), Basis.IDENTITY, Color.TRANSPARENT, 0.0, 8, 6)
+		s.ball(Vector3(side * .019, .124, .078), Vector3(.0075, .0170, .0095), dark, Basis(Vector3.BACK, -side * .25), Color.TRANSPARENT, 0.0, 14, 10)
 	s.part(3)
 	for side: float in [-1.0, 1.0]:
-		s.tube([Vector3(side * .022, .056, .060), Vector3(side * .024, .028, .066), Vector3(side * .023, .006, .070), Vector3(side * .023, .004, .084), Vector3(side * .023, .004, .088)],
-				[.013, .0085, .0070, .0075, 0.0], dark, 7)
+		s.tube([Vector3(side * .022, .056, .060), Vector3(side * .021, .030, .054), Vector3(side * .015, .016, .052), Vector3(side * .010, .012, .056), Vector3(side * .009, .012, .061)],
+				[.013, .0095, .0072, .0068, 0.0], dark, 12)
+	# A small acorn held between the lowered paws right under the chin while sitting.
+	s.ball(Vector3(0, .014, .058), Vector3(.0085, .0105, .0085), Color("#7a441f"), Basis(Vector3.RIGHT, .35), Color.TRANSPARENT, 0.0, 14, 10)
+	s.ball(Vector3(0, .019, .054), Vector3(.0092, .0050, .0092), Color("#462814"), Basis(Vector3.RIGHT, .35), Color.TRANSPARENT, 0.0, 14, 8)
 	s.part(4)
 	for side: float in [-1.0, 1.0]:
-		s.ball(Vector3(side * .036, .044, -.034), Vector3(.018, .032, .034), fur, Basis(Vector3.RIGHT, .3), Color.TRANSPARENT, 0.0, 9, 6)
-		s.ball(Vector3(side * .038, .009, -.012), Vector3(.0110, .0085, .032), dark, Basis.IDENTITY, Color.TRANSPARENT, 0.0, 8, 4)
+		s.ball(Vector3(side * .036, .044, -.034), Vector3(.018, .032, .034), fur, Basis(Vector3.RIGHT, .3), Color.TRANSPARENT, 0.0, 18, 12)
+		s.ball(Vector3(side * .038, .009, -.012), Vector3(.0110, .0085, .032), dark, Basis.IDENTITY, Color.TRANSPARENT, 0.0, 16, 10)
 	# The tail is flat, straight and nearly as long as the rest. The shader curls it.
 	s.part(1)
 	var first := s._p.size()
 	var line := []
 	var thick := []
-	for k in 13:
-		var u := k / 12.0
+	for k in 21:
+		var u := k / 20.0
 		line.append(Vector3(0, 0, -.22 * u))
-		thick.append(.040 * pow(sin(PI * clampf(u * .88 + .10, 0.0, 1.0)), .75) if k < 12 else 0.0)
-	s.tube(line, thick, dark, 12)
+		thick.append(.040 * pow(sin(PI * clampf(u * .88 + .10, 0.0, 1.0)), .75) if k < 20 else 0.0)
+	s.tube(line, thick, dark, 24)
 	for v in range(first, s._p.size()):
 		s._uv[v] = Vector2(0, -s._p[v].z / .22)
 		if s._n[v].y > .35:
