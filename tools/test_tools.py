@@ -499,6 +499,11 @@ class PartialBuild(unittest.TestCase):
             rail['from'][0] = rail['to'][0] = spec['stairs'][0]['box'][0][0] + 0.015
         self.assertTrue(any('flicker' in p for p in self.altered('front-hall', move)))
 
+    def test_nothing_hangs_inside_a_wall(self):
+        def sink(spec):
+            next(p for p in spec['props'] if p['name'] == 'boys tap poster')['at']['y'] = 8.122
+        self.assertTrue(any('the wall hides it' in p for p in self.altered('school-commons', sink)))
+
     def test_cupboard_colours_are_checked(self):
         # Bart's desk repaints its cupboard in the room's desk colours; a part or a colour the room hasn't is reported.
         models = validate.load_models()

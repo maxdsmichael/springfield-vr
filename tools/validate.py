@@ -762,6 +762,15 @@ def check_room(name: str, models: dict) -> Problems:
         p.append(f'{where}: two props are called "{n}"')
     for prop in spec.get('props', []):
         check_prop(p, f'{where} prop "{prop.get("name")}"', prop, models, spec)
+        at = prop.get('at') if isinstance(prop.get('at'), dict) else {}
+        if is_number(at.get('x')) and is_number(at.get('y')):
+            z = at['z'] if isinstance(at.get('z'), dict) else {}
+            middle = (at['x'], at['y'], z.get('bottom', z.get('centre', 0)))
+            for b in spec.get('boxes', []):
+                if b.get('wall') and is_box(b.get('box')) and not {'plan', 'slope'} & b.keys():
+                    lo, hi = b['box']
+                    p.need(not (all(lo[i] < middle[i] < hi[i] for i in (0, 1)) and lo[2] <= middle[2] < hi[2]), where,
+                           f'"{prop.get("name")}" stands with its middle inside "{b.get("name")}": the wall hides it')
     for cam in spec.get('cameras', []):
         p.need(safe_name(cam.get('name')), where, 'a camera name must be a portable filename')
         p.need(set(cam) == {'name', 'eye', 'look'} and is_point(cam['eye']) and is_point(cam['look']),
