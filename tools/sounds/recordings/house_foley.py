@@ -183,10 +183,15 @@ CUTS = [
     # The two sharpest, each near the end of its pull, where the rings run up against each other.
     ('curtain_ring_clink_1.wav', 521218, 1.9466, 2.010, -2, 0, .04),
     ('curtain_ring_clink_2.wav', 521218, 4.3193, 4.357, -3.6, 0, .025),
-    ('chandelier_jingle_1.ogg', 655239, 19.2008, 19.67, -8, 0, .10),
-    ('chandelier_jingle_2.ogg', 655239, 34.3452, 35.17, -4, 0, .14),
-    ('chandelier_jingle_3.ogg', 655239, 22.0486, 22.73, -4.5, 0, .10),
-    ('chandelier_jingle_4.ogg', 655239, 20.302, 20.73, -7.5, 0, .10),
+    # An old metal lamp struck with a wooden handle, from a tap to a hard blow. BRASS has what is laid under it.
+    ('chandelier_knock_1.ogg', 434331, 14.8169, 15.26, -10.4, 0, .25),
+    ('chandelier_knock_2.ogg', 434331, 12.9530, 13.65, -7.7, 0, .35),
+    ('chandelier_knock_3.ogg', 434331, 11.4042, 12.15, -12.9, 0, .35),
+    ('chandelier_knock_4.ogg', 434331, 2.1025, 2.90, -9.0, 0, .35),
+    # The rattle after the knock: a few small ticks of a lamp between two silences, no scraping.
+    ('chandelier_sway_1.ogg', 280249, 41.6960, 42.220, -20.6, 0, .12),
+    ('chandelier_sway_2.ogg', 280249, 47.7286, 48.420, -21.2, 0, .10),
+    ('chandelier_sway_3.ogg', 280249, 12.0094, 12.450, -22.7, 0, .10),
     # The wood lands and the door settles against it, with a small rattle.
     ('hutch_glass_shut_1.ogg', 452214, 6.6856, 7.16, -11, 0, .16),
     ('hutch_glass_shut_2.ogg', 452214, 14.4896, 15.0, -13, 0, .16),
@@ -206,7 +211,9 @@ CUTS = [
 # High-pass and more filters for each of those recordings: rumble, a lamp's hum, or one microphone of a pair that
 # stood apart. They are short, dry and heard alone, so they are also saved at the higher quality.
 CLEAN = {
-    528280: (40, ''), 683413: (80, ''), 521218: (300, 'highpass=f=300,pan=mono|c0=c0'), 655239: (300, 'highpass=f=300'),
+    528280: (40, ''), 683413: (80, ''), 521218: (300, 'highpass=f=300,pan=mono|c0=c0'),
+    # The lamp hums at 50 Hz. The brass lies under it, so its highs are taken away.
+    434331: (180, ''), 280249: (180, ''), 617601: (250, 'lowpass=f=2200,lowpass=f=2200'),
     452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'),
     # This recording booms at 180 to 260 Hz.
     27086: (130, 'pan=mono|c0=c1,equalizer=f=222:t=h:w=80:g=-14'),
@@ -238,6 +245,15 @@ STRINGS = {
     'piano_lid_shut_soft.ogg': (.08, .30, .08, .30, 4, 650),
 }
 
+# Semitones, for the size of the chandelier.
+TRANSPOSE = {434331: -3, 280249: -3, 617601: -3}
+
+# A mallet on a real brass lamp (617601), laid under a knock on the chandelier 6 dB softer than it: first and last second.
+BRASS = {
+    'chandelier_knock_1.ogg': (.0652, .8152), 'chandelier_knock_2.ogg': (1.7397, 2.4897),
+    'chandelier_knock_3.ogg': (10.3658, 10.6958), 'chandelier_knock_4.ogg': (3.0548, 3.6548),
+}
+
 
 # Filename, gain in dB relative to the first contact, and delay in seconds.
 MIXES = {
@@ -267,8 +283,10 @@ def preview(sources, sound_id):
 def exact_cut(sources, sound_id, start, end, more_filters=''):
     """Cut by counting samples: a seek in an Ogg can land 9 ms off, and mostly just before an attack."""
     highpass, filters = CLEAN[sound_id]
-    pcm = decoded(preview(sources, sound_id), highpass_hz=highpass, more_filters=f'{filters},{more_filters}'.strip(','))
-    return pcm[round(start * RATE):round(end * RATE)]
+    semitones = TRANSPOSE.get(sound_id, 0)
+    pcm = decoded(preview(sources, sound_id), 0, None, semitones, highpass, f'{filters},{more_filters}'.strip(','))
+    rate = RATE * RATE / round(RATE * 2 ** (semitones / 12))   # played lower, the same seconds last longer
+    return pcm[round(start * rate):round(end * rate)]
 
 
 def with_strings(pcm, ring, begin, full, rise, top, gain):
@@ -277,6 +295,18 @@ def with_strings(pcm, ring, begin, full, rise, top, gain):
         dry = 1 - min(1, max(0, (second - begin) / (full - begin)))
         loud = 10 ** (gain / 20 * min(1, max(0, (second - rise) / (top - rise))))
         pcm[i] = pcm[i] * dry + sample * (loud - dry)
+
+
+def with_brass(pcm, brass):
+    level = 10 ** (-6 / 20) * max(map(abs, pcm)) / max(map(abs, brass))
+    end = round(.3 * RATE)   # both fade out
+    for i in range(end):
+        brass[-i - 1] *= i / end
+        pcm[-i - 1] *= (i + 1) / end
+    out = pcm + array.array('f', [0]) * (len(brass) - len(pcm))
+    for i, sample in enumerate(brass):
+        out[i] += sample * level
+    return out
 
 
 def door_chime(sources, output):
@@ -360,6 +390,8 @@ def main():
         if name in STRINGS:
             *lift, lowpass = STRINGS[name]
             with_strings(pcm, exact_cut(args.sources, sound_id, start, end, f'lowpass=f={lowpass},lowpass=f={lowpass}'), *lift)
+        if name in BRASS:
+            pcm = with_brass(pcm, exact_cut(args.sources, 617601, *BRASS[name]))
         if name == 'crown_cap_1.ogg':
             # Keep the real puff of air but close the pause before the cap pops.
             cut, resume, join = round(.072 * RATE), round(.184 * RATE), round(.004 * RATE)

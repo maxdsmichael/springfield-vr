@@ -64,7 +64,7 @@ The ten original models come from `tools/blender/make_dining.py`. The game's cab
 
 - **Chairs.** Grabbable, like the kitchen's: take one by the seat or the back and pull it out from the table, or lift and carry it. It is heavy and lags a little. Tidying puts them back.
 - **China hutch** (`behaviours/hutch.gd`, door glass and sounds). Pull the brass knob on either side of the 5 mm gap between the doors to open that side. The two glazed upper doors have closed backs, solid meeting stiles and translucent glass panes (`hutch door glass`), and swing out on their hinges (up to 100°, so the east one stops short of the east wall); below them, the drawer slides out and the two lower cupboard doors open (up to 95°) onto a hollow interior with a shelf and centre stile. The plates, glasses, carafe (by its body, neck or stopper), vase, bowl and stacked plates inside can be taken out and carried; thrown hard, or dropped from high up, the china and glass break into chips. Let go near its place, a piece goes back. A glass door shuts with a knock and a chink of glass, a cupboard door with a dull knock. Tidying shuts everything and makes the china whole.
-- **Chandelier** (`behaviours/chandelier.gd`, built on `lamp.gd`). It is the room's light, lit at the start, its four candle bulbs glowing. Bat it with a hand or throw something at it (the room test throws a candlestick) and it swings on its chain with a jingle of glass, then settles.
+- **Chandelier** (`behaviours/chandelier.gd`, built on `lamp.gd`). It is the room's light, lit at the start, its four candle bulbs glowing. Bat it with a hand or throw something at it (the room test throws a candlestick) and it swings on its chain with a knock on its brass. A moment later its arms and cups rattle softly. Then it settles.
 - **Dimmer** (`behaviours/dimmer.gd`). A round knob on the wall. Twist it anticlockwise: it turns with the hand and stays where left, and every quarter of its half turn ticks and darkens the room a step (`House.dim`). At the far stop the lights and the chandelier are off. Back clockwise, they come up again. Tidying turns it back to full.
 - **Candlesticks.** Grabbable brass: lift one, carry it, set it down. Taken by the candle, the whole candlestick comes up; the candle is fixed in it.
 
@@ -84,7 +84,8 @@ The ten original models come from `tools/blender/make_dining.py`. The game's cab
 | Sound | What it is | Made by |
 |---|---|---|
 | `dimmer_click` | the dimmer knob passing a step: a small soft tick | Kenney recording (godot/sounds/CREDITS.md) |
-| `chandelier_jingle` | the chandelier knocked: its glass drops jingling | recording of a crystal chandelier (godot/sounds/CREDITS.md) |
+| `chandelier_knock` | the chandelier struck: a knock on its brass | recordings of an old metal lamp and a brass one, struck (godot/sounds/CREDITS.md) |
+| `chandelier_sway` | the chandelier rattling 0.3 s later, if the knock set it swinging | recording of a lamp (godot/sounds/CREDITS.md) |
 | `hutch_glass_shut` | a glass door of the hutch shutting: a light knock and a rattle | recording of a cabinet door with glass (godot/sounds/CREDITS.md) |
 | `hutch_door_shut` | a cupboard door of the hutch shutting: a dull knock and its catch | Kenney recording (godot/sounds/CREDITS.md) |
 

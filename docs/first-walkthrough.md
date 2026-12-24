@@ -59,7 +59,7 @@ Open questions:
 
 - [ ] **Chairs.** Grabbable, like the kitchen's: take one by the seat or the back and pull it out from the table, or lift and carry it. It is heavy and lags a little.
 - [ ] **China hutch.** The two glass doors swing out on their hinges, and the drawer and the two cupboard doors below open too.
-- [ ] **Chandelier.** It is the room's light, lit at the start, its four candle bulbs glowing. Bat it with a hand or throw something at it and it swings on its chain with a jingle of glass, then settles
+- [ ] **Chandelier.** It is the room's light, lit at the start, its four candle bulbs glowing. Bat it with a hand or throw something at it and it swings on its chain with a knock and a soft rattle, then settles
 - [ ] **Dimmer.** A round knob on the wall. Twist it anticlockwise: it turns with the hand and stays where left, and every quarter of its half turn ticks and darkens the room a step 
 - [ ] **Candlesticks.** Grabbable brass: lift one, carry it, set it down. Taken by the candle, the whole candlestick comes up; the candle is fixed in it
 

@@ -311,8 +311,8 @@ func _candlestick(t: Node) -> void:
 		south_candle.tidy()
 
 
-# The chandelier: a hand batting it sets it swinging, with a jingle, and so does a candlestick thrown at
-# it. It is the room's light, and hangs at a real size: arms half a metre across, its foot about 0.9 m
+# The chandelier: a hand batting it sets it swinging, with a knock and then a rattle, and so does a candlestick thrown
+# at it. It is the room's light, and hangs at a real size: arms half a metre across, its foot about 0.9 m
 # over the cloth, out of the way of heads by the table.
 func _chandelier(t: Node) -> void:
 	var lamp: Node = t._behaviour("chandelier (ceiling chandelier)")
@@ -337,14 +337,28 @@ func _chandelier(t: Node) -> void:
 	await t._go(t.right, west)
 	await t._frames(72 * 2)
 	var rest := body.global_transform
-	var before: int = lamp.jingles
+	var heard := []   # its sounds: the name, and how far from its ball
+	var listen := func(node: Node) -> void:
+		if node is AudioStreamPlayer3D and node.stream and "chandelier" in node.stream.resource_path:
+			await node.ready   # it is put in its place after that
+			(func() -> void: heard.append([node.stream.resource_path.get_file().left(-6), node.global_position.distance_to(middle)])).call_deferred()
+	t.get_tree().node_added.connect(listen)
+	var before: int = lamp.knocks
+	lamp.knock(middle, 1.0)
+	await t._frames(40)
+	t.check("struck too lightly to swing, it only knocks (%s)" % [heard], lamp.knocks == before + 1 and heard.size() == 1 and heard[0][0] == "chandelier_knock")
+	heard.clear()
+	lamp._next_knock = 0.0   # that counts real seconds, and a test runs faster
+	before = lamp.knocks
 	await t._go(t.right, middle + Vector3(0.6, 0, 0), 8)   # a quick swipe through a candle and the ball
 	await t._frames(10)
 	var swung := body.global_basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())
 	t.check("batted by a hand, the chandelier swings (%.0f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
-	t.check("and jingles", lamp.jingles > before)
+	t.check("and knocks where the hand strikes it (%s)" % [heard], lamp.knocks > before and heard[0][0] == "chandelier_knock" and heard[0][1] < 0.4)
 	await t._go(t.right, Vector3(middle.x + 0.6, 1.2, middle.z + 0.6))
 	await t._frames(72 * 10)
+	t.check("then rattles (%s)" % [heard], heard.any(func(sound: Array) -> bool: return sound[0] == "chandelier_sway"))
+	t.get_tree().node_added.disconnect(listen)
 	var off := body.global_basis.y.angle_to(rest.basis.y)
 	t.check("then settles back (%.1f degrees off)" % rad_to_deg(off), off < deg_to_rad(3.0))
 
@@ -365,13 +379,13 @@ func _chandelier(t: Node) -> void:
 	var start := middle + Vector3(-0.6, -0.15, 0.6)
 	await t._go(t.left, start, 30)
 	rest = body.global_transform
-	before = lamp.jingles
+	before = lamp.knocks
 	await _throw(t, t.left, middle + Vector3(-0.3, -0.075, 0.3))   # the hand stops short; the candlestick flies on
 	await t._frames(12)
 	swung = body.global_basis.get_rotation_quaternion().angle_to(rest.basis.get_rotation_quaternion())
 	t.check("struck by the thrown candlestick", struck_by.has(stick.body))
 	t.check("the chandelier swings (%.0f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
-	t.check("and jingles again", lamp.jingles > before)
+	t.check("and knocks again", lamp.knocks > before)
 	await t._go(t.left, start + Vector3(0, -0.4, 0.3))
 	await t._frames(72 * 10)
 

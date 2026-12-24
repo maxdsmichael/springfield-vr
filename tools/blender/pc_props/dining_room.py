@@ -340,7 +340,7 @@ def chandelier_arm(p: Prop):
 
 @draw('dining-room/chandelier cup 1', 'dining-room/chandelier cup 2', 'dining-room/chandelier cup 3', 'dining-room/chandelier cup 4')
 def chandelier_cup(p: Prop):
-    """A drip pan with a socket for the candle, and eight glass drops: they jingle when the lamp is knocked."""
+    """A drip pan with a socket for the candle, and eight glass drops."""
     p.turn((0, 0, 0), [(0, -10), (10, -10), (10.5, -8), (8.5, -5), (9.5, -2), (15, 1), (23, 3), (28.5, 6), (30, 8.4), (29.4, 9.8), (28, 9.6), (22, 6.2), (15.5, 5),
                        (15.2, 11), (14.6, 12), (13, 12), (12.4, 11), (12.4, 4), (0, 4)], 0, n=36)
     for k in range(8):
