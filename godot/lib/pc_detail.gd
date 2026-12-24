@@ -488,6 +488,8 @@ func _lamp_wall(mesh: Mesh, paint: Material) -> MeshInstance3D:
 func _keep_in(light: Light3D, room: String, furniture := false) -> void:
 	light.shadow_enabled = true
 	light.shadow_caster_mask = ~house.view.camera_exclusions & 0xffffffff if furniture else PARTY_WALL
+	if not furniture:     # on a rail or a wall that the light grazes, a wide soft edge breaks up into dots
+		light.shadow_blur = 1.0
 	_kept.append([light, room])
 
 
