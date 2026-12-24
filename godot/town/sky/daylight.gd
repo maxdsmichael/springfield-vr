@@ -40,6 +40,7 @@ var _flash := 0.0
 var _reach := 0.0      # the sun's own shadow maps (main.gd, _sun_shadows)
 var _splits := DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 var _first := .1
+var _part := 0         # of the day (RoomView.DAY_PARTS)
 
 
 func setup(town: Node) -> void:
@@ -65,6 +66,8 @@ func setup(town: Node) -> void:
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.05
 	_shut_out_the_sky()
+	town.house.view.find_shade(range(RoomView.DAY_PARTS).map(func(i: int) -> Array:
+		return range(3).map(func(k: int) -> Vector3: return _toward_sun((i + k * .5) / RoomView.DAY_PARTS))))
 
 
 # A room must not fill with the light of the open air. Godot lights everything inside such a box with
@@ -151,6 +154,12 @@ func _at(hour: float) -> Array:
 	return out
 
 
+func _toward_sun(part: float) -> Vector3:
+	var az := lerpf(.18, 2.96, part)
+	var up := maxf(sin(part * PI) * .98 - .04, LOWEST)
+	return Vector3(cos(az) * cos(up), sin(up) if up == LOWEST else up, sin(az) * cos(up) * .85 + .32)
+
+
 # The arcs of the dome's sun and moon (suburbs.gdshader).
 func _key(hour: float, light: Vector3, cloud: float) -> void:
 	var sunny := hour > 5.4 and hour < 19.4
@@ -159,9 +168,8 @@ func _key(hour: float, light: Vector3, cloud: float) -> void:
 	var toward: Vector3
 	if sunny:
 		var part := clampf((hour - 6.0) / 13.0, 0.0, 1.0)
-		az = lerpf(.18, 2.96, part)
-		up = maxf(sin(part * PI) * .98 - .04, LOWEST)
-		toward = Vector3(cos(az) * cos(up), sin(up) if up == LOWEST else up, sin(az) * cos(up) * .85 + .32)
+		toward = _toward_sun(part)
+		_part = mini(int(part * RoomView.DAY_PARTS), RoomView.DAY_PARTS - 1)
 	else:
 		var part := fposmod(hour - 18.0, 24.0) / 12.0
 		az = lerpf(.28, 2.86, part)
@@ -191,6 +199,10 @@ func _near_shadows(near: bool) -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if near else _splits
 	_sun.directional_shadow_max_distance = 44.0 if near else _reach
 	_sun.directional_shadow_split_1 = .28 if near else _first
+	# The sun leaves out what stands in the shade now (lib/room_view.gd). A flash may come from any side.
+	_sun.shadow_caster_mask |= RoomView.INDOORS | RoomView.SUNNY
+	if not near:
+		_sun.shadow_caster_mask &= ~(RoomView.INDOORS | RoomView.SUNNY) | 1 << 3 + _part
 
 
 # For as long as a flash lasts the bolt is the key light. It casts shadows, as the sun does.

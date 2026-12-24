@@ -1,6 +1,7 @@
 extends Node
 ## The things in the rooms of the town cast a shadow only while the eye is near (lib/room_view.gd). From the street corner
 ## beside the school the sun drew each of them four times more, unseen. Whoever comes near finds every shadow back.
+## And what the sun cannot reach through any opening of its room is never drawn into the sun's shadow maps at all.
 
 const FAR := Vector3(-88, 0, 17)          # that corner
 const ROOM := "school-commons"
@@ -127,6 +128,46 @@ func _garage_door() -> void:
 	_check(opener.sections.size() == 4 and lit.is_empty(), "no sun on the inside of the garage door, and it is drawn: %s" % [lit])
 
 
+# The things of a room that the sun draws into its shadow maps now, by their numbers.
+func _sunny(room: String) -> Array:
+	return Array(view._groups["room " + room]).filter(func(n: int) -> bool: return view._layers[n] & app.sun.shadow_caster_mask)
+
+
+func _shade() -> void:
+	app.house.set_time_of_day("13.2")
+	await get_tree().process_frame
+	var here: Array = _sunny("tv-room")
+	var shaded := Array(view._groups["room tv-room"]).filter(func(n: int) -> bool: return not n in here)
+	var noon := _sunny("living-room")
+	_check(shaded.size() > 20, "at noon the sun does not reach %d things in the TV room, so they cast none" % shaded.size())
+	_check(not noon.is_empty(), "but what stands at the front window of the living room does: %d" % noon.size())
+	var one: int = view._layers[shaded[0]]
+	_check(one & camera.cull_mask and one & app.house.get_node("tv-room").find_children("WindowLight", "SpotLight3D", true, false)[0].shadow_caster_mask,
+			"eyes and lamps still have them")
+	app.house.set_time_of_day("17.5")
+	await get_tree().process_frame
+	_check(_sunny("living-room") != noon, "the late sun finds others")
+	app.house.set_time_of_day("13.2")
+	await get_tree().process_frame
+	var walls := []
+	for room: String in view.rooms:
+		for part: VisualInstance3D in app.house.get_node(room).find_children("StaticBatch", "VisualInstance3D", true, false):
+			if (view._layers[part.get_meta("room_view")] if part.has_meta("room_view") else part.layers) & 1 == 0:
+				walls.append(room)
+	_check(walls.is_empty(), "every wall casts at every hour: %s" % [walls])
+
+	app.light.flash(1.0, Vector2(0, -1))
+	_check(_sunny("tv-room").size() == here.size() + shaded.size(), "lightning comes from any side, so everything casts")
+	app.light.flash(0.0, Vector2.ZERO)
+	_check(_sunny("tv-room") == here, "and after it they rest again")
+
+	var entry: Dictionary = view._loose.filter(func(e: Dictionary) -> bool:
+		return e.home == "kitchen" and not e.nodes.is_empty() and view._layers[e.nodes[0]] & app.sun.shadow_caster_mask == 0)[0]
+	view._carried_off(app.player.right, entry)
+	_check(Array(entry.nodes).all(func(n: int) -> bool: return view._layers[n] == 1 and view._nodes[n].layers == 1),
+			"what a hand takes out of the shade casts from then on: " + entry.thing.seen().name)
+
+
 func run(the_app: Node) -> void:
 	app = the_app
 	view = app.house.view
@@ -185,6 +226,8 @@ func run(the_app: Node) -> void:
 	for i in 60:
 		await get_tree().process_frame
 	_check(_casters(ROOM) == all, "nor does turning round halfway lose one")
+
+	await _shade()
 
 	print("ROOM SHADOWS: %d checks, %d fail" % [checks, failures])
 	get_tree().quit(1 if failures else 0)

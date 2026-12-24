@@ -128,6 +128,14 @@ var _in_town := false
 const SHADE_NEAR := 10.0       # metres from the room: closer, its things cast again
 const SHADE_FAR := 12.5        # ... further, they stop
 const SHADE_PER_FRAME := 40
+# Most things in a room stand in the shade of its walls, and what stands in the shade adds nothing to a shadow. So these
+# draw on a layer of their own that the sun's shadow maps leave out, and on one more for each part of the day in which a
+# sunbeam may reach them through a window or a door. Eyes, lamps and lightning see them as ever. A thing that was moved
+# casts again at every hour.
+const INDOORS := 1 << 2
+const DAY_PARTS := 11
+const SUNNY := (1 << DAY_PARTS) - 1 << 3     # the layers of the parts of the day
+const SWING := .5              # metres a drawer may move out of its place, and a beam between two looks
 var _unshaded := {}         # town room -> indices of its things that cast no shadow because the eye is far
 var _shading := {}          # town room -> while that changes: how many of its things have been looked at, or -1 on the way back
 var _yard_passages := {}     # outdoor room -> overlapping walkable strips leading to another yard
@@ -951,6 +959,74 @@ func look(camera: Camera3D) -> void:
 		_shade_rooms(eye.origin)
 
 
+# Finds out when the things in the rooms can stand in the sun. `suns` says where it is in each part of the day: the way
+# to it, a few times. Every opening counts, also a shut door, and one into the next room too: a room that is not drawn
+# has no walls to keep the sun out.
+func find_shade(suns: Array) -> void:
+	if not on or not hidden_layer:
+		return
+	var hung := {}   # what hangs on a hinge swings as far as it is long
+	for h: Node in get_tree().get_nodes_in_group(Holdable.GROUP):
+		if h is Hinge:
+			for vi in _visuals(h.part):
+				hung[vi] = true
+	for room: String in rooms:
+		if _yards.has(room) or room == "garage":   # the garage door lets the sun in as far as the car, which drives away
+			continue
+		var inside: AABB = rooms[room]
+		var holes := []
+		for i: int in _of[room]:
+			holes.append([portals[i].box, portals[i].axis])
+		if _town_boxes.has(room):   # its street door and shop window are in no list: take the whole wall to the south
+			holes.append([AABB(inside.position + Vector3(0, 0, inside.size.z), Vector3(inside.size.x, inside.size.y, .06)), 2])
+		for i: int in _windows_of[room]:
+			if windows[i].axis == 0 or not _town_boxes.has(room):
+				holes.append([windows[i].box, windows[i].axis])
+		inside = inside.grow(.03)
+		var beams := suns.map(func(part: Array) -> Array:
+			var found := []
+			for sun: Vector3 in part:
+				for hole: Array in holes:
+					if _in_beam(hole[0], hole[1], sun, inside):
+						found.append(hole + [sun])
+			return found)
+		var group: PackedInt32Array = _groups["room " + room].duplicate()
+		for entry: Dictionary in _loose:
+			if entry.home == room:
+				group.append_array(entry.nodes)
+		for n in group:
+			var thing := _nodes[n] as GeometryInstance3D
+			if thing == null or thing is SoftBody3D or _layers[n] != 1:
+				continue
+			var box := thing.global_transform * thing.get_aabb()
+			if not inside.encloses(box):   # a wall, or what lies out on the lawn
+				continue
+			box = box.grow(maxf(SWING, box.get_longest_axis_size()) if hung.has(thing) else SWING)
+			var layers := INDOORS
+			for i in beams.size():
+				if beams[i].any(func(beam: Array) -> bool: return _in_beam(beam[0], beam[1], beam[2], box)):
+					layers |= 1 << 3 + i
+			relayer(thing, layers)
+
+
+# Whether a beam from this sun can reach anything in `box` through an opening.
+func _in_beam(hole: AABB, axis: int, sun: Vector3, box: AABB) -> bool:
+	if absf(sun[axis]) < .01:
+		return false
+	var half := box.size * .5
+	var at := box.position + half
+	var way := hole.get_center()[axis] - at[axis]
+	if way * signf(sun[axis]) < -half[axis]:
+		return false   # the opening lies behind it
+	# Where the box shows on the opening, seen from the sun.
+	var along := sun / sun[axis]
+	at += along * way - hole.get_center()
+	for other in 3:
+		if other != axis and absf(at[other]) > hole.size[other] * .5 + half[other] + absf(along[other]) * half[axis]:
+			return false
+	return true
+
+
 func _shade_rooms(eye: Vector3) -> void:
 	for room: String in _town_boxes:
 		var box: AABB = rooms[room]
@@ -1508,6 +1584,12 @@ func _any_drawn(keys: Array) -> bool:
 # hangs on (_loose_by): the room it lies in, and until it is moved, the doorways it reaches into.
 func _lies_in(entry: Dictionary, room: String, moved: bool) -> void:
 	_file_loose(entry, false)
+	if moved and not entry.moved:   # it may come into the sun
+		for n in entry.nodes:
+			if _layers[n] & INDOORS:
+				_layers[n] = 1
+				if entry.shown and is_instance_valid(_nodes[n]):
+					_nodes[n].layers = 1
 	entry.at = room
 	entry.key = _key_of.get(room, "")
 	entry.moved = moved

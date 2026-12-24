@@ -2062,7 +2062,7 @@ func ensure_outline(mi: MeshInstance3D) -> void:
 		return
 	if mi.material_override == ink_material or mi.material_override == line_material:
 		return
-	if (mi.layers & 1) == 0:
+	if (mi.layers & (1 | RoomView.INDOORS)) == 0:
 		return
 	if mi.owner != null and mi.owner.get_parent() == self:
 		return   # built meshes from room.glb already get their baked Ink/lines in _add_ink()
