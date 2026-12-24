@@ -1116,6 +1116,7 @@ func _sync_uniforms() -> void:
 			if i >= _uniform_count:   # these never change
 				m.set_shader_parameter("mirror_half", half_size)
 				if glass_mesh.has_meta("board"):
+					m.set_shader_parameter("mirror_half", half_size / 0.985)   # up to its very edge: no strip of the board shows
 					m.set_shader_parameter("skin", BOARD_SKIN)
 					m.set_shader_parameter("ahead", BOARD_AHEAD)
 				m.set_shader_parameter("mirror_round", 1.0 if is_round else 0.0)
