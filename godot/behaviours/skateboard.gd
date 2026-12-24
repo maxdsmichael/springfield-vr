@@ -553,20 +553,18 @@ func tread(met: Dictionary) -> float:
 		soft = 1.0
 		_blades = true
 		return high - SINK
-	if met.rid == lawn:
+	var over := _built_on(met)
+	if met.rid == lawn and (made == "" or made == "grass"):   # else it is the floor of a shop, which lies level with the land under it
+		made = ""
 		_ray.from = met.position + Vector3.UP * .001   # a storm drain or a garden's patch may lie a little under the land
 		_ray.to = met.position + Vector3.DOWN * UNDER * .9
 		_ray.collision_mask = PAVED
 		var patch := body.get_world_3d().direct_space_state.intersect_ray(_ray)
 		if patch and (patch.collider == paving or patch.collider == lids):
 			return patch.position.y
-		_built_on(met)
-		if made == "" or made == "grass":   # else it is the floor of a shop, which lies level with the land under it
-			made = ""
-			soft = 1.0
-			_blades = true
-			return (patch.position.y if patch and patch.collider == turf else high - UNDER) - SINK
-	var over := _built_on(met)
+		soft = 1.0
+		_blades = true
+		return (patch.position.y if patch and patch.collider == turf else high - UNDER) - SINK
 	if over.is_empty():
 		return high
 	if made == "grass":
