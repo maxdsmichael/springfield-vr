@@ -2626,7 +2626,13 @@ func _touch(gap: Vector2, within := 1.0) -> bool:   # of all four wheels, to a m
 	return gap.x > -within and gap.y < within
 
 
-# Alone and with you on it, standing and rolling: every wheel is on the ground that is drawn, not in it and not over it.
+# The loops of its wheels that sound just now.
+func _loops() -> Array:
+	return [board._rumble, board._tar, board._planks].filter(func(one: AudioStreamPlayer3D) -> bool: return one.playing)
+
+
+# Alone and with you on it, standing and rolling: every wheel is on the ground that is drawn, not in it and not over it. And on
+# the wooden floor of the hall it sounds of planks, on the runner over it and on concrete it does not.
 func _contact() -> void:
 	app.doorways.set_all(true, true)
 	_open_entrances()
@@ -2668,6 +2674,10 @@ func _contact() -> void:
 			await _tick()
 			await get_tree().process_frame   # as it is drawn
 			rolls = _wider(rolls, _gaps())
+		var sounds: Array = [board._planks if place[0] == "the hall's floor" else board._tar if place[0] == "the street" else board._rumble]
+		var indoors: bool = on_rug or "floor" in place[0]
+		if indoors or place[0] == "the street":
+			_check(_loops() == sounds, "%s, alone: it is heard rolling on that" % place[0])
 		_check(_touch(stands, within) and _touch(rolls, within), "%s, alone: its wheels are %.1f to %.1f mm over what you see, rolling %.1f to %.1f (%.1f degrees). The most: %s" % [place[0], stands.x, stands.y, rolls.x, rolls.y, tipped, _worst_at])
 		if "dining" in place[0]:   # you do not fit under the table
 			continue
@@ -2683,6 +2693,8 @@ func _contact() -> void:
 			await _tick()
 			await get_tree().process_frame
 			rolls = _wider(rolls, _gaps())
+		if indoors or place[0] == "the street":
+			_check(_loops() == sounds, "%s, ridden: and so with you" % place[0])
 		_check(_touch(stands, within) and _touch(rolls, within) and _held(), "%s, ridden: %.1f to %.1f mm, rolling %.1f to %.1f, %s. The most: %s" % [place[0], stands.x, stands.y, rolls.x, rolls.y, _fine(), _worst_at])
 		if place[0] in ["the street", "the pavement", "up a hill", "down a hill"]:
 			var points := _tail_points()
@@ -2776,10 +2788,7 @@ func _send(at: Vector3, yaw: float, fast: float) -> Dictionary:
 		out.tips = minf(out.tips, pitch)
 		out.nose = maxf(out.nose, pitch)
 		out.turns = maxf(out.turns, rad_to_deg(absf(angle_difference(atan2(-body.global_basis.x.x, -body.global_basis.x.z), yaw))))
-		var sounds := false
-		for rolling: AudioStreamPlayer3D in [board._rumble, board._tar]:
-			sounds = sounds or rolling.playing
-		if sounds:
+		if _loops():
 			out.quiet = 0.0
 			out.loud = _deck().distance_to(from)
 		if body.sleeping:

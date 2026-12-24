@@ -17,8 +17,8 @@ const SAT_ASIDE := 0.1      # metres
 const HORN_LOCAL := Vector3(-0.42, 0.827, -0.43)
 const GATE_SWEEP := AABB(Vector3(-.69, .41, 1.96), Vector3(1.38, 1.39, .99))   # shut, open and on its way, the liftgate stays in there
 const REMOTE_REACH := 25.0   # metres from the garage door
-# At these moments of _wipe_time the wipers set off or turn. The thump of the way back comes .09 s into its recording.
-const STROKES := {2.4: "car_wiper_out", 1.89: "car_wiper_back", 1.2: "car_wiper_out", .69: "car_wiper_back"}
+# At these moments of _wipe_time a stroke begins. Each recording rubs for .6 s at the pitch it is played with, and thumps as the blades turn.
+const STROKES := {2.4: "car_wiper_out", 1.8: "car_wiper_back", 1.2: "car_wiper_out", .6: "car_wiper_back"}
 const WIPES := {"rain": 2.4, "storm": 0.0, "hurricane": 0.0}     # in this weather they sweep by themselves, and rest so many seconds after each pair of strokes
 const HELD_ON := .5         # seconds: WASH in for so long, and the wipers of a car in the town stay on
 const SOAKS := .4           # a second: a car of the town that comes out into the rain is wet all over in 2.5 s,

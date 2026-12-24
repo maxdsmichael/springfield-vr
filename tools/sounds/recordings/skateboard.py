@@ -20,16 +20,14 @@ else:
 # adding them would hollow out just the tones that tell a shoe from a wheel.
 LEFT = 'pan=mono|c0=c0'
 
-# The wheels roll under every stroke. They are loudest below 1 kHz and the shoe
-# is clearest above it. A long stroke swells in, because it starts in the rolling.
-STROKE = f'{LEFT},highpass=f=900,afade=t=in:d=0.03'
-
 # Name, source ID, in/out in seconds, sample peak, squeeze, tail in seconds, high-pass, more filters.
 # Every cut starts 4.5 ms before its attack, so save()'s short fade-in is over by then.
 CUES = [
-    # The only two strokes that stand clear of the wheels. The next tap, at 11.8 s, is a step.
-    ('skateboard_push_1', 540777, 3.440, 3.800, -12, 0, .10, 900, STROKE),
-    ('skateboard_push_2', 540777, 4.700, 5.080, -11, 0, .12, 900, STROKE),
+    # A shoe alone on concrete, whole strokes. The third fades out before the other foot comes down, at 4.79 s.
+    ('skateboard_push_1', 329514, 5.2270, 5.425, -13, 0, .02, 80, LEFT),
+    ('skateboard_push_2', 329514, 5.9255, 6.120, -7.4, 0, .02, 80, LEFT),
+    ('skateboard_push_3', 329514, 4.5372, 4.785, -13.4, 0, .14, 80, LEFT),
+    ('skateboard_push_4', 329514, 3.1870, 3.325, -11, 0, .02, 80, LEFT),
     # Single hits of one axle, so the code can time the second axle by the speed. The long fade lets them sink
     # into the rolling that they were recorded with.
     ('skateboard_joint_1', 737439, 3.4285, 3.560, -6, 0, .115, 140, LEFT),
@@ -81,8 +79,13 @@ ALSO = {
 
 # Asphalt between two pushes, with the board rolling free. The long overlap hides
 # that the street changes a little from one end of the cut to the other.
-# Name, source ID, in/out, sample peak, overlap, high-pass.
-ROLL = ('skateboard_roll_street', 478165, 67.65, 72.70, -15, .8, 80)
+# On the planks of a wooden bridge, with nobody on it. It gets .9 dB softer each
+# second as it slows down, and that is taken out again.
+# Name, source ID, in/out, sample peak, overlap, high-pass, more filters.
+ROLLS = [
+    ('skateboard_roll_street', 478165, 67.65, 72.70, -15, .8, 80, LEFT),
+    ('skateboard_roll_wood', 243762, 47.00, 53.00, -12, .8, 80, "pan=mono|c0=c1,volume='pow(10,.045*t)':eval=frame"),
+]
 
 
 def seamless(pcm, overlap):
@@ -117,11 +120,11 @@ def main():
                 pcm[i] += layer[i] * gain * min(1, (len(layer) - i) / n, i / 100)
         save(args.output / f'{name}.ogg', pcm, peak, fade_out=tail, squeeze=squeeze, quality=9)
 
-    name, number, start, end, peak, overlap, highpass = ROLL
-    ring = seamless(decoded(source(number), start, end - start, highpass_hz=highpass, more_filters=LEFT), overlap)
-    # The ring already closes. save() then fades between two equal bits and changes nothing.
-    again = ring[:64]
-    save(args.output / f'{name}.wav', ring + again, peak, crossfade=len(again) / RATE)
+    for name, number, start, end, peak, overlap, highpass, filters in ROLLS:
+        ring = seamless(decoded(source(number), start, end - start, highpass_hz=highpass, more_filters=filters), overlap)
+        # The ring already closes. save() then fades between two equal bits and changes nothing.
+        again = ring[:64]
+        save(args.output / f'{name}.wav', ring + again, peak, crossfade=len(again) / RATE)
 
 
 if __name__ == '__main__':

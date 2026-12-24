@@ -22,32 +22,40 @@ else:
 # (635989). Every engine sound is this same mix, so one can fade into another.
 IMPALA = 'pan=mono|c0=c3+0.2*c2,treble=g=-10:f=1200'
 
+# One microphone of the pair, the nearer to the glass. The thump at each turn stands 20 dB over the rubbing. A gentle
+# compressor brings them nearer to each other, for one should hear the rubber. The blades start from a stand, so it
+# fades in.
+WIPER = 'pan=mono|c0=c0,highpass=f=110,acompressor=threshold=0.012:ratio=1.8:attack=10:release=150,afade=t=in:d=0.1'
+WIPE = .66
+
 # Name, Freesound number, first and last second, peak in dBFS, lowest frequency kept, then what else it needs:
 #   out     fade-out in seconds
 #   squeeze decibels that save()'s limiter takes off the loudest moments
 #   eq      more ffmpeg filters
+#   quality Vorbis' own scale, if not 5
 CUTS = [
     # The starter, the catch and the settling. Two bangs in the exhaust stand far above the rest.
     ('drive_start.ogg', 779211, .936, 5.2, -2.5, 28, dict(eq=IMPALA, out=.8, squeeze=15)),
     ('drive_stop.ogg', 779211, 150.8, 152.42, -12, 28, dict(eq=IMPALA, out=.3)),
-    # The wheels over a hole in the road, soft and hard, from the car that drive_road comes from. The road
-    # under them is only 5 to 10 dB quieter. These two are the only hits that stand out over drive_road.
-    ('drive_bump_1.ogg', 327712, 9.488, 9.66, -6, 45, dict(out=.07)),
-    ('drive_bump_2.ogg', 327717, 56.785, 57.06, -3, 45, dict(out=.08)),
+    # A small and a hard bump, heard inside a worn-out small car. It rolls slowly there, so the engine is soft. Its
+    # hum lies under 90 Hz. What is left of it is 14 dB under the thumps, and fades out with them.
+    ('drive_bump_1.ogg', 193781, 44.1515, 44.36, -8, 90, dict(eq='highpass=f=90', out=.12)),
+    ('drive_bump_2.ogg', 193781, 47.3195, 47.68, -5, 90, dict(eq='highpass=f=90', out=.2)),
     # Locked wheels until the car stands. The high-pass takes away the engine behind them.
     ('drive_skid.ogg', 244782, 13.862, 16.78, -11, 420, dict(eq='highpass=f=420', out=.3)),
-    ('car_wiper_out.ogg', 636504, 1.165, 1.93, -14, 110, dict(eq='highpass=f=110', out=.15)),
-    ('car_wiper_back.ogg', 636504, 1.955, 2.86, -14, 110, dict(eq='highpass=f=110', out=.15)),
+    # Up the glass and down again: the rubber rubs for WIPE seconds, and then the blades turn round with a thump.
+    ('car_wiper_out.ogg', 349188, 5.415 - WIPE, 5.75, -17, 110, dict(eq=WIPER, out=.2, squeeze=4)),
+    ('car_wiper_back.ogg', 349188, 4.535 - WIPE, 4.87, -19.5, 110, dict(eq=WIPER, out=.15, squeeze=4)),
     ('car_indicator_on.ogg', 635999, 3.096, 3.18, -14, 420, dict(eq='highpass=f=420', out=.03)),
     ('car_indicator_off.ogg', 635999, 3.386, 3.55, -13, 420, dict(eq='highpass=f=420', out=.05)),
     ('car_key_in.ogg', 635992, .102, .31, -14, 140, dict(out=.05)),
     ('car_key_turn.ogg', 635993, .07, .27, -13, 140, dict(out=.05)),
     ('car_parking_brake_on.ogg', 636001, .297, 1.25, -10, 90, dict(out=.12)),
     ('car_parking_brake_off.ogg', 636001, 1.936, 2.55, -8, 70, dict(out=.15)),
-    # Between two turns of the engine's hum, which the high-pass takes away.
-    ('car_gear_1.ogg', 529222, 21.042, 21.2, -13, 130, dict(eq='highpass=f=130', out=.04)),
-    ('car_gear_2.ogg', 529222, 10.236, 10.42, -12, 130, dict(eq='highpass=f=130', out=.05)),
-    ('car_gear_3.ogg', 529222, 1.0235, 1.175, -12, 130, dict(eq='highpass=f=130', out=.03)),
+    # A lever at the column, up to Park (two places of it) and down to Drive.
+    ('car_gear_1.ogg', 118243, .0745, .34, -13, 60, dict(out=.08, quality=9)),
+    ('car_gear_2.ogg', 118243, .4655, .69, -13, 60, dict(out=.08, quality=9)),
+    ('car_gear_3.ogg', 118242, .1985, .335, -10.5, 60, dict(out=.05, quality=9)),
     ('car_hood_open.ogg', 630546, .0195, .235, -8, 60, dict(out=.05)),
     ('car_hood_shut.ogg', 630546, 1.787, 2.62, -3, 45, dict(out=.2)),
     ('car_trunk_open.ogg', 264892, .861, 1.2, -9, 80, dict(eq='highpass=f=80', out=.12)),
@@ -76,10 +84,14 @@ LOOPS = [
 ]
 
 # The horn's attack, the loop that follows it without a missing sample, and the release. One gain for all.
-HORN = 436587
-HORN_PEAK = -5
-HORN_LOOP = (.37662, 3.487, .06)   # first and last second, and overlap. The loop begins after the overlap
-HORN_END = 6.24
+# The long blast begins under a voice, so the attack is that of a short one near the end. It goes over into the
+# long one HORN_LEAD seconds before the loop begins, where both tones of the horn swing alike in both.
+HORN = 438608
+HORN_PEAK = -3.4
+HORN_ATTACK = (33.873, 34.07395)
+HORN_LEAD, HORN_OVER = .12, .08
+HORN_LOOP = (17.75, 22.68159, .1)     # first and last second, and overlap. The loop begins after the overlap
+HORN_END = (36.24, 36.66)
 
 
 def original(folder, number):
@@ -121,11 +133,17 @@ def horn(source, output):
     pcm = decoded(source, highpass_hz=60)
     first, last, overlap = HORN_LOOP
     begin = round(first * RATE) + round(overlap * RATE)
-    loudest = max(map(abs, pcm))
-    for name, piece, extra in (
-            ('car_horn_start.wav', pcm[:begin], dict(fade_out=0)),
-            ('car_horn_hold.wav', pcm[round(first * RATE):round(last * RATE)], dict(crossfade=overlap)),
-            ('car_horn_end.ogg', faded(pcm[round(HORN_END * RATE):round(6.75 * RATE)], .1), dict(fade_out=0))):
+    attack = pcm[round(HORN_ATTACK[0] * RATE):round(HORN_ATTACK[1] * RATE)]
+    lead = pcm[begin - round(HORN_LEAD * RATE):begin]
+    n = round(HORN_OVER * RATE)
+    for i in range(n):
+        attack[i - n] += (lead[i] - attack[i - n]) * i / n
+    pieces = (
+        ('car_horn_start.wav', attack + lead[n:], dict(fade_out=0)),
+        ('car_horn_hold.wav', pcm[round(first * RATE):round(last * RATE)], dict(crossfade=overlap)),
+        ('car_horn_end.ogg', faded(pcm[round(HORN_END[0] * RATE):round(HORN_END[1] * RATE)], .15), dict(fade_out=0)))
+    loudest = max(max(map(abs, piece)) for _, piece, _ in pieces)
+    for name, piece, extra in pieces:
         save(output / name, piece, HORN_PEAK + 20 * math.log10(max(map(abs, piece)) / loudest), **extra)
 
 
@@ -137,7 +155,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     for name, number, start, end, peak, low, more in CUTS:
         pcm = decoded(original(args.sources, number), start, end - start, highpass_hz=low, more_filters=more.get('eq', ''))
-        save(args.output / name, faded(pcm, more['out']), peak, fade_out=0, squeeze=more.get('squeeze', 0))
+        save(args.output / name, faded(pcm, more['out']), peak, fade_out=0, squeeze=more.get('squeeze', 0), quality=more.get('quality', 5))
     for name, number, start, end, peak, low, overlap, eq, in_step in LOOPS:
         pcm = decoded(original(args.sources, number), start, end - start, highpass_hz=low, more_filters=eq)
         save(args.output / name, joined(pcm, overlap, in_step), peak, crossfade=overlap)

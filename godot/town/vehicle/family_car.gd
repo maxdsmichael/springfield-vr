@@ -75,7 +75,6 @@ const TWO_THUDS := [[142., .75, .056], [0., 0., .06], [118., .55, .05]]
 const SHAKE := Vector3(.05, 0, -.22)     # radians a second: the engine catches, and the body rocks once
 const TOOTH := deg_to_rad(18.0)          # the lever, from P to R and from R to D
 const GEARS := [0, -1, 1]                # what these three teeth are
-const GEAR_FALLS := .028                 # seconds into its recordings: the lever falls into the next place
 # How loud each recording is, in dB: measured for one metre, and turned to where its player is. `voice` is at the key.
 const KEY_LOUD := -6.0
 const GEAR_LOUD := [-6.0, -4.0, -5.0]
@@ -88,7 +87,7 @@ const NOSE := Vector3(0, .65, -2.1)      # the horn, behind the grille
 const FLOOR := Vector3(0, .2, -.1)       # here you hear the road,
 const ROAD_LOUD := -10.0                 # so loud
 const ROAD_PACE := 11.1                  # at this speed, m/s. Slower it is softer, down to nothing
-const BUMP_LOUD := -10.5
+const BUMP_LOUD := -13.5                 # over the engine and the road at 40 km/h, and under a click of the gear lever
 const FRONT := Vector3(0, .1, -1.4)      # and here the tyres that slide,
 const SKID_LOUD := 1.0
 const SKID_ENDS := 2.6                   # seconds into it the car stands
@@ -1271,10 +1270,18 @@ func _make_sounds() -> void:
 	_voice.max_db = 6.0                  # it is nearer than a metre: that alone is more than Godot's usual ceiling
 	_nose = _player("nose", NOSE, AudioStreamPolyphonic.new())
 	_nose.max_db = 3.0 - HORN_LOUD       # with the horn's own loudness on top, that ceiling again
-	_horn = _player("horn", NOSE, Sounds.looping("car_horn_hold"))
+	# Its attack and then what is held, in one stream, so that no sample is missing between them. Both files are imported
+	# uncompressed for that: 16 bits, one channel. The first car does it for both.
+	var held := Sounds.looping("car_horn_hold") as AudioStreamWAV
+	var attack := Sounds.stream("car_horn_start") as AudioStreamWAV
+	if held and attack and held.loop_begin == 0:
+		held.data = attack.data + held.data
+		held.loop_begin = attack.data.size() / 2
+		held.loop_end += held.loop_begin
+	_horn = _player("horn", NOSE, held)
 	if _horn:
 		_horn.volume_db = HORN_LOUD
-		_horn.pitch_scale = .85 if _one.sedan else .9      # recorded from a small car
+		_horn.pitch_scale = 1.0 if _one.sedan else 1.06    # recorded from a big old car. The wagon's is a semitone higher
 	_road = _player("road", FLOOR, Sounds.looping("drive_road"))
 	_skid = _player("skid", FRONT, Sounds.stream("drive_skid"))
 	for take: String in ["drive_stop", "drive_bump_1", "drive_bump_2"]:
@@ -1418,15 +1425,15 @@ func _push_lever(angle: float) -> void:
 	var to: int = GEARS[roundi(_tooth)]
 	if to != gear:
 		gear = to
-		_clack(GEAR_FALLS)
+		_clack()
 		if to < 0:                         # the lever has ticked once already
 			Haptics.play(_lever.holder, TWO_TICKS)
 
 
 # Three recordings, in turn.
-func _clack(from := 0.0) -> void:
+func _clack() -> void:
 	_click = _click % 3 + 1
-	say("car_gear_%d" % _click, GEAR_LOUD[_click - 1], 1.0, "voice", from)
+	say("car_gear_%d" % _click, GEAR_LOUD[_click - 1])
 
 
 func _swing_lever(tooth: float, seconds: float) -> void:

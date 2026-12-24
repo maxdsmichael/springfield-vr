@@ -46,23 +46,24 @@ Sounds that start with `drive_` belong to the moving car. Sounds that start with
 | `drive_stop` | The same engine switched off | Once | [YannSauvin](https://freesound.org/people/YannSauvin/sounds/779211/), CC0 1.0 |
 | `drive_road` | Tyres on a road, heard inside a car | 5.7 s loop | [buddhafish](https://freesound.org/people/buddhafish/sounds/327712/), CC0 1.0 |
 | `drive_gravel` | A car rolling over gravel, heard outside | 4.3 s loop | [kyles](https://freesound.org/people/kyles/sounds/637162/), CC0 1.0 |
-| `drive_bump_1` | Wheels over a small hole, heard inside | Once, over the road loop | [buddhafish](https://freesound.org/people/buddhafish/sounds/327712/), CC0 1.0 |
-| `drive_bump_2` | Wheels over a deep hole, heard inside | Once, over the road loop | [buddhafish](https://freesound.org/people/buddhafish/sounds/327717/), CC0 1.0 |
+| `drive_bump_1` | Wheels over a low edge, heard inside an old small car | Once, over the road loop | [jhumbucker](https://freesound.org/people/jhumbucker/sounds/193781/), CC0 1.0 |
+| `drive_bump_2` | Wheels over a kerb, heard inside an old small car | Once, over the road loop | [jhumbucker](https://freesound.org/people/jhumbucker/sounds/193781/), CC0 1.0 |
 | `drive_skid` | Locked tyres screeching until the car stands | Once | [YleArkisto](https://freesound.org/people/YleArkisto/sounds/244782/), CC BY 4.0 |
-| `car_wiper_out`, `car_wiper_back` | Windscreen wipers turning round at each end of their sweep | Once per sweep | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/636504/), CC BY 4.0 |
+| `car_wiper_out`, `car_wiper_back` | A windscreen wiper rubbing over the glass, and the thump as it turns | Once per sweep | [kev_durr](https://freesound.org/people/kev_durr/sounds/349188/), CC0 1.0 |
 | `car_indicator_on`, `car_indicator_off` | The two clicks of a turn signal relay | Once per click | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635999/), CC BY 4.0 |
 | `car_key_in` | A key sliding into the ignition | Once | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635992/), CC BY 4.0 |
 | `car_key_turn` | The key turning | Once | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635993/), CC BY 4.0 |
 | `car_parking_brake_on`, `car_parking_brake_off` | A parking brake pressed over its ratchet, and springing back | Once | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/636001/), CC BY 4.0 |
-| `car_gear_1`, `car_gear_2`, `car_gear_3` | A gear lever moving one place | Once per place | [UnplugTheFridge](https://freesound.org/people/UnplugTheFridge/sounds/529222/), CC0 1.0 |
+| `car_gear_1`, `car_gear_2`, `car_gear_3` | A gear lever at the steering column moving one place | Once per place | E-Audio, [up](https://freesound.org/people/E-Audio/sounds/118243/) and [down](https://freesound.org/people/E-Audio/sounds/118242/), CC0 1.0 |
 | `car_window_crank_1`, `car_window_crank_2`, `car_window_crank_3`, `car_window_crank_4` | A window rubbing as it is cranked down | One after another while the crank turns | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635978/), CC BY 4.0 |
-| `car_horn_start`, `car_horn_hold`, `car_horn_end` | A horn pressed, held and let go | Once, 3 s loop, once | [Julien_Matthey](https://freesound.org/people/Julien_Matthey/sounds/436587/), CC0 1.0 |
+| `car_horn_start`, `car_horn_hold`, `car_horn_end` | The horn of a 1951 Plymouth pressed, held and let go | Once, 4.8 s loop, once. The game joins the first two, so both are imported uncompressed | [craigsmith](https://freesound.org/people/craigsmith/sounds/438608/), CC0 1.0 |
 | `car_door_open` | An old station wagon's door unlatching | Once | [kyles](https://freesound.org/people/kyles/sounds/450765/), CC0 1.0 |
 | `car_door_shut_1`, `car_door_shut_2`, `car_door_shut_3` | The same door shut softly, normally and hard | Once, chosen by speed | [kyles](https://freesound.org/people/kyles/sounds/450765/), CC0 1.0 |
 | `car_hood_open`, `car_hood_shut` | An old Ford Mustang's hood unlatching and falling shut | Once | [mincedbeats](https://freesound.org/people/mincedbeats/sounds/630546/), CC0 1.0 |
 | `car_trunk_open`, `car_trunk_shut` | A trunk lid unlatching and falling shut | Once | [Tokyoshowdown](https://freesound.org/people/Tokyoshowdown/sounds/264892/), CC0 1.0 |
-| `skateboard_push_1`, `skateboard_push_2` | A shoe pushing the board along the street | Once per push | [visionear](https://freesound.org/people/visionear/sounds/540777/), CC0 1.0 |
+| `skateboard_push_1`, `skateboard_push_2`, `skateboard_push_3`, `skateboard_push_4` | A shoe scraping over concrete as it pushes the board | Once per push | [LPA134](https://freesound.org/people/LPA134/sounds/329514/), CC0 1.0 |
 | `skateboard_roll_street` | Skateboard wheels on a street | 4.3 s loop | [bspiller5](https://freesound.org/people/bspiller5/sounds/478165/), CC0 1.0 |
+| `skateboard_roll_wood` | Skateboard wheels on planks, for the wooden floors of the house | 5.2 s loop | [Bruno_Garcez](https://freesound.org/people/Bruno_Garcez/sounds/243762/), CC0 1.0 |
 | `skateboard_grass_1`, `skateboard_grass_2`, `skateboard_grass_3` | A board rolling into a lawn and stopping, slow to fast. Stand-ins: hands in grass over a rolling lawn mower | Once, chosen by how long it still rolls | [werrie.f_](https://freesound.org/people/werrie.f_/sounds/594510/), CC0 1.0, and [alexarje](https://freesound.org/people/alexarje/sounds/863147/), CC BY 4.0 |
 | `skateboard_joint_1`, `skateboard_joint_2`, `skateboard_joint_3`, `skateboard_joint_4` | One pair of wheels clicking over a joint in the pavement | Once per pair of wheels | [Rh1nobot](https://freesound.org/people/Rh1nobot/sounds/737439/), CC BY 4.0 |
 | `skateboard_land_1`, `skateboard_land_2`, `skateboard_land_3` | A board landing on concrete, soft to hard | Once, chosen by speed | [bspiller5](https://freesound.org/people/bspiller5/sounds/478164/), CC0 1.0, with the weight of [21100495](https://freesound.org/people/21100495/sounds/655372/), CC0 1.0 |

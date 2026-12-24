@@ -15,9 +15,9 @@ On PC, pour the same stream onto tile from one inch, ten inches and ten feet. Li
 ## Town seasons
 
 The film uses the existing outdoor recordings, including rain, winter wind
-and thunder. The wipers are silent until we have a wet windscreen recording.
-`car_wiper_out` and `car_wiper_back` have the thump at each turn, but no rub on
-wet glass.
+and thunder. The wipers of the film's own cars are silent. `car_wiper_out` and
+`car_wiper_back` now have the rub on the glass as well as the thump, so they
+could be used there.
 
 The sky bursts are silent. A distant outdoor fireworks recording with a
 clear licence is still needed. Listen from the square and behind closed
@@ -49,7 +49,7 @@ bump against a car's body.
 
 These sounds were chosen by measuring them and looking at pictures of them. Only some of them have been heard. The board plays its own, and `godot/town/vehicle/engine_voice.gd` plays the engine. The other sounds of the car wait for their code.
 
-Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_bump_1`, `drive_bump_2`, `drive_road`, both wipers, both strokes of the shoe and the three drags. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
+Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps, both wipers, the gear lever, the horn, the four strokes of the shoe and `skateboard_roll_wood`. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
 
 ## School and church signs
 
@@ -241,14 +241,14 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_door_shut_1.ogg` | Not heard yet. The door of an old station wagon, pushed shut. CC0. |
 | `car_door_shut_2.ogg` | Not heard yet. The same door shut normally. CC0. |
 | `car_door_shut_3.ogg` | Not heard yet. The same door slammed. Listen for the rattle. CC0. |
-| `car_gear_1.ogg` | Not heard yet. The lever of a modern car. An old lever at the steering column would be better. CC0. |
-| `car_gear_2.ogg` | Not heard yet. A second take of the same lever. CC0. |
-| `car_gear_3.ogg` | Not heard yet. A third take, with a click before the thunk. CC0. |
+| `car_gear_1.ogg` | Not heard yet. A lever at the steering column goes up one place. CC0. |
+| `car_gear_2.ogg` | Not heard yet. The same lever, one place further. CC0. |
+| `car_gear_3.ogg` | Not heard yet. The same lever goes down. CC0. |
 | `car_hood_open.ogg` | Not heard yet. The latch of a Mustang hood. The hood swinging up is silent. CC0. |
 | `car_hood_shut.ogg` | Not heard yet. The Mustang hood falls shut. CC0. |
-| `car_horn_end.ogg` | Not heard yet. The same horn let go. CC0. |
-| `car_horn_hold.wav` | Not heard yet. The same horn held. Brighter than the horn of a big old car. CC0. |
-| `car_horn_start.wav` | Not heard yet. The horn of a modern small car begins. It runs straight into `car_horn_hold`. CC0. |
+| `car_horn_end.ogg` | Not heard yet. The same horn let go, with a little of the room after it. CC0. |
+| `car_horn_hold.wav` | Not heard yet. The same horn held. Two steady tones, 320 and 382 Hz. CC0. |
+| `car_horn_start.wav` | Not heard yet. The horn of a 1951 Plymouth begins. Its attack is from a second, shorter press. Listen for the place where one goes over into the other, a tenth of a second in. CC0. |
 | `car_indicator_off.ogg` | Not heard yet. The louder click of the relay. CC BY 4.0. |
 | `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. Also the lamps of the love tester at Moe's, higher with each row. CC BY 4.0. |
 | `car_key_in.ogg` | Not heard yet. A key slides into the lock of a 1979 car. CC BY 4.0. |
@@ -261,8 +261,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_window_crank_2.ogg` | Not heard yet. A second piece of the same rub. CC BY 4.0. |
 | `car_window_crank_3.ogg` | Not heard yet. A third piece of the same rub. CC BY 4.0. |
 | `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
-| `car_wiper_back.ogg` | Not heard yet. The turn at the other end. Which end is which is a guess. CC BY 4.0. |
-| `car_wiper_out.ogg` | Not heard yet. The thump as the wipers turn round. The rub on the glass cannot be heard. CC BY 4.0. |
+| `car_wiper_back.ogg` | Not heard yet. The blades rub back over the glass and turn with a thump. Which way is which is a guess. CC0. |
+| `car_wiper_out.ogg` | Not heard yet. The blades rub over the glass and turn with a thump. Listen whether the rub is loud enough. CC0. |
 | `chandelier_jingle_1.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `chandelier_jingle_2.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `chandelier_jingle_3.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
@@ -294,8 +294,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `door_slam_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
 | `door_unlatch.wav` | Wooden door recording, trimmed and faded. CC0. |
 | `door_unlatch_take2.wav` | Wooden door recording, trimmed and faded. CC0. |
-| `drive_bump_1.ogg` | Not heard yet. A small hole in the road, heard inside. Weak. It has road noise in it, so it only works over `drive_road`. CC0. |
-| `drive_bump_2.ogg` | Not heard yet. A deep hole, heard inside. The clearer of the two, and just as low. CC0. |
+| `drive_bump_1.ogg` | Not heard yet. A small bump, heard inside an old small car. By calculation it stands about 6 dB over the engine and the road at 20 km/h. The one before it did not stand out. CC0. |
+| `drive_bump_2.ogg` | Not heard yet. A hard bump in the same car, a little louder. By calculation it is still 10 dB softer than a door shut with care. CC0. |
 | `drive_exhaust_1000.wav` | Not heard yet. The tailpipe with hardly any gas, 1000 turns a minute. CC0. |
 | `drive_exhaust_1110.wav` | Not heard yet. The tailpipe with hardly any gas, 1110 turns a minute. CC0. |
 | `drive_exhaust_1245.wav` | Not heard yet. The tailpipe with hardly any gas, 1245 turns a minute. CC0. |
@@ -496,9 +496,12 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `skateboard_land_2.ogg` | Not heard yet. A middle landing. CC0. |
 | `skateboard_land_3.ogg` | Not heard yet. A hard landing. It ends before the board slides. CC0. |
 | `skateboard_lift.ogg` | Not heard yet. Small knocks as the board is picked up. CC0. |
-| `skateboard_push_1.ogg` | Not heard yet. A stroke of the shoe. Listen for a scuff, not for wheels. CC0. |
-| `skateboard_push_2.ogg` | Not heard yet. A second stroke. More of the wheels are in it. CC0. |
+| `skateboard_push_1.ogg` | Not heard yet. A shoe scrapes over concrete, close and alone. CC0. |
+| `skateboard_push_2.ogg` | Not heard yet. A second stroke. CC0. |
+| `skateboard_push_3.ogg` | Not heard yet. A third, the longest. It fades out before the other foot comes down. CC0. |
+| `skateboard_push_4.ogg` | Not heard yet. A fourth, the shortest. CC0. |
 | `skateboard_roll_street.wav` | Not heard yet. Wheels on a street. Short, so listen for its return. CC0. |
+| `skateboard_roll_wood.wav` | Not heard yet. A board rolls over the planks of a bridge. For the wooden floors of the house. Listen for its return after five seconds. CC0. |
 | `skateboard_scrape_1.ogg` | Not heard yet. A long drag. It rattles more than it hisses. CC0. |
 | `skateboard_scrape_2.ogg` | Not heard yet. A middle drag with a clear knock in it. CC0. |
 | `skateboard_scrape_3.ogg` | Not heard yet. A short, even drag. CC0. |
