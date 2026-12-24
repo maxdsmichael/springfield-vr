@@ -560,8 +560,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `lighter_click_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_3.ogg` | Keep. Direct CC0 recording edited for playback. |
-| `lisa_book_shelve.wav` | Keep. Previously credited recording or layered recording. |
-| `lisa_book_slide.ogg` | Keep. A book dragged over wood. It was far too loud. At arm's length it is now 10 dB softer, and 16 dB softer when drawn slowly. CC0. |
+| `lisa_book_shelve.wav` | Keep. Previously credited recording or layered recording. A loose book put back gave this and a deep thud. Now it gives only this, 2.5 dB softer than the two together. A top-shelf book pushed home gives it too, in place of a drawer's bump. |
+| `lisa_book_slide.wav` | Not heard yet as a loop. A book dragged over wood, the recording as before. Now it lasts as long as the book slides, out or in, and the slower the book goes the softer it is. Pull one out in one go, then very slowly, stop half way, and push it back in. Check that it never sounds like the same bit over and over. CC0. |
 | `lisa_globe_tick.wav` | Keep. Previously credited recording or layered recording. |
 | `microwave_ding.wav` | Recorded Freesound edit. CC0. |
 | `microwave_hum.wav` | Recorded Freesound edit. CC0. |

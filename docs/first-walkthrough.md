@@ -232,7 +232,7 @@ Open questions:
 ### Lisa's room
 
 - [ ] **Door.** Take a knob and swing it in; it opens to 100° along the east wall and latches shut with a click
-- [ ] **Books on the top shelf.** Take a book by its spine and pull: it comes out of the shelf toward you, up to 15 cm, with a soft papery scrape, as when you pull one to read its title. Push it back nearly home and it closes itself with a bump
+- [ ] **Books on the top shelf.** Take a book by its spine and pull: it comes out of the shelf toward you, up to 15 cm, with a soft papery scrape for as long as it slides, as when you pull one to read its title. Push it back nearly home and it closes itself with a soft knock
 - [ ] **Books on the bottom shelf.** Take one and draw it out : it comes right out, and you can carry it, drop it or throw it Let it go within a few centimetres of its gap and it goes back in with a soft knock
 - [ ] **Globe.** Take it by its side and turn it: it turns with your hand, ticking softly, and spun hard it runs on and slows to a stop
 - [ ] **Chest of drawers.** Each drawer pulls out three quarters of its depth and closes itself when pushed nearly shut

@@ -122,7 +122,7 @@ RECIPES = {
     # The front hall: a mitten pulled on, or hung back on its peg. A soft rub of cloth.
     'mitten_rub': (-8, [[Layer('rpg/cloth4', 0.0, 0.25, pitch=0.9, fade_out=0.05)]]),
     # Lisa's room: a book pushed home, the globe.
-    'lisa_book_shelve': (-4, [[Layer('rpg/bookPlace2')]]),
+    'lisa_book_shelve': (-12, [[Layer('rpg/bookPlace2')]]),
     'lisa_globe_tick': (-12, [[Layer('impact/impactGeneric_light_001', 0.0, 0.04, pitch=1.3, fade_in=0.001, fade_out=0.015)]]),
     # The rumpus room: the punching bag (three takes: it is hit again and again), the toy box.
     'punching_bag_thump': (-1, [

@@ -52,7 +52,7 @@ The game's furniture comes in its own proportions; each piece is fitted to a rea
 ## Interactive
 
 - **Door** (shared doors part). Take a knob and swing it in; it opens to 100° along the east wall and latches shut with a click.
-- **Books on the top shelf** (shared slides, behaviour `bookcase`). Take a book by its spine and pull: it comes out of the shelf toward you, up to 15 cm, with a soft papery scrape, as when you pull one to read its title. Push it back nearly home and it closes itself with a bump.
+- **Books on the top shelf** (shared slides, behaviour `bookcase`). Take a book by its spine and pull: it comes out of the shelf toward you, up to 15 cm, with a soft papery scrape for as long as it slides, as when you pull one to read its title. Push it back nearly home and it closes itself with a soft knock.
 - **Books on the bottom shelf** (loose parts, behaviour `bookcase`). Take one and draw it out (the same scrape): it comes right out, and you can carry it, drop it or throw it (paper, so it lands softly). Let it go within a few centimetres of its gap and it goes back in with a soft knock.
 - **Globe** (shared spin). Take it by its side and turn it: it turns with your hand, ticking softly, and spun hard it runs on and slows to a stop. With [clips from your own episodes](../../docs/audio-and-clips.md), turn it at least half way round and let it come to rest: you hear about the other half of the world. Touch it to stop that.
 - **Chest of drawers** (cupboard drawers, shared slides). Each drawer pulls out three quarters of its depth and closes itself when pushed nearly shut.
@@ -87,8 +87,8 @@ New sounds. `sax_note` is a recording of an alto saxophone and `lisa_book_slide`
 | Sound | What it is |
 |---|---|
 | `sax_note` | the saxophone's note, an alto sax's C4; the behaviour plays its blues line from it |
-| `lisa_book_slide` | a book drawn along a shelf: a soft papery scrape, softer when drawn slowly |
-| `lisa_book_shelve` | a loose book put back in its gap: a short scrape and a soft knock |
+| `lisa_book_slide` | a book sliding along a shelf, out or in: a soft papery scrape as a loop, heard only while the book moves and softer when it moves slowly |
+| `lisa_book_shelve` | a book of either shelf back in its place: a short scrape and a soft knock |
 | `lisa_globe_tick` | the globe's axle ticking as it turns, softer than the shared ratchet |
 
-Shared sounds used: the doors part's latch and creak, the drawers' `slide_knock` and `slide_shut` (the chest and the top-shelf books), `lamp_click`, and `land_soft` and `land_metal` for a dropped book or saxophone.
+Shared sounds used: the doors part's latch and creak, the drawers' `slide_knock` and `slide_shut` (the chest; a top-shelf book pulled as far as it goes gives the knock too), `lamp_click`, and `land_soft` and `land_metal` for a dropped book or saxophone.

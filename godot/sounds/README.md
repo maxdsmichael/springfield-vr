@@ -184,7 +184,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `vcr_insert`, `vcr_eject`, `vcr_latch` | The TV room's slot-loading VCR drawing a VHS cassette in, seating it on the reel spindles, and ejecting it ([behaviours/vcr.gd](../behaviours/vcr.gd)) | Kenney, RPG Audio and Impact Sounds |
 | `paper_rustle`, `toilet_clack` | The half bath: the paper roll pulled, a toilet seat or lid clacking down ([sheet](../../rooms/half-bath/sheet.md)) | Kenney paper and Freesound plastic and ceramic recordings, CC0 |
 | `lisa_book_shelve`, `lisa_globe_tick` | A book pushed home, the globe ticking round ([sheet](../../rooms/lisas-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
-| `lisa_book_slide` | A book drawn out along its shelf | SholeColtis, CC0 ([CREDITS.md](CREDITS.md)) |
+| `lisa_book_slide` | A book sliding along its shelf, as a loop | SholeColtis, CC0 ([CREDITS.md](CREDITS.md)) |
 | `mitten_rub` | A mitten pulled on, or hung back on its peg ([behaviours/mittens.gd](../behaviours/mittens.gd)) | Kenney, RPG Audio |
 | `mantel_clock_tick_1`, `mantel_clock_tick_2` | The mantel clock's tick and tock, played in turn ([sheet](../../rooms/living-room/sheet.md)). The front hall's tall clock plays them lower | iainmccurdy, CC BY 4.0 ([CREDITS.md](CREDITS.md)) |
 | `piano_lid_shut`, `piano_lid_shut_soft` | The piano's lid falling shut, or let down by a hand, and its strings ringing after it | C_Sander, CC0 ([CREDITS.md](CREDITS.md)) |

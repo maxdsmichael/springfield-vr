@@ -8,6 +8,7 @@ See godot/sounds/CREDITS.md for each recording and license.
 import argparse
 import array
 import math
+import random
 from pathlib import Path
 
 if __package__:
@@ -164,8 +165,6 @@ CUTS = [
     ('piano_lid_shut.ogg', 528280, 5.0471, 7.45, -2.5, 0, 2.1),
     # The same lid, let down by hand all the way.
     ('piano_lid_shut_soft.ogg', 528280, 13.8954, 16.2, -3.9, 0, 2.1),
-    # It starts with a small catch as the book comes loose. The rub then grows, as a real pull does.
-    ('lisa_book_slide.ogg', 683413, .2925, .86, -3.5, 0, .14),
     # Curtain rings on a rod (behaviours/shower_curtain.gd plays one for each bit of way a ring slides). One hand draws a
     # bathroom curtain along its rod, slowly and once, and all thirteen are from that one drag. Each starts 3 to 5 ms
     # before its tick, has the soft scrape that follows it, and fades out before the next tick, after 0.08 s at most: at
@@ -254,6 +253,15 @@ SCRAPE_ID = 740460
 SCRAPE = [(.850, .965), (1.400, 1.545), (1.712, 1.792), (1.905, 2.120), (2.225, 2.315), (2.345, 2.425), (2.665, 2.783),
           (2.835, 3.003), (3.034, 3.140)]
 
+# Lisa's books: a book dragged over wood, as a loop. The recording rubs evenly for only .37 s, and a loop as short as that
+# would beat. So pieces of it lie end to end, each of another length and from another place than the one before. The small
+# catches of the book are left in as recorded: three pieces of their own, once each, after so many of the others.
+BOOK_ID = 683413
+BOOK_RUB = (.333, .700)          # first and last second of the even rub
+BOOK_CATCH = (.500, .508)        # a catch in the middle of it, which the other pieces leave out
+BOOK_CATCHES = {5: (.470, .545), 20: (.680, .740), 27: (.288, .340)}
+BOOK_PIECES = 36
+
 # Semitones, for the size of the chandelier.
 TRANSPOSE = {434331: -3, 280249: -3, 617601: -3}
 
@@ -331,6 +339,37 @@ def ring_scrape(sources, output):
         at += len(part) - join
     # So soft that the ticks stand some 18 dB over it when the game plays both, as they do in the drag (15 to 25 dB).
     save(output / 'curtain_ring_scrape.wav', loop + loop[:64], -32, 64 / RATE)   # the join is made already: no fades
+
+
+def book_scrape(sources, output):
+    chance = random.Random(BOOK_ID)   # the same pieces each time
+    pieces, begin = [], 0
+    while len(pieces) < BOOK_PIECES:
+        length = chance.uniform(.06, .13)
+        start = chance.uniform(BOOK_RUB[0], BOOK_RUB[1] - length)
+        if abs(start - begin) > .06 and (start > BOOK_CATCH[1] or start + length < BOOK_CATCH[0]):
+            pieces.append((start, start + length))
+            begin = start
+    for after in sorted(BOOK_CATCHES, reverse=True):
+        pieces.insert(after, BOOK_CATCHES[after])
+
+    whole = exact_cut(sources, BOOK_ID, 0, 1)
+
+    def level(second):   # of the rub there: by the middle sample of .06 s, so that a catch does not count
+        around = sorted(map(abs, whole[round((second - .03) * RATE):round((second + .03) * RATE)]))
+        return around[len(around) // 2]
+
+    join = round(.015 * RATE)
+    parts = [whole[round(start * RATE):round(end * RATE)] for start, end in pieces]
+    loop = array.array('f', [0]) * sum(len(part) - join for part in parts)
+    at = 0
+    for part, (start, end) in zip(parts, pieces):   # all as loud as each other, from end to end. The last one's end lies over the first
+        first, last = level(start), level(end)
+        for i, sample in enumerate(part):
+            edge = min(1, i / join, (len(part) - 1 - i) / join)
+            loop[(at + i) % len(loop)] += sample / (first + (last - first) * i / len(part)) * math.sin(math.pi / 2 * edge)
+        at += len(part) - join
+    save(output / 'lisa_book_slide.wav', loop + loop[:64], -6, 64 / RATE)   # the join is made already: no fades
 
 
 def door_chime(sources, output):
@@ -426,6 +465,8 @@ def main():
              quality=9 if sound_id in CLEAN else 5)
     if only is None or SCRAPE_ID in only:
         ring_scrape(args.sources, args.output)
+    if only is None or BOOK_ID in only:
+        book_scrape(args.sources, args.output)
     if only is None or CHIME_ID in only:
         door_chime(args.sources, args.output)
     if only is None:

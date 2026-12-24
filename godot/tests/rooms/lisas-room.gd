@@ -9,6 +9,7 @@ const Spoken := preload("res://tests/spoken.gd")
 
 var heard: Array[String] = []   # the sounds played, by name, newest last
 var loud := {}                  # how loud each was the last time, in decibels
+var scraping_until := 0         # a scrape that plays out by itself, however the book moves, lasts to this step
 
 
 func run(t: Node) -> void:
@@ -17,6 +18,8 @@ func run(t: Node) -> void:
 		if node is AudioStreamPlayer3D and node.stream:
 			heard.append(node.stream.resource_path.get_file().get_basename())
 			loud[heard.back()] = node.volume_db
+			if heard.back() == "lisa_book_slide":
+				scraping_until = Engine.get_physics_frames() + ceili(node.stream.get_length() * Engine.physics_ticks_per_second)
 	t.get_tree().node_added.connect(listen)
 	await _door(t)
 	await _sliding_book(t)
@@ -77,6 +80,41 @@ func _door(t: Node) -> void:
 	door.set_angle(0.0)
 
 
+# Moves a book and looks at it in every step: how many it slid in, in how many of those it was not heard, and for how
+# many steps it was heard after it stood still, or was `gap` metres from home, in the air. `loud`: at most, in decibels.
+func _watch(t: Node, thing: Holdable, gap: float, move: Callable) -> Dictionary:
+	var scrape: AudioStreamPlayer3D = t._behaviour("bookcase", ROOM).get("scrape")
+	var body: RigidBody3D = thing.get("body")
+	var home: Vector3 = thing.get("_rest").origin if thing is Slide else thing.get("_home").origin
+	var seen := {"slid": 0, "silent": 0, "late": 0, "loud": -80.0}
+	var last := {"at": body.global_position, "still": 0}
+	var look := func() -> void:
+		var at := body.global_position
+		var speed: float = at.distance_to(last.at) * Engine.physics_ticks_per_second
+		last.at = at
+		var on := Engine.get_physics_frames() < scraping_until or (scrape != null and scrape.playing)
+		if on:
+			seen.loud = maxf(seen.loud, scrape.volume_db if scrape else loud.lisa_book_slide)
+		if speed > 0.03 and at.distance_to(home) < gap:
+			last.still = 0
+			seen.slid += 1
+			seen.silent += 0 if on else 1
+		elif speed < 0.005 or at.distance_to(home) > gap + 0.03:
+			last.still += 1
+			if on:
+				seen.late = maxi(seen.late, last.still)
+	t.get_tree().physics_frame.connect(look)
+	await move.call()
+	t.get_tree().physics_frame.disconnect(look)
+	return seen
+
+
+func _check_scrape(t: Node, what: String, seen: Dictionary, at_least: int) -> void:
+	t.check("%s is heard for as long as the book slides (%d of %d steps silent)" % [what, seen.silent, seen.slid],
+			seen.slid >= at_least and seen.silent <= 4)
+	t.check("and it is silent as soon as the book is still (%d steps)" % seen.late, seen.late <= 5)
+
+
 # A book on the top shelf comes out by its spine, and pushed back nearly home it closes itself.
 func _sliding_book(t: Node) -> void:
 	var book: Slide = t._holdable("moving book 4", ROOM)
@@ -89,35 +127,45 @@ func _sliding_book(t: Node) -> void:
 		return
 	var box := _box(book.part)
 	var spine := Vector3(box.end.x - 0.01, box.get_center().y, box.get_center().z)   # the books face east, into the room
-	var since := heard.size()
 	await t._go(t.left, spine + Vector3(0.3, 0, 0))
 	await t._go(t.left, spine)
 	await t._grip(t.left, true)
 	t.check("a hand takes a book by its spine", book.holder == t.left)
-	var began := []
-	book.opened.connect(func(): began.append(book.offset()), CONNECT_ONE_SHOT)
-	await t._pull(t.left, book, spine, 0.13)
+	var quick := await _watch(t, book, INF, func():
+		await t._pull(t.left, book, spine, 0.13)
+		await t._frames(20))
 	await t._grip(t.left, false)
 	await t._frames(20)
 	t.check("the book slides out of the shelf (%.2f m)" % book.offset(), book.offset() > 0.1)
-	t.check("with a papery scrape", _played("lisa_book_slide", since) == 1)
-	t.check("which begins as it starts to move, %s m out" % [began], began.size() == 1 and began[0] < book.shut_within)
+	_check_scrape(t, "the papery scrape of a quick pull", quick, 15)
 	var out := spine + book._axis * book.offset()
 	await t._go(t.left, out + Vector3(0.1, 0.1, 0))
 	await t._go(t.left, out)
 	await t._grip(t.left, true)
-	await t._pull(t.left, book, out, -(book.offset() - 0.01))
-	await t._grip(t.left, false)
-	await t._frames(40)
+	var since := heard.size()
+	var back := await _watch(t, book, INF, func():
+		await t._pull(t.left, book, out, -(book.offset() - 0.01))
+		await t._grip(t.left, false)
+		await t._frames(40))
 	t.check("pushed back, it goes home (%.3f m)" % book.offset(), book.offset() < 0.003)
-	var quick: float = loud.lisa_book_slide
+	_check_scrape(t, "the scrape on its way in", back, 15)
+	t.check("home, it gives one soft knock and no other sound %s" % [heard.slice(since)],
+			heard.slice(since) == ["lisa_book_shelve"] and loud.lisa_book_shelve <= -12.0)
 	await t._go(t.left, spine)
 	await t._grip(t.left, true)
-	await t._go(t.left, spine + book._axis * 0.03, 40)
+	var slow := await _watch(t, book, INF, func():
+		await t._go(t.left, spine + book._axis * 0.125, 94)   # 1.3 seconds
+		await t._frames(20))
+	_check_scrape(t, "the scrape of a slow pull", slow, 80)
+	t.check("drawn slowly it is softer (%.0f against %.0f dB), and both are soft" % [slow.loud, quick.loud],
+			slow.loud < quick.loud - 3.0 and quick.loud <= -20.0)
+	await t._go(t.left, spine - book._axis * 0.02, 30)   # all the way in, and still in the hand
+	await t._frames(20)
+	since = heard.size()
 	await t._grip(t.left, false)
-	t.check("drawn slowly it is softer (%.0f against %.0f dB), and both are soft" % [loud.lisa_book_slide, quick],
-			_played("lisa_book_slide", since) == 2 and loud.lisa_book_slide < quick - 2.0 and quick < -15.0)
-	await t._frames(40)
+	await t._frames(20)
+	t.check("let go when it is home already, it makes no sound %s" % [heard.slice(since)], heard.size() == since and book.offset() < 0.003)
+	t.check("and the bookcase is at rest", not t._behaviour("bookcase", ROOM).is_physics_processing())
 	await t._go(t.left, t.left.global_position + Vector3(0.3, 0.2, 0))
 
 
@@ -129,25 +177,26 @@ func _loose_book(t: Node) -> void:
 		return
 	var home: Transform3D = book.body.global_transform
 	var at: Vector3 = book.body.global_transform * book.box.get_center()
-	var since := heard.size()
 	await t._go(t.right, at + Vector3(0.3, 0.05, 0))
 	await t._go(t.right, at)
 	await t._grip(t.right, true)
 	t.check("a hand takes a book from the bottom shelf", book.holder == t.right)
-	await t._go(t.right, at + Vector3(0.3, 0, 0), 30)    # out of the shelf
-	await t._go(t.right, at + Vector3(0.3, 0.6, 0), 30)  # and up to look at
+	var drawn := await _watch(t, book, 0.09, func():
+		await t._go(t.right, at + Vector3(0.3, 0, 0), 60)    # out of the shelf
+		await t._go(t.right, at + Vector3(0.3, 0.6, 0), 30))  # and up to look at
 	t.check("it comes out of the shelf (%.2f m)" % book.body.global_position.distance_to(home.origin), book.body.global_position.distance_to(home.origin) > 0.4)
-	t.check("drawn out with a papery scrape", _played("lisa_book_slide", since) == 1)
+	_check_scrape(t, "drawn out of its gap, the papery scrape", drawn, 10)
 	var back := [false]
 	var on_back := func(): back[0] = true
 	book.put_back.connect(on_back)
 	await t._go(t.right, at + Vector3(0.3, 0, 0), 30)
 	await t._go(t.right, at + Vector3(0.02, 0, 0), 30)   # nearly into its gap
+	var since := heard.size()
 	await t._grip(t.right, false)
 	await t._frames(10)
 	book.put_back.disconnect(on_back)
 	t.check("let go at its gap, it goes back in", back[0] and book.body.global_position.distance_to(home.origin) < 0.01)
-	t.check("with a soft knock", _played("lisa_book_shelve", since) == 1)
+	t.check("with one soft knock and no other sound %s" % [heard.slice(since)], heard.slice(since) == ["lisa_book_shelve"])
 	await t._go(t.right, t.right.global_position + Vector3(0.3, 0.2, 0))
 
 
