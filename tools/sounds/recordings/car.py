@@ -86,9 +86,10 @@ LOOPS = [
 # The horn's attack, the loop that follows it without a missing sample, and the release. One gain for all.
 # The long blast begins under a voice, so the attack is that of a short one near the end. It goes over into the
 # long one HORN_LEAD seconds before the loop begins, where both tones of the horn swing alike in both.
+# The click of the horn's contact, just before the tone, is left out: the tone must come with the press.
 HORN = 438608
 HORN_PEAK = -3.4
-HORN_ATTACK = (33.873, 34.07395)
+HORN_ATTACK = (33.895, 34.07395)
 HORN_LEAD, HORN_OVER = .12, .08
 HORN_LOOP = (17.75, 22.68159, .1)     # first and last second, and overlap. The loop begins after the overlap
 HORN_END = (36.24, 36.66)

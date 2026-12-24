@@ -36,7 +36,7 @@ Turn the three dials to copy the yellow columns in green. Press Start to check t
 
 **Punch clock** (`behaviours/punch_clock.gd`): take the card from the rack beside it and push its end into the slot. The clock draws it in and stamps it. With [clips from your own episodes](../../docs/audio-and-clips.md), the shift begins with a song. Pull the card out to stop it.
 
-**Vending machine** (`town/works/vendor.gd`): push one of the three keys. It lights up, the machine clunks and keeps its goods. With clips, somebody then has trouble with it. A push while they talk stops them. After the last one it is quiet for two minutes.
+**Vending machine** (`town/works/vendor.gd`): push one of the three keys. It lights up, a motor turns and it keeps its goods. With clips, somebody then has trouble with it. A push while they talk stops them. After the last one it is quiet for two minutes.
 
 **Soda can** (`behaviours/soda_can.gd`): on the table in the break room. Take it and pull the trigger to open it, then drink or pour. With clips, somebody remarks on it.
 

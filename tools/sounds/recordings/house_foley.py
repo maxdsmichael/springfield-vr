@@ -172,13 +172,13 @@ CUTS = [
     ('chandelier_jingle_1.ogg', 655239, 19.2008, 19.67, -8, 0, .10),
     ('chandelier_jingle_2.ogg', 655239, 34.3452, 35.17, -4, 0, .14),
     ('chandelier_jingle_3.ogg', 655239, 22.0486, 22.73, -4.5, 0, .10),
-    ('chandelier_jingle_4.ogg', 655239, 20.2868, 20.73, -7.5, 0, .10),
+    ('chandelier_jingle_4.ogg', 655239, 20.302, 20.73, -7.5, 0, .10),
     # The wood lands and the door settles against it, with a small rattle.
     ('hutch_glass_shut_1.ogg', 452214, 6.6856, 7.16, -11, 0, .16),
     ('hutch_glass_shut_2.ogg', 452214, 14.4896, 15.0, -13, 0, .16),
     ('hutch_glass_shut_3.ogg', 452214, 11.8465, 12.245, -10, 0, .16),
     # The door touches its frame, and the magnet pulls it home.
-    ('mirror_cabinet_shut.ogg', 119843, 3.6195, 4.25, -14, 0, .35),
+    ('mirror_cabinet_shut.ogg', 119843, 3.6345, 4.25, -14, 0, .35),
     ('spin_click_1.ogg', 417637, 72.7736, 72.863, -2.9, 0, .05),
     ('spin_click_2.ogg', 417637, 72.4872, 72.577, -1.7, 0, .05),
     ('spin_click_3.ogg', 417637, 73.0715, 73.161, -2.1, 0, .05),

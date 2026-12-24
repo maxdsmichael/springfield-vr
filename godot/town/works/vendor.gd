@@ -9,8 +9,7 @@ const ShowVoice := preload("res://lib/show_voice.gd")
 const EYE := preload("res://town/fronts/swing.gd").EYE
 const NEAR := 4.0                     # metres: with your head further away than this the keys sleep
 const TRAVEL := .009                  # metres: a pressed key still covers the plain box that the room has behind it
-const WORKS := 2.6                    # seconds from the key until the motor has run down: as long as its recording...
-const AFTER := 3.0                    # ...and to the voice
+const WORKS := 3.0                    # seconds from the key to the voice. The motor runs for the first 2.6
 const REST := 120.0
 const INSIDE := Vector3(0, .8, .5)    # z points out of the machine, whose front is at .82
 const FLAP := Vector3(0, .55, .9)
@@ -78,7 +77,7 @@ func _press(_hand: XRController3D, key: int) -> void:
 		return
 	_works.start(WORKS)
 	_motor.play()
-	voice.say(AFTER)
+	voice.say(WORKS)
 
 
 func _light(key: int) -> void:

@@ -29,7 +29,7 @@ CUES = [
     ('monument_palm_1', 862895, 10.8925, 11.255, -10, .16, 45, ''),
     ('monument_palm_2', 862895, 12.8720, 13.230, -8, .16, 45, ''),
     ('monument_palm_3', 862895, 15.1500, 15.505, -7, .16, 45, ''),
-    # A stuffed bear is moved. Whole rustles, each to its own end. The letting go is the softer kind.
+    # A stuffed bear is moved. Pieces of its rustles. The letting go is the softer kind.
     ('bear_squeeze_1', 427719, 6.3590, 6.880, -8, .10, 150, FUR),
     ('bear_squeeze_2', 427719, 2.8190, 3.410, -6, .10, 150, FUR),
     ('bear_squeeze_3', 427719, .8950, 1.170, -8, .12, 150, FUR),
