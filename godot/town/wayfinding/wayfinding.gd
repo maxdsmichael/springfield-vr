@@ -38,7 +38,7 @@ func setup(app: Node, lots: Array) -> void:
 		_b = Batch.new()
 		match site.id:
 			"school":
-				_classroom_transoms(app)
+				_office_transoms(app)
 				_school()
 			"plant":
 				_district = site.block
@@ -90,10 +90,10 @@ func _hang(w: float, h: float, rise: float, face: Color) -> void:
 	_plate(w, h, face)
 
 
-func _classroom_transoms(app: Node) -> void:
+func _office_transoms(app: Node) -> void:
 	# Keep the solid panes and their collision meshes. The stair door's and
 	# the corridor pair's transoms stay frosted.
-	var glass := app.house.get_node_or_null("school/classroom transoms") as MeshInstance3D
+	var glass := app.house.get_node_or_null("school/office transoms") as MeshInstance3D
 	if glass == null:
 		return
 	var tint := StandardMaterial3D.new()
@@ -106,19 +106,16 @@ func _classroom_transoms(app: Node) -> void:
 
 func _school() -> void:
 	_front_block()
-	# Both entrances lead to the same class. Fix the signs above the
-	# transoms, clear of the hinged door and its small host at 3.08 m.
-	for north: float in [2.35, 9.71]:
-		_mount(13.2, north, 3.37, Vector3.LEFT)
-		_plate(1.18, 0.29, BLUE)
-		_text("GRADE 4", 0.0, 0.0, 0.9, 0.16, IVORY)
+	_mount(13.2, 9.71, 3.37, Vector3.LEFT)
+	_plate(1.18, 0.29, BLUE)
+	_text("GRADE 4", 0.0, 0.0, 0.9, 0.16, IVORY)
 	_mount(11.0, 0.88, 2.89)
 	_hang(3.45, 0.47, 1.11, GREEN)
 	_arrow(-1.47, 0.0, PI, 0.25, GOLD)
 	_text("OFFICE", -0.72, 0.0, 1.04, 0.19, IVORY)
 	_b.panel(0.0, 0.0, 0.032, 0.016, 0.30, IVORY)
 	_text("GRADE 4", 0.72, 0.0, 1.06, 0.19, IVORY)
-	_arrow(1.47, 0.0, 0.0, 0.25, GOLD)
+	_arrow(1.47, 0.0, PI * 0.25, 0.25, GOLD)
 	_mount(11.0, 9.04, 3.24)
 	_hang(2.98, .38, .5, BLUE)
 	_arrow(-1.23, 0., PI, .224, GOLD)
@@ -450,7 +447,104 @@ func _window_side() -> void:
 	_text("BEANS, WEEK FIVE. PLEASE DO NOT SING TO THEM.", 0, 0, 1.6, 0.05, IVORY, 0.001)
 
 
+# School coordinates, east, north and height. The film uses this same
+# mounting point for the moving striker.
+const BELL := Vector3(13.32, 10.76, 2.62)
+
+
+func _hall_wall() -> void:
+	_mount(BELL.x, BELL.y, BELL.z, Vector3.RIGHT)
+	_b.box(Vector3(0, -0.09, 0.035), Vector3(0.18, 0.35, 0.07), Color("612e30"))
+	_b.box(Vector3(0.14, -0.14, 0.078), Vector3(0.31, 0.054, 0.06), INK)
+	# A rolled steel rim keeps the gong round even from the front row.
+	for i in 24:
+		var a := Vector3.UP.rotated(Vector3.BACK, TAU * i / 24)
+		var b := Vector3.UP.rotated(Vector3.BACK, TAU * (i + 1) / 24)
+		_b.face(a * 0.17 + Vector3.BACK * 0.06, b * 0.17 + Vector3.BACK * 0.06,
+				b * 0.14 + Vector3.BACK * 0.135, Color("ba2532"), a * 0.14 + Vector3.BACK * 0.135)
+	_oval(0, 0, 0.14, 0.14, Color("e53d39"), 0.135, 0, TAU, 24)
+	_oval(0, 0, 0.029, 0.029, GOLD, 0.14)
+	_mount(13.379, 5.75, 2.055, Vector3.RIGHT)
+	_card(-1.23, 0.13, 0.08, 0.54, 0.54, IVORY, ["BOOK", "FAIR", "FRIDAY"], BLUE)
+	_card(-0.62, -0.17, -0.13, 0.38, 0.31, MINT, ["BRING", "A BAG"])
+	_card(0.13, 0.02, -0.04, 0.87, 0.43, Color("ffe396"), ["FIELD TRIP", "SLIPS DUE MONDAY"])
+	_card(0.88, 0.14, 0.03, 0.34, 0.47, IVORY, ["MATH", "CLUB", "3 PM"])
+	_card(1.28, -0.18, 0.16, 0.44, 0.36, Color("ffad81"), ["LOST", "HAMSTER"])
+	# Each row has one solid block in the spec. Its different bindings
+	# share the sign mesh and need no individual bodies or draw calls.
+	for bay in 3:
+		for tier in 2:
+			_mount(13.68, 4.09 + 1.12 * bay, 0.1 + 0.44 * tier, Vector3.RIGHT)
+			var x := 0.012
+			for i in 14:
+				var k := i + 5 * bay + 3 * tier
+				var w := 0.046 + (k * 7 % 5) * 0.011
+				var h := 0.24 + (k * 3 % 7) * 0.021
+				var depth := 0.21 + (k % 4) * 0.012
+				var tint := BAYS[(k + bay + i % 3) % BAYS.size()]
+				_b.box(Vector3(x + w * 0.5, h * 0.5, depth * 0.5 - 0.24), Vector3(w, h, depth), tint)
+				_b.panel(x + w * 0.5, h * 0.76, depth - 0.239, w * 0.8, 0.024, IVORY)
+				x += w + 0.003
+
+
+# Loose atlas outlines in longitude and latitude on the pull-down map.
+func _continent(coast: Array, tint: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(0, coast.size(), 2):
+		points.append(Vector2(coast[i] / 300.0, coast[i + 1] / 225.0))
+	var triangles := Geometry2D.triangulate_polygon(points)
+	for i in range(0, triangles.size(), 3):
+		var a := points[triangles[i]]
+		var b := points[triangles[i + 1]]
+		var c := points[triangles[i + 2]]
+		_b.face(Vector3(a.x, a.y, .006), Vector3(b.x, b.y, .006), Vector3(c.x, c.y, .006), tint)
+
+
+func _wall_map() -> void:
+	_mount(21.953, 9.685, 1.79, Vector3.LEFT)
+	for i in range(-3, 4):
+		_b.panel(i * 0.15, 0, 0.002, 0.004, 0.92, Color("78c1df"))
+	for i in range(-2, 3):
+		_b.panel(0, i * 0.15, 0.003, 1.25, 0.004, Color("78c1df"))
+	var land := Color("89bd53")
+	_continent([-170,54, -165,68, -140,71, -119,68, -96,74, -74,70, -82,56, -62,60,
+			-55,49, -73,42, -81,25, -91,29, -96,19, -78,9, -89,10, -112,23, -128,50, -151,62], land)
+	_continent([-81,4, -71,12, -54,6, -47,-4, -35,-8, -47,-25, -65,-43, -68,-56,
+			-74,-50, -72,-26, -82,-5], GOLD)
+	_continent([-57,61, -72,78, -19,81, -28,69], IVORY)
+	_continent([-17,15, -5,35, 12,37, 32,31, 42,11, 51,12, 39,-7, 36,-20, 22,-35,
+			15,-27, 10,2, -8,5], GOLD)
+	_continent([-10,37, -7,46, 10,55, 4,62, 25,71, 43,63, 69,72, 102,76, 140,68, 176,66,
+			163,51, 140,55, 121,37, 122,20, 106,8, 98,21, 88,23, 78,6, 67,25, 51,27,
+			42,15, 34,34, 24,39, 10,43], land)
+	_continent([113,-22, 132,-12, 141,-17, 144,-10, 154,-26, 146,-39, 133,-32, 114,-35], GOLD)
+	_continent([-173,-79, -126,-71, -82,-74, -62,-65, -39,-77, 30,-70, 66,-66,
+			130,-72, 175,-78, 151,-86, -141,-86], IVORY)
+	_text("THE WORLD", 0, 0.412, 0.56, 0.062, IVORY, 0.008)
+
+
+func _student_art() -> void:
+	# Three paper cutouts on the board above the art cupboard.
+	_mount(21.944, 8.35, 1.73, Vector3.LEFT)
+	_b.panel(0, -0.06, 0.002, 0.18, 0.14, IVORY)
+	_b.face(Vector3(-0.15, 0.01, 0.004), Vector3(0.15, 0.01, 0.004), Vector3(0, 0.14, 0.004), BLUE)
+	_b.panel(0, -0.08, 0.006, 0.057, 0.1, GREEN)
+	_oval(0.15, 0.12, 0.042, 0.042, GOLD, 0.005)
+	_mount(21.944, 7.68, 1.63, Vector3.LEFT)
+	_b.panel(0, -0.13, 0.002, 0.52, 0.12, BLUE)
+	_boat(0, 0, 0.32, IVORY, 0.004)
+	_mount(21.944, 7.01, 1.73, Vector3.LEFT)
+	_b.panel(0, -0.075, 0.002, 0.014, 0.15, GREEN)
+	for i in 6:
+		var petal := Vector2.from_angle(i * TAU / 6.0) * 0.07
+		_oval(petal.x, petal.y + 0.04, 0.04, 0.04, RED, 0.004)
+	_oval(0, 0.04, 0.038, 0.038, IVORY, 0.006)
+
+
 func _classroom_details() -> void:
+	_hall_wall()
+	_wall_map()
+	_student_art()
 	# Inlaid linoleum changes the finish, keeping the same collision floor for the stools.
 	_mount(17.66, 5.74, 0.002)
 	_b.frame.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -469,7 +563,7 @@ func _classroom_details() -> void:
 	var sash := Color("9a4845")
 	for i in 3:
 		var north: float = [1.525, 3.455, 5.385][i]
-		var clear_w := 1.73
+		var clear_w := 1.5
 		_mount(21.955, north, 2.375, Vector3.LEFT)
 		for side: int in [-1,1]:
 			_b.box(Vector3(side*(clear_w+.06)*.5,0,0),Vector3(.06,2.07,.09),sash)
@@ -477,8 +571,9 @@ func _classroom_details() -> void:
 		_b.box(Vector3.ZERO,Vector3(.044,2.07,.088),sash)
 		for side: int in [-1,1]:
 			_b.box(Vector3(side*(clear_w+.044)*.25,.07,0),Vector3((clear_w-.044)*.5,.05,.088),sash)
+			_b.box(Vector3(side * clear_w * 0.25, 0.565, 0), Vector3(0.035, 0.94, 0.086), sash)
 		# Stagger the shade pulls along the window wall.
-		var width := 1.81
+		var width := clear_w + 0.08
 		var drop: float = [0.35, 0.53, 0.32][i]
 		_mount(21.893, north, 3.43, Vector3.LEFT)
 		_b.box(Vector3(0, 0, 0.018), Vector3(width, 0.076, 0.085), Color("563a41"))

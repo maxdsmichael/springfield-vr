@@ -156,6 +156,13 @@ func _opening_cues(pilot: Node) -> void:
 	var resting: float = pilot._lesson._hammer.rotation.z
 	pilot.pose(416.)
 	_check(pilot._lesson._hammer.rotation.z > resting, "hammer strikes on the school bell")
+	# Check the narrower 4:3 picture even on the square headless viewport.
+	var camera: Camera3D = pilot.camera
+	var slope := tan(deg_to_rad(camera.fov) * .5)
+	for part: Node3D in [pilot._lesson._hammer, pilot._lesson._minute]:
+		var p := camera.to_local(part.global_position)
+		_check(maxf((absf(p.x) + .27) * .75, absf(p.y) + .27) < -p.z * slope,
+				"hall bell and opposite clock framed at the strike")
 	var entry: Node3D = pilot._entry.get_child(0)
 	var live_angle := entry.rotation.y
 	pilot.pose(476.)
@@ -372,6 +379,11 @@ func run(app: Node) -> void:
 	capsule.height = 1.74
 	capsule.radius = .207
 	sweep.shape = capsule
+	# The hall wall is solid at desk height and at the old transom.
+	for height in [0.59, 2.2]:
+		var across := PhysicsRayQueryParameters3D.create(Vector3(-126.2,height,2.65),
+				Vector3(-125.1,height,2.65), Layers.WORLD | Layers.FURNITURE)
+		_check(not space.intersect_ray(across).is_empty(), "solid classroom hall wall at " + str(height))
 	# The oak pair to the cubby corridor starts shut. Open it for its walk.
 	var oak: Array[Hinge] = []
 	for side: String in ["south", "north"]:
@@ -392,6 +404,8 @@ func run(app: Node) -> void:
 					Vector2(-134.66,-4.9),Vector2(-134.66,.25)]),
 			PackedVector2Array([Vector2(-128,2.34),Vector2(-131.7,2.34),Vector2(-134.5,2.0),
 					Vector2(-135.9,2.0),Vector2(-135.9,4.1)]),
+			# Enter by the board and walk the whole aisle past the bookcase.
+			PackedVector2Array([Vector2(-128,-4.71),Vector2(-124.69,-4.71),Vector2(-124.69,3.4)]),
 			PackedVector2Array([Vector2(-128,-8.27),Vector2(-117.55,-8.3)]),
 			# In past the till, then right round the drinks island.
 			PackedVector2Array([Vector2(100,6),Vector2(100,1.57),Vector2(100,-.75),

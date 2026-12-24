@@ -37,7 +37,7 @@ None from the show. This wing is our own design. No episode, picture, floor plan
 | Servery | partition at 13.48, from 0.8, counter 0.96 m up | 2.0 m |
 | Stage steps | from 14.3, climbing east | 1.2 m |
 
-The corridor is 2.5 m wide. Nothing on its walls stands out more than 0.3 m. Two doors stay shut: the classroom's side door, seen from the reading room, and the kitchen's delivery door to the service yard.
+The corridor is 2.5 m wide. Nothing on its walls stands out more than 0.3 m. The reading room shares a solid wall with the classroom. Reach the classroom through the cubby corridor and the main hall. The kitchen's delivery door to the service yard stays shut.
 
 ## Colours
 

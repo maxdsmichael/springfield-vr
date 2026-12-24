@@ -19,7 +19,9 @@ The room measures 22 m east to west and 15 m south to north. Its ceiling is 4 m 
 
 ## Layout
 
-Follow the lockers to the rear playground. The classroom to the east has a long black board across its north wall, desks and a reading corner. The corner beside the board is a solid green wall with a closed side door and the clock. The windows start south of it. The double blue doors past the west lockers lead to the music room.
+Follow the lockers to the rear playground. The double blue doors past the west lockers lead to the music room. Across the hall, the fourth grade classroom has one door by the chalkboard.
+
+The two sides of the classroom follow the school scenes in [Kamp Krusty](https://www.simpsonsarchive.com/episodes/8F24.html) (season 4, episode 1). The west wall carries the bell, light switch, bulletin board and low bookcase with a globe. Three red sash windows face the yard on the east side. At the end of that wall the map and clock back onto the reading room. The street windows behind the desks give the opening camera its path to the board.
 
 The general office is just inside the front doors on the west side. A hatch with a wooden shutter faces the entrance, so whoever sits there sees who comes in. The office door is beside it. The principal’s office is behind the general office. Visitors pass the first room to reach the second.
 
@@ -30,7 +32,7 @@ The narrow door by the playground exit goes to the upper storey. It is for staff
 | Room | x | y | Way in |
 |---|---|---|---|
 | Hall | 8.80–13.20 | 0–15 | street and playground doors, 2.0 m |
-| Classroom | 13.32–22 | 0–11.48 | two doors from the hall |
+| Classroom | 13.32–22 | 0–11.48 | one hall door, 1.02 m |
 | Music room | 0–8.68 | 4.12–15 | blue double doors |
 | General office | 3.86–8.68 | 0–4 | 1.0 m door |
 | Principal’s office | 0–3.74 | 0–4 | 1.0 m door |
@@ -73,11 +75,11 @@ Move the mail at the entrance. Try the chalk eraser, teacher’s ruler and locke
 - **Health corner:** draw the curtain, sit on the cot and open the first aid cupboard by its knob.
 - **Principal:** sit on any of the three chairs, or drag them. Open the top drawer. Take the red or the blue book out.
 - **Corridor:** take a coat by its collar and hang it up again. Look through the lost property box. Sit on the bench. The switch by the doors turns the school’s lights.
-- **Classroom:** lift the saxophone out of its cradle and let go of it over the cradle to put it back.
+- **Classroom.** Open the green door, reach the switch and spin the globe on the bookcase. Lift the saxophone out of its cradle and let go of it over the cradle to put it back.
 
 ## Checks
 
-The room has 13 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
+The room has 15 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
 
 ## Headset walkthrough
 

@@ -2,6 +2,7 @@ extends Node3D
 ## Two opening inserts, evaluated at absolute edit time. No physics, timers,
 ## or camera movement outside the director's shots.
 const Batch := preload("res://town/exteriors/batch.gd")
+const Signs := preload("res://town/wayfinding/wayfinding.gd")
 const SLATE := Color("121416")
 const CHALK := Color("fff1cb")
 const RED := Color("cb352b")
@@ -33,7 +34,7 @@ var _jaws: Array[Node3D] = []
 var _rod := Node3D.new()
 
 
-func setup(_app: Node) -> void:
+func setup(app: Node) -> void:
 	_paint.vertex_color_use_as_albedo = true
 	_paint.vertex_color_is_srgb = true
 	_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -41,7 +42,8 @@ func setup(_app: Node) -> void:
 	_plant.position = BAY
 	add_child(_school)
 	add_child(_plant)
-	_classroom()
+	var school: Dictionary = app.lots[app.index.school]
+	_classroom(Vector3(school.rect.position.x, school.floor, school.rect.end.y))
 	_station()
 
 
@@ -79,7 +81,7 @@ func _tube(b: Batch, a: Vector3, c: Vector3, r: float, end: float, color: Color,
 		b.face(c,c+u*end,c+v*end,color)
 
 
-func _classroom() -> void:
+func _classroom(origin: Vector3) -> void:
 	var b := Batch.new()
 	b.box(Vector3(.4,-.12,-.006),Vector3(6.598,1.555,.012),SLATE)
 	# Two columns of lines, one sentence to a line, down to the ledge. The
@@ -92,8 +94,7 @@ func _classroom() -> void:
 		b.panel(-2.68+col*3.17,-.09,.007,.012,1.36,CHALK)
 	for x: float in [2.196,2.737,2.902]:
 		_tube(b,Vector3(x,-.884,.045),Vector3(x+.092,-.884,.062),.011,.011,CHALK,8)
-	# The side wall faces west. Its clock covers the room's own, so that the
-	# minute hand can reach the hour, and the electric bell sits over the door.
+	# Cover the clock on the yard side so its minute hand can reach the hour.
 	var side := Basis(Vector3.UP,-PI*.5)
 	var clock := Vector3.ZERO
 	b.frame = Transform3D(side,Vector3(4.348,.69,.70))
@@ -110,14 +111,11 @@ func _classroom() -> void:
 	var hand := Batch.new()
 	hand.box(Vector3(0,.071,0),Vector3(.017,.166,.009),INK)
 	hand.bake(_minute,"Minute",_paint,0)
-	b.frame = Transform3D(side,Vector3(4.388,.96,1.90))
-	var bell := Vector3.ZERO
-	b.box(bell,Vector3(.381,.326,.132),INK)
-	_tube(b,bell+Vector3.BACK*.06,bell+Vector3.BACK*.134,.146,.125,RED,24)
-	_circle(b,bell+Vector3.BACK*.139,.117,Color("ed5a38"))
-	_circle(b,bell+Vector3.BACK*.144,.032,GOLD)
+	# The gong stays in the school when the film ends. Only its striker moves.
+	var bell := origin + Vector3(Signs.BELL.x, Signs.BELL.z, -Signs.BELL.y)
 	_school.add_child(_hammer)
-	_hammer.transform = b.frame*Transform3D(Basis.IDENTITY,Vector3(.277,-.141,.124))
+	_hammer.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), bell - CLASS)
+	_hammer.translate_object_local(Vector3(.277,-.141,.124))
 	var striker := Batch.new()
 	striker.box(Vector3(0,.105,0),Vector3(.024,.221,.02),METAL)
 	_circle(striker,Vector3(0,.216,.016),.049,INK,12)
@@ -184,11 +182,12 @@ func _write(board: Batch, text: String, x: float, y: float, animate: int) -> voi
 
 
 func _class_pose(camera: Camera3D, seconds: float) -> void:
-	var slide := smoothstep(16.72,18.85,seconds)
-	# Close on the end of the board, then follow the chalk round the corner.
-	var eye := START.lerp(Vector3(-122.35,1.44,-1.75),slide)
-	var focus := AIM.lerp(Vector3(-117.4,.72,-5.0),slide)
-	_view(camera,eye,focus,FOV+5*slide)
+	# Pull back from the last word to see the hall bell and the clock
+	# on opposite sides of the board before the chalk drops.
+	var slide := smoothstep(16.08,17.42,seconds)
+	var eye := START.lerp(Vector3(-121.38,1.40,2.3),slide)
+	var focus := AIM.lerp(Vector3(-121.4,1.16,-6.4),slide)
+	_view(camera,eye,focus,lerpf(FOV,53.,slide))
 	var progress := clampf((seconds-15.055)/.98,0,1)*_marks.size()
 	for i in _marks.size():
 		_marks[i].visible = progress>i
