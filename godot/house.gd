@@ -206,6 +206,9 @@ func _warm_up() -> void:
 	var labels := {}      # key -> a Label3D (its material is made inside the engine)
 	var seen := {}        # material -> true, and per kind of draw
 	var seen_copies := {}
+	var keys := {}        # material -> its program key and those of what is drawn over it
+	var layouts := {}     # those keys with a mesh's layout -> true
+	var models: Array[GeometryInstance3D] = []   # the first thing of each layout, on the PC
 	for gi: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		if gi is Label3D:
 			var l := gi as Label3D
@@ -240,6 +243,29 @@ func _warm_up() -> void:
 				into_seen[m] = true
 				_warm_add(into, m)
 				m = m.next_pass
+		# On the PC a program also depends on how a mesh stores its points. The engine readies most of them by
+		# itself, but not all: the first doorways built 90 in two frames. So one thing of each kind is drawn small.
+		if Settings.pc_detail and mesh is ArrayMesh:
+			var fresh := false
+			for i in mesh.get_surface_count():
+				var m := gi.material_override
+				if m == null and gi is MeshInstance3D:
+					m = (gi as MeshInstance3D).get_active_material(i)
+				elif m == null:
+					m = mesh.surface_get_material(i)
+				if m != null and not keys.has(m):
+					var chain := []
+					var over := m
+					while over != null:
+						chain.append(_warm_key(over))
+						over = over.next_pass
+					keys[m] = chain.hash()
+				var layout_key := [keys.get(m), (mesh as ArrayMesh).surface_get_format(i), (mesh as ArrayMesh).surface_get_primitive_type(i), into == copies].hash()
+				if not layouts.has(layout_key):
+					layouts[layout_key] = true
+					fresh = true
+			if fresh:
+				models.append(gi)
 	var known_codes := {}   # code of a Shader in the scene: that one is warmed already
 	for m: Material in plain.values() + copies.values():
 		if m is ShaderMaterial:
@@ -307,6 +333,8 @@ func _warm_up() -> void:
 			copy.transform = Transform3D(Basis.IDENTITY, at)
 			copy.visible = true
 			specks.append(copy)
+	for gi in models:
+		specks.append(_warm_model(gi, Vector3(0.1, 0.0, -0.4)))
 	var listed_ms := Time.get_ticks_msec()
 	# The specks go in a few at a time, so no one frame holds up the headset for long building programs.
 	# Only frames the headset really draws count: before its session shows, frames go nowhere.
@@ -332,17 +360,54 @@ func _warm_up() -> void:
 		speck.free()
 	rig.queue_free()
 	XRToolsFade.set_fade(self, Color.TRANSPARENT)
-	print("HOUSE shader warm-up: %d materials, %d as copies, %d kinds of label, listed in %d ms, drawn in %d ms" % [
-			plain.size(), copies.size(), labels.size(), listed_ms - load_ms, Time.get_ticks_msec() - listed_ms])
+	print("HOUSE shader warm-up: %d materials, %d as copies, %d kinds of label, %d models, listed in %d ms, drawn in %d ms" % [
+			plain.size(), copies.size(), labels.size(), models.size(), listed_ms - load_ms, Time.get_ticks_msec() - listed_ms])
+
+
+# A thing's own mesh and materials, shrunk to a speck.
+func _warm_model(gi: GeometryInstance3D, at: Vector3) -> GeometryInstance3D:
+	var mesh: Mesh = null
+	var speck: GeometryInstance3D
+	if gi is MeshInstance3D:
+		mesh = (gi as MeshInstance3D).mesh
+		var one := MeshInstance3D.new()
+		one.mesh = mesh
+		for i in mesh.get_surface_count():
+			one.set_surface_override_material(i, (gi as MeshInstance3D).get_surface_override_material(i))
+		speck = one
+	else:
+		mesh = (gi as CPUParticles3D).mesh if gi is CPUParticles3D else (gi as MultiMeshInstance3D).multimesh.mesh
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = gi is CPUParticles3D or (gi as MultiMeshInstance3D).multimesh.use_colors
+		mm.use_custom_data = gi is CPUParticles3D or (gi as MultiMeshInstance3D).multimesh.use_custom_data
+		mm.mesh = mesh
+		mm.instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		var batch := MultiMeshInstance3D.new()
+		batch.multimesh = mm
+		speck = batch
+	speck.material_override = gi.material_override
+	speck.cast_shadow = gi.cast_shadow
+	var box := mesh.get_aabb()
+	var small := 0.0004 / maxf(box.get_longest_axis_size(), 0.0004)
+	speck.transform = Transform3D(Basis.from_scale(Vector3.ONE * small), at - box.get_center() * small)
+	return speck
 
 
 # Adds a material under the key of the GPU program it is drawn with, if that program is not there yet.
 func _warm_add(into: Dictionary, m: Material) -> void:
-	var key: int
+	var key := _warm_key(m)
+	if key != 0 and not into.has(key):
+		into[key] = m
+
+
+# Which GPU program a material is drawn with. 0 for none.
+func _warm_key(m: Material) -> int:
 	if m is ShaderMaterial:
 		if (m as ShaderMaterial).shader == null:
-			return
-		key = (m as ShaderMaterial).shader.get_instance_id()   # one program per Shader object
+			return 0
+		return (m as ShaderMaterial).shader.get_instance_id()   # one program per Shader object
 	elif m is BaseMaterial3D:
 		# Godot makes one shader per combination of a BaseMaterial3D's switches and modes, and which
 		# textures it has; colours and numbers are only inputs to it.
@@ -358,11 +423,8 @@ func _warm_add(into: Dictionary, m: Material) -> void:
 			parts.append(m.get(p))
 		for p in _key_textures:
 			parts.append(m.get(p) != null)
-		key = parts.hash()
-	else:
-		return
-	if not into.has(key):
-		into[key] = m
+		return parts.hash()
+	return 0
 
 
 # Materials the game makes later, so the walk can't find them on anything yet. Water and scorch marks keep
