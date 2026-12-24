@@ -14,7 +14,9 @@ const RAIN := {"rain": .55, "storm": 1.0, "hurricane": 1.0}
 const SNOW := {"flurries": .26, "snow": .72, "blizzard": .94, "snowed_in": 1.0}   # as town/weather/ground_state.gd
 const REFILL := {"flurries": 900.0, "snow": 420.0, "blizzard": 110.0, "snowed_in": 420.0}   # seconds until new snow has filled a track
 const JUMP := 1.6         # metres: a wheel that moved further since its last call was put there
-const LOCKED := 5.6       # metres a second, each second: braking harder than this slides the tyre
+const BRAKED := 5.6       # metres a second, each second: braking harder than this scuffs the tyre
+const LOCKED := 8.0       # and harder than this it slides
+const SMOKES := 4.0       # metres it slides until it smokes in full
 const ROAD := .009        # metres the town's streets are drawn above its ground (town/roads.gd), and a hair more
 const WALK := .019        # and its walks and kerbs
 const PUDDLE := .05       # deeper than this, water is thrown and heard
@@ -28,6 +30,7 @@ class Trail:
 	var at := Vector3.INF
 	var metres := 0.0      # since it touched down
 	var speed := 0.0
+	var slid := 0.0        # metres, since the tyre locked
 	var owed := 0.0        # parts of a speck not thrown yet
 	var leaves := 0.0      # and of a leaf
 	var pooled := false
@@ -74,6 +77,7 @@ var _spray_end := 0.0
 var _wing_end := 0.0
 var _fade := Timer.new()
 var _chance := RandomNumberGenerator.new()
+static var _soft: Shader
 static var _noises: Array[Texture2D] = []   # what tears the water: the game and the film share them
 var _sky := PhysicsRayQueryParameters3D.new()
 
@@ -110,7 +114,7 @@ func _draws() -> void:
 	# On the ground, over its puddles and under everything else that is see-through.
 	_track_paint.render_priority = -1
 	_track_paint.shader = preload("res://shaders/wheel_track.gdshader")
-	_spray_paint.shader = preload("res://shaders/wheel_spray.gdshader")
+	_spray_paint.shader = spray()
 	_wing_paint.shader = preload("res://shaders/wheel_splash.gdshader")
 	if _noises.is_empty():
 		_noises = [_noise(FastNoiseLite.TYPE_CELLULAR), _noise(FastNoiseLite.TYPE_SIMPLEX_SMOOTH)]
@@ -125,6 +129,17 @@ func _draws() -> void:
 	# Written once, or the first mark in play would read them all back from the graphics card.
 	for batch: MultiMeshInstance3D in [_tracks, _wings]:
 		batch.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+
+
+# On the PC a puff thins out near what is behind it. The depth it looks up is not free on the Quest.
+static func spray() -> Shader:
+	var plain: Shader = preload("res://shaders/wheel_spray.gdshader")
+	if not Settings.pc_detail:
+		return plain
+	if _soft == null:
+		_soft = Shader.new()
+		_soft.code = "#define SOFT\n" + plain.code
+	return _soft
 
 
 # Sixteen cells of noise. The cellular one tells how far it is to the nearest of many scattered points: holes that grow
@@ -353,8 +368,12 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 		if speed == 0:
 			trail.speed = 0.0   # it stopped here: pulling away is not braking
 		return
-	if brakes and trail.speed > 1.5 and (trail.speed * trail.speed - speed * speed) / (2.0 * gap) > LOCKED:
-		slip = maxf(slip, .55)
+	if brakes and trail.speed > 1.5:
+		var hard := (trail.speed * trail.speed - speed * speed) / (2.0 * gap)
+		slip = maxf(slip, .55 if hard > LOCKED else (.2 if hard > BRAKED else 0.0))
+	trail.slid = trail.slid + gap if slip > .5 else 0.0
+	if slip > .5:   # rubber smokes when it is hot
+		slip *= lerpf(.35, 1.0, minf(trail.slid / SMOKES, 1.0))
 	var from := trail.at
 	trail.at = at
 	trail.speed = speed
@@ -466,7 +485,7 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 			# On a wet street a sliding tyre raises thin spray. Thick white puffs would be smoke.
 			var kind := POWDER if snow > .02 else (MIST if rain > 0 else DUST)
 			_speck(kind, start, ahead * speed * .22 + out * (.3 + 1.3 * up) + Vector3.UP * (.4 + 1.5 * _chance.randf()),
-					.7 + .6 * up, (.42 + .75 * _chance.randf()) * big * (.7 if kind == MIST else 1.0), .22 if kind == MIST else (.62 if kind == DUST else .28 + .36 * snow), to.y)
+					.7 + .6 * up, (.42 + .75 * _chance.randf()) * big * (.7 if kind == MIST else 1.0), .22 if kind == MIST else (.8 * slip if kind == DUST else .28 + .36 * snow), to.y)
 		elif snow > .02:
 			if dice > .62:
 				_speck(CLOD, start, ahead * speed * (.1 + .3 * up) + out * (.2 + .5 * pace) + Vector3.UP * (.5 + 1.9 * pace * up),

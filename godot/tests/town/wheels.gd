@@ -336,6 +336,15 @@ func run(town: Node) -> void:
 	_check(used.call().y > 0, "a dry skid raises dust")
 	for i in marks._spray.multimesh.visible_instance_count if drawn else 0:
 		_check(int(marks._spray.multimesh.get_instance_transform(i).basis.z.x) == marks.DUST, "a dry skid is dust, not mist")
+	var smoke := {}
+	for hard: float in [4.0, 6.5, 10.0]:   # metres a second, each second
+		marks.clear()
+		for i in 100:
+			var left := 144.0 - 2.0 * hard * i * .1
+			if left > 1.0:
+				marks.roll(3, road + Vector3(i * .1, 0, 0), .19, sqrt(left), 0.0, true)
+		smoke[hard] = used.call().y
+	_check(smoke[4.0] == 0 and smoke[6.5] > 0 and smoke[6.5] * 2 < smoke[10.0], "easy braking raises none, hard braking a hint and a locked tyre a cloud (%s)" % smoke)
 
 	# The leaves in the street fly up behind a car in autumn. A slow wheel leaves them where they lie.
 	town.weather.configure("clear", "autumn")

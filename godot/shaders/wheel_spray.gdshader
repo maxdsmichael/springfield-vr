@@ -6,9 +6,12 @@ shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
 
 uniform float clock = 0.0;
+#ifdef SOFT   // on the PC: lib/wheel_marks.gd, spray()
+uniform sampler2D depths : hint_depth_texture, filter_nearest, repeat_disable;
+#endif
 varying float above;       // metres over the ground: a puff has no hard line where it meets the road
 varying flat vec4 look;   // kind, its own number from 0 to 1, share of its life gone, how solid
-varying vec3 web;         // a sheet of water: along the wheel's way and up the sheet, on the scale of its tears, and how torn it is
+varying vec3 web;         // a sheet of water: along the wheel's way and up the sheet, on the scale of its tears, and how torn it is. Else its size
 
 const vec3 PAINT[7] = vec3[](vec3(0.78, 0.92, 1.0), vec3(0.95, 0.97, 1.0),
 		vec3(0.80, 0.88, 0.95), vec3(0.93, 0.96, 1.0), vec3(0.74, 0.70, 0.64), vec3(0.45, 0.66, 0.88), vec3(1.0));
@@ -109,7 +112,7 @@ void vertex() {
 		stretch = 1.0 + min(pace * 0.30, 1.6);
 	}
 	vec2 corner = VERTEX.xy * vec2(stretch, 1.0) * size;
-	vec3 tears = vec3(0.0);
+	vec3 tears = vec3(size);
 	if (sheet) {
 		at = curtain(VERTEX.xy, MODEL_MATRIX, tears);
 		corner = vec2(0.0);
@@ -204,6 +207,10 @@ void fragment() {
 			paint = mix(vec3(0.42, 0.55, 0.80), paint, top);
 		}
 		ALPHA = body * look.w * (1.0 - look.z) * smoothstep(0.0, 0.06, look.z) * smoothstep(0.0, 0.5, above);
+#ifdef SOFT   // it thins out towards the side of a car, where a flat puff would end in a line
+		vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, textureLod(depths, SCREEN_UV, 0.0).r, 1.0);
+		ALPHA *= smoothstep(0.0, web.x * 0.8, VERTEX.z - behind.z / behind.w);
+#endif
 	}
 	ALBEDO = paint;
 	ROUGHNESS = 1.0;
