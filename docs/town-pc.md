@@ -134,7 +134,7 @@ Play Intro and F9 start with the current season, hour, weather and holiday. The 
 
 ### On a wide monitor
 
-The film keeps its height and shows more at the sides, up to 32:9. A 16:9 frame hides mistakes there, so check the sides when you change a shot. Things must drive, roll or float into the frame and out of it. Nothing may appear or vanish inside a shot. While the film runs, the front windows show the house's real rooms from across the street (`"film"` in `WINDOW_TIERS`, `godot/lib/room_view.gd`).
+The film keeps its height and shows more at the sides, up to 32:9. A 16:9 frame hides mistakes there, so check the sides when you change a shot. Things must drive, roll or float into the frame and out of it. Nothing may appear or vanish inside a shot. A low camera needs open ground: the plough leaves a gap in the snowbank where the film looks along the kerb (`LOW_SHOT` in `godot/town/weather/winter.gd`). Move the gap if you move that shot. While the film runs, the front windows show the house's real rooms from across the street (`"film"` in `WINDOW_TIERS`, `godot/lib/room_view.gd`).
 
 ### In a headset
 
