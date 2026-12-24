@@ -22,7 +22,7 @@ static func burst(into: Node, at: Transform3D, box: AABB, colour: Color, moving:
 	for i in PIECES:
 		var chip := RigidBody3D.new()
 		chip.collision_layer = 0
-		chip.collision_mask = Layers.WORLD | Layers.HAND_WORLD
+		chip.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.PAVING
 		chip.mass = 0.02
 		chip.continuous_cd = true   # thin and fast: without this they fall through the floor
 		var look := MeshInstance3D.new()

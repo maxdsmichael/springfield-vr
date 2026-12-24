@@ -1,5 +1,5 @@
-# Does every wheel stand on the ground that you see? The town draws its street 7 millimetres over the solid land, its
-# pavement 12 and some slabs 16, so what stands on the land alone is that deep in them.
+# Does every wheel, and every loose thing, stand on the ground that you see? The town draws its street 7 millimetres over
+# the solid land, its pavement 12 and some slabs 16, so what stands on the land alone is that deep in them.
 # `--only NAME,NAME` runs some parts. In a window, `--views DIR` with a private folder saves pictures at tyre height.
 # --xr-mode off --fixed-fps 72 -- --pc-detail --run-shot-script res://tests/town/on_ground.gd
 extends "res://tests/town/drive/hands.gd"
@@ -10,6 +10,7 @@ const SHADES := ["464457", "211f2e"]   # parked.gd paints these round a tyre, 4 
 const TYRE := .328       # the radius of a parked one,
 const FILM_TYRE := .322  # and of the driven ones
 const LANE := preload("res://town/roads.gd").LANE
+const THINGS := ["malt bottle 1", "toy ball", "box small"]
 
 var land: RefCounted
 var _seen := []          # the meshes near _seen_at: [mesh, its box in the world]
@@ -35,7 +36,7 @@ func run(the_app: Node) -> void:
 		_folder = args[args.find("--views") + 1]
 	add_child(_camera)
 	var only := args[args.find("--only") + 1] if "--only" in args else ""
-	for part: String in ["parked", "film", "driven"]:
+	for part: String in ["start", "parked", "film", "driven", "loose", "shards", "rolls"]:
 		if only.is_empty() or part in only.split(","):
 			print("-- ", part)
 			await call("_" + part)
@@ -197,3 +198,167 @@ func _driven() -> void:
 			if absf(foot.x) > .5 and absf(foot.z) > .5:
 				gaps.append((at.y - _drawn(at).get("y", NAN)) * 1000.0)
 		print("known: %s at home, %s mm" % [b.prop.name, _told(gaps)])
+
+
+# ---------- loose things ----------
+
+func _loose_ones() -> Array:
+	return get_tree().get_nodes_in_group(Holdable.GROUP).filter(func(h: Node) -> bool: return h is Carried and h.body and h.looks is MeshInstance3D)
+
+
+func _thing(called: String) -> Carried:
+	return _loose_ones().filter(func(h: Carried) -> bool: return h.looks.name == called)[0]
+
+
+func _solid_at(x: float, z: float) -> Vector3:
+	return Vector3(x, land.G + land.ground(x, z), z)
+
+
+# Each with paving of another thickness, all level.
+func _places() -> Array:
+	return [["the street", _solid_at(26, 17.6)], ["the pavement", _solid_at(30, land.zs[3] - 4.75)], ["our front walk", _solid_at(5.7, 9.5)],
+			["the forecourt of the shop", _solid_at(100.0, 6.4)], ["a path in the park", _path()], ["the garage floor", Vector3(14.6, 0, 2.2)]]
+
+
+func _paving_at(at: Vector3) -> float:   # millimetres over the solid land, or NAN
+	var met: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * .04, at + Vector3.DOWN * .01, Layers.PAVING))
+	return (met.position.y - at.y) * 1000.0 if met else NAN
+
+
+# The thickest slabs, 16 mm, where the land under them is level for a metre.
+func _path() -> Vector3:
+	for x in range(-90, 120):
+		for z in range(50, 72):
+			var at := _solid_at(x, z)
+			if [Vector2.ZERO, Vector2(.7, 0), Vector2(-.7, 0), Vector2(0, .3), Vector2(0, -.3)].all(func(by: Vector2) -> bool:
+					var there := _solid_at(x + by.x, z + by.y)
+					return absf(there.y - at.y) < .003 and absf(_paving_at(there) - 16.0) < .5):
+				return at
+	return Vector3.INF
+
+
+func _put(thing: Carried, foot: Vector3) -> void:   # upright, its lowest point there
+	thing.knock_free()
+	thing.body.sleeping_state_changed.emit()   # the house notes that it left its room
+	thing.body.global_transform = Transform3D(Basis.IDENTITY, foot + Vector3.DOWN * thing.box.position.y)
+	thing.body.force_update_transform()
+	thing.body.linear_velocity = Vector3.ZERO
+	thing.body.angular_velocity = Vector3.ZERO
+
+
+# How far the lowest corner of what you see of it is over the ground you see, in millimetres.
+func _over(thing: Carried) -> float:
+	var looks := thing.looks as MeshInstance3D
+	if not looks in _skips:
+		_skips.append(looks)
+		_seen_at = Vector3.INF
+	var low := Vector3.INF
+	for i in looks.mesh.get_surface_count():
+		for p: Vector3 in looks.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			var at := looks.global_transform * p
+			if at.y < low.y:
+				low = at
+	return (low.y - _drawn(low).get("y", NAN)) * 1000.0
+
+
+# Let go 10 cm over the ground it falls and lies on what you see.
+func _loose() -> void:
+	var things := THINGS.map(_thing)
+	things[0].looks.show()   # the shut fridge hides what is in it
+	for place: Array in _places():
+		var at: Vector3 = place[1]
+		player.spawn(at + Vector3(0, 0, 1.6), 0)
+		await _frames(4)
+		for i in things.size():
+			_put(things[i], at + Vector3((i - 1) * .5, .10, 0))
+		await _frames(180)
+		await get_tree().process_frame
+		var gaps := things.map(_over)
+		_check(absf(_furthest(gaps)) < NEAR, "dropped on %s, a bottle, a ball and a box lie %s mm over what you see (its paving is %.1f mm over the land)" % [place[0], _told(gaps), _paving_at(at)])
+		await _picture("dropped on " + place[0], at, Vector3.BACK)
+
+
+# The paving is there before the physics takes its first step: what lies in the yard and the street from the start stays where it
+# is, also when something wakes it. And what somehow lies on the solid land, so in the paving, is not thrown out of it.
+func _start() -> void:
+	var lie := _loose_ones().filter(func(thing: Carried) -> bool:
+		var foot := thing.body.global_transform * (thing.box.get_center() - Vector3.UP * thing.box.size.y * .5)
+		return thing != app.board_ride.board.carried and thing.seat == null and thing.holder == null and absf(foot.y - land.G - land.ground(foot.x, foot.z)) < .03 and not is_nan(_paving_at(Vector3(foot.x, foot.y - .015, foot.z))))
+	var were := {}
+	for thing: Carried in lie:
+		were[thing] = thing.body.global_position
+		_check(thing.body.global_position.distance_to(thing._home.origin) < .001, "%s lies where the room put it, %.1f mm over what you see" % [thing.looks.name, _over(thing)])
+		thing.knock_free()
+		thing.body.sleeping = false
+	var fast := {}
+	for i in 72:
+		await get_tree().physics_frame
+		for thing: Carried in lie:
+			fast[thing] = maxf(fast.get(thing, 0.0), thing.body.linear_velocity.y)
+	for thing: Carried in lie:
+		var went: Vector3 = thing.body.global_position - were[thing]
+		_check(not thing.body.freeze and went.length() < .01 and fast[thing] < .15, "%s, woken: in a second it moves %.1f mm, %.1f of them up, at %.2f m/s" % [thing.looks.name, went.length() * 1000.0, went.y * 1000.0, fast[thing]])
+	for place: Array in _places().slice(0, 5):
+		var at: Vector3 = place[1]
+		player.spawn(at + Vector3(0, 0, 1.6), 0)
+		await _frames(4)
+		var things := THINGS.map(_thing)
+		for i in things.size():
+			_put(things[i], at + Vector3((i - 1) * .5, 0, 0))
+		var up := 0.0
+		var high := 0.0
+		for i in 72:
+			await get_tree().physics_frame
+			for thing: Carried in things:
+				up = maxf(up, thing.body.linear_velocity.y)
+				high = maxf(high, thing.body.global_position.y + thing.box.position.y - at.y)
+		_check(up < .3 and high < .025, "put on the solid land under %s: it comes up %.1f mm at the most, at %.2f m/s" % [place[0], high * 1000.0, up])
+
+
+# A piece is 4 mm thick. Under the paths of the park the drawn ground goes on, 6 mm lower, and is solid too: a piece this thin comes
+# to rest on that. Until the board's paving leaves it out this is told and not judged.
+func _shards() -> void:
+	for place: Array in _places().slice(0, 5):
+		player.spawn(place[1] + Vector3(0, 0, 1.6), 0)
+		await _frames(4)
+		var shards := Shards.burst(app.house, Transform3D(Basis.IDENTITY, place[1] + Vector3.UP * .1), AABB(Vector3.ONE * -.04, Vector3.ONE * .08), Color.WHITE, Vector3.ZERO)
+		_skips.append(shards)
+		_seen_at = Vector3.INF
+		await _frames(216)
+		var gaps := []
+		for chip: RigidBody3D in shards.get_children():
+			var solid := chip.get_child(1) as CollisionShape3D
+			var box := AABB(-solid.shape.size * .5, solid.shape.size)
+			var low := Vector3.INF
+			for i in 8:
+				var corner := solid.global_transform * box.get_endpoint(i)
+				if corner.y < low.y:
+					low = corner
+			gaps.append((low.y - _drawn(low).get("y", NAN)) * 1000.0)
+		var told := "the pieces of a glass on %s lie %s mm over what you see" % [place[0], _told(gaps)]
+		if "park" in place[0]:
+			print("known: ", told)
+		else:
+			_check(absf(_furthest(gaps)) < 2.5, told)
+		_skips.erase(shards)
+		shards.queue_free()
+
+
+# A ball rolls over what is drawn, and does not leap at its joints.
+func _rolls() -> void:
+	var ball := _thing("toy ball")
+	var radius: float = ball.box.size.y * .5
+	for way: Array in [["along the street", _solid_at(20, 17.6), Vector3.RIGHT], ["along the pavement", _solid_at(26, land.zs[3] - 4.75), Vector3.RIGHT]]:
+		player.spawn(way[1] + Vector3(0, 0, 1.6), 0)
+		await _frames(4)
+		_put(ball, way[1] + Vector3.UP * .02)
+		await _frames(72)
+		ball.body.linear_velocity = way[2] * 2.0
+		ball.body.angular_velocity = Vector3.UP.cross(way[2]) * 2.0 / radius
+		var from := ball.body.global_position
+		var leap := 0.0
+		for i in 100:
+			await get_tree().physics_frame
+			leap = maxf(leap, ball.body.linear_velocity.y)
+		var went := ball.body.global_position - from
+		_check(leap < .25 and went.dot(way[2]) > 1.0, "a ball %s: %.2f m in 1.4 s, %.2f m to the side, and leaps at %.2f m/s at the most" % [way[0], went.dot(way[2]), went.cross(way[2]).length(), leap])
