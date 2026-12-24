@@ -25,7 +25,7 @@ float exposure(vec3 p) {
 // What the lacquer, the chrome and the glass of a car drawn for the PC mirror: the sky, a bright horizon, the dark line
 // of the houses and trees, and the pale street. Nothing here has a real mirror image. A dull thing sees it all soft.
 uniform float daylight = 0.0;
-uniform float open_air = 1.0;      // how far the door of its garage is open (CarWash.weather)
+uniform float open_air = 1.0;      // how far the door of its garage is open, or 2 out in the street (CarWash.weather)
 
 vec3 street(vec3 ray, float dull) {
 	float soft = 0.015 + dull * 0.45;
@@ -43,7 +43,7 @@ vec3 street(vec3 ray, float dull) {
 
 // The same for a car in its garage: a dark floor, walls and a paler ceiling, and the street only where the door is open.
 vec3 around(vec3 ray, float dull, vec3 p) {
-	float share = outside ? 1.0 : open_air * exposure(p);
+	float share = outside && !roams || open_air > 1.5 ? 1.0 : open_air * smoothstep(1.42, 2.34, p.z);
 	if (share > 0.99) { return street(ray, dull); }
 	float soft = 0.12 + dull * 0.5;
 	vec3 hall = mix(vec3(0.09, 0.085, 0.10), vec3(0.25, 0.24, 0.30), smoothstep(-0.2 - soft, soft, ray.y));

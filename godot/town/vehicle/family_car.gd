@@ -518,7 +518,7 @@ func _cut_wheels(house: Node) -> void:
 			var hull := ArrayMesh.new()        # never the glass, or ink fills the windows
 			for i in from.size():
 				if not from[i] in panes:
-					hull.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, prop.mesh.surface_get_arrays(i))
+					hull.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, prop.mesh.surface_get_arrays(i), [], {}, Stuff.kept(prop.mesh, i))
 			child.mesh = hull
 		elif child.material_override == house.line_material:
 			var lines := Cut.cut(child.mesh, PLACES, true)

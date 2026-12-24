@@ -121,7 +121,7 @@ Walk in from the street and stand still. Listen for one bell over the sliding do
 | `jug_water_2.ogg` | Keep. CC0. Second short bottle tap. |
 | `jug_water_3.ogg` | Keep. CC0. Third short bottle tap. |
 | `cooler_hum.ogg` | Keep. CC0. A grocery store fridge. Quiet enough to talk over. Three places start at different points. |
-| `vending_hum.ogg` | Keep. CC0. A vending machine. Only clear within a few steps of the machines. |
+| `vending_hum.ogg` | Keep. CC0. A vending machine. Only clear within a few steps of the machines. Also the love tester at Moe's, while its lamps climb. |
 
 ## What plays in the house
 
@@ -209,6 +209,9 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | PC toilets and washbasins | Close the blue valve and flush. Listen for the flush without the refill. Reopen it and lift the float to cut the hiss short. A blocked bowl gurgles when cleared. The stopper shares the bath lever and gurgle recordings. Separate takes for the pop-up cap, dry flush handle, long slow refill and overflow trickle are still wanted. |
 | Coffee machine gurgle and rocker | The coffee maker currently shares the tap stream. Source a drip brewer filling its pot and the rocker switch. |
 | Shelter cooler push pads | The stream and the jug are audible. The two pads stay silent until there is a recording of a spring-loaded dispenser button. |
+| Backyard hammock | Lying down and getting up are silent. A close recording of somebody settling into a canvas hammock, with its ropes, would fit. |
+| Town square monument | A hand laid on either tablet is silent. A close recording of a bare palm laid on polished stone, soft and without a slap, would fit. |
+| Rumpus room teddy bear | Squeezing the bear and letting it spring back are silent. A close recording of a stuffed toy pressed in one hand, and of the fabric coming back, would fit. |
 | Toaster lowering, release and ding | The timer bell comes from a recorded toaster oven. The lever and release use edited mechanical recordings. Listen for the shared knob click on the PC browning dial. A power cut should release the spring without a ding. A dedicated recording of the ratchet is still wanted. |
 | Garage door opener, relay and button | Listen for one switch click at the pressed button indoors or out, then the motor overhead. Source a dedicated garage button and relay recording. |
 | Drill from slow to full speed and biting into wood, tape pull and retract, saw and clamp | The drill uses a steady-state recorded motor segment driven directly by the analog trigger with instant torque and low-RPM feathering (6.2 s loop). Source the separate sound of the bit biting into wood. Tape sounds are stand-ins. Saw and clamp need their own recordings. |
@@ -247,7 +250,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_horn_hold.wav` | Not heard yet. The same horn held. Brighter than the horn of a big old car. CC0. |
 | `car_horn_start.wav` | Not heard yet. The horn of a modern small car begins. It runs straight into `car_horn_hold`. CC0. |
 | `car_indicator_off.ogg` | Not heard yet. The louder click of the relay. CC BY 4.0. |
-| `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. CC BY 4.0. |
+| `car_indicator_on.ogg` | Not heard yet. The softer click of the relay. That it is the lamp going on is a guess. Also the lamps of the love tester at Moe's, higher with each row. CC BY 4.0. |
 | `car_key_in.ogg` | Not heard yet. A key slides into the lock of a 1979 car. CC BY 4.0. |
 | `car_key_turn.ogg` | Not heard yet. The key turns. Two clicks. CC BY 4.0. |
 | `car_parking_brake_off.ogg` | Not heard yet. The brake springs back. CC BY 4.0. |
@@ -460,7 +463,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `land_wood.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_wood_take2.ogg` | Keep. Previously credited recording or layered recording. |
 | `land_wood_take3.ogg` | Keep. Previously credited recording or layered recording. |
-| `laundry_done.wav` | Keep. Electronic signal. |
+| `laundry_done.wav` | Keep. Electronic signal. Lower, it is the love tester's buzzer at Moe's. |
 | `laundry_drum.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `laundry_shut.wav` | Keep. Previously credited recording or layered recording. |
 | `leaf_rustle_1.ogg` | Keep. Dry leaves swishing in a park. CC0 1.0. |
@@ -630,7 +633,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `thunder_far_2.ogg` | Keep. Distant thunderclap and rumble. CC0 1.0. |
 | `thunder_near_1.ogg` | Keep. Close crack of thunder. CC BY 4.0. |
 | `thunder_near_2.ogg` | Keep. Close peal of thunder. CC0 1.0. |
-| `toaster_ding.wav` | Recorded Freesound edit. CC0. |
+| `toaster_ding.wav` | Recorded Freesound edit. CC0. Also the love tester's bell at Moe's. |
 | `toaster_down.wav` | Keep. Previously credited recording or layered recording. |
 | `toaster_pop.wav` | Keep. Previously credited recording or layered recording. |
 | `toilet_clack.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |

@@ -27,7 +27,7 @@ const PLACES := {
 const PULLS := {"front left": Vector3(-.817, .755, -.498), "front right": Vector3(.817, .755, -.498),
 		"rear left": Vector3(-.817, .755, .5038), "rear right": Vector3(.817, .755, .5038)}
 const FEWEST := 200       # triangles of a tyre
-const MOST := 1500
+const MOST := 5000        # those drawn for the PC have about 4,500
 
 
 func run(the_app: Node) -> void:
@@ -43,6 +43,7 @@ func run(the_app: Node) -> void:
 	if OS.get_name() == "macOS":        # where such numbers are measured. A busy PC takes twice as long
 		_check(spent <= 60000, "both cars take %.1f ms more to load, at most 60" % (spent / 1000.0))
 	await _trackers()
+	await _light()
 	for car: Node3D in app.family:
 		await _spray(car)
 		await _horn(car)
@@ -120,24 +121,44 @@ func _wheels(car: Node3D) -> void:
 	_check(inside == 0, "and nothing of a wheel stayed in it (%d triangles)" % inside)
 
 
-# Each surface wears what it wore, and a tyre reads the body's own dirt.
+# Every surface of the body, the doors and the lids can be dirty and washed, whoever drew it, and a tyre reads the body's own dirt.
 func _paints(car: Node3D) -> void:
 	var title: String = car.prop.name
 	var wash: Node = car._one.wash
 	wash._masks_ready()
-	var coat = wash._coats[car.prop]
-	var body: MeshInstance3D = car.prop
-	for i in body.mesh.get_surface_count():
-		var paint := body.get_surface_override_material(i) as ShaderMaterial
-		var glass: bool = body.mesh.surface_get_name(i) == "car_glass"
-		var was: int = body.mesh.get_meta("from")[i] if body.mesh.has_meta("from") else i
-		_check(paint != null and was < coat.materials.size() and paint == coat.materials[was] and paint.shader == (CarWash.GLASS_PAINT if glass else CarWash.PAINT) and glass == (i in body.get_meta("glass_surfaces")),
-				"%s: surface %s of the body wears its own paint" % [title, body.mesh.surface_get_name(i)])
+	for part: MeshInstance3D in wash._coats:
+		var panes: Array = part.get_meta("glass_surfaces", [])
+		var worn := []
+		for i in part.mesh.get_surface_count():
+			var paint := part.get_surface_override_material(i) as ShaderMaterial
+			_check(_washes(paint, wash._coats[part], CarWash.GLASS_PAINT if i in panes else CarWash.PAINT) and not paint in worn,
+					"%s: surface %d of %s wears a paint of its own that shows the dirt" % [title, i, part.name])
+			worn.append(paint)
+		_check(panes.size() == int(part == car.prop or "door" in String(part.name) or "liftgate" in String(part.name)), "and %d of them is glass" % panes.size())
 	for tyre: MeshInstance3D in car.tyres:
 		for i in tyre.mesh.get_surface_count():
-			var paint := tyre.get_surface_override_material(i) as ShaderMaterial
-			_check(paint != null and paint in coat.materials and paint.get_shader_parameter("dirt") == coat.texture and paint.shader == CarWash.PAINT,
+			_check(_washes(tyre.get_surface_override_material(i) as ShaderMaterial, wash._coats[car.prop], CarWash.PAINT),
 					"%s: %s wears the body's dirt" % [title, tyre.get_parent().name])
+
+
+func _washes(paint: ShaderMaterial, coat: RefCounted, shader: Shader) -> bool:
+	return paint != null and paint in coat.materials and paint.get_shader_parameter("dirt") == coat.texture \
+			and paint.shader in [shader, Stuff.version(shader)]
+
+
+# The lacquer mirrors the sky. A parked car rests, but the hour reaches it, its wheels too, and the roof it stands under.
+func _light() -> void:
+	var paints: Array[ShaderMaterial] = []
+	for car: Node3D in app.family:
+		paints.append(car.prop.get_surface_override_material(0))
+		paints.append(car.tyres[2].get_surface_override_material(0))
+		_check(paints.back().get_shader_parameter("open_air") == (2.0 if car._one.sedan else 0.0), "%s mirrors %s" % [car.prop.name, "the street" if car._one.sedan else "its garage"])
+	for hour: Array in [["night", 0.0], ["day", 1.0]]:
+		app.house.set_time_of_day(hour[0])
+		await _frames(2)
+		var seen := paints.map(func(paint: ShaderMaterial) -> float: return paint.get_shader_parameter("daylight"))
+		_check(seen.all(func(light: float) -> bool: return absf(light - hour[1]) < .1) and app.family.all(func(car: Node3D) -> bool: return not car._one.is_processing()),
+				"by %s both cars rest, and their paint has this much daylight: %s" % [hour[0], seen])
 
 
 # The wagon has walls round it: from close beside each car, with the car's own solid shape only.

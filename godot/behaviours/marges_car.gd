@@ -614,7 +614,8 @@ func _meet_weather() -> void:
 	# Only the tail of the wagon catches windblown rain under the raised shutter.
 	var gap := float(_opener.opening) if _opener else 0.0
 	# In the town every car carries the same snow, and gets it from town/seasons/landscape.gd.
-	wash.weather("" if app.has_meta("town") and mode in Settings.SNOW_LEVELS else mode, _wet if car else 1.0 if sedan else gap)
+	wash.weather("" if app.has_meta("town") and mode in Settings.SNOW_LEVELS else mode, _wet if car else 1.0 if sedan else gap, \
+			2.0 if (car.open if car else sedan) else gap)
 	radio.set_storm(mode == "storm" or mode == "hurricane")
 	if _yard:
 		_yard.set_snow(mode in Settings.SNOW_LEVELS, gap)

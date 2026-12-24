@@ -139,7 +139,7 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `door_slam`, `door_slam_take2` | A hard slam and the frame's short resonance | sethlind and SarahAGGross, CC0 |
 | `door_rattle` | Trying the locked handle | SarahAGGross, CC0 |
 | `door_knock`, `door_knock_take2`, `door_knock_take3` | Knuckles rapping on a wooden door panel ([lib/interact/door.gd](../lib/interact/door.gd)) | Kenney, Impact Sounds |
-| `knob_chunk` | Firm switch stops, including the TV channel selector and door thumb-turn | Recorded radio switch, Freesound, CC0 |
+| `knob_chunk` | Firm switch stops, including the TV channel selector and door thumb-turn, and the works of the plant's vending machine | Recorded radio switch, Freesound, CC0 |
 | `knob_click` | Small rotary steps, buttons, hutch doors, washer cap and toaster dial | Recorded multimeter dial, Freesound, CC0 |
 | `phone_lift`, `phone_seat` | The receiver releases the hook and settles back into the cradle | ThunderQuads on Freesound, CC0 |
 | `wall_on_1`, `wall_on_2`, `wall_off_1`, `wall_off_2` | Each wall toggle alternates two takes in each direction | dr19 on Freesound, CC0 |

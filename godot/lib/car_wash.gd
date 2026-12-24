@@ -66,7 +66,7 @@ var roams := false                 # a car of the town: where it stands decides 
 var _house: House        # knows the hour, for paint that mirrors the sky
 var _day := -1.0
 var _outside := false
-var _open_air := -1.0    # and how far its garage is open: what the paint mirrors
+var _open_air := -1.0    # and how much of the street its paint mirrors: see weather()
 var _weather := Vector2.ZERO
 var _wash_water := 0.0
 var _swept := 0.0
@@ -202,20 +202,33 @@ func _glossy(coat: Coat, plain: BaseMaterial3D) -> ShaderMaterial:
 	return paint
 
 
-# The colours that only the drawing has are on one surface more. And the lacquer has to know how bright the sky is.
+# The colours that only the drawing has are on one surface more. lib/pc_detail.gd calls this as soon as the drawn body is
+# in place: in the town the wheels are cut out of it soon after, and they take the paints it has then.
+func dress_drawing() -> void:
+	if not Stuff.on():
+		return
+	for mesh: MeshInstance3D in _coats:
+		var panes := []
+		for i in mesh.mesh.get_surface_count():
+			var plain := mesh.get_surface_override_material(i) as BaseMaterial3D
+			if plain and plain.vertex_color_use_as_albedo:
+				mesh.set_surface_override_material(i, _glossy(_coats[mesh], plain))
+			var paint := mesh.get_surface_override_material(i) as ShaderMaterial
+			if paint and paint.shader in [GLASS_PAINT, Stuff.version(GLASS_PAINT)]:
+				panes.append(i)
+		mesh.set_meta("glass_surfaces", panes)
+
+
+# The lacquer has to know how bright the sky is. A parked car rests, so the house tells it when the hour changes.
 func _keep_glossy() -> void:
 	if _house == null:
 		var top: Node = _car
 		while top and not top is House:
 			top = top.get_parent()
 		_house = top
-		for mesh: MeshInstance3D in _coats:
-			for i in mesh.mesh.get_surface_count():
-				var plain := mesh.get_surface_override_material(i) as BaseMaterial3D
-				if plain and plain.vertex_color_use_as_albedo:
-					mesh.set_surface_override_material(i, _glossy(_coats[mesh], plain))
-	if _house == null:
-		return
+		if _house == null:
+			return
+		_house.daylight_changed.connect(_keep_glossy.unbind(1))
 	var hours := House.time_weights(_house.solar_hour)
 	var day := hours.x + .45 * (1.0 - hours.x) * clampf(hours.y + hours.z, 0.0, 1.0)
 	if not is_equal_approx(day, _day):
@@ -646,14 +659,16 @@ func dry(body: CollisionObject3D, seconds: float) -> void:
 			m.set_shader_parameter("wetness", coat.wet)
 
 
-func weather(mode: String, exposure: float) -> void:
+# exposure: how much of the rain falls on it. open_air: how far the door of its garage is open, 0 to 1, or 2 out in the
+# street. The paint mirrors that at once. A car of the town gets wet slowly, so for it the two are not the same.
+func weather(mode: String, exposure: float, open_air := exposure) -> void:
 	if Stuff.on():
 		_keep_glossy()
-		if not is_equal_approx(exposure, _open_air):
-			_open_air = exposure
+		if not is_equal_approx(open_air, _open_air):
+			_open_air = open_air
 			for coat: Coat in _coats.values():
 				for m in coat.materials:
-					m.set_shader_parameter("open_air", exposure)
+					m.set_shader_parameter("open_air", open_air)
 	var rain := 1.0 if mode == "storm" or mode == "hurricane" else (.69 if mode == "rain" else 0.0)
 	var frost := .45 if mode == "flurries" else 1.0 if mode in Settings.SNOW_LEVELS else 0.0
 	var next := Vector2(rain, frost) * exposure

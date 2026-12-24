@@ -8,6 +8,7 @@ const ROOF := preload("res://shaders/pc_roof.gdshader")
 const LAMP := preload("res://behaviours/lamp.gd")
 const TV := preload("res://behaviours/tv.gd")
 const FRIDGE := preload("res://behaviours/fridge.gd")
+const CarWash := preload("res://lib/car_wash.gd")
 const CLOTH := preload("res://shaders/pc_cloth.gdshader")
 const GLAZE := preload("res://shaders/pc_glaze.gdshader")
 const FURNITURE := preload("res://shaders/pc_furniture.gdshader")
@@ -46,6 +47,9 @@ func setup(home: House, app: Node) -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + "detail.json"))
 		count += _furnish(data.get("fittings", {}))
 		_joinery(data.get("edges", {}))
+		for behaviour in house.behaviours:
+			if "wash" in behaviour and behaviour.wash is CarWash:
+				behaviour.wash.dress_drawing()
 		_soften()
 		_floors(data.get("floors", {}))
 		for room: String in data.props:
