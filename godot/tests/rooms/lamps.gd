@@ -9,6 +9,9 @@ func run(t: Node) -> void:
 		t.check("without PC detail no lamp casts a light", t.app.house.find_children("BulbLight", "", true, false).is_empty())
 		return
 	_below(t)
+	var screen: Viewport = t.get_viewport()
+	var sizes := range(4).map(screen.get_positional_shadow_atlas_quadrant_subdiv)
+	t.check("a lamp keeps the size of its shadow map when you look away %s" % [sizes], sizes.min() == sizes.max())
 
 
 # A shade, a glass or a candle that hangs lower than the light stands in it, and the table stays dark.

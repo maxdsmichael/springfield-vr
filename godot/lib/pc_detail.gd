@@ -153,6 +153,14 @@ func _environment(env: Environment) -> void:
 		env.glow_hdr_threshold = 1.06
 		env.glow_bloom = 0.04
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	# By default the engine gives a lamp a smaller map as you look away from it, and from one frame to the
+	# next the wall shades itself in stripes. Here all maps are alike, 64 of them: enough for the whole house.
+	var screen := house.get_viewport()
+	var device := RenderingServer.get_rendering_device()
+	if not device or device.limit_get(RenderingDevice.LIMIT_MAX_TEXTURE_SIZE_2D) >= 8192:
+		screen.positional_shadow_atlas_size = 8192
+	for quarter in 4:
+		screen.set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16)
 	sun.shadow_enabled = true
 	sun.shadow_caster_mask &= ~house.view.camera_exclusions
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
