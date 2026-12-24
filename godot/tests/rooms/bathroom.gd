@@ -167,12 +167,14 @@ func _shower(t: Node, toilet: Node) -> void:
 	toilet.flush()
 	t.check("with them somebody is about to shout", bather.talking() and not bather.player.playing)
 	toilet.flush()
+	var flushed := Time.get_ticks_msec()
 	var head: Node3D = t.app.house.get_node("parents-bathroom").find_child("shower head", true, false)
 	var from: Vector3 = bather.player.global_position
 	var shouts: bool = await Spoken.begins(t, bather, 1, 9.0)
-	var hiss := t.get_tree().current_scene.find_children("*", "AudioStreamPlayer3D", false, false).filter(func(p: AudioStreamPlayer3D) -> bool:
-		return p.playing and p.stream.resource_path.contains("toilet_") and p.stream.get_length() - p.get_playback_position() > 0.35)
-	t.check("not before the rush and the hiss of the filling bowl are over (%d still sound)" % hiss.size(), shouts and hiss.is_empty())
+	# By the lengths of the recordings: on a busy computer the loudspeaker itself runs late.
+	var waited := (Time.get_ticks_msec() - flushed) / 1000.0
+	var ends := maxf(Sounds.stream("toilet_flush").get_length(), toilet.SWIRL + Sounds.stream("toilet_refill").get_length())
+	t.check("not before the rush and the hiss of the filling bowl are over (%.1f s, they end after %.1f)" % [waited, ends], shouts and waited > ends - 0.35)
 	t.check("dull, out of this room's wall towards the other bathroom's shower", shouts
 			and t.app.house.walls.room_of(from) == "bathroom" and bather.player.max_db < 0.0
 			and from.distance_to(head.global_position) < toilet.water.global_position.distance_to(head.global_position))
