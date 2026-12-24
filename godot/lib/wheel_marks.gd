@@ -17,6 +17,7 @@ const LOCKED := 5.6       # metres a second, each second: braking harder than th
 const ROAD := .009        # metres the town's streets are drawn above its ground (town/roads.gd), and a hair more
 const WALK := .019        # and its walks and kerbs
 const PUDDLE := .05       # deeper than this, water is thrown and heard
+const LOW := .35          # how high water flies on the side of a tyre where its car is, against the other side
 const SHED := 200         # tracks that go at once when there is no room for more: the oldest
 
 class Trail:
@@ -26,6 +27,9 @@ class Trail:
 	var owed := 0.0        # parts of a speck not thrown yet
 	var leaves := 0.0      # and of a leaf
 	var pooled := false
+	var when := 0.0        # the moment it was here
+	var heave := 0.0       # how fast it threw water up here, metres a second
+	var inner := 0.0       # on which side the rest of the car is: 1 right, -1 left, 0 none
 
 var mode := "clear"        # the forecast. In the house app it decides what the ground is
 var laid := 0              # tracks laid since the last clear
@@ -292,6 +296,7 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 		trail.at = at
 		trail.metres = 0.0
 		trail.speed = absf(speed)
+		trail.heave = 0.0
 		trail.pooled = true   # it did not drive into this water: no splash for being put there
 		return
 	var gap := along.length()
@@ -320,6 +325,9 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 		_mark(trail, from + rise, at + rise, width, -minf(1.0, rain * (.45 + pool)))
 	trail.metres += gap
 	var slush: bool = _town and _town.ground.slush > .5   # old snow that melts flies as water
+	if slush or snow <= .02:
+		_curtain(trail, from + rise, at + rise, along / gap, width, speed, pool)
+	trail.when = _now
 	_throw(trail, from + rise, at + rise, along / gap, width, speed, slip, 0.0 if slush else snow, rain, pool)
 	if snow <= .02 and pool <= PUDDLE and speed > 1.5 and _town and _town.littered():
 		_scuff(trail, from + rise, at + rise, along / gap, width, speed)
@@ -393,9 +401,9 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 		rate += snow * minf(pace, 1.0) * 6.0
 	elif rain > 0:
 		rate += rain * minf(pace, 1.0) * 3.0
-		if pool > PUDDLE:
-			rate += (24.0 + 36.0 * pool) * minf(1.0, pace * 1.5) * maxf(1.0, 1.8 * big)
-	trail.owed = minf(trail.owed + gap * rate, 14.0 * maxf(1.0, 2.0 * big) if pool > PUDDLE else 14.0)
+		if trail.heave > 0:
+			rate += (10.0 + 12.0 * pool) * minf(1.0, pace * 1.5) * maxf(1.0, 1.8 * big)
+	trail.owed = minf(trail.owed + gap * rate, 14.0 * maxf(1.0, 2.0 * big) if trail.heave > 0 else 14.0)
 	var side := ahead.cross(Vector3.UP).normalized()
 	while trail.owed >= 1.0:
 		trail.owed -= 1.0
@@ -415,14 +423,11 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 			else:
 				_speck(POWDER, start, ahead * speed * .30 + out * .4 * up + Vector3.UP * (.25 + 1.3 * pace * up),
 						.5 + .5 * up, (.10 + .26 * pace) * big, .28 + .42 * snow * minf(pace, 1.0), to.y)
-		elif pool > PUDDLE and dice > .62:
-			# A sheet of water leaves both sides of the tyre, low and wide, and tears at once.
-			_speck(SHEET, start, ahead * speed * .12 + (out * speed * (.18 + .40 * up) + Vector3.UP * (.7 + speed * (.10 + .24 * up * _chance.randf()))) * minf(big, 1.0),
-					.30 + .26 * up, (.10 + .24 * pace) * big, .95, to.y)
-		elif pool > PUDDLE:
-			# Then the drops. The fastest carry furthest.
-			_speck(DROP, start, ahead * speed * (.05 + .30 * _chance.randf()) + out * speed * (.10 + .24 * up) + Vector3.UP * (.35 + speed * (.09 + .17 * up)),
-					.95, (.012 + .036 * pow(_chance.randf(), 2.0)) * big, 1.0, to.y)
+		elif trail.heave > 0:
+			# Drops fly with the curtain and past its edge. The fastest carry furthest.
+			var lift := (.40 + .75 * up) * (LOW if out.dot(side) * trail.inner > 0 else 1.0)
+			_speck(DROP, start, (ahead * (.1 + .4 * _chance.randf()) + out * (.3 + 1.1 * _chance.randf()) + Vector3.UP * lift) * trail.heave,
+					.95, (.006 + .020 * pow(_chance.randf(), 2.5)) * big, .9, to.y)
 		elif rain > 0 and dice > (.80 if width > .1 else .22):
 			# A small wheel flicks up drops. A wide tyre at speed makes mist as well, and a board with a trail of fog looks on fire.
 			_speck(DROP, start, ahead * speed * (.10 + .30 * _chance.randf()) + out * (.2 + .7 * up) + Vector3.UP * (.35 + speed * (.05 + .12 * up)),
@@ -430,6 +435,46 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 		elif rain > 0:
 			_speck(MIST, start, ahead * speed * .34 + out * .5 * up + Vector3.UP * (.2 + .7 * pace * up),
 					.35 + .4 * up, (.12 + .26 * pace) * big, .07 + .13 * rain * minf(pace, 1.0), to.y)
+
+
+# The water that a tyre squeezes out of a puddle: on each side one sheet that stands up and one that lies low and
+# wide. Each stretch begins where and when the last one ended, so together they are one curtain along the way. From
+# one frame of the film to the next a wheel can jump a whole puddle, so the depth is read in shorter steps.
+func _curtain(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: float, speed: float, pool: float) -> void:
+	var strong := 5.2 * (1.0 - exp(-speed / 6.5)) * pow(width / .19, .25) if speed > 1.2 else 0.0
+	if trail.heave == 0 and (pool <= PUDDLE or strong == 0):
+		return
+	var side := ahead.cross(Vector3.UP).normalized()
+	if trail.heave == 0:
+		trail.inner = _car_side(trail, side)
+	var gap := from.distance_to(to)
+	var steps := ceili(gap / .35)
+	var since := clampf(_now - trail.when, .001, .15) / steps
+	var step := (to - from) / steps
+	for i in steps:
+		var left := steps - 1 - i
+		var end := to - step * left
+		var wet := puddle_at(end) if left > 0 else pool
+		var before := trail.heave
+		trail.heave = strong * (.62 + .38 * sqrt(wet)) if wet > PUDDLE else 0.0
+		if before == 0 and trail.heave == 0:
+			continue
+		for hand: float in [-1.0, 1.0]:
+			var under := hand * trail.inner > 0
+			var share := LOW if under else 1.0
+			for layer in 1 if under else 2:
+				_put(Transform3D(step, Vector3(_now - since * left, since, before * share),
+						Vector3(SHEET + layer * .5 + minf(width, .4), trail.metres - gap * left / steps, hand * maxf(trail.heave * share, .001)),
+						end - step + side * hand * width * .45), .8)
+
+
+# The side where the other tyre of the axle rolls. Water thrown there stays low, or it would come up through the floor.
+func _car_side(trail: Trail, side: Vector3) -> float:
+	for id: int in _trails:
+		var off: Vector3 = _trails[id].at - trail.at
+		if off.is_finite() and absf(absf(off.dot(side)) - 1.4) < .4 and (off - side * off.dot(side)).length() < .9:
+			return signf(off.dot(side))
+	return 0.0
 
 
 # Dead leaves lie in drifts along the street, so they fly up in bursts and not in an even stream.
@@ -445,8 +490,12 @@ func _scuff(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 
 
 func _speck(kind: int, start: Vector3, velocity: Vector3, life: float, size: float, solid: float, ground: float) -> void:
+	_put(Transform3D(velocity, Vector3(_now, life, size), Vector3(kind + _chance.randf() * .99, ground, solid), start), life)
+
+
+func _put(made: Transform3D, life: float) -> void:
 	var batch := _spray.multimesh
-	batch.set_instance_transform(_next_speck, Transform3D(velocity, Vector3(_now, life, size), Vector3(kind + _chance.randf() * .99, ground, solid), start))
+	batch.set_instance_transform(_next_speck, made)
 	_next_speck = (_next_speck + 1) % batch.instance_count
 	batch.visible_instance_count = maxi(batch.visible_instance_count, _next_speck if _next_speck > 0 else batch.instance_count)
 	_spray_end = maxf(_spray_end, _now + life)

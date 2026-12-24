@@ -1,16 +1,61 @@
 // What a wheel throws up (lib/wheel_marks.gd): drops of water, clods of snow, puffs of mist, powder and
-// dust, the sheet of water that leaves a puddle, and dead leaves. The whole flight is worked out here from when and how each speck left the wheel, so nothing
-// moves them each frame, and the film can stop or jump to any moment.
+// dust, the sheet of water that leaves a puddle, and dead leaves. The whole flight is worked out here from
+// when and how each speck left the wheel, so nothing moves them each frame, and the film can stop or jump to
+// any moment.
 shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled, specular_disabled;
 
 uniform float clock = 0.0;
 varying float above;       // metres over the ground: a puff has no hard line where it meets the road
 varying flat vec4 look;   // kind, its own number from 0 to 1, share of its life gone, how solid
+varying vec3 web;         // a sheet of water: along the wheel's way and up the sheet, on the scale of its tears, and how torn it is
 
 const vec3 PAINT[7] = vec3[](vec3(0.78, 0.92, 1.0), vec3(0.95, 0.97, 1.0),
-		vec3(0.80, 0.88, 0.95), vec3(0.93, 0.96, 1.0), vec3(0.74, 0.70, 0.64), vec3(0.62, 0.80, 0.94), vec3(1.0));
+		vec3(0.80, 0.88, 0.95), vec3(0.93, 0.96, 1.0), vec3(0.74, 0.70, 0.64), vec3(0.45, 0.66, 0.88), vec3(1.0));
 const vec3 LEAF[4] = vec3[](vec3(0.78, 0.28, 0.03), vec3(0.95, 0.55, 0.07), vec3(0.64, 0.07, 0.03), vec3(0.52, 0.17, 0.03));
+
+float hash(vec2 p) {
+	p = fract(mod(p, 251.0) * vec2(0.1031, 0.1130));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x * 17.0);
+}
+
+float cloud(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f *= f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+}
+
+// One stretch of the curtain of water beside a tyre. The instance carries: the way from its first edge to its
+// second, (when the second was thrown, how long after the first, how fast the first went up), (kind + a half
+// for the low layer + the tyre's width, metres rolled at the second edge, how fast that went up, below zero on
+// the left), the first edge. All water of one edge leaves at the same moment, the top of it fastest, so it
+// stays a straight line that lands from the bottom up. Two stretches share an edge, and so they never part.
+vec3 curtain(vec2 corner, mat4 made, out vec3 tears) {
+	float second = corner.x * 0.5 + 0.5;
+	vec3 along = made[0].xyz;
+	float metres = made[2].y - length(along) * (1.0 - second);
+	float age = max(clock - made[1].x + made[1].y * (1.0 - second), 0.0);
+	float own = fract(made[2].x);
+	bool low = own > 0.49;
+	float wide = low ? own - 0.5 : own;
+	float fine = 6.0 * sqrt(0.19 / max(wide, 0.02));
+	float ripple = sin(metres * fine * 0.37 + own * 31.0) + 0.6 * sin(metres * fine * 0.83 + own * 57.0);
+	float up = max(mix(made[1].z, abs(made[2].z), second), 0.001) * (low ? 0.58 : 0.94) * (1.0 + 0.17 * ripple);
+	vec3 ahead = normalize(vec3(along.x, 0.0, along.z) + vec3(0.00001, 0.0, 0.0));
+	vec3 out_ = vec3(-ahead.z, 0.0, ahead.x) * sign(made[2].z);
+	float landed = clamp(4.905 * age / up, 0.0, 1.0);   // the share of it that is down again
+	float high = mix(landed, 1.0, corner.y * 0.5 + 0.5);
+	vec3 at = made[3].xyz + along * second;
+	float ground = at.y;
+	at += (ahead * up * 0.34 + out_ * up * (low ? 1.90 : 0.85) + vec3(0.0, up, 0.0)) * high * age;
+	at.y = max(at.y - 4.905 * age * age, ground);
+	// Where the curtain runs out at the end of a puddle it is low, not torn: there the tears go by the time in the air.
+	float torn = clamp(4.905 * age / max(up, 2.2), 0.0, 1.0);
+	tears = vec3(metres * fine + own * 40.0 + 90.0 * step(0.0, made[2].z), mix(torn, 1.0, corner.y * 0.5 + 0.5), torn);
+	return at;
+}
 
 void vertex() {
 	// The instance carries: velocity, (birth, life, size), (kind + its own number, the ground, how solid), start.
@@ -36,9 +81,6 @@ void vertex() {
 		at.y = max(at.y - 1.1 * age * age / (1.0 + 0.8 * age), more.y + 0.008);
 		size *= smoothstep(0.0, 0.04, u) * (1.0 - smoothstep(0.86, 1.0, u));
 	} else {
-		if (sheet) {
-			size *= 0.45 + 0.85 * sqrt(clamp(u, 0.0, 1.0));
-		}
 		at.y -= 4.905 * age * age;
 		going.y -= 9.81 * age;
 	}
@@ -47,13 +89,20 @@ void vertex() {
 	}
 	vec2 right = vec2(1.0, 0.0);
 	float stretch = 1.0;
-	if (kind < 0.5 || sheet) {   // a drop is drawn out along its flight, and a sheet of water opens along it
+	if (kind < 0.5) {   // a drop is drawn out along its flight
 		vec2 way = (VIEW_MATRIX * vec4(going, 0.0)).xy;
 		float pace = length(way);
 		right = pace > 0.05 ? way / pace : right;
-		stretch = sheet ? 1.25 : 1.0 + min(pace * 0.42, 2.6);
+		stretch = 1.0 + min(pace * 0.30, 1.6);
 	}
 	vec2 corner = VERTEX.xy * vec2(stretch, 1.0) * size;
+	vec3 tears = vec3(0.0);
+	if (sheet) {
+		at = curtain(VERTEX.xy, MODEL_MATRIX, tears);
+		corner = vec2(0.0);
+		look.w = 1.0;
+	}
+	web = tears;
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	look.w *= smoothstep(0.3, puff ? 5.0 : 0.8, -VERTEX.z);   // it thins as it blows past the eye
 	corner = right * corner.x + vec2(-right.y, right.x) * corner.y;
@@ -89,26 +138,18 @@ void fragment() {
 		paint = LEAF[int(look.y * 3.99)] * (p.x < 0.0 ? 0.80 : 1.0);
 		ALPHA = max(1.0 - smoothstep(edge - 0.05, edge, far), stalk) * look.w;
 	} else if (look.x > 4.5) {
-		// Water: tongues that fan out from the wheel, thin where they begin and round at the tip. They let go
-		// of the tyre as they fly, so the sheet ends as drops.
-		float skin = 0.0;
-		float bright = 0.0;
-		for (int i = 0; i < 6; i++) {
-			float n = fract(look.y * 7.0 + float(i) * 0.618);
-			float turn = (float(i) - 2.5) * 0.19 + (n - 0.5) * 0.42;
-			vec2 way = vec2(cos(turn), sin(turn));
-			vec2 q = p + vec2(0.92, 0.0);
-			float reach = (0.62 + 1.05 * fract(n * 5.3)) * (0.55 + 0.45 * look.z);
-			float from = reach * smoothstep(0.15, 1.0, look.z) * 0.92;
-			float along = clamp(dot(q, way), from, reach);
-			float h = (along - from) / max(reach - from, 0.01);
-			float r = mix(0.022, 0.050 + 0.062 * fract(n * 9.1), h * h) * (1.0 - 0.45 * look.z);
-			float off = length(q - way * along);
-			skin = max(skin, 1.0 - smoothstep(r * 0.72, r, off));
-			bright = max(bright, h * (1.0 - smoothstep(0.0, r, off)));
-		}
-		paint = mix(paint, vec3(1.0), 0.45 + 0.55 * smoothstep(0.25, 0.8, bright));
-		ALPHA = skin * 0.80 * look.w * (1.0 - smoothstep(0.80, 1.0, look.z));
+		// A thin film that one sees through, bright along each edge. Holes open in it as it flies, its top runs
+		// out in fingers, and only shreds of it come down.
+		vec2 q = web.xy + vec2(0.30 * sin(web.y * 9.0 + web.x * 1.7), 0.05 * sin(web.x * 2.9));
+		float thick = 0.60 * cloud(q * vec2(1.0, 2.4)) + 0.40 * cloud(q * vec2(2.6, 5.5) + 9.0);
+		float top = web.y / (0.55 + 0.60 * cloud(vec2(q.x * 1.7, 71.0)));   // no finger is as long as the next
+		float cut = 0.04 + 0.42 * web.z * web.z + 0.34 * smoothstep(0.55, 1.0, top) + 0.60 * smoothstep(0.92, 1.0, top);
+		float soft = max(fwidth(thick - cut), 0.015);
+		float skin = smoothstep(0.0, soft, thick - cut);
+		float rim = 1.0 - smoothstep(0.035, 0.035 + soft * 1.5, thick - cut);
+		float glint = smoothstep(0.64, 0.70, thick);
+		paint = mix(paint, vec3(1.0), max(rim, glint * 0.65));
+		ALPHA = skin * mix(0.42, 0.88, max(rim, glint * 0.45)) * look.w;
 	} else {
 		// A cloud with a few round lobes, lit from above, that thins from its edge inward.
 		float turn = atan(p.y, p.x);

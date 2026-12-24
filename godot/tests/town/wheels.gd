@@ -186,6 +186,34 @@ func _deep(town: Node, marks: Node, drawn: bool) -> void:
 	town.weather.configure("snow", "winter")
 
 
+# The water beside a tyre is one curtain: each stretch begins where the last one ended, and as high. On the side of
+# the car it stays low, or it would come up through the floor.
+func _sheets(marks: Node, deep: Vector3, drawn: bool) -> void:
+	marks.clear()
+	for i in 40:
+		for k in 2:
+			marks.roll(k + 1, deep + Vector3(i * .1 - 2, 0, -1.4 * k), .19, 8.0)
+	var last := {}
+	var high := {}
+	var stretches := 0
+	var worst := 0.0
+	for i in marks._spray.multimesh.visible_instance_count if drawn else 0:
+		var made: Transform3D = marks._spray.multimesh.get_instance_transform(i)
+		if int(made.basis.z.x) != marks.SHEET:
+			continue
+		var key := Vector3i(roundi(made.origin.z * 50), int(fposmod(made.basis.z.x, 1) > .49), signi(int(signf(made.basis.z.z))))
+		if made.basis.y.z > 0 and last.has(key):   # none before: a new curtain
+			var before: Transform3D = last[key]
+			worst = maxf(worst, (before.origin + before.basis.x - made.origin).length() + absf(absf(before.basis.z.z) - made.basis.y.z))
+		last[key] = made
+		if made.origin.z > deep.z - .7:   # the outer wheel's
+			high[key.z] = maxf(high.get(key.z, 0.0), absf(made.basis.z.z))
+		stretches += 1
+	_check(not drawn or stretches > 12 and worst < .02, "the water of a tyre hangs together (%d stretches, %.3f off)" % [stretches, worst])
+	_check(not drawn or high.has(1) and high[1] > 2.0 and high[-1] < high[1] * .5, "and stays low under the car (%s)" % high)
+	marks.clear()
+
+
 func run(town: Node) -> void:
 	var args := OS.get_cmdline_user_args()
 	var drawn := DisplayServer.get_name() != "headless"   # headless, a MultiMesh forgets where its marks are
@@ -279,6 +307,7 @@ func run(town: Node) -> void:
 	for i in 40:
 		marks.roll(1, deep + Vector3(i * .1 - 2, 0, 0), .19, 1.0)
 	_check(splash > 25 and splash > used.call().y * 2, "speed makes the splash (%d, slowly %d)" % [splash, used.call().y])
+	_sheets(marks, deep, drawn)
 
 	# The street stays wet for minutes, and a tyre still throws that water.
 	town.seasons.forecast("summer", "clear")
