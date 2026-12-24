@@ -279,6 +279,10 @@ How it works is in [interactions.md](interactions.md). The gym has a floor lamp 
 
 **A dimmer** in place of a light switch is a prop with `"behaviour": "dimmer"` and one part with a `knob` that has `turns`: `"knob": {"axis": [1, 0, 0], "turns": [0, 180]}`. At 0, where it starts, the lights are full; turned to the other stop, they are off, in four steps between. The dining room has one, on the game's switch plate.
 
+### Trays
+
+A loose tray with `"behaviour": "tea_tray"` carries what stands on it. Nothing else goes in the spec: each loose thing whose foot is on the tray rides along, comes away in the hand and goes back to its place.
+
 ### Couches and TVs
 
 A prop with `"behaviour": "couch"` can be sat on. Nothing else goes in the spec: the seats are found from its shape (the low part along its front is the seat). Squeeze a hand on a cushion to sit there. How it works is in [interactions.md](interactions.md), "Sitting".

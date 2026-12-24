@@ -244,7 +244,7 @@
     {"name": "magazine stack 1", "tag": "grabbable", "material": "paper", "source": {"model": "letters"}, "fit": {"y": 0.24}, "rot": 88, "at": {"x": 4.21, "y": 0.507, "z": {"bottom": 0.481}}},
     {"name": "magazine stack 2", "tag": "grabbable", "material": "paper", "source": {"model": "letters"}, "fit": {"y": 0.24}, "rot": 92, "at": {"x": 4.63, "y": 0.507, "z": {"bottom": 0.481}}},
     {"name": "clerk stool", "tag": "grabbable", "material": "metal", "mass": 3.2, "source": {"model": "shop_stool"}, "fit": {"z": 0.6}, "at": {"x": 10.026, "y": 3.756}},
-    {"name": "coffee tray", "tag": "grabbable", "material": "metal", "source": {"model": "tea_tray"}, "fit": {"x": 0.26}, "at": {"x": 9.32, "y": 7.16, "z": {"bottom": 0.901}}},
+    {"name": "coffee tray", "tag": "grabbable", "behaviour": "tea_tray", "material": "metal", "source": {"model": "tea_tray"}, "fit": {"x": 0.26}, "at": {"x": 9.32, "y": 7.16, "z": {"bottom": 0.901}}},
     {"name": "coffee sugar pot", "tag": "grabbable", "material": "ceramic", "source": {"model": "sugar_pot"}, "fit": {"z": 0.145}, "at": {"x": 9.32, "y": 7.16, "z": {"bottom": 0.908}}},
     {"name": "coffee station mug 1", "tag": "grabbable", "material": "ceramic", "vessel": {}, "colour": "#E87428", "source": {"model": "mug"}, "fit": {"z": 0.105}, "rot": 15, "at": {"x": 8.95, "y": 6.98, "z": {"bottom": 0.901}}},
     {"name": "coffee station mug 2", "tag": "grabbable", "material": "ceramic", "vessel": {}, "colour": "#FAF5E6", "source": {"model": "mug"}, "fit": {"z": 0.105}, "rot": -25, "at": {"x": 8.95, "y": 7.24, "z": {"bottom": 0.901}}},
