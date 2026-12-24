@@ -83,6 +83,12 @@ func setup(app: Node, lots: Array) -> void:
 		paint.vertex_color_is_srgb = true
 		paint.roughness = .86
 		b.bake(self, "Bar joinery and tile", paint, 24.0)
+		if Settings.pc_detail:
+			# The mirror behind the bar draws what is in the room (behaviours/mirror.gd). It is told of what is not:
+			# this joinery, the front door, and the leaded lights, which are part of the street.
+			var door: MeshInstance3D = app.get_node("Tavern entrance").leaf.get_child(0)
+			app.house.get_node("moes").set_meta("mirrored", [[(get_child(-1) as MeshInstance3D).mesh, global_transform],
+					[door.mesh, door], [Tavern.leaded_lights(app.shells.lights), Transform3D.IDENTITY]])
 		return
 
 

@@ -38,6 +38,7 @@ func run(app: Node) -> void:
 			var sky: bool = mi.get_meta("extras", {}).get("kind", "") == "sky"
 			if mi.visible and (sky or mi.name == &"StudyWindows"):
 				_failure("Opaque backing in " + room + "/" + mi.name)
+	_check_bar_mirror(app)
 	print("GLAZING openings=", total, " failures=", _failed, " rooms=", counts)
 	if _failed:
 		get_tree().quit(1)
@@ -117,6 +118,38 @@ func _check_window(app: Node, block: String, room: Node3D, box: AABB) -> void:
 	if views < 5:
 		_failure("Blocked " + room.name + str(middle) + " clear " + str(views) +
 				" glass " + str(glass.count(1)) + " opaque " + str(solid.count(1)))
+
+
+# The leaded lights belong to the street. The mirror behind the bar gets its own copy of them, or it would show blank sheets.
+func _check_bar_mirror(app: Node) -> void:
+	var found := false
+	for m: Node in get_tree().get_nodes_in_group("mirrors"):
+		if m.glass_mesh == null:
+			continue
+		var blank: PackedStringArray = load("res://tests/rooms/perf-mirror.gd").new()._blank(m)
+		if not blank.is_empty():
+			_failure("White blocks in the mirror of %s: %s" % [m._my_room_name, ", ".join(blank)])
+		if m._my_room_name != "moes":
+			continue
+		found = true
+		var colours := {}    # which window -> what is coloured glass there
+		for entry: Array in m._apart:
+			if not entry[1] is Transform3D:
+				continue
+			var arrays: Array = entry[0].mesh.surface_get_arrays(0)
+			for i in arrays[Mesh.ARRAY_VERTEX].size():
+				if arrays[Mesh.ARRAY_COLOR][i].a > .8:
+					continue
+				var at: Vector3 = entry[1] * arrays[Mesh.ARRAY_VERTEX][i]
+				for window: Dictionary in app.house.layout.windows:
+					var low := _point(window.box[0])
+					if window.room == "moes" and AABB(low, _point(window.box[1]) - low).grow(.05).has_point(at):
+						colours[window] = true
+		var all: int = app.house.layout.windows.filter(func(w: Dictionary) -> bool: return w.room == "moes").size()
+		if colours.size() != all or all == 0:
+			_failure("The bar's mirror shows %d of the tavern's %d coloured windows" % [colours.size(), all])
+	if Settings.pc_detail and not found:
+		_failure("No mirror behind the bar")
 
 
 func _check_contact(bay: StaticBody3D, pane: Vector3, wall_z: float) -> void:

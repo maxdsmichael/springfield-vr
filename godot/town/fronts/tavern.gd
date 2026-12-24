@@ -55,6 +55,7 @@ var wall: Batch
 var trim: Batch
 var lamps: Node
 static var _frames := {}    # one finished window for each size: all five are alike
+static var _hung: Array[Array] = []    # and where they hang: the frame of the wall, the hole
 
 
 func build(shell: Batch, detail: Batch, lights: Node, w: float, h: float,
@@ -207,7 +208,29 @@ func side_light(shell: Batch, detail: Batch, lights: Node, hole: Rect2) -> void:
 	_window(hole)
 
 
+# The windows once more, glass and lead in one mesh: the mirror behind the bar shows them (behaviours/mirror.gd), and
+# cannot take them out of the street's meshes. `lights`: town/lights/windows.gd, done with its own glass.
+static func leaded_lights(lights: Node) -> ArrayMesh:
+	var all := Solids.new()
+	var again := new()
+	again.wall = all
+	again.trim = all
+	again.lamps = lights
+	lights._glass = all
+	for window in _hung:
+		all.frame = window[0]
+		again._fill(window[1])
+	lights._glass = null
+	_hung.clear()
+	return all.mesh_with(null)
+
+
 func _window(hole: Rect2) -> void:
+	_hung.append([wall.frame, hole])
+	_fill(hole)
+
+
+func _fill(hole: Rect2) -> void:
 	var size := Vector2i((hole.size*1000.0).round())
 	if not _frames.has(size):
 		_frames[size] = _leaded(hole.size.x, hole.size.y)

@@ -122,6 +122,11 @@ func set_daylight(amount: float, low: Color, high: Color) -> void:
 	glazing.set_shader_parameter("sky_high", Vector3(high.r, high.g, high.b))
 
 
+# How strong the colours of stained glass are now, as glazing.gdshader has it. A mirror asks (behaviours/mirror.gd).
+func burn(block: String) -> float:
+	return lerpf(.53 if _power.get(block, true) else .53 * .25, 1.0, glazing.get_shader_parameter("daylight"))
+
+
 # Fixed glass lives next to the light switch, never under it. The back
 # walls of unbuilt rooms can light up without painting over the window.
 func clear(frame: Transform3D, x: float, y: float, w: float, h: float, z: float) -> void:

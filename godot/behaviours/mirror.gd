@@ -52,7 +52,9 @@ uniform vec3 wash : source_color = vec3(0.78, 0.90, 0.95);
 #ifdef LAMPS
 // The PC lights its rooms with lamps. The engine's lamps would fall on the glass, not on the room behind you, so
 // their light is worked out here: each lamp has its own mirror image, and the room's soft light comes on top.
-uniform float shines = 0.0;       // 1: it glows by itself and takes no light. 2: furniture with a lit bulb in it
+uniform float shines = 0.0;       // 1: it glows by itself and takes no light. 2: furniture with a lit bulb in it. 3: some of it is coloured glass
+uniform vec3 beyond : source_color = vec3(0.0);   // the sky outside that glass
+uniform float burn = 1.0;         // and how strong its colours are at this hour
 uniform float fill = 0.0;         // the least light it is in
 uniform vec3 ambient = vec3(1.0);
 uniform int lamp_count = 0;
@@ -62,6 +64,7 @@ uniform vec4 lamp_way[LAMPS];     // which way a spot light points, and the cosi
 uniform float lamp_rim[LAMPS];    // how soft the edge of the cone is
 varying vec3 v_world;
 varying vec3 v_normal;
+varying float v_solid;            // coloured glass is less than 1
 #endif
 
 varying vec3 v_glass;
@@ -100,6 +103,7 @@ void vertex() {
 #ifdef LAMPS
 	v_world = world;
 	v_normal = MODEL_NORMAL_MATRIX * NORMAL;
+	v_solid = COLOR.a;
 #endif
 	// Homogeneous glass coordinates. Divide after interpolation so a wall
 	// crossing the mirror plane clips correctly even on large triangles.
@@ -157,7 +161,9 @@ void fragment() {
 		}
 	}
 #ifdef LAMPS
-	if (shines != 1.0) {
+	if (shines == 3.0 && v_solid < 0.9) {
+		ALBEDO = mix(beyond * 0.36, v_col * burn, v_solid);   // the street, as town/lights/glazing.gdshader has it
+	} else if (shines != 1.0) {
 		vec3 side = normalize(v_normal) * (v_facing > 0.0 ? -1.0 : 1.0);   // the side you see
 		vec3 light = ambient;
 		for (int i = 0; i < lamp_count; i++) {   // each fades as the engine's own do
@@ -171,7 +177,7 @@ void fragment() {
 		}
 		ALBEDO *= max(light, vec3(fill));
 	}
-	if (shines > 1.5) {   // as pc_furniture.gdshader
+	if (shines == 2.0) {   // as pc_furniture.gdshader
 		ALBEDO += UV.y * UV.y * (v_col * vec3(1.6, 1.27, 0.89) + vec3(0.12, 0.04, 0.01));
 	}
 #endif
@@ -265,7 +271,9 @@ var _pair_ball := PackedVector4Array()    # each copy's bounding ball, where it 
 var _pair_seen := PackedByteArray()       # 1 where that ball is in the view through the glass (_glass_view)
 var _cull_eye := Vector3.INF              # where the eye was when they were last culled
 var _cull_planes: Array[Plane] = []
-var _apart: Array[Array] = []             # copies that need no following: [the copy, its original]. They share what moves in them
+var _apart: Array[Array] = []             # copies that need no following: [the copy, its original or the place of that]. They share what moves in them
+var _town_mat: ShaderMaterial             # what the town put into the room (_ensure_room_reflection), or null
+var _burn := -1.0                         # how strong the colours of its glass are now
 var _room_carried: Array[Carried] = []
 var _room_built := false
 var _my_room_name := ""
@@ -732,13 +740,33 @@ func _ensure_room_reflection() -> void:
 		var part := String(mi.name).to_lower()
 		if made or "shade" in part or "bulb" in part or "lamp" in part or "light" in part:   # as lamp.gd finds what glows
 			_lamp_pairs.append(_pair_src.size())
-		_pair_src.append(mi)
-		_pair_dst.append(clone)
-		_pair_moving.append(1 if made or _belongs_to_moving(mi) else 0)
-		_pair_ball.append(Vector4.ZERO)
-		_pair_seen.append(1)
+		_pair(mi, clone, made or _belongs_to_moving(mi))
+	# What the town gave the room, as [mesh, its place or the part that moves it]: joinery, a door from the street, and
+	# leaded windows, which are part of the street.
+	for piece: Array in room.get_meta("mirrored", []):
+		if _town_mat == null:
+			_town_mat = _make_refl_mat(Color.WHITE, false, null, 2)
+			_town_mat.set_shader_parameter("shines", 3.0)
+		var copy := MeshInstance3D.new()
+		copy.mesh = piece[0]
+		copy.material_override = _town_mat
+		copy.ignore_occlusion_culling = true
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_refl_room_root.add_child(copy)
+		if piece[1] is MeshInstance3D:
+			_pair(piece[1], copy, true)
+		else:
+			_apart.append([copy, piece[1]])
 	_last_refl = Transform3D(Basis.IDENTITY, Vector3.INF)
 	_sync_uniforms()
+
+
+func _pair(part: MeshInstance3D, copy: MeshInstance3D, moving: bool) -> void:
+	_pair_src.append(part)
+	_pair_dst.append(copy)
+	_pair_moving.append(1 if moving else 0)
+	_pair_ball.append(Vector4.ZERO)
+	_pair_seen.append(1)
 
 
 # Many of a kind drawn as one: the balls on the pool table, the rings of a curtain. The copy in the glass shares the
@@ -795,6 +823,12 @@ func _sync_light(refl: Transform3D) -> void:
 		_sky_mat.set_shader_parameter("base_color", now[1])
 		for part: String in MIST:
 			(_fog_quad.material_override as ShaderMaterial).set_shader_parameter(part, (MIST[part] as Color) * tint)
+	if _town_mat:
+		var burn: float = app.shells.lights.burn(app.lots[app.index[_my_room_name]].block)
+		if changed or burn != _burn:
+			_burn = burn
+			_town_mat.set_shader_parameter("burn", burn)
+			_town_mat.set_shader_parameter("beyond", now[1])
 	if Settings.pc_detail and _lamps_changed(refl):
 		changed = true
 		for m in _all_mats:
@@ -1512,11 +1546,12 @@ func _sync_reflection_poses() -> void:
 		dst.visible = shown and _pair_seen[i] == 1
 	if recull:
 		for entry in _apart:
-			var copy: MultiMeshInstance3D = entry[0]
+			var copy: GeometryInstance3D = entry[0]
 			var them = entry[1]   # untyped, as above
-			copy.visible = is_instance_valid(them) and them.is_visible_in_tree()
+			var fixed := them is Transform3D
+			copy.visible = fixed or (is_instance_valid(them) and them.is_visible_in_tree())
 			if copy.visible:
-				copy.global_transform = refl * them.global_transform
+				copy.global_transform = refl * (them if fixed else them.global_transform)
 				var box := copy.global_transform * copy.get_aabb()
 				var mid := box.get_center()
 				copy.visible = _in_view(Vector4(mid.x, mid.y, mid.z, box.size.length() * 0.5))
