@@ -546,7 +546,7 @@ func _curtain(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: f
 # whole puddle, so the depth is read in shorter steps.
 func _splash(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: float, speed: float, pool: float) -> void:
 	var gap := from.distance_to(to)
-	if trail.wing < 0 and pool <= PUDDLE and gap < .4:
+	if trail.wing < 0 and pool <= PUDDLE and gap < .5:   # .42 m is a usual step at 10 and at 15 m/s: do not ask twice
 		trail.heave = 0.0
 		return
 	var side := ahead.cross(Vector3.UP).normalized()
