@@ -84,7 +84,9 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		lid = lid_part.find_children("*", "Hinge", false, false)[0]
 		lid.released.connect(func(_hand): _watch_lid())
 		lid.hit.connect(func(_by, _at, _speed): _watch_lid())
-		lid.taken.connect(func(_hand): _falling = false)
+		lid.taken.connect(func(_hand):
+			_falling = false
+			_slam = 0.0)   # it may have fallen on a hand before, which kept it from shutting
 		lid.shut.connect(_on_lid_shut)
 		if lid_part is MeshInstance3D and (lid_part as MeshInstance3D).mesh:
 			var lbox := (lid_part as MeshInstance3D).mesh.get_aabb()

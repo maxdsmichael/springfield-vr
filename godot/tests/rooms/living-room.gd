@@ -171,7 +171,8 @@ func _piano(t: Node) -> void:
 	await t._frames(60)
 	t.check("lifted past upright and let go, the lid stays open (%.0f degrees)" % rad_to_deg(lid.angle()), rad_to_deg(lid.angle()) > 85)
 
-	# Led down by a hand all the way, it lands softly.
+	# Led down by a hand all the way, it lands softly, also when it fell on a hand before and did not shut.
+	piano._slam = 9.0
 	lid_heard.clear()
 	var open_edge := _at_angle(lid, shut_edge, rad_to_deg(lid.angle()))
 	await t._go(t.left, open_edge + Vector3(0.15, 0, 0))
