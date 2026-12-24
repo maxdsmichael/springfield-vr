@@ -14,6 +14,7 @@ func run(t: Node) -> void:
 	var sizes := range(4).map(screen.get_positional_shadow_atlas_quadrant_subdiv)
 	t.check("a lamp keeps the size of its shadow map when you look away %s" % [sizes], sizes.min() == sizes.max())
 	await _stays_in(t)
+	_steps(t)
 
 
 # A shade, a glass or a candle that hangs lower than the light stands in it, and the table stays dark.
@@ -38,6 +39,25 @@ func _below(t: Node) -> void:
 	var light := chandelier.find_child("BulbLight", true, false) as Node3D if chandelier else null
 	t.check("the chandelier's light hangs under the middle of its candles", body and light
 			and Vector2(light.global_position.x - body.global_position.x, light.global_position.z - body.global_position.z).length() < 0.02)
+
+
+# In the shade only the paint tells the tread of a concrete step from its riser.
+func _steps(t: Node) -> void:
+	for named: String in ["front step", "front steps", "patio steps"]:
+		var steps := t.app.house.find_child(named, true, false) as MeshInstance3D
+		var corners := 0
+		var alike := 0
+		for surface in steps.mesh.get_surface_count():
+			var arrays := steps.mesh.surface_get_arrays(surface)
+			if not "concrete" in steps.get_active_material(surface).resource_name:
+				continue
+			for i in arrays[Mesh.ARRAY_NORMAL].size():
+				var light: float = arrays[Mesh.ARRAY_COLOR][i].v if arrays[Mesh.ARRAY_COLOR] else 1.0
+				var up: float = arrays[Mesh.ARRAY_NORMAL][i].y
+				corners += 1
+				if up > 0.95 and light < 0.95 or absf(up) < 0.1 and light > 0.9:
+					alike += 1
+		t.check("the risers of the %s are darker than the treads (%d of %d corners are not)" % [named, alike, corners], corners > 0 and alike == 0)
 
 
 # A lamp must not shine through a closed wall, and must not go out because you look away from its room.

@@ -15,6 +15,7 @@ const FURNITURE := preload("res://shaders/pc_furniture.gdshader")
 const FLOOR := preload("res://shaders/pc_floor.gdshader")
 # What the floors of the specs are made of (rooms/stuff.json), in the order of pc_floor.gdshader's styles.
 const UNDERFOOT := {"carpet": "carpet", "wood": "floorboards", "ceramic": "china", "concrete": "concrete"}
+const RISER := Color(0.84, 0.84, 0.84)     # of the colour of the tread
 const CEILING_ENERGY := 1.7
 const PENDANT_ENERGY := 1.2
 const PARTY_WALL := 1 << 17     # drawing layer of the unseen walls that keep the light of a lamp in its room
@@ -130,6 +131,7 @@ func setup(home: House, app: Node) -> void:
 	app.weather.lightning_changed.connect(_lightning)
 	_sun_shell()
 	_walls()
+	_risers()
 	_sunlight()
 	print("PC DETAIL %d props, %d windows, %d ceiling groups" % [count, _windows.size(), _ceiling.size()])
 
@@ -139,7 +141,7 @@ func _environment(env: Environment) -> void:
 	env.ambient_light_energy = 0.32
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		env.ssao_enabled = true
-		env.ssao_radius = 0.40
+		env.ssao_radius = 0.16      # a step is 17 cm high: a wider shade wipes its edges away
 		env.ssao_intensity = 2.6
 		env.ssao_power = 1.8
 		env.ssao_light_affect = 0.42
@@ -224,6 +226,34 @@ func _window_light() -> void:
 		light.light_color = colour
 		light.light_energy = energy
 		light.visible = light.light_energy > 0.02
+
+
+# In the shade the sky lights each side of a concrete step alike, and its edges are lost. So the upright sides wear
+# a darker coat than the treads. It is in the corners of the mesh: the paint stays one, and is still drawn with the rest.
+func _risers() -> void:
+	for yard: String in house._yards:
+		for part: MeshInstance3D in house.get_node(yard).find_children("*", "MeshInstance3D", true, false):
+			var concrete := func(i: int) -> bool:
+				var paint := part.get_active_material(i) as BaseMaterial3D
+				return paint and "concrete" in paint.resource_name
+			if not part.mesh is ArrayMesh or part.get_aabb().size.y < 0.1 or not range(part.mesh.get_surface_count()).any(concrete):
+				continue
+			var coated := ArrayMesh.new()
+			for i in part.mesh.get_surface_count():
+				var arrays := part.mesh.surface_get_arrays(i)
+				if concrete.call(i):
+					var coat := PackedColorArray()
+					for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
+						coat.append(RISER.lerp(Color.WHITE, smoothstep(0.3, 0.9, normal.y)))
+					arrays[Mesh.ARRAY_COLOR] = coat
+					part.get_active_material(i).vertex_color_use_as_albedo = true
+					part.get_active_material(i).vertex_color_is_srgb = true
+				coated.add_surface_from_arrays(part.mesh.surface_get_primitive_type(i), arrays, [], {}, Stuff.kept(part.mesh, i))
+				coated.surface_set_material(i, part.mesh.surface_get_material(i))
+			var worn := range(coated.get_surface_count()).map(part.get_surface_override_material)
+			part.mesh = coated
+			for i in worn.size():
+				part.set_surface_override_material(i, worn[i])
 
 
 func _window(room: String, pane: MeshInstance3D) -> void:

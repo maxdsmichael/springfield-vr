@@ -36,7 +36,7 @@ SLICE_NEEDS = {
     'menu': {'tv-room', 'kitchen'},
     'walk-cost': {'living-room', 'front-hall', 'tv-room'},
     'house-time': {'kitchen', 'living-room', 'parents-bedroom'},
-    'lamps': {'kitchen', 'dining-room'},
+    'lamps': {'kitchen', 'dining-room', 'front-porch'},
     'media-power': {'tv-room', 'half-bath'},
     'power': {'kitchen', 'parents-bedroom', 'front-porch', 'front-hall', 'basement', 'garage', 'back-yard'},
     'freezing': {'kitchen', 'front-porch'},
