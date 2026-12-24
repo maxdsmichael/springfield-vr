@@ -138,6 +138,55 @@ func _furniture() -> void:
 	_picnic(5.6, 6.4, 0.5)
 
 
+# Evaluates a point on the picnic blanket: 0.018 m flat under every prop, two soft diagonal folds in the open
+# fabric, rounded outer corners and a soft rolled hem dropping down onto the grass.
+func _cloth_point(u: float, v: float) -> Vector3:
+	const HALF := 0.90
+	const CORNER := 0.048
+	const HEM := 0.052
+	var px := u
+	var pz := v
+	# Softly round the four outer corners.
+	var ax := absf(u) - (HALF - CORNER)
+	var az := absf(v) - (HALF - CORNER)
+	if ax > 0.0 and az > 0.0:
+		var d := Vector2(ax, az).length()
+		if d > CORNER:
+			var sc := CORNER / d
+			px = signf(u) * (HALF - CORNER + ax * sc)
+			pz = signf(v) * (HALF - CORNER + az * sc)
+	var edge_d := minf(HALF - absf(px), HALF - absf(pz))
+	var y := 0.018
+	if edge_d < HEM:
+		var t := clampf(1.0 - edge_d / HEM, 0.0, 1.0)
+		# Gentle lip up before rolling smoothly down to meet the turf.
+		y = 0.018 + 0.004 * sin(t * PI) - 0.016 * t * t
+	# Keep the cloth completely flat beneath the plates, bottle and wicker basket.
+	var clear := 1.0
+	for keep: Array in [[-0.35, 0.25, 0.16, 0.28], [0.30, 0.42, 0.16, 0.28], [-0.05, -0.25, 0.09, 0.20], [0.40, -0.42, 0.30, 0.44]]:
+		var dist := Vector2(px - keep[0], pz - keep[1]).length()
+		clear = minf(clear, smoothstep(keep[2], keep[3], dist))
+	var hem_fade := smoothstep(0.012, 0.11, edge_d)
+	var mask := clear * hem_fade
+	# Two soft diagonal fabric ridges across the open areas of the blanket.
+	var d1 := ((px + 0.44) * 0.78 + (pz - 0.22) * 0.63) / 0.072
+	var s1 := ((px + 0.44) * -0.63 + (pz - 0.22) * 0.78) / 0.56
+	var fold1 := 0.015 * exp(-d1 * d1) * maxf(0.0, 1.0 - s1 * s1)
+	var d2 := ((px - 0.12) * -0.58 + (pz - 0.52) * 0.81) / 0.068
+	var s2 := ((px - 0.12) * 0.81 + (pz - 0.52) * 0.58) / 0.62
+	var fold2 := 0.013 * exp(-d2 * d2) * maxf(0.0, 1.0 - s2 * s2)
+	y += (fold1 + fold2) * mask
+	return Vector3(px, y, pz)
+
+
+func _cloth_normal(u: float, v: float) -> Vector3:
+	const EPS := 0.008
+	var pu := _cloth_point(clampf(u + EPS, -0.90, 0.90), v) - _cloth_point(clampf(u - EPS, -0.90, 0.90), v)
+	var pv := _cloth_point(u, clampf(v + EPS, -0.90, 0.90)) - _cloth_point(u, clampf(v - EPS, -0.90, 0.90))
+	var n := pv.cross(pu)
+	return n.normalized() if n.length_squared() > 1e-10 else Vector3.UP
+
+
 # Somebody has gone to look at the ducks.
 func _picnic(x: float, z: float, yaw: float) -> void:
 	var saved := mesh.frame
@@ -148,20 +197,42 @@ func _picnic(x: float, z: float, yaw: float) -> void:
 	things.frame = mesh.frame
 	var park := mesh
 	mesh = things
+	const SUB := 7
+	var checks := [Color("#fff4e2"), Color("#e98d84"), Color("#d8473f")]
 	for i in 6:
 		for j in 6:
-			mesh.box(Vector3(-0.75 + 0.3 * i, 0.010, -0.75 + 0.3 * j), Vector3(0.3, 0.016, 0.3),
-					[Color("#fff4e2"), Color("#e98d84"), Color("#d8473f")][int(i % 2 == 0) + int(j % 2 == 0)])
+			var tint: Color = checks[int(i % 2 == 0) + int(j % 2 == 0)]
+			var first := things._points.size()
+			var u0 := -0.90 + 0.30 * i
+			var v0 := -0.90 + 0.30 * j
+			for r in SUB + 1:
+				var v := v0 + 0.30 * r / SUB
+				for c in SUB + 1:
+					var u := u0 + 0.30 * c / SUB
+					things._points.push_back(things.frame * _cloth_point(u, v))
+					things._normals.push_back(things.frame.basis * _cloth_normal(u, v))
+					things._colors.push_back(tint)
+			var stride := SUB + 1
+			for r in SUB:
+				for c in SUB:
+					var a := first + r * stride + c
+					things._indices.append_array([a, a + 1, a + stride + 1, a, a + stride + 1, a + stride])
+			if things.made:
+				things._piece(first, Vector3.RIGHT)
 	mesh.sweep(PackedVector3Array([Vector3(0.40, 0.02, -0.42), Vector3(0.40, 0.26, -0.42)]), [Color("#c98d4b"), Vector2.ZERO, Vector2(0.9, 0), Vector2(1.0, 0.03), Vector2(1.08, 0.2),
-			Color("#a86d35"), Vector2(1.13, 0.2), Vector2(1.13, 0.24), Vector2(0.0, 0.24)], 12, Vector2(0.27, 0.19))
-	mesh.pipe(Solids.flow([Vector3(0.12, 0.22, -0.42), Vector3(0.22, 0.45, -0.42), Vector3(0.40, 0.53, -0.42), Vector3(0.58, 0.45, -0.42), Vector3(0.68, 0.22, -0.42)], 4), 0.018, 0.018, Color("#a86d35"), 6)
+			Color("#a86d35"), Vector2(1.13, 0.2), Vector2(1.13, 0.24), Vector2(0.0, 0.24)], 16, Vector2(0.27, 0.19))
+	mesh.pipe(Solids.flow([Vector3(0.12, 0.22, -0.42), Vector3(0.22, 0.45, -0.42), Vector3(0.40, 0.53, -0.42), Vector3(0.58, 0.45, -0.42), Vector3(0.68, 0.22, -0.42)], 4), 0.018, 0.018, Color("#a86d35"), 8)
 	for plate: Array in [[-0.35, 0.25], [0.30, 0.42]]:
-		mesh.turn(Vector3(plate[0], 0.018, plate[1]), Vector3.UP, [Color("#fffaf0"), Vector2(0.07, 0), Vector2(0.13, 0.018), Vector2(0.11, 0.018), Vector2(0.0, 0.008)], 14)
-	mesh.ball(Vector3(-0.35, 0.055, 0.25), Vector3(0.05, 0.035, 0.05), Color("#d8a050"), 8, 5)
-	mesh.turn(Vector3(-0.05, 0.018, -0.25), Vector3.UP, [Color("#7fc0dd"), Vector2(0.045, 0), Vector2(0.05, 0.16), Vector2(0.02, 0.21), IVORY, Vector2(0.024, 0.21), Vector2(0.024, 0.24), Vector2(0, 0.24)], 10)
+		mesh.turn(Vector3(plate[0], 0.018, plate[1]), Vector3.UP, [
+				Color("#fffaf0"), Vector2(0.078, 0.0), Vector2(0.130, 0.019), Vector2(0.134, 0.022),
+				Vector2(0.131, 0.0245), Vector2(0.124, 0.024), Vector2(0.095, 0.0205),
+				Color("#fffaf0").darkened(0.08), Vector2(0.089, 0.012), Vector2(0.083, 0.0065),
+				Color("#fffaf0"), Vector2(0.050, 0.005), Vector2(0.0, 0.0045)], 40)
+	mesh.ball(Vector3(-0.35, 0.054, 0.25), Vector3(0.05, 0.035, 0.05), Color("#d8a050"), 16, 10)
+	mesh.turn(Vector3(-0.05, 0.018, -0.25), Vector3.UP, [Color("#7fc0dd"), Vector2(0.045, 0), Vector2(0.05, 0.16), Vector2(0.02, 0.21), IVORY, Vector2(0.024, 0.21), Vector2(0.024, 0.24), Vector2(0, 0.24)], 20)
 	mesh.frame = saved
-	mesh.ball(Vector3(x + 2.1, 0.13, z - 0.7), Vector3.ONE * 0.14, Color("#e8574a"), 14, 9)
-	mesh.hoop(Vector3(x + 2.1, 0.13, z - 0.7), Vector3(0.3, 1, 0.2), 0.128, 0.022, IVORY, 18, 6)
+	mesh.ball(Vector3(x + 2.1, 0.13, z - 0.7), Vector3.ONE * 0.14, Color("#e8574a"), 16, 10)
+	mesh.hoop(Vector3(x + 2.1, 0.13, z - 0.7), Vector3(0.3, 1, 0.2), 0.128, 0.022, IVORY, 20, 6)
 	mesh = park
 	things.bake(_parent, "Picnic", app.landscape.outdoors, 60.0)
 	outings.append(_parent.get_child(-1))

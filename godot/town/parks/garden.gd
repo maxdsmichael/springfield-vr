@@ -417,21 +417,66 @@ func _slat(shape: Solids, a: Vector3, b: Vector3, wide: float, thick: float, tin
 static var _bench: Solids
 
 
+# A bevelled plank for the park bench, aligned to the current frame of `shape` (kept separate from _slat).
+func _bench_plank(shape: Solids, at: Vector3, size: Vector3, tilt: float, tint: Color, bevel := 0.007) -> void:
+	shape.frame = Transform3D(Basis(Vector3.RIGHT, tilt), at)
+	shape.edge = bevel
+	shape.box(Vector3.ZERO, size, tint)
+
+
+# A small domed carriage-bolt or screw head sitting on a surface facing `out`.
+func _bolt_head(shape: Solids, at: Vector3, out: Vector3, radius: float, height: float, tint: Color, sides := 8) -> void:
+	shape.turn(at, out, [tint, Vector2(radius, 0.0), Vector2(radius * 0.76, height * 0.68), Vector2(0.0, height)], sides)
+
+
 # Its back is to the north. You can sit on it, as on the ones in the street.
 func bench(x: float, z: float, yaw: float) -> void:
 	if _bench == null:
 		_bench = Solids.new()
 		_bench.made = MADE
+		var bolt := IRON.lightened(0.35)
 		for side: float in [-0.72, 0.72]:
-			var post := Solids.flow([Vector3(side, 0.0, 0.24), Vector3(side, 0.24, 0.19), Vector3(side, 0.41, 0.20)], 3)
-			_bench.pipe(post, 0.034, 0.026, IRON, 7)
-			_bench.pipe(Solids.flow([Vector3(side, 0.0, -0.27), Vector3(side, 0.24, -0.19), Vector3(side, 0.44, -0.18), Vector3(side, 0.92, -0.33)], 3), 0.034, 0.024, IRON, 7)
-			_bench.rod(Vector3(side, 0.41, 0.21), Vector3(side, 0.41, -0.20), 0.024, IRON)
-			_bench.pipe(Solids.flow([Vector3(side, 0.66, -0.24), Vector3(side, 0.67, 0.05), Vector3(side, 0.62, 0.24), Vector3(side, 0.42, 0.21)], 4), 0.022, 0.026, IRON, 7)
+			# Front and rear legs with cast foot pads so nothing ends as a bare cut tube on the ground.
+			for foot_z: float in [0.240, -0.270]:
+				_bench.turn(Vector3(side, 0.0, foot_z), Vector3.UP, [IRON, Vector2(0.042, 0.0), Vector2(0.040, 0.009), Vector2(0.028, 0.018)], 10)
+			var front := Solids.flow([Vector3(side, 0.012, 0.240), Vector3(side, 0.210, 0.198), Vector3(side, 0.415, 0.210)], 3)
+			_bench.pipe(front, 0.027, 0.023, IRON, 8)
+			var post := Solids.flow([Vector3(side, 0.012, -0.270), Vector3(side, 0.230, -0.192), Vector3(side, 0.440, -0.184), Vector3(side, 0.905, -0.326)], 3)
+			_bench.pipe(post, 0.027, 0.022, IRON, 8)
+			# Rounded ball finial closing the top of the rear post.
+			_bench.ball(Vector3(side, 0.916, -0.330), Vector3(0.025, 0.025, 0.025), IRON, 10, 6)
+			# Seat bearer and under-seat leg brace.
+			_bench.rod(Vector3(side, 0.412, 0.228), Vector3(side, 0.412, -0.195), 0.021, IRON, 8)
+			var brace := Solids.flow([Vector3(side, 0.215, -0.192), Vector3(side, 0.248, 0.0), Vector3(side, 0.215, 0.198)], 2)
+			_bench.pipe(brace, 0.014, 0.014, IRON, 6)
+			# Curved armrest: collared into the rear post and closed on a cast-iron foot cap atop the front leg lug,
+			# clear of the front seat plank so nothing cuts raw polygons through the wood.
+			var arm := Solids.flow([Vector3(side, 0.656, -0.248), Vector3(side, 0.662, -0.02), Vector3(side, 0.625, 0.205), Vector3(side, 0.525, 0.234), Vector3(side, 0.432, 0.232)], 4)
+			_bench.pipe(arm, 0.019, 0.018, IRON, 8)
+			_bench.turn(Vector3(side, 0.656, -0.248), Vector3(0, 0.26, 0.96).normalized(), [IRON, Vector2(0.028, -0.008), Vector2(0.028, 0.012), Vector2(0.019, 0.020)], 8)
+			_bench.turn(Vector3(side, 0.410, 0.228), Vector3.UP, [IRON, Vector2(0.032, 0.0), Vector2(0.030, 0.018), Vector2(0.022, 0.030)], 10)
+		# Tie rod linking the two cast frames.
+		_bench.strut(Vector3(-0.72, 0.245, -0.01), Vector3(0.72, 0.245, -0.01), 0.012, IRON, 8)
+		for side: float in [-1.0, 1.0]:
+			_bolt_head(_bench, Vector3(side * 0.734, 0.245, -0.01), Vector3(side, 0, 0), 0.016, 0.007, bolt, 6)
+		# Four bevelled seat planks with two carriage bolts where each plank crosses an iron frame.
 		for i in 4:
-			_slat(_bench, Vector3(-0.92, 0.445, 0.19 - 0.115 * i), Vector3(0.92, 0.445, 0.19 - 0.115 * i), 0.10, 0.036, WOOD.darkened(0.05 * (i % 2)))
+			var pz := 0.172 - 0.112 * i
+			_bench_plank(_bench, Vector3(0.0, 0.445, pz), Vector3(1.84, 0.036, 0.096), 0.0, WOOD.darkened(0.05 * (i % 2)))
+			for side: float in [-0.72, 0.72]:
+				for dz: float in [-0.025, 0.025]:
+					_bolt_head(_bench, Vector3(side, 0.018, dz), Vector3.UP, 0.010, 0.0055, bolt, 6)
+		# Three tilted back planks flush against the sloped rear posts, each bolted twice per side.
+		var back_tilt := deg_to_rad(-16.0)
 		for i in 3:
-			_slat(_bench, Vector3(-0.92, 0.60 + 0.13 * i, -0.215 - 0.038 * i), Vector3(0.92, 0.60 + 0.13 * i, -0.215 - 0.038 * i), 0.034, 0.105, WOOD.darkened(0.05 * (i % 2)))
+			var py := 0.60 + 0.13 * i
+			var pz := -0.214 - 0.038 * i
+			_bench_plank(_bench, Vector3(0.0, py, pz), Vector3(1.84, 0.104, 0.034), back_tilt, WOOD.darkened(0.05 * (i % 2)))
+			for side: float in [-0.72, 0.72]:
+				for dy: float in [-0.028, 0.028]:
+					_bolt_head(_bench, Vector3(side, dy, 0.017), Vector3.BACK, 0.010, 0.0055, bolt, 6)
+		_bench.frame = Transform3D.IDENTITY
+		_bench.edge = 0.0
 	var at := _pose(x, z, yaw)
 	_bench.stamp(mesh, at)
 	_solid(at * _pose(0, 0, 0, 0.23), Vector3(1.86, 0.46, 0.48))
@@ -440,17 +485,85 @@ func bench(x: float, z: float, yaw: float) -> void:
 	TactileProps.attach_bench_seat(_parent, app, Transform3D(at.basis, spot(x, z)), false, "%s bench %d" % [_name, _seats])
 
 
-# A seat all the way round an old trunk.
+# One curved plank segment of a circular tree seat, 8 mm rounded on all four long edges, with grain along its arc.
+func _tree_segment(r0: float, r1: float, a0: float, a1: float, y0: float, y1: float, at: Vector3, tint: Color, arc_steps := 8) -> void:
+	var r_mid := (r0 + r1) * 0.5
+	var y_mid := (y0 + y1) * 0.5
+	var cross := Solids.plate(Vector2(r1 - r0, y1 - y0), 0.008, 2)
+	cross.reverse()
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	for s in arc_steps + 1:
+		var a := lerpf(a0, a1, float(s) / arc_steps)
+		var out := Vector3(sin(a), 0.0, cos(a))
+		var ring := PackedVector3Array()
+		for p: Vector2 in cross:
+			ring.push_back(at + out * (r_mid + p.x) + Vector3.UP * (y_mid + p.y))
+		rings.push_back(ring)
+		tints.push_back(tint)
+	var first := mesh._points.size()
+	mesh.skin(rings, tints)
+	# Cap both cut ends cleanly so the 6 mm joint between neighbouring segments shows solid timber end-grain.
+	var n := cross.size()
+	for end_i: Array in [[0, true], [arc_steps, false]]:
+		var ring := rings[end_i[0]]
+		var a_end := a0 if end_i[1] else a1
+		var cap_n := Vector3(-cos(a_end), 0.0, sin(a_end)) * (1.0 if end_i[1] else -1.0)
+		var center := at + Vector3(sin(a_end), 0.0, cos(a_end)) * r_mid + Vector3.UP * y_mid
+		var hub := mesh._points.size()
+		mesh._points.push_back(mesh.frame * center)
+		mesh._normals.push_back(mesh.frame.basis * cap_n)
+		mesh._colors.push_back(tint)
+		for k in n:
+			mesh._points.push_back(mesh.frame * ring[k])
+			mesh._normals.push_back(mesh.frame.basis * cap_n)
+			mesh._colors.push_back(tint)
+		for k in n:
+			var next := (k + 1) % n
+			if end_i[1]:
+				mesh._indices.append_array([hub, hub + 1 + k, hub + 1 + next])
+			else:
+				mesh._indices.append_array([hub, hub + 1 + next, hub + 1 + k])
+	if mesh.made:
+		var a_mid := (a0 + a1) * 0.5
+		mesh._piece(first, Vector3(cos(a_mid), 0.0, -sin(a_mid)))
+
+
+# A seat all the way round an old trunk: four 64-sided rings cut into eight curved planks with 6 mm joints and screws.
 func tree_seat(x: float, z: float, trunk: float) -> void:
 	var at := Vector3(x, 0, z)
 	var inner := trunk + 0.32
-	for i in 4:
-		var r := inner + i * 0.135
-		mesh.turn(at, Vector3.UP, [WOOD.darkened(0.06 * (i % 2)), Vector2(r, 0.42), Vector2(r + 0.115, 0.42), Vector2(r + 0.115, 0.462), Vector2(r, 0.462), Vector2(r, 0.42)], 20)
+	var screw := IRON.lightened(0.35)
+	var saved_frame := mesh.frame
+	var saved_edge := mesh.edge
 	for i in 8:
-		var out := Vector3(sin(TAU * i / 8), 0, cos(TAU * i / 8))
-		mesh.rod(at + out * (inner + 0.10) + Vector3.UP * -0.05, at + out * (inner + 0.10) + Vector3.UP * 0.42, 0.035, OAK)
-		mesh.rod(at + out * (inner + 0.46) + Vector3.UP * -0.05, at + out * (inner + 0.42) + Vector3.UP * 0.42, 0.035, OAK)
+		var a := TAU * i / 8.0
+		var out := Vector3(sin(a), 0, cos(a))
+		mesh.rod(at + out * (inner + 0.10) + Vector3.UP * -0.05, at + out * (inner + 0.10) + Vector3.UP * 0.405, 0.035, OAK, 10)
+		mesh.rod(at + out * (inner + 0.46) + Vector3.UP * -0.05, at + out * (inner + 0.42) + Vector3.UP * 0.405, 0.035, OAK, 10)
+		# Radial bearer beam under each 6 mm joint so every plank end rests visibly on timber.
+		mesh.frame = saved_frame * Transform3D(Basis(Vector3.UP, a), at + out * (inner + 0.265) + Vector3.UP * 0.404)
+		mesh.edge = 0.004
+		mesh.box(Vector3.ZERO, Vector3(0.056, 0.032, 0.50), OAK)
+		mesh.frame = saved_frame
+		mesh.edge = saved_edge
+	mesh.frame = saved_frame
+	mesh.edge = saved_edge
+	for i in 4:
+		var r0 := inner + i * 0.135
+		var r1 := r0 + 0.115
+		var r_mid := (r0 + r1) * 0.5
+		var half_gap := 0.003 / r_mid
+		var inset := 0.015 / r_mid
+		var tint := WOOD.darkened(0.06 * (i % 2))
+		for seg in 8:
+			var a0 := TAU * seg / 8.0 + half_gap
+			var a1 := TAU * (seg + 1) / 8.0 - half_gap
+			_tree_segment(r0, r1, a0, a1, 0.420, 0.462, at, tint, 8)
+			for sa: float in [a0 + inset, a1 - inset]:
+				var out := Vector3(sin(sa), 0.0, cos(sa))
+				for sr: float in [r0 + 0.028, r1 - 0.028]:
+					_bolt_head(mesh, at + out * sr + Vector3.UP * 0.462, Vector3.UP, 0.0055, 0.0022, screw, 6)
 	_solid_round(x, z, inner + 0.52, 0.45)
 
 
