@@ -9,6 +9,7 @@
 extends Node3D
 
 enum { DROP, CLOD, MIST, POWDER, DUST, SHEET, LEAF }   # the order of PAINT in shaders/wheel_spray.gdshader
+const LAYER := 1 << 15    # their drawing layer: the shade under a car leaves it out (lib/car_shade.gd)
 const RAIN := {"rain": .55, "storm": 1.0, "hurricane": 1.0}
 const SNOW := {"flurries": .26, "snow": .72, "blizzard": .94, "snowed_in": 1.0}   # as town/weather/ground_state.gd
 const REFILL := {"flurries": 900.0, "snow": 420.0, "blizzard": 110.0, "snowed_in": 420.0}   # seconds until new snow has filled a track
@@ -112,6 +113,7 @@ func _batch(on: MultiMeshInstance3D, paint: Material, count: int, size: Vector2)
 	on.material_override = paint
 	on.custom_aabb = AABB(Vector3.ONE * -2000, Vector3.ONE * 4000)   # the shader places them, all over town
 	on.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on.layers = LAYER
 	on.set_meta("no_ink", true)
 	add_child(on)
 

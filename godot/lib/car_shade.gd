@@ -2,6 +2,7 @@ extends RefCounted
 ## The dark under a car. A grey sky has no sun to draw a shadow, and a car without one hangs above the road.
 ## One decal for each car, and all share one picture. For the PC only: a decal is not free on the Quest.
 
+const Marks := preload("res://lib/wheel_marks.gd")
 const SIZE := Vector3(2.3, .26, 4.9)   # the box ends below the sills, so the paint keeps its colour
 
 static var _picture: ImageTexture
@@ -20,6 +21,7 @@ static func under(body: Node3D) -> void:
 	shade.distance_fade_enabled = true
 	shade.distance_fade_begin = 60.0
 	shade.distance_fade_length = 20.0
+	shade.cull_mask &= ~Marks.LAYER   # a track darkens the road that lies in the shade already
 	body.add_child(shade)
 
 
