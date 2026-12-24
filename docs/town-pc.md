@@ -263,7 +263,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `travel/route.gd` | `--route-pool` | Street clearances, jumps, walk and teleport through the doors and back, then a pool shot |
 | `terrain.gd` | | Steepest street, level places, roof water running downhill, and flat meshes laid over the hills without gaps |
 | `materials.gd` | | What the town's shapes are made of: every corner knows its place in its piece, also in a copy and on a slope, and every table names a stuff that exists. Prints how many corners carry it |
-| `walls.gd` | | What hangs on the outside of the buildings: ice only under a gutter, no gutter inside the works and no two window rooms in one plane |
+| `walls.gd` | | What hangs on the outside of the buildings: ice only under a gutter, no gutter inside the works, no two window rooms in one plane and no daylight behind a gutter |
 | `standing.gd` | | Every drawn piece and every solid in town: nothing floats, the far bank and its farms included, no step or front walk is too steep, no lawn is a cliff, and no garden wall stops beside a drop. Add `--grades` to skip the slow search for floating pieces |
 | `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps and their reflections follow night and power, the picnic waits for dry grass, and the water freezes |
 | `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night and the power, and nothing running every frame |

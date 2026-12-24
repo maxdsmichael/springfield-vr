@@ -22,6 +22,8 @@ const FRONTS := {
 	"school": preload("res://town/fronts/academy.gd"),
 	"kwik": preload("res://town/fronts/canopy.gd"),
 }
+# The roofs of these landmarks end at the wall, short of the gutter: two sweet shops, the retirement home and the grocery.
+const FLUSH := ["B3-n2", "B3-n3", "E3-n2", "E3-s2"]
 const INK := Color("#301d30")
 const CREAM := Color("#ffedca")
 const METAL := Color("#647286")
@@ -149,7 +151,7 @@ func _build(lot: Dictionary) -> void:
 		LANDMARKS[lot.id].new().build(_shell, _detail, lights, lot)
 		_shell.frame = Transform3D(Basis.IDENTITY, center)
 		_detail.frame = _shell.frame
-		_drain(lot.outlet - center, h)
+		_drain(lot.outlet - center, h, lot.id in FLUSH)
 		return
 	var rel: Vector3 = lot.outlet - center
 	for normal: Vector3 in [front, -front, Vector3.LEFT, Vector3.RIGHT]:
@@ -823,7 +825,8 @@ func _roofscape(w: float, h: float, d: float) -> void:
 		_put(_detail, at, &"tank_iron", [_roof])
 
 
-func _drain(outlet: Vector3, h: float) -> void:
+# `flush`: the roof ends at the wall. A board reaches from there to the gutter, or the sun shines down between them.
+func _drain(outlet: Vector3, h: float, flush := false) -> void:
 	var home := _kind in Grammar.HOMES
 	var pipe := _line if home else METAL
 	var made := MADE_DRAIN.duplicate()
@@ -848,6 +851,8 @@ func _drain(outlet: Vector3, h: float) -> void:
 		_detail.frame = _shell.frame
 		_shell.moulding(Vector3(-width / 2, 0, 0), width, Fittings.TROUGH, pipe, 1)     # a strap covers either end
 		_put(_detail, Vector3.ZERO, &"gutter", [width, pipe.lightened(.2 if home else .4)])
+		if flush:
+			_shell.box(Vector3(0, -.022, -.165), Vector3(width, .10, .17), pipe.darkened(.25))
 	_shell.frame = base * Transform3D(Basis(Vector3.UP, 0.0 if toward > 0 else PI), outlet)
 	_detail.frame = _shell.frame
 	# A thin plain pipe throws the shadow and is there from afar.

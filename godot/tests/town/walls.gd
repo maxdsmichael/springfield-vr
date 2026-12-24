@@ -1,5 +1,5 @@
-# What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter, no gutter inside the works
-# and no two window rooms in one plane.
+# What hangs on the outside of the town's buildings, by its triangles: ice only under a gutter, no gutter inside the works,
+# no two window rooms in one plane and no daylight behind a gutter.
 extends Node
 
 const Grammar := preload("res://town/exteriors/grammar.gd")
@@ -15,6 +15,7 @@ func run(app: Node) -> void:
 	_ice()
 	_works()
 	_window_rooms()
+	_daylight()
 	print("WALLS failures=", _failed)
 	get_tree().quit(1 if _failed else 0)
 
@@ -102,3 +103,32 @@ func _window_rooms() -> void:
 			planes.get_or_add(key, []).append(sheet)
 	if rooms < 500:
 		_failure("Only %d window rooms in the town" % rooms)
+
+
+# Look straight down between the wall and the gutter: a roof, a coping or a board has to be in the way.
+func _daylight() -> void:
+	var blocks := {}
+	for lot: Dictionary in _app.lots:
+		if lot.id == "home" or lot.kind in Grammar.HOMES:
+			continue
+		if not blocks.has(lot.block):
+			blocks[lot.block] = _faces("Buildings " + String(lot.block))
+		var faces: PackedVector3Array = blocks[lot.block]
+		var top: float = lot.floor + {"moes": 4.18, "king-toots": 4.48}.get(lot.kind, lot.height)
+		for side: float in [-1.0, 1.0]:
+			if side > 0 and (lot.kind in Grammar.BARE_FRONTS or lot.kind == "plant-office"):
+				continue
+			var wall: float = lot.rect.end.y if side > 0 else lot.rect.position.y
+			var near := PackedVector3Array()
+			for i in range(0, faces.size(), 3):
+				var middle := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+				if absf(middle.y - top) < .9 and absf(middle.z - wall) < lot.rect.size.y:
+					near.append_array([faces[i], faces[i + 1], faces[i + 2]])
+			for out: float in [.02, .06, .10, .14]:
+				var at := Vector3(lot.rect.position.x + lot.rect.size.x * .31, top, wall + side * out)
+				var shut := false
+				for i in range(0, near.size(), 3):
+					shut = shut or Geometry3D.segment_intersects_triangle(at + Vector3.UP * .8, at + Vector3.DOWN * .5,
+							near[i], near[i + 1], near[i + 2]) != null
+				if not shut:
+					_failure("The sun shines down behind the gutter of %s, %.2f m from the wall" % [lot.id, out])
