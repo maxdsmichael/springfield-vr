@@ -141,7 +141,7 @@ func _strike(angular_speed: float) -> void:
 		Sounds.play_stream(heard.stream, at - face * (2.0 * door._out_of_face(at, a)), loud + INSIDE_DB, pitch, &"Master", heard.unit_size)
 	Haptics.tick(_last_hand, lerpf(0.28, 0.85, hard), 155.0)
 	if door != null:
-		door._knocked_at = Time.get_ticks_msec() / 1000.0
+		door._knocked_at = Engine.get_physics_frames()
 		door.knocked.emit(hard)
 
 

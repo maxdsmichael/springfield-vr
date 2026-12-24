@@ -363,6 +363,8 @@ func _barbecue_weight_and_clang(t: Node) -> void:
 		thing.body.global_position = drop[1]
 		thing.body.linear_velocity = Vector3.ZERO
 		thing.body.angular_velocity = Vector3.ZERO
+		if thing == bbq:
+			thing.body.rotate_x(0.15)   # its metal legs first: its wheels are rubber, and land softly
 		heard.clear()
 		await t._frames(70)
 		t.check("the %s dropped on the patio clangs like sheet metal (heard %s)" % [thing.looks.name, heard],

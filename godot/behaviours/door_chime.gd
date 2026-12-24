@@ -36,7 +36,7 @@ var last_loud := 0.0              # how loud the last strike rang, in dB from th
 var _boxes: Array[AABB] = []      # each tube in the world (they never move)
 var _ringing: Array = [null, null]   # each tube's sound while it rings
 var _touched: Array[float] = [0.0, 0.0]   # seconds a fingertip has lain on each ringing tube
-var _rang: Array[float] = [-1.0, -1.0]    # when each tube last rang, in seconds since the app started
+var _rang: Array[int] = [-1000, -1000]    # physics step: when each tube last rang
 var _rest: Vector3                # where the plunger rests, and where it touches tube 1 and tube 2, in its parent's frame
 var _at_1: Vector3
 var _at_2: Vector3
@@ -75,8 +75,8 @@ func setup(prop: Node3D, main: Node) -> void:
 
 # Tube `i` (0 the higher) is struck `speed` metres a second. It rings anew from this strike.
 func ring(i: int, speed: float) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if now - _rang[i] < AGAIN:
+	var now := Engine.get_physics_frames()
+	if now - _rang[i] < AGAIN * Engine.physics_ticks_per_second:
 		return
 	_rang[i] = now
 	struck[i] += 1

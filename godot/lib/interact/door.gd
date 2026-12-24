@@ -42,7 +42,7 @@ var _you: XRToolsPlayerBody # the walking body of the person holding it, once fo
 var _you_side := 0.0        # which face of the door you are on: +1 or -1, 0 if not in its swing
 var _raps := {}             # a hand's ball -> [how far out of the face it was, the physics step it was seen, the side it raps from, whether it is in the door] (feel)
 var _raps_step := -1        # the physics step the hands were last looked at for a knock
-var _knocked_at := -1.0     # seconds: when it last knocked
+var _knocked_at := -1000    # physics step: when it last knocked
 
 
 # After build(): `open_degrees` is how far open it starts. The knobs are the leaf's children marked
@@ -128,8 +128,8 @@ func feel() -> void:
 
 # One knock: louder and sharper in the hand the harder it was rapped.
 func _knock(at: Vector3, speed: float, hand: XRController3D, striker := "", gain_db := 0.0) -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if now - _knocked_at < KNOCK_GAP:
+	var now := Engine.get_physics_frames()
+	if now - _knocked_at < KNOCK_GAP * Engine.physics_ticks_per_second:
 		return
 	_knocked_at = now
 	var hard := clampf((speed - KNOCK_SPEED) / (KNOCK_HARD - KNOCK_SPEED), 0.0, 1.0)

@@ -106,7 +106,14 @@ def runnable_slices(built: set[str], requested: str = '') -> tuple[list[str], li
     return to_run, skipped
 
 
-def run_house_slices(slices: list[str], jobs: int = 1, pc_detail: bool = False) -> tuple[bool, str]:
+# The tests run on the game's clock, 72 pictures a second, as fast as this computer can: nobody waits for a door to
+# swing. These wait for a recording to end, and a recording always takes its own time.
+FAST = ('--fixed-fps', '72')
+REAL_CLOCK = {'bathroom', 'core', 'flood', 'lisas-room', 'parents-bathroom'}
+
+
+def run_house_slices(slices: list[str], jobs: int = 1, pc_detail: bool = False,
+                     real_clock: bool = False) -> tuple[bool, str]:
     # Each slice gets the entire house, including adjacent rooms. Starting it fresh
     # prevents hand state, sleeping bodies and sound cooldowns leaking between tests.
     # Start slow tours early so they can run alongside the shorter checks.
@@ -124,7 +131,7 @@ def run_house_slices(slices: list[str], jobs: int = 1, pc_detail: bool = False) 
                             *(['--pc-detail'] if pc_detail else []))
             return name, res, time.time() - t0
         res = run_godot(
-            '--quit-after', '300000',
+            *(() if real_clock or name in REAL_CLOCK else FAST), '--quit-after', '300000',
             'res://tests/test_house.tscn',
             '--', '--media', media, '--room', name,
             *(['--pc-detail'] if pc_detail else []),
@@ -166,7 +173,7 @@ class GodotTests(unittest.TestCase):
             raise RuntimeError((result.stdout + result.stderr)[-6000:])
 
     def test_interact(self):
-        result = run_godot('--quit-after', '20000', 'res://tests/test_interact.tscn')
+        result = run_godot(*FAST, '--quit-after', '20000', 'res://tests/test_interact.tscn')
         self.assertIn('INTERACT ok', result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
         self.assertNotIn('SCRIPT ERROR', result.stdout + result.stderr)
 
@@ -201,6 +208,7 @@ def cli_main(argv: list[str] | None = None) -> int:
                         help='parallel headless Godot workers for house slices (default: up to 4)')
     parser.add_argument('--interact-only', action='store_true', help='run only test_interact.tscn')
     parser.add_argument('--pc-detail', action='store_true', help='exercise the optional desktop PC profile')
+    parser.add_argument('--real-clock', action='store_true', help='let every test take its real time, as a headset does')
     args = parser.parse_args(argv)
 
     if not READY:
@@ -213,7 +221,7 @@ def cli_main(argv: list[str] | None = None) -> int:
         return 1
 
     t0 = time.time()
-    inter = run_godot('--quit-after', '20000', 'res://tests/test_interact.tscn',
+    inter = run_godot(*(() if args.real_clock else FAST), '--quit-after', '20000', 'res://tests/test_interact.tscn',
                       *(['--', '--pc-detail'] if args.pc_detail else []))
     if 'INTERACT ok' not in inter.stdout or 'SCRIPT ERROR' in inter.stdout + inter.stderr:
         print(inter.stdout[-3000:] + inter.stderr[-3000:], file=sys.stderr)
@@ -235,7 +243,7 @@ def cli_main(argv: list[str] | None = None) -> int:
         return 1
 
     ok, summary = run_house_slices(slices, jobs=1 if args.room and ',' not in args.room else args.jobs,
-                                   pc_detail=args.pc_detail)
+                                   pc_detail=args.pc_detail, real_clock=args.real_clock)
     print(summary)
     return 0 if ok else 1
 

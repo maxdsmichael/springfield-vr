@@ -28,7 +28,7 @@ const PUSH := 0.01       # metres: a thing in a hand presses once the hand has p
 var points: Dictionary   # name -> global position
 var radius: float
 var _resting := {}       # controller -> name of the point its finger is still on, or ""
-var _fired := {}         # name -> when it last fired (seconds)
+var _fired := {}         # name -> the physics step when it last fired
 var _struck := []        # [[name, when], ...]: points touched by a strike, for the next poll to give
 static var _all: Array[WeakRef] = []   # every set of points, for struck
 
@@ -47,8 +47,8 @@ static func struck(by: Node3D, at: Vector3) -> void:
 	for set_of_points: TouchPoints in _sets() if thing else []:
 		var on := set_of_points._under(thing)
 		if on != "" and set_of_points._resting.get(thing, "") == "" and at.distance_to(set_of_points.points[on]) < set_of_points.radius * RELEASE:
-			var now := Time.get_ticks_msec() / 1000.0
-			if now - set_of_points._fired.get(on, -1.0) > QUIET:
+			var now := Engine.get_physics_frames()
+			if now - set_of_points._fired.get(on, -1000) > QUIET * Engine.physics_ticks_per_second:
 				set_of_points._fired[on] = now
 				set_of_points._struck.append([on, now])
 			set_of_points._resting[thing] = on
@@ -82,10 +82,10 @@ func _under(thing: Carried) -> String:
 # Names of the points touched for the first time this frame. A test's fingertips (PushButton.fake_tips,
 # which push buttons read too) touch them as a tracked hand's do.
 func poll(hands: Array) -> Array:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := Engine.get_physics_frames()
 	var hits := []
 	for touched: Array in _struck:
-		if now - touched[1] < STALE:
+		if now - touched[1] < STALE * Engine.physics_ticks_per_second:
 			hits.append(touched[0])
 	_struck.clear()
 	for who in _resting.keys():   # a test's fingertip that is gone has let go, and so has a thing that is no more
@@ -98,7 +98,7 @@ func poll(hands: Array) -> Array:
 				_resting.erase(thing)
 			continue
 		var key := _under(thing)
-		if key != "" and thing.pushed_toward(points[key]) >= PUSH and now - _fired.get(key, -1.0) > QUIET:   # not carried by, lying there, or drawn away
+		if key != "" and thing.pushed_toward(points[key]) >= PUSH and now - _fired.get(key, -1000) > QUIET * Engine.physics_ticks_per_second:   # not carried by, lying there, or drawn away
 			_resting[thing] = key
 			_fired[key] = now
 			if thing.holder:
@@ -115,7 +115,7 @@ func poll(hands: Array) -> Array:
 				_resting[who] = ""
 			continue
 		for key: String in points:
-			if tip.distance_to(points[key]) < radius and now - _fired.get(key, -1.0) > QUIET:
+			if tip.distance_to(points[key]) < radius and now - _fired.get(key, -1000) > QUIET * Engine.physics_ticks_per_second:
 				_resting[who] = key
 				_fired[key] = now
 				if who is XRController3D:

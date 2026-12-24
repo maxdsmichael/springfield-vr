@@ -604,13 +604,15 @@ func _kitchen_things() -> void:
 
 	# Water: the tap runs into the basin, which drains. A glass under it fills, and pours out when tipped.
 	var tap := _behaviour("tap", "kitchen")
-	var spout: Hinge = _holdable("moving spout", "kitchen")   # centered straight-ahead spout: swings left or right across both basins
+	var spout: Hinge = _holdable("moving spout", "kitchen")   # waits to one side, over the other basin, and swings across both
 	var basin: Vessel = tap.basins[0]
 	var vessel: Vessel = tumbler.looks.find_children("*", "Vessel", false, false)[0]
 	check("a glass upside down in the rack catches nothing", vessel.catches(vessel.global_position + Vector3(0, 0.3, 0)) == -INF)
 	tap.run(true)
 	await _frames(72)
-	check("the tap on, water runs into the basin (%.2f l)" % basin.water, tap.water.flow == 1.0 and basin.water > 0.05 and basin._surface.visible)
+	var under_it: Vessel = tap.basins[1]
+	check("the tap on, water runs into the basin under its spout (%.2f l)" % under_it.water, tap.water.flow == 1.0
+			and under_it.water > 0.05 and under_it._surface.visible and basin.water < 0.01)
 	spout.set_angle(deg_to_rad(-35.0))   # swing over the middle of the left bowl so the glass stands clear of the centre divider
 	await _frames(4)
 	tumbler.seat = null
