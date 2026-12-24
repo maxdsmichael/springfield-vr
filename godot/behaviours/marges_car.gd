@@ -546,7 +546,8 @@ func door_waits() -> bool:
 	return _opener.heading == 0
 
 
-# One press washes the glass. Held in, it leaves the wipers on, and the next press stops them.
+# One press washes the glass. Held in by who drives, it leaves the wipers on, and the next press stops them. In a parked car
+# nobody would stop them.
 func _press_wash(hand: XRController3D) -> void:
 	if _stay_on:
 		wipers_off()
@@ -558,7 +559,7 @@ func _press_wash(hand: XRController3D) -> void:
 
 
 func _leave_on() -> void:
-	_stay_on = washer_button.down
+	_stay_on = washer_button.down and car.driven
 	if _stay_on:
 		car.say("knob_click", -8.0)
 		if _presses:
@@ -671,7 +672,6 @@ func _wipe_rain(dt: float) -> void:
 		_for_rain = true
 		_wipe_time = 2.4
 		_wipe_rest = 0.0 if _stay_on else WIPES[_weather.mode]
-
 		wash.sweep()
 
 

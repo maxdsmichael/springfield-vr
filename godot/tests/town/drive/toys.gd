@@ -18,7 +18,10 @@ func run(the_app: Node) -> void:
 		await _in(car)
 		for part: String in OS.get_environment("PART").split(",") if OS.get_environment("PART") else ["_visors", "_indicators", "_windows", "_wipers", "_lamp", "_card"]:
 			await call(part, car)
+		await _hold_in(car._one.washer_button)
+		_check(car._one._stay_on, "%s: the wipers are left on," % _title(car))
 		await _out()
+		_check(not car._one._stay_on, "and getting out stops them")
 		await _all_rest(car)
 	await _done()
 
@@ -133,6 +136,16 @@ func _windows(car: Node3D) -> void:
 		await _frames(10)
 		_check(Hands.collision_hand(c).global_position.distance_to(c.global_position) < .03, "a hand reaches out through it")
 		await _go(c, car.prop.to_global(from), 40)
+		var raps := []
+		var rap := func(hard: float) -> void: raps.append(hard)
+		door.knocked.connect(rap)
+		for speed: float in [.5, 1.0, 1.6, 2.2]:
+			for x: float in [1.15, .55]:
+				await _go(c, car.prop.to_global(Vector3(side * x, 1.02, -.35)), roundi(.6 / speed * 72))
+		door.knocked.disconnect(rap)
+		_check(raps.is_empty(), "slow or fast, out and back in: it raps on nothing (%s)" % [raps])
+		await _open_door(c, door, i)
+		await _go(c, car.prop.to_global(from))
 		_check(absf(app.house.walls.cabin_share - (1.0 - .25 * (i + 1))) < .01, "and the street is as much louder (%.2f)" % app.house.walls.cabin_share)
 	for i in 2:
 		var c := [left, right][i] as XRController3D
@@ -146,6 +159,32 @@ func _windows(car: Node3D) -> void:
 	left.position = Vector3(-.29, .94, -.1)
 	right.position = Vector3(.29, .94, -.1)
 	await _frames(4)
+
+
+# The door stands open and its window is down. A hand goes through that and leaves the door alone. What is below still gives way to it.
+func _open_door(c: XRController3D, door: Door, i: int) -> void:
+	var pane: MeshInstance3D = toys._panes[i]
+	var middle: Vector3 = toys._slots[i] + toys._rises[i] * .5 + Vector3.BACK * pane.mesh.get_aabb().get_center().z
+	toys._lower(i, .5)
+	var past := [.25, .75].map(func(up: float) -> float: return door._past_edge(door.body.global_transform * (middle + toys._rises[i] * (up - .5))))
+	_check(past[0] == 0.0 and past[1] > .06, "half down, the glass is still a part of the door, and over it is air (%s)" % [past])
+	toys._lower(i, 1.0)
+	for low: bool in [false, true]:
+		var at := middle - Vector3.UP * (.35 if low else 0.0)
+		door.set_angle(deg_to_rad(40) * (1.0 if door.high > -door.low else -1.0))
+		var was := door.angle()
+		var out: Vector3 = door.body.global_basis.x * [-1.0, 1.0][i]
+		var there: Vector3 = door.body.global_transform * at
+		await _go(c, there - out * .3)
+		await _go(c, there + out * .3, 43)
+		var gave := rad_to_deg(absf(door.angle() - was))
+		await _go(c, there - out * .3, 43)
+		if low:
+			_check(gave > 10, "and against the door below it, that gives way (%.1f degrees)" % gave)
+
+		else:
+			_check(maxf(gave, rad_to_deg(absf(door.angle() - was))) < .5, "the door stands open: through its window and back, a hand moves it %.1f degrees" % gave)
+	door.set_angle(0)
 
 
 func _doors(car: Node3D, i: int) -> Door:
@@ -169,15 +208,19 @@ func _wipers(car: Node3D) -> void:
 	_check(one._wipe_time > 0.0 and not one._stay_on, "%s: a press wipes once" % title)
 	await _frames(72 * 4)
 	_check(one._wipe_time == 0.0 and not one.is_processing(), "and then it rests")
-	var home := button._out_at() - button._into * (button._face - button.travel - .002)
-	PushButton.fake_tips = [[home, home]]
-	await _frames(50)
-	PushButton.fake_tips = []
+	await _hold_in(button)
 	await _frames(72 * 6)
 	_check(one._stay_on and one._wipe_time > 0.0, "%s: held in, they go on and on" % title)
 	await _press(button)
 	await _frames(72 * 3)
 	_check(not one._stay_on and one._wipe_time == 0.0 and not one.is_processing(), "%s: the next press stops them" % title)
+
+
+func _hold_in(button: PushButton) -> void:
+	var home := button._out_at() - button._into * (button._face - button.travel - .002)
+	PushButton.fake_tips = [[home, home]]
+	await _frames(50)
+	PushButton.fake_tips = []
 
 
 func _lamp(car: Node3D) -> void:
@@ -221,7 +264,9 @@ func _card(car: Node3D) -> void:
 
 
 func _all_rest(car: Node3D) -> void:
-	await _frames(72 * 3)
+	await _hold_in(car._one.washer_button)
+	_check(car._one._wipe_time > 0.0, "%s: from outside WASH washes, too" % _title(car))
+	await _frames(72 * 4)
 	var busy: Array = toys.visors + toys.cranks + [toys.stalk]
 	busy = busy.filter(func(grip: Turner) -> bool: return grip.is_physics_processing() or grip.is_processing())
 	_check(busy.is_empty() and toys._blink.is_stopped() and not toys.is_processing() and not car._one.is_processing(), "%s: left alone, all of it rests (%s)" % [_title(car), busy])

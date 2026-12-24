@@ -30,6 +30,7 @@ var _arrows: Array[MeshInstance3D] = []  # and of those between the dials
 var _blink := Timer.new()
 var _bent := false                       # that bend has begun
 var _back: Tween
+var _doors: Array[Door] = []
 var _panes: Array[MeshInstance3D] = []
 var _solid: Array[CollisionShape3D] = [] # what of each pane stops a hand
 var _skins: Array[CollisionShape3D] = [] # and of the door: all of it under a shut window,
@@ -169,6 +170,7 @@ func _cut_window(i: int) -> void:
 	part.set_meta("glass_surfaces", [])
 	pane.set_meta("no_ink", true)
 	part.add_child(pane)
+	_doors.append(door)
 	_panes.append(pane)
 
 	var points := pane.mesh.get_faces()
@@ -252,6 +254,10 @@ func _lower(i: int, share: float) -> void:
 	_solid[i].transform = lies
 	_solid[i].disabled = share == 0.0
 	_skins[i].shape = _whole[i] if share == 0.0 else _below[i]
+	var hole := _panes[i].mesh.get_aabb()      # over its upper edge the door has nothing that a hand could push or rap on
+	hole.size.y = rise.y * share
+	hole.position.y = _slots[i].y + rise.y - hole.size.y
+	_doors[i].hole = hole
 
 
 # ---------- the lamp in the roof ----------

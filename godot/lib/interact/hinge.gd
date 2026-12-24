@@ -43,6 +43,7 @@ var shut_within := deg_to_rad(6.0)    # nearer than this to shut, it closes itse
 var stay_open_within := 0.0          # a supported lid rests on its upper stop until taken again
 var stays := false                    # it moves only in a hand, and stands still wherever it is let go: a tap's spout
 var lead := 0.0                       # seconds: so long before the blow its recording begins
+var hole := AABB()                    # a way right through the leaf, in its own frame: a car's window, as far as it is wound down
 var body: RigidBody3D
 var _rest: Transform3D                # the body when shut
 var _pivot: Vector3                   # a point on the hinge line, in the world
@@ -388,14 +389,17 @@ func _over_leaf(p: Vector3, grow: float) -> bool:
 	return _past_edge(p) <= grow
 
 
-# How far a point lies beyond the leaf's edges, seen square to its face: 0 when it is over the leaf.
+# How far a point lies beyond the leaf's edges, seen square to its face: 0 when it is over the leaf. The rim of its hole is an
+# edge, too.
 func _past_edge(p: Vector3) -> float:
 	var local := body.global_transform.affine_inverse() * p
 	var past := Vector3.ZERO
+	var from_rim := INF
 	for i in 3:
 		if i != _thin:
 			past[i] = maxf(maxf(_box.position[i] - local[i], local[i] - _box.end[i]), 0.0)
-	return past.length()
+			from_rim = minf(from_rim, minf(local[i] - hole.position[i], hole.end[i] - local[i]))
+	return maxf(past.length(), from_rim)
 
 
 # The balls on the hands you see, other than the holding hand's.
