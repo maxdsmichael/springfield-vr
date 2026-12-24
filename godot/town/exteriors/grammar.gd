@@ -49,6 +49,9 @@ const HOME_DRIVE := Vector2(11.47, 16.37)
 # Walls you can walk behind stand this far outside their plot, clear of the room's own.
 const FACE := 0.065
 
+# These fronts rise above the roof behind them, so no gutter hangs there and no ice.
+const BARE_FRONTS := ["moes", "king-toots", "kwik", "school", "plant"]
+
 # The neighbours' garages, seen from above and measured from the middle of the front door on the face
 # of the wall: x along the street, z towards it. Walls, colliders and drives all read these. The east
 # wall of Flanders' ends inside the wall of the house.

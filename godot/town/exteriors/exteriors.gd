@@ -780,7 +780,7 @@ func _flat(w: float, h: float, d: float) -> void:
 			else:
 				cut = .15
 		_shell.box(Vector3(side * w / 2, h + .01 + wall / 2, -inset*.5 - (depth-run)*.5), Vector3(0.24, wall, run), _roof)
-		if side == 1 and _kind in ["moes", "king-toots", "kwik", "school", "plant"]:
+		if side == 1 and _kind in Grammar.BARE_FRONTS:
 			continue
 		_shell.box(Vector3(cut * .5, h + 0.2, side * d / 2), Vector3(w + 0.26 - cut, 0.38, 0.22), _roof)
 		_shell.box(Vector3(cut * .5, h + 0.45, side * d / 2), Vector3(w + 0.34 - cut, 0.14, 0.37), CREAM)
@@ -839,7 +839,7 @@ func _drain(outlet: Vector3, h: float) -> void:
 	var out: float = Grammar.EAVE - .165 if home else 0.0
 	for side: float in [1.0, -1.0]:
 		var z := side * (outlet.z + toward * out)
-		if z > 0 and _kind in ["moes", "king-toots", "kwik", "school", "plant"]:
+		if z > 0 and _kind in Grammar.BARE_FRONTS:
 			_shell.box(Vector3(0, h - 0.012, z-.155), Vector3(width, .10, .13), _roof)
 			continue
 		_shell.frame = base * Transform3D(Basis(Vector3.UP, 0.0 if z > 0 else PI), Vector3(0, h, z))

@@ -160,9 +160,16 @@ func _bank() -> ArrayMesh:
 
 func _icicles(lots: Array) -> void:
 	var bunch := _bunch()
+	var blocks := hangs(lots)
+	for block: String in blocks:
+		_scatter("Icicles " + block, bunch, blocks[block][0], blocks[block][1], 62.0)
+
+
+# Where the bunches hang, block by block: their places and the numbers for the shader.
+static func hangs(lots: Array) -> Dictionary:
 	var blocks := {}
 	for lot: Dictionary in lots:
-		if lot.id == "home" or lot.kind in ["moes", "kwik", "school", "plant"]:
+		if lot.id == "home" or lot.kind in Grammar.BARE_FRONTS:
 			continue
 		# exteriors.gd hangs a gutter this wide along the front and the back of every roof.
 		var rect: Rect2 = lot.rect
@@ -182,8 +189,7 @@ func _icicles(lots: Array) -> void:
 			var turn := Basis(Vector3.UP, PI if key & 128 else 0.0).scaled(Vector3(1, .6 + .7 * ((key >> 8) % 100) / 100.0, 1))
 			blocks[lot.block][0].append(Transform3D(turn, Vector3(x, high, rect.get_center().y + side * out)))
 			blocks[lot.block][1].append(Color(0, 0, 0))
-	for block: String in blocks:
-		_scatter("Icicles " + block, bunch, blocks[block][0], blocks[block][1], 62.0)
+	return blocks
 
 
 # Five-sided cones, thick and thin, hanging from y = 0. UV2.x marks them as ice.
