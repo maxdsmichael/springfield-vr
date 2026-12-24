@@ -32,7 +32,8 @@ const PART := [
 		[5, -2.6, -.6, -2., 7.8]]
 const CUT := 160.          # the film's first cut, inside the white
 const CLEAR := 200.        # by this frame the last cloud has left the picture
-const WIDEST := 1.8        # half the width two metres from the lens, in the widest frame
+const WIDEST := 2.1        # a little over half the width two metres from the lens, at 16:9
+const BESIDE := 25.        # metres to the same bank again, on both sides of a wider frame
 var _clouds := MultiMeshInstance3D.new()
 var _air := ShaderMaterial.new()
 var _back := ShaderMaterial.new()
@@ -40,6 +41,10 @@ var _letters: Array[Node3D] = []
 var _title := Node3D.new()
 var _fade := ColorRect.new()
 var _set := Node3D.new()
+var _room := Node3D.new()   # the walls round the last set, for someone who can look behind them
+var _around := false
+var _seat := Vector3.ZERO    # where the eye is among the cards
+var _grown := Vector3.ONE    # how much larger the whole group is
 var _credit: Array[Node3D] = []
 var _paint := StandardMaterial3D.new()
 
@@ -70,7 +75,7 @@ func setup() -> void:
 	cards.transform_format = MultiMesh.TRANSFORM_3D
 	cards.use_custom_data = true
 	cards.mesh = card
-	cards.instance_count = FAR.size() + BANK.size() + RISE.size()
+	cards.instance_count = FAR.size() + BANK.size()*3 + RISE.size()
 	_clouds.multimesh = cards
 	_clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_clouds.custom_aabb = AABB(Vector3(-60,-60,-60),Vector3(120,120,120))
@@ -144,7 +149,7 @@ func _disc(b: RefCounted, p: Vector3, w: float, h: float, tint: Color) -> void:
 
 func _receiver() -> void:
 	var b := Batch.new()
-	b.panel(0,0,-2.4,26,18,Color("d77996"))
+	b.panel(0,0,-2.4,38,18,Color("d77996"))   # past the edges of a 32:9 frame
 	b.box(Vector3(0,2.79,-.56),Vector3(3.21,.59,.6),Color("322659"))
 	b.panel(0,3.045,-.25,3.09,.034,Color("594181"))
 	b.panel(-.3,2.79,-.24,1.98,.23,Color("180e2e"))
@@ -171,6 +176,17 @@ func _receiver() -> void:
 		b.panel(2.48+i*.13,-1.28,-.092,.089,1.77,Color("cb7698"))
 		b.box(Vector3(2.48+i*.13,-1.26,-.08),Vector3(.068,1.73,.14),Color("332047"))
 	b.bake(_set,"Tube",_paint,0)
+	_set.add_child(_room)
+	_room.hide()
+	b = Batch.new()
+	b.box(Vector3(0,-3.5,-1.1),Vector3(5.7,1.38,1.9),Color("5c305f"))   # what the set stands on
+	b.box(Vector3(0,-2.85,-1.1),Vector3(6.1,.09,2.1),Color("7a4275"))
+	b.box(Vector3(0,-4.3,4.4),Vector3(20,.2,14.4),Color("a8567a"))
+	b.box(Vector3(0,6.6,4.4),Vector3(20,.2,14.4),Color("e39ab2"))
+	b.box(Vector3(0,1.2,11.6),Vector3(20,11,.2),Color("c96c8b"))
+	for side: int in [-1,1]:
+		b.box(Vector3(9.9*side,1.2,4.4),Vector3(.2,11,14.4),Color("cf7190"))
+	b.bake(_room,"Room",_paint,0)
 	const EndCard := preload("res://town/opening/end_card.gd")
 	var tube := EndCard.glass()
 	for j in 2:
@@ -201,6 +217,10 @@ func pose(camera: Camera3D, t: float) -> void:
 		camera.fov = 49
 		return
 	_clouds.transform = Transform3D.IDENTITY
+	var wide := _wide(camera) > 1.02
+	var d := lerpf(21,1.45,pow(clampf((t-4.3)/2.4,0,1),2.35))
+	_seat = Vector3(.03,0,d)
+	_grown = Vector3.ONE
 	_air.set_shader_parameter("film_time", t)
 	_back.set_shader_parameter("film_time", t)
 	var n := 0
@@ -218,7 +238,11 @@ func pose(camera: Camera3D, t: float) -> void:
 				at += Vector3(c[5]*parted+drift,c[6]*parted+.05*sin(t*.63+n),0)
 				if group == FAR:
 					at.x += .11*t
-			_card(n,at,c[4],c[0],c[8])
+				elif wide:   # drawn before the middle ones, which lie over them
+					for side: float in [-1.,1.]:
+						_card(n,at+Vector3(side*(BESIDE+absf(c[5])*parted)-c[5]*parted,0,-.05),c[4],c[0],c[8])
+						n += 1
+			_card(n,at,c[4],c[0],c[8],group != RISE)
 			n += 1
 	_clouds.multimesh.visible_instance_count = n
 	for i in _letters.size():
@@ -226,13 +250,31 @@ func pose(camera: Camera3D, t: float) -> void:
 		var u := smoothstep(at,at+.49,t)
 		_letters[i].visible = u > .001
 		_letters[i].scale = Vector3.ONE*maxf(.01,u*(1+.12*sin((u-.38)*PI*1.6)))
-	var d := lerpf(21,1.45,pow(clampf((t-4.3)/2.4,0,1),2.35))
-	camera.global_transform = Transform3D(Basis.IDENTITY,global_position+Vector3(.03,0,d))
+	camera.global_transform = Transform3D(Basis.IDENTITY,global_position+_seat)
 	camera.fov = 46
 
 
-func _card(i: int, at: Vector3, size: float, drawing: int, haze: float) -> void:
-	_clouds.multimesh.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3(size,absf(size),1.)),at))
+# For the ride in a headset (ride.gd): the real sky and the town below are all round you.
+func surround(on: bool) -> void:
+	_around = on
+	_title.get_node("Title sky").visible = not on
+	_room.visible = on
+
+
+# How much wider the picture is than 16:9.
+func _wide(camera: Camera3D) -> float:
+	if _around:
+		return 2.6
+	var size := camera.get_viewport().get_visible_rect().size
+	return maxf(1.,size.x/size.y*9./16.)
+
+
+func _card(i: int, at: Vector3, size: float, drawing: int, haze: float, turns := true) -> void:
+	var basis_ := Basis.from_scale(Vector3(size,absf(size),1.))
+	if _around and turns:   # to face you: from the side a card is a sheet of paper
+		var way := _seat-at*_grown
+		basis_ = Basis.from_scale(Vector3.ONE/_grown)*Basis(Vector3.UP,atan2(way.x,way.z))*Basis.from_scale(_grown)*basis_
+	_clouds.multimesh.set_instance_transform(i,Transform3D(basis_,at))
 	_clouds.multimesh.set_instance_custom_data(i,Color(drawing,haze,i*1.3))
 
 
@@ -242,7 +284,11 @@ func part(camera: Camera3D, frame: float) -> void:
 	_set.hide()
 	_fade.hide()
 	_clouds.show()
-	_clouds.global_transform = camera.global_transform
+	# In a wider picture they are as much larger, and part as much further.
+	var wide := _wide(camera)
+	_seat = Vector3.ZERO
+	_grown = Vector3(wide,wide,1.)
+	_clouds.global_transform = camera.global_transform.scaled_local(_grown)
 	_air.set_shader_parameter("film_time", frame*1001./24000.)
 	for i in PART.size():
 		var c: Array = PART[i]
@@ -252,5 +298,6 @@ func part(camera: Camera3D, frame: float) -> void:
 		# Growing as it nears the lens, until the whole card is past the widest frame's edge.
 		var size: float = c[4]*(1.+.4*u)
 		var gone := signf(c[1] if i < PART.size()-1 else -1.)*(absf(size)+WIDEST)
-		_card(i,Vector3(lerpf(c[1],gone,u),c[2]*(1.+.5*u),c[3]),size,c[0],0.)
+		var z: float = lerpf(c[3],40.,pow(u,3.)) if _around else c[3]   # past you and away behind
+		_card(i,Vector3(lerpf(c[1],gone,u),c[2]*(1.+.5*u),z),size,c[0],0.)
 	_clouds.multimesh.visible_instance_count = PART.size()

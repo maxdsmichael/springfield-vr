@@ -532,7 +532,7 @@ def build_prop(scene, prop: dict, game: GameParts, models: dict, spec: dict, rep
 
 def plain(piece: dict) -> bool:
     """An added part that does nothing of its own: not moving, not loose, nothing a hand or water uses."""
-    return not piece['name'].startswith('moving ') and 'on' not in piece and not set(piece) & {'loose', 'hinge', 'slide', 'spin', 'knob', 'button', 'swings', 'cloth', 'vessel'}
+    return not piece['name'].startswith('moving ') and 'on' not in piece and not set(piece) & {'loose', 'hinge', 'slide', 'spin', 'knob', 'button', 'swings', 'cloth', 'vessel', 'wheel'}
 
 
 def join(me, part) -> None:
@@ -1162,7 +1162,7 @@ def link_part(scene, ob, piece: dict, prop: dict, part) -> None:
         tag = prop['tag']
     child = link(scene, piece['name'], part, centre, kind='part', tag=tag, solid=True)
     child.parent = ob
-    for key in ('swings', 'cloth', 'look', 'material', 'surface', 'mass', 'on', 'span'):  # godot/lib/interact/swinging.gd, cloth.gd and matter.gd
+    for key in ('swings', 'cloth', 'look', 'material', 'surface', 'mass', 'on', 'span', 'wheel'):  # godot/lib/interact/swinging.gd, cloth.gd, wheels.gd and matter.gd
         if key in piece:
             child[key] = piece[key]
     if 'rail' in piece:              # the bar a rag is folded over, in the part's own frame (godot/lib/interact/cloth.gd)

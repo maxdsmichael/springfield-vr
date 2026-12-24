@@ -47,6 +47,7 @@ var line_nodes: Array[Node3D] = []
 var behaviours: Array[Node] = []
 var view := RoomView.new()      # draws only the rooms that can be seen, and lets far rooms rest (lib/room_view.gd)
 var walls := SoundWalls.new()   # muffles sounds through walls, doors and floors (lib/sound_walls.gd)
+var wheel_marks := preload("res://lib/wheel_marks.gd").new()   # tracks and spray behind every wheel (main.gd sets it up)
 var _solids: Node3D             # collision, kept apart from what you see
 var _wells: Array[Rect2] = []   # where a flight goes down from the ground floor (x and z): the ground leaves them open
 var _room_levels := {}          # room Node3D -> 0..1 indoor light switch/dimmer level
@@ -451,6 +452,9 @@ func _warm_extra_copies() -> Array[Material]:
 			var paint := ShaderMaterial.new()
 			paint.shader = load("res://town/seasons/" + path + ".gdshader")
 			out.append(paint)
+		var finish := ShaderMaterial.new()
+		finish.shader = load("res://shaders/finish.gdshader")
+		out.append(finish)
 	if Settings.pc_detail:
 		out.append_array(preload("res://lib/bath_spray.gd").materials())
 		out.append(preload("res://lib/window_rain.gd").material())
@@ -460,6 +464,10 @@ func _warm_extra_copies() -> Array[Material]:
 	var breath := ShaderMaterial.new()
 	breath.shader = preload("res://shaders/scorchbug.gdshader")
 	out.append(breath)
+	for shader: Shader in [preload("res://shaders/wheel_track.gdshader"), preload("res://shaders/wheel_spray.gdshader")]:
+		var mark := ShaderMaterial.new()
+		mark.shader = shader
+		out.append(mark)
 	var rain := ShaderMaterial.new()
 	rain.shader = preload("res://shaders/rain.gdshader")
 	out.append(rain)
@@ -902,6 +910,7 @@ func _add_interactions(node: Node3D) -> void:
 	elif _loose(info):
 		var carried := Carried.make(node as MeshInstance3D, _solids, info)
 		node.set_meta("carried", carried)
+		preload("res://lib/interact/wheels.gd").fit(carried, wheel_marks)
 		if node.get_parent().has_meta("carried"):   # a loose part of a loose prop sits on it
 			carried.sit_on(node.get_parent().get_meta("carried"))
 	if info.has("vessel"):   # it holds water, whatever else it is
@@ -1457,6 +1466,8 @@ func _apply_distance_lod() -> void:
 				if info.get("behaviour") == "doorbell" or extras(parent).get("behaviour") == "doorbell" \
 						or parent.name == &"mailbox" or parent.name == &"moving mailbox flag":
 					mesh_end = 0.0
+			if info.has("wheel"):
+				mesh_end = 0.0   # a wheel is seen as far off as the prop it carries
 			# A fixed mesh without its own silhouette is inked in the room bake.
 			# It must stay with that ink or we leave a floating outline behind.
 			var own_ink := false

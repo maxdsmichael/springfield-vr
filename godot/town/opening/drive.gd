@@ -7,6 +7,8 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 	var door := Node3D.new()
 	var paint: String
 	var seam: String
+	var _when := 0.0
+	var _where := Vector3.ZERO
 
 	func assemble(parent: Node3D, wagon: bool) -> void:
 		body.name = "Estate" if wagon else "Saloon"
@@ -14,15 +16,15 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 		paint = "f34421" if wagon else "ef81b6"
 		seam = "9e2924" if wagon else "983766"
 		_batch.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_material.vertex_color_use_as_albedo = true
-		_material.roughness = .62
+		finishes()
+		_material.set_shader_parameter("cabin_end", 2.0 if wagon else 1.5)
 		_bodywork(wagon)
 		_finish(body, "Panels", _material)
 		# Keep the bodywork lit by the street but fill the dark cabin for the
 		# wheel close-ups. Reuse the same finish on seats, controls and booster.
 		var paintwork := _material
 		_material = paintwork.duplicate()
-		_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_material.set_shader_parameter("fill", 1.0)
 		_cabin()
 		if wagon:
 			_booster()
@@ -163,6 +165,7 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 
 	func _booster() -> void:
 		# The toy is mounted on a separate pedestal with a padded lap bar.
+		soft += ["c7569e", "891958", "be3584", "8d1559", "aa2372"]
 		_box(.4,.672,-.03,.571,.174,.458,"5a1744")
 		_box(.4,.766,-.037,.477,.069,.403,"c7569e")
 		_box(.4,1.011,.134,.516,.634,.107,"891958",-.114)
@@ -204,10 +207,15 @@ class PictureCar extends "res://town/vehicle/coachwork.gd":
 			var steer := turn*.18 if axle.position.z < 0 else 0.0
 			axle.basis = Basis(Vector3.UP,steer)*Basis(Vector3.RIGHT,-distance/.322)
 
+	func travelling(marks: Node, seconds: float, slip: float) -> void:
+		var dt := seconds-_when
+		mark(body.transform, marks, body.position.distance_to(_where)/dt if dt > 0 else 0.0, slip, true)
+		_when = seconds
+		_where = body.position
+
 
 var _saloon := PictureCar.new()
 var _wagon := PictureCar.new()
-var _puffs: Array[MeshInstance3D] = []
 var _parked: Array[Node3D] = []
 var _panels: Array[Node3D] = []
 var _panel_rest: Array[Transform3D] = []
@@ -221,19 +229,8 @@ func setup(app: Node) -> void:
 	_rooms = app.house.view
 	_saloon.assemble(self, false)
 	_wagon.assemble(self, true)
-	# The billows share one sphere and stay behind the passing car.
-	var ball := SphereMesh.new()
-	ball.radial_segments = 16
-	ball.rings = 8
-	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color("ccd1cc")
-	ball.material = grey
-	for i in 12:
-		var puff := MeshInstance3D.new()
-		puff.mesh = ball
-		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(puff)
-		_puffs.append(puff)
+	for car in [_saloon, _wagon]:
+		app.landscape.painted.append_array(car.finishes())
 	for item: Node in app.house.behaviours:
 		if item.get_script() in [preload("res://behaviours/homers_car.gd"), preload("res://behaviours/marges_car.gd")]:
 			_parked.append(item.prop)
@@ -295,9 +292,8 @@ func _view(camera: Camera3D, eye: Vector3, aim: Vector3, angle: float) -> void:
 func pose(camera: Camera3D, seconds: float) -> void:
 	_stage(seconds >= 60.643907)
 	_saloon.body.visible = seconds < 54.095698 or _driveway
-	_wagon.body.visible = seconds >= 54.095698 and (not _driveway or seconds >= 65.37)
+	_wagon.body.visible = seconds >= 54.095698
 	_saloon.door.rotation.y = 0
-	_dust(seconds)
 	if _driveway:
 		_home(camera,seconds)
 	elif seconds < 54.095698:
@@ -322,18 +318,15 @@ func _sedan(camera: Camera3D, t: float) -> void:
 		_view(camera,Vector3(-29.6,.002,18.381),Vector3(-36,.397,19.45),40)
 
 
-func _dust(t: float) -> void:
-	for i in _puffs.size():
-		var puff := _puffs[i]
-		var age := t - 47.024 - i*.034
-		puff.visible = age > 0 and t < 47.631
-		if not puff.visible:
-			continue
-		var spread := smoothstep(.0,.616,age)
-		var sign_z := -1.0 if i%2 else 1.0
-		puff.position = Vector3(-32.28 + .95*sin(i*2.01) - .58*age,
-			-.18 + spread*(.71+.61*sin(i*1.14)), 19.39 + sign_z*(.61+spread*2.26*cos(.8*i)))
-		puff.scale = Vector3.ONE*(.18+spread*(2.51+.51*cos(i*3.0)))
+# Put the wheels where they are at this moment and let them mark the road. The director runs the whole
+# drive through this once, before the film starts.
+func roll(marks: Node, camera: Camera3D, seconds: float) -> void:
+	pose(camera, seconds)
+	# The sedan slides as it cuts between the lanes.
+	var slip := smoothstep(46.41,46.72,seconds)-smoothstep(47.24,47.63,seconds) if not _driveway else 0.0
+	for car in [_saloon, _wagon]:
+		if car.body.visible:
+			car.travelling(marks, seconds, slip)
 
 
 func _steering(camera: Camera3D, t: float) -> void:
@@ -374,7 +367,14 @@ func _drive(car: PictureCar, x: float, z: float, turn: float) -> void:
 func _home(camera: Camera3D, t: float) -> void:
 	var brake := clampf((t-60.975)/1.267,0,1)
 	var z := 6.612 + 10.66*pow(1-brake,1.65)
-	_drive(_saloon,15.085,z,.12*(1-brake))
+	if t < 60.975:
+		# In from the street, as the wagon does below. A wide picture shows it.
+		var back := 13.88*(60.975-t)
+		var bend := minf(back/2.6,PI/2)
+		_saloon.run(Vector3(15.085+2.6*(1-cos(bend))+maxf(0,back-2.6*PI/2),-.33,17.272+2.6*sin(bend)),
+				bend,-1.272-back,.12-1.1*sin(2*bend))
+	else:
+		_drive(_saloon,15.085,z,.12*(1-brake))
 	_lift(smoothstep(61.718,62.595,t))
 	_saloon.door.rotation.y = -.87*(smoothstep(62.91,63.15,t)-smoothstep(64.18,64.40,t))
 	# Let the impacts read through the suspension, with no impulses
@@ -385,7 +385,13 @@ func _home(camera: Camera3D, t: float) -> void:
 	_saloon.body.rotate_object_local(Vector3.BACK,.046*jolt)
 	_wagon.toy.scale = Vector3.ONE
 	_wagon.toy.position.z = -.299
-	if _wagon.body.visible:
+	if t < 65.37:
+		# Along the street and round into the drive. From the side you see it come.
+		var back := 11.4*(65.37-t)
+		var bend := minf(back/2.6,PI/2)
+		_wagon.run(Vector3(12.748+2.6*(1-cos(bend))+maxf(0,back-2.6*PI/2),-.33,16.692+2.6*sin(bend)),
+				bend,-.692-back,-1.1*sin(2*bend))
+	else:
 		var u := clampf((t-65.37)/1.96,0,1)
 		var stop := 1.062 + 15.63*pow(1-u,1.43)
 		var align := smoothstep(2.44,5.96,stop)

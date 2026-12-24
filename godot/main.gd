@@ -68,6 +68,8 @@ func _ready() -> void:
 	house.build(self)
 	add_child(weather)
 	weather.setup(self)
+	add_child(house.wheel_marks)
+	house.wheel_marks.setup(self)
 	doorways.you = player.body
 	add_child(doorways)
 	doorways.find(house)

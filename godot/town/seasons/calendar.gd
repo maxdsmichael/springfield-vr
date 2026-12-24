@@ -206,6 +206,7 @@ func begin_film(classic: bool) -> void:
 	else:
 		_town.opening._cards.set_sky(_town.house.solar_hour, _town.house.overcast,
 				_town.weather.season, _town.weather.mode, holiday)
+	_town.opening.lay_tracks("clear" if classic else _town.weather.mode)
 	_town.squalls.begin_film(_town.opening.camera)
 
 

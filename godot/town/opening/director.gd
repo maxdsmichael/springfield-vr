@@ -10,6 +10,7 @@ const FRAMES := 1885
 const CUTS := [0,160,219,266,312,362,452,483,503,533,647,747,839,935,996,1045,1142,
 		1168,1196,1211,1233,1254,1297,1438,1454,1629,1726,1810]
 const Batch := preload("res://town/exteriors/batch.gd")
+const Solids := preload("res://town/exteriors/solids.gd")
 var camera := Camera3D.new()
 var _drive := preload("res://town/opening/drive.gd").new()
 var _lesson := preload("res://town/opening/lesson.gd").new()
@@ -19,9 +20,14 @@ var _bag: MeshInstance3D
 var _cues := preload("res://town/opening/cues.gd").new()
 var _rod := Node3D.new()
 var _board := Node3D.new()
+var _rollers: Array[Node3D] = []         # the board's wheels
+var _castors: Array[Node3D] = []         # and the trolley's
+var _finish := ShaderMaterial.new()      # enamel, rubber, grip tape and paper, by the alpha of each corner
+var _marks := preload("res://lib/wheel_marks.gd").new()
 var _app: Node
 var _previous := -1
 var _doors: Array[Hinge] = []
+var _patio: Hinge       # the props of the last scene come in from the back yard
 var _staging_doors := false
 var _entry: Node3D
 var _staging_entry := false
@@ -48,6 +54,9 @@ func setup(app: Node) -> void:
 	_lesson.setup(app)
 	add_child(_cards)
 	_cards.setup()
+	_finish.shader = preload("res://shaders/finish.gdshader")
+	add_child(_marks)
+	_marks.setup(app, true)
 	add_child(_board)
 	_skateboard()
 	add_child(_rod)
@@ -79,6 +88,9 @@ func setup(app: Node) -> void:
 		for child in leaf.get_children():
 			if child is Hinge:
 				_doors.append(child)
+	for child in app.house.get_node("tv-room/patio door/moving patio door").get_children():
+		if child is Hinge:
+			_patio = child
 	add_child(playback)
 	playback.setup(app, self)
 
@@ -105,6 +117,8 @@ func begin(manual := false) -> void:
 		playback.start()
 	elif not active and not get_viewport().use_xr and not _app.menu.visible and not _app.player.seated and refusal().is_empty():
 		open()
+		_app.house.view.set_window_tiers("film")
+		lay_tracks(_app.weather.mode)
 		camera.make_current()
 		pose(0)
 
@@ -120,6 +134,7 @@ func open() -> void:
 		_app.travel._hud.hide()
 	_car_visible = _app.car.visible
 	_app.car.hide()
+	_app.house.wheel_marks.hide()
 	_previous = -1
 	active = true
 
@@ -136,14 +151,17 @@ func close() -> void:
 	active = false
 	_app.shells.lights.glazing.set_shader_parameter("camera_pass", false)
 	_school_entry(false, 0.)
-	_music_doors(false, 0.)
+	_stage_doors(0, 0.)
 	hide()
 	_cards._fade.hide()
 	_return_camera.make_current()
 	_app.car.visible = _car_visible
+	_app.house.wheel_marks.show()
+	_marks.clear()
 	if _app.travel._hud:
 		_app.travel._hud.visible = _show_hud
 	_app.travel.set_physics_process(_travel_awake)
+	_app.house.view.set_window_tiers("street")
 	_app.house.view.settle()
 
 
@@ -172,21 +190,129 @@ func _school_entry(on: bool, frame: float) -> void:
 		leaf.get_node("Glass").rotation.y = offset
 
 
-func _music_doors(on: bool, t: float) -> void:
+func _swing(leaf: Hinge, angle: float) -> void:
+	var turn := Transform3D(Basis(leaf._axis, angle),leaf._pivot)
+	leaf.part.global_transform = turn * Transform3D(Basis.IDENTITY,-leaf._pivot) * leaf._rest
+
+
+func _stage_doors(shot: int, t: float) -> void:
+	var on := shot in [996,1629]
 	if not on and not _staging_doors:
 		return
 	# Only the visible leaves perform the exit. Leave the player's hinges
 	# and colliders where they were, even when skipping or cancelling a shot.
 	_staging_doors = on
-	for leaf in _doors:
+	for leaf: Hinge in _doors + [_patio]:
 		if not on:
 			leaf.part.global_transform = leaf.body.global_transform
 			continue
 		var swing := 0.
-		if leaf.part.name == "moving music door south":
+		if shot == 996 and leaf.part.name == "moving music door south":
 			swing = deg_to_rad(86.) * smoothstep(42.93,43.18,t)
-		var turn := Transform3D(Basis(leaf._axis, swing),leaf._pivot)
-		leaf.part.global_transform = turn * Transform3D(Basis.IDENTITY,-leaf._pivot) * leaf._rest
+		elif shot == 1629 and leaf == _patio:
+			swing = leaf.high
+		_swing(leaf,swing)
+
+
+# Where the camera and the board are along the shop fronts.
+func _pavement(start: int, u: float) -> float:
+	match start:
+		1168: return lerpf(-14,-11,u)
+		1211: return lerpf(-4,10.64,u)
+		1233: return lerpf(36.5,44.5,u)
+	return lerpf(-11,-5,u)
+
+
+func _ride(frame: float, t: float, start: int, u: float) -> void:
+	# The camera reaches the doors before the kick. Let the board roll
+	# through from the hall along the same path, including on a seek.
+	_board.visible = start in [452,483,503,1168,1196,1211,1233,1254]
+	if _board.visible:
+		if frame < 533:
+			# Kick the tail against the doorstep, clear the low camera
+			# and touch down with a short wheel rebound on the cymbal.
+			var travel := (frame-483.)/50.
+			var jump := clampf((t-20.45)/1.202,0,1)
+			var land := sin(PI*clampf((t-21.652)/.186,0,1))
+			var kick := smoothstep(20.15,20.25,t)-smoothstep(20.25,20.62,t)
+			_board.position = Vector3(-128,-.205+3.46*jump*(1.-jump)+.054*land+.122*kick,5.72+travel*7.1)
+			_board.rotation = Vector3(-.39*kick-.28*sin(TAU*jump)+.077*land,-PI/2,0)
+		elif frame < 1254:
+			var landing := sin(PI*clampf((t-48.715)/.352,0,1))
+			var hop := sin(PI*clampf((t-51.67)/.366,0,1))
+			var rattle := .009*sin(TAU*8.*t)
+			_board.position = Vector3(_pavement(start,u),-.202+.125*landing+.181*hop+absf(rattle),86.43)
+			_board.rotation = Vector3(0,0,rattle+.357*hop-.15*landing)
+		else:
+			_board.position = Vector3(-55,-.22,83.48-u*9)
+			_board.rotation = Vector3(0,PI/2,0)
+	# Two knocks, first on the roof, then on the driveway. Then its nose is in the hedge.
+	var age := minf(t-62.595,.70)
+	if start == 1454:
+		var arc := clampf(age/.53,0.,1.)
+		var down := 0.
+		var y := 1.645 + 1.04*arc*(1.-arc) - 1.672*arc*arc
+		var z := 6.39 + 2.18*absf(age)
+		if age < 0:
+			# Roll in from beyond the right edge, then launch. The
+			# parabola reaches the roof at the original impact time.
+			var flight := clampf(age+.815,0.,.815)
+			y = -.205 + (1.85/.815 + 4.905*.815)*flight - 4.905*flight*flight
+		elif age > .53:
+			down = (age-.53)/.17   # off the drive's edge, down on to the lawn
+			y = lerpf(-.027,-.125,down)
+		_board.visible = true
+		_board.position = Vector3(15.09-6.24*age,y,z)
+		var heading := lerpf(-.337,.337,smoothstep(-.16,.07,age))
+		_board.rotation = Vector3(0,heading,.18*sin(TAU*arc)+.16*down)
+	# How far it has rolled in this shot. The wheels keep their speed through a jump.
+	var rolled := (frame-483.)*.142
+	if start == 1454:
+		rolled = 6.24*age
+	elif start == 1254:
+		rolled = u*9.
+	elif start >= 1168:
+		rolled = _pavement(start,u)
+	for wheel in _rollers:
+		wheel.rotation.z = -rolled/.054 if start != 1454 else rolled/.054
+
+
+# Run every wheel through its shots once, so each mark on the road knows when it was made. After that any
+# frame shows just the tracks and the spray there were at that moment, in whatever order frames are asked for.
+func lay_tracks(weather: String) -> void:
+	_marks.change(weather)
+	for start: int in [483,503,1045,1168,1196,1211,1233,1254,1297,1454]:
+		var end: int = CUTS[CUTS.bsearch(start)+1]
+		_marks.forget()
+		for frame in range(start,end):
+			var t := frame/RATE
+			_marks.show_at(t)
+			if start in [1045,1297,1454]:
+				_drive.roll(_marks,camera,t)
+			if start == 1454:
+				_cues.roll(_marks,t)
+			_ride(frame,t,start,float(frame-start)/(end-start))
+			if _board.visible:
+				for side: float in [-.096,.096]:
+					var foot := _board.to_global(Vector3(-.253,-.127,side))
+					if start == 1254:
+						foot.y += .035   # the square is paved above the street
+					if foot.y < -.31:
+						_marks.roll(int(side*1000),foot,.067,_speed(start))
+					else:
+						_marks.lift(int(side*1000))
+	_drive._stage(false)
+	_marks.show_at(0)
+
+
+func _speed(start: int) -> float:   # the board's, metres a second
+	match start:
+		483,503: return .142*RATE
+		1196: return 6*RATE/15
+		1211: return 14.64*RATE/22
+		1233: return 8*RATE/21
+		1254: return 9*RATE/43
+	return 6.24 if start == 1454 else 3*RATE/28
 
 
 func pose(frame: float) -> void:
@@ -199,23 +325,24 @@ func pose(frame: float) -> void:
 	var t := frame/RATE
 	_drive.visible = start in [1045,1297,1454]
 	var card := start in [0,1726,1810]
-	var parting := start == 160 and frame < _cards.CLEAR
+	var parting := start == 160 and (frame < _cards.CLEAR or _cards._around)   # on the ride they stay in the sky behind you
 	_cards.visible = card or parting
-	_lesson.visible = start in [219,266,312,362,452,533]
+	_lesson.visible = start in [219,266,312,362,452,483,503,533]
 	_cart.visible = start == 747
 	if _cart.visible:
 		_cart.position = Vector3(96.35+.66*v,-.335,82.13)
+		for castor in _castors:
+			castor.rotation.z = -.66*v/.076
 		_cart.rotation.y = -.14-.11*u
 		# The second bag drops to the wire shelf on the dull impact.
 		var age := t-32.25
 		var drop := 4.905*(.80*.80-pow(maxf(0.,age+.80),2))
 		var bounce := sin(PI*clampf(age/.225,0,1))
-		_bag.position.y = maxf(0.,drop)+.052*bounce
+		_bag.transform = Transform3D(Basis.IDENTITY,Vector3(0,maxf(0.,drop)+.052*bounce,0))
+		if _cards._around and age < 0.:
+			_bag.transform = _off_the_counter(age)
 		_cart.position.y -= .029*sin(PI*clampf(age/.19,0,1))
-	# The camera reaches the doors before the kick. Let the board roll
-	# through from the hall along the same path, including on a seek.
-	_board.visible = start in [452,483,503,1168,1196,1211,1233,1254]
-	if start in [219,266,312,452]:
+	if start in [219,266,312,452,483,503]:
 		# Set the board while it is still behind glass, before the push in.
 		_lesson.pose(camera,t)
 	if _drive.visible:
@@ -268,11 +395,7 @@ func pose(frame: float) -> void:
 				_view(Vector3(-17.31,-.203,85.423), Vector3(-14,.657,84.15),51)
 				camera.rotate_object_local(Vector3.FORWARD, .354-.159*u)
 			1168,1196,1211,1233:
-				var x := lerpf(-14,-11,u) if start==1168 else lerpf(-11,-5,u)
-				if start == 1211:
-					x = lerpf(-4,10.64,u)
-				elif start == 1233:
-					x = lerpf(36.5,44.5,u)
+				var x := _pavement(start,u)
 				_view(Vector3(x,1.01,90.6),Vector3(x,1.27,85.1),49)
 			1254:
 				_move(Vector3(-54.2,1.14,86.52),Vector3(-55.1,1.02,79.52),Vector3(-55,1.87,69.45),
@@ -305,76 +428,105 @@ func pose(frame: float) -> void:
 			var y := 2.6-2.755*fall*fall+2.67*flight*(1.-flight)
 			_rod.position = Vector3(-14.53-.64*q,y,82.63+3.24*q)
 			_rod.rotation = Vector3(PI*(q*2.88-.3),.14,0)
-	if _board.visible:
-		if frame < 533:
-			# Kick the tail against the doorstep, clear the low camera
-			# and touch down with a short wheel rebound on the cymbal.
-			var travel := (frame-483.)/50.
-			var jump := clampf((t-20.45)/1.202,0,1)
-			var land := sin(PI*clampf((t-21.652)/.186,0,1))
-			var kick := smoothstep(20.15,20.25,t)-smoothstep(20.25,20.62,t)
-			_board.position = Vector3(-128,-.205+3.46*jump*(1.-jump)+.054*land+.122*kick,5.72+travel*7.1)
-			_board.rotation = Vector3(-.39*kick-.28*sin(TAU*jump)+.077*land,-PI/2,0)
-		elif frame < 1254:
-			var landing := sin(PI*clampf((t-48.715)/.352,0,1))
-			var hop := sin(PI*clampf((t-51.67)/.366,0,1))
-			var rattle := .009*sin(TAU*8.*t)
-			_board.position = Vector3(camera.position.x,-.202+.125*landing+.181*hop+absf(rattle),86.43)
-			_board.rotation = Vector3(0,0,rattle+.357*hop-.15*landing)
-		else:
-			_board.position = Vector3(-55,-.22,83.48-u*9)
-			_board.rotation = Vector3(0,PI/2,0)
-	if start == 1454 and t < 63.97:
-		# Two knocks, first on the roof, then on the driveway.
-		var age := t-62.595
-		var arc := clampf(age/.53,0.,1.)
-		var y := 1.645 + 1.04*arc*(1.-arc) - 1.612*arc*arc
-		var z := 6.39 + 2.18*absf(age)
-		if age < 0:
-			# Roll in from beyond the right edge, then launch. The
-			# parabola reaches the roof at the original impact time.
-			var flight := clampf(age+.815,0.,.815)
-			y = -.205 + (1.85/.815 + 4.905*.815)*flight - 4.905*flight*flight
-		elif age > .53:
-			y -= (age-.53)*.103
-		_board.visible = true
-		_board.position = Vector3(15.09-6.24*age,y,z)
-		var heading := lerpf(-.337,.337,smoothstep(-.16,.07,age))
-		_board.rotation = Vector3(0,heading,.18*sin(TAU*arc))
+	_ride(frame,t,start,u)
 	_school_entry(start in [452,483,503], frame)
-	_music_doors(start == 996, t)
+	_stage_doors(start, t)
 	_cues.pose(frame,t,start,_cart,_drive._wagon.body)
+	_marks.show_at(t)
 	if _previous != shot:
 		_app.shells.lights.glazing.set_shader_parameter("camera_pass", start == 312)
 		_previous = shot
 		_app.house.view.settle()
 
 
+# Rounded in plan and turned up at both ends, with grit on top and a striped underside.
 func _skateboard() -> void:
-	var b := Batch.new()
-	b.box(Vector3.ZERO, Vector3(.675,.041,.217), Color("9dde27"))
+	var b := Solids.new()
+	var green := Color("9dde27")
+	var grit := Color(.105,.10,.125,.6)
+	b.frame = Transform3D.IDENTITY
+	var rows: Array[PackedVector3Array] = []
+	const HALF := [.012,.052,.083,.1005,.1085,.1085,.1085,.1085,.1005,.083,.052,.012]
+	const ALONG := [-.497,-.487,-.466,-.424,-.338,-.12,.12,.338,.424,.466,.487,.497]
+	for i in 12:
+		var kick := maxf(0.,absf(ALONG[i])-.326)
+		rows.append(PackedVector3Array([
+			Vector3(ALONG[i],.0205+kick*.30,HALF[i]), Vector3(ALONG[i],-.0205+kick*.30,HALF[i])]))
+	for i in 11:
+		var from := rows[i]
+		var to := rows[i+1]
+		var across := Vector3(1,1,-1)
+		# top, underside, and the two edges
+		b.face(from[0],to[0],to[0]*across,grit,from[0]*across)
+		b.face(from[1]*across,to[1]*across,to[1],Color("98cf2e") if i%4 else Color("f4e04a"),from[1])
+		b.face(from[1],to[1],to[0],green,from[0])
+		b.face(from[0]*across,to[0]*across,to[1]*across,green,from[1]*across)
+	for i: int in [0,11]:   # the nose and the tail
+		var end := rows[i]
+		var over := Vector3(1,1,-1)
+		if i == 0:
+			b.face(end[0]*over,end[1]*over,end[1],green,end[0])
+		else:
+			b.face(end[0],end[1],end[1]*over,green,end[0]*over)
+	var iron := Color("6b7086")
 	for side: int in [-1,1]:
-		b.frame = Transform3D(Basis(Vector3.BACK,.26*side),Vector3(.413*side,.02,0))
-		b.box(Vector3.ZERO,Vector3(.174,.041,.214),Color("98cf2e"))
-		b.frame = Transform3D.IDENTITY
-		b.box(Vector3(.253*side,-.052,0),Vector3(.036,.074,.179),Color("414257"))
+		b.box(Vector3(.253*side,-.028,0),Vector3(.094,.016,.074),Color("414257"))
+		b.box(Vector3(.253*side,-.052,0),Vector3(.034,.044,.112),iron)
+		b.rod(Vector3(.253*side,-.073,-.137),Vector3(.253*side,-.073,.137),.0085,Color("c9d0da"),8)
+		for x: int in [-1,1]:
+			for z: int in [-1,1]:
+				b.box(Vector3(.253*side+.032*x,.0215,.024*z),Vector3(.009,.003,.009),Color("d6dbe4"))
+	b.bake(_board,"Deck",_finish,0)
+	# A bright core, a bolt off its middle and a stripe show that the wheel turns.
+	b = Solids.new()
+	var urethane := Color(.655,.287,.612,.8)
+	var core := Color("f3d9ea")
+	b.turn(Vector3(0,0,-.0335),Vector3.BACK,[core,Vector2(0,.004),Vector2(.024,.004),urethane,Vector2(.026,.002),Vector2(.047,0),
+			Vector2(.054,.009),Vector2(.054,.058),Vector2(.047,.067),Vector2(.026,.065),core,Vector2(.024,.063),Vector2(0,.063)],20)
+	for face: int in [-1,1]:
+		b.box(Vector3(0,.037,.0335*face),Vector3(.013,.017,.002),core)
+		for k in 5:
+			b.box(Vector3.UP.rotated(Vector3.BACK,k*TAU/5)*.0165+Vector3(0,0,.0300*face),Vector3(.006,.006,.003),Color("8c6283"))
+	var mesh := b.mesh_with(_finish)
+	for side: int in [-1,1]:
 		for j: int in [-1,1]:
-			var wheel := CylinderMesh.new()
-			wheel.top_radius = .054
-			wheel.bottom_radius = .054
-			wheel.height = .067
-			var paint := StandardMaterial3D.new()
-			paint.albedo_color = Color("a7499c")
-			wheel.material = paint
 			var part := MeshInstance3D.new()
-			part.mesh = wheel
-			part.rotation.x = PI/2
+			part.mesh = mesh
 			part.position = Vector3(.253*side,-.073,.096*j)
+			part.set_meta(&"no_ink",true)
 			_board.add_child(part)
-	b.bake(_board,"Deck",_app.shells.paint,0)
+			_rollers.append(part)
+
+
+# A rubber castor with a grey hub.
+func _castor(at: Vector3) -> void:
+	var b := Solids.new()
+	var hub := Color("a9afc9")
+	b.turn(Vector3(0,0,-.021),Vector3.BACK,[hub,Vector2(0,.0),Vector2(.036,0),Color(.161,.094,.22,.8),Vector2(.038,.001),Vector2(.070,.001),
+			Vector2(.076,.008),Vector2(.076,.034),Vector2(.070,.041),Vector2(.038,.041),hub,Vector2(.036,.042),Vector2(0,.042)],20)
+	for face: int in [-1,1]:
+		for k in 4:
+			b.box(Vector3.UP.rotated(Vector3.BACK,k*TAU/4)*.023+Vector3(0,0,.022*face),Vector3(.011,.011,.003),Color("5a5f7d"))
+	var part := MeshInstance3D.new()
+	part.mesh = b.mesh_with(_finish)
+	part.position = at
+	part.set_meta(&"no_ink",true)
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cart.add_child(part)
+	_castors.append(part)
 
 
 # A wire trolley passes the scanner, seen from the floor.
+# On the ride you can look up, and a bag that falls from above the picture comes through the ceiling. There it
+# jumps from the checkout beside the trolley, and lands at the same moment.
+func _off_the_counter(age: float) -> Transform3D:
+	var s := clampf(age/.80+1.,0.,1.)
+	var from := _cart.transform.affine_inverse()*Transform3D(Basis.IDENTITY,Vector3(96.04,.081,81.08))
+	var place := from.interpolate_with(Transform3D.IDENTITY,smoothstep(0.,.8,s))
+	place.origin.y = from.origin.y*(1.-s)+4.905*.80*.80*s*(1.-s)
+	return place
+
+
 func _basket() -> void:
 	var b := Batch.new()
 	var rail := Color("8890bb")
@@ -398,7 +550,8 @@ func _basket() -> void:
 		for x: float in [-.42,.42]:
 			b.box(Vector3(x,.372,.27*side),Vector3(.032,.28,.033),rail)
 			b.box(Vector3(x,.194,.27*side),Vector3(.032,.16,.03),rail)
-			b.box(Vector3(x,.091,.27*side),Vector3(.134,.153,.066),Color("291838"))
+			b.box(Vector3(x,.137,.27*side),Vector3(.062,.030,.066),rail)
+			_castor(Vector3(x,.076,.27*side))
 	for k in 13:
 		b.box(Vector3((k-6)*.08,.513,0),Vector3(.016,.018,.69),rail)
 	# The individual wires are narrower than shadow texels. Only the
@@ -410,8 +563,8 @@ func _basket() -> void:
 		var x := -.24+j*.49
 		# The folded lip breaks the straight edge of the kraft paper.
 		var top := 1.163 + .016*j
-		b.box(Vector3(x,(top+.524)*.5,0),Vector3(.435,top-.524,.507),Color("b97c40"))
-		b.box(Vector3(x,top-.008,0),Vector3(.442,.032,.514),Color("d09755"))
+		b.box(Vector3(x,(top+.524)*.5,0),Vector3(.435,top-.524,.507),Color("b97c40",.4))
+		b.box(Vector3(x,top-.008,0),Vector3(.442,.032,.514),Color("d09755",.4))
 		b.box(Vector3(x,top-.029,0),Vector3(.438,.009,.511),Color("985c32"))
 		b.panel(x,.87,.257,.383,.33,Color("edd381"))
 		b.lettering("SPRINGFIELD",Vector3(x,.935,.261),.329,.066,Color("902d3d"))

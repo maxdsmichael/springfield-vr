@@ -3,6 +3,9 @@
 # number shared by all the vertices, including the distant scenery.
 extends MeshInstance3D
 
+signal cut(at: Vector3, radius: float)   # snow was taken away here
+signal fell(deep: float)                 # it lies this deep now where nothing was taken away
+
 const Cover := preload("res://lib/rain_cover.gd")
 const SPACING := .15
 var spacing := SPACING * .5 if Settings.pc_detail else SPACING
@@ -263,7 +266,7 @@ func tidy() -> void:
 	total = DEPTH[level] * (.82 if level == DEEP else .56)
 	_last_cut = 0.0
 	_dirty = false
-	paint.set_shader_parameter("fallen", total)
+	_deepen()
 	_refresh_drift()
 
 
@@ -273,7 +276,7 @@ func advance(dt: float) -> void:
 	_last_upload += dt
 	if total < _last_cut + DEPTH[level]:
 		total = minf(_last_cut + DEPTH[level], total + dt * RATE[level])
-		paint.set_shader_parameter("fallen", total)
+		_deepen()
 		_check_drift = level == DEEP
 	if level == DEEP and _check_drift:
 		_next_check -= dt
@@ -283,6 +286,11 @@ func advance(dt: float) -> void:
 		_tracks.update(_scrapes)
 		_last_upload = 0.0
 		_dirty = false
+
+
+func _deepen() -> void:
+	paint.set_shader_parameter("fallen", total)
+	fell.emit(minf(total, DEPTH[level]))
 
 
 static func _nearest(axis: PackedFloat32Array, pos: float) -> int:
@@ -307,6 +315,11 @@ func depth(p: Vector3) -> float:
 	var z := _nearest(_zs, p.z)
 	var cut := _scrapes.get_pixel(x, z)
 	return _weight(_ground.get_pixel(x, z).g) * clampf(total - cut.r, 0, DEPTH[level]) + cut.g
+
+
+# How much of the snowfall stays here: little under a tree or an eave.
+func share(p: Vector3) -> float:
+	return _weight(_ground.get_pixel(_nearest(_xs, p.x), _nearest(_zs, p.z)).g)
 
 
 func _weight(exposure: float) -> float:
@@ -373,4 +386,5 @@ func clear_at(p: Vector3, radius: float, bite := INF) -> int:
 		_last_cut = total
 		_dirty = true
 		_check_drift = true
+		cut.emit(p, radius)
 	return bites

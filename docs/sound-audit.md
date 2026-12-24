@@ -11,6 +11,14 @@ The sky bursts are silent. A distant outdoor fireworks recording with a
 clear licence is still needed. Listen from the square and behind closed
 windows once one is available.
 
+## Tyres and wheels
+
+A wheel in a puddle plays the recorded hand splashes. Tyres on snow, spray
+from a wet road and a locked tyre are silent. So is the bump when the
+sedan hits something: you feel it in both hands. We still need recordings of
+a car on packed snow, a car passing on a wet street, a short skid and a slow
+bump against a car's body.
+
 ## School and church signs
 
 The glass hinge, catch and press-in letters are silent. We still need

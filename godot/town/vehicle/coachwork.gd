@@ -10,11 +10,17 @@ const TAN := "d59874"
 const CREAM := "ffe4b2"
 const BLUE := "75b9c9"
 
+const FINISH := preload("res://shaders/finish.gdshader")
+
 var _batch := SurfaceTool.new()
-var _material := StandardMaterial3D.new()
+var _material := ShaderMaterial.new()
+var _tyres := ShaderMaterial.new()
 var steering: Node3D
+var soft := [VINYL, TAN]   # padded trim: the shader gives it a grain in place of the shine
 var needle: Node3D
 var wheels: Array[Node3D] = []
+var sprung: Node3D   # all that rides on the springs: car.gd leans it. The wheels stay on the road
+static var _bevel := PackedInt32Array()
 
 
 func _part(mesh: PrimitiveMesh, at: Vector3, colour: String, rotation := Vector3.ZERO) -> void:
@@ -22,18 +28,81 @@ func _part(mesh: PrimitiveMesh, at: Vector3, colour: String, rotation := Vector3
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var basis := Basis.from_euler(rotation)
-	var tint := Color(colour).srgb_to_linear()
+	var tint := _tint(colour)
 	for i in arrays[Mesh.ARRAY_INDEX]:
 		_batch.set_color(tint)
 		_batch.set_normal(basis * normals[i])
 		_batch.add_vertex(at + basis * vertices[i])
 
 
+func _tint(colour: String) -> Color:
+	var tint := Color(colour).srgb_to_linear()
+	if colour in soft:
+		tint.a = .2
+	return tint
+
+
 func _box(x: float, y: float, z: float, w: float, h: float, d: float, colour: String,
 		angle := 0.0, roll := 0.0) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(w, h, d)
-	_part(mesh, Vector3(x, y, z), colour, Vector3(angle, 0, roll))
+	var thin := minf(w, minf(h, d))
+	if thin < .03:
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(w, h, d)
+		_part(mesh, Vector3(x, y, z), colour, Vector3(angle, 0, roll))
+		return
+	# Pressed steel has no sharp edges. Every corner is cut, and each point keeps the normal of its own
+	# side, so the light rolls round the cut.
+	var basis := Basis.from_euler(Vector3(angle, 0, roll))
+	var half := Vector3(w, h, d) * .5
+	var cut := minf(.012, thin * .2)
+	var tint := _tint(colour)
+	if _bevel.is_empty():
+		_bevel = _bevels()
+	for i in _bevel:
+		_batch.set_color(tint)
+		_batch.set_normal(basis * _side(i))
+		_batch.add_vertex(Vector3(x, y, z) + basis * _point(i, half, cut))
+
+
+# A cut box has 24 points: corner * 3 + the axis of the side it lies on. A corner's bits are its x, y and z.
+static func _side(i: int) -> Vector3:
+	var n := Vector3.ZERO
+	n[i % 3] = 1.0 if (i / 3) >> (i % 3) & 1 else -1.0
+	return n
+
+
+static func _point(i: int, half: Vector3, cut: float) -> Vector3:
+	var p := half - Vector3.ONE * cut
+	p[i % 3] += cut
+	for k in 3:
+		if not (i / 3) >> k & 1:
+			p[k] = -p[k]
+	return p
+
+
+static func _bevels() -> PackedInt32Array:
+	var flat: Array[Array] = []
+	for k in 3:
+		var i := 1 << (k + 1) % 3
+		var j := 1 << (k + 2) % 3
+		for s in 2:
+			var c := s << k
+			flat.append([c * 3 + k, (c | i) * 3 + k, (c | i | j) * 3 + k, (c | j) * 3 + k])
+			for t in 2:   # the cut along k, between the sides across the other two
+				var low := s * i | t * j
+				var high := low | 1 << k
+				flat.append([low * 3 + (k + 1) % 3, high * 3 + (k + 1) % 3, high * 3 + (k + 2) % 3, low * 3 + (k + 2) % 3])
+	for c in 8:
+		flat.append([c * 3, c * 3 + 1, c * 3 + 2])
+	var made := PackedInt32Array()
+	for points in flat:
+		for n in range(1, points.size() - 1):
+			var a := _point(points[0], Vector3.ONE, .2)
+			var b := _point(points[n], Vector3.ONE, .2)
+			var c := _point(points[n + 1], Vector3.ONE, .2)
+			var out := (c - a).cross(b - a).dot(a + b + c) > 0   # seen from outside, the points run clockwise
+			made.append_array([points[0], points[n], points[n + 1]] if out else [points[0], points[n + 1], points[n]])
+	return made
 
 
 func _disc(pos: Vector3, r: float, depth: float, colour: String, side := false) -> void:
@@ -58,13 +127,24 @@ func _finish(parent: Node3D, title: String, mat: Material) -> MeshInstance3D:
 	return part
 
 
+# The paint and the tyres. The town's weather settles on both (town/seasons/landscape.gd).
+func finishes() -> Array[ShaderMaterial]:
+	for paint: ShaderMaterial in [_material, _tyres]:
+		paint.shader = FINISH
+		paint.set_shader_parameter("srgb", false)
+	_tyres.set_shader_parameter("tyre", true)
+	return [_material, _tyres]
+
+
 func build(parent: Node3D) -> void:
-	_material.vertex_color_use_as_albedo = true
-	_material.roughness = 0.76
+	finishes()
 	_batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+	sprung = Node3D.new()
+	sprung.name = "Sprung"
+	parent.add_child(sprung)
 	_shell()
 	_cabin()
-	_finish(parent, "Coachwork", _material)
+	_finish(sprung, "Coachwork", _material)
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.albedo_color = Color(0.52, 0.83, 0.97, 0.09)
@@ -72,8 +152,8 @@ func build(parent: Node3D) -> void:
 	_box(0,1.15,1.31,1.58,.71,.006,BLUE,-.68)
 	for side: int in [-1,1]:
 		_box(side*.805,1.15,.26,.006,.54,1.59,BLUE)
-	_finish(parent,"Glass",glass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_controls(parent)
+	_finish(sprung,"Glass",glass).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_controls(sprung)
 	for z: float in [-1.39,1.39]:
 		for side: int in [-1,1]:
 			_wheel(parent,side,z)
@@ -209,5 +289,18 @@ func _wheel(parent: Node3D, side: int, z: float) -> void:
 	var axle := Node3D.new()
 	parent.add_child(axle)
 	axle.position = Vector3(side*.781,.322,z)
-	_finish(axle,"Wheel",_material)
+	_finish(axle,"Wheel",_tyres)
 	wheels.append(axle)
+
+
+# Lean the body on its springs, about a line near the axles: nose up by x, right side up by z, radians.
+func lean(tilt: Vector3) -> void:
+	var middle := Vector3(0, .35, 0)
+	var turned := Basis.from_euler(tilt)
+	sprung.transform = Transform3D(turned, middle - turned * middle)
+
+
+# Where each tyre meets the road. The tracks and the spray follow from that (lib/wheel_marks.gd).
+func mark(at: Transform3D, marks: Node, speed: float, slip := 0.0, brakes := false) -> void:
+	for axle in wheels:
+		marks.roll(axle.get_instance_id(), at * Vector3(axle.position.x, 0, axle.position.z), .19, speed, slip, brakes)

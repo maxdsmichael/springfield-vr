@@ -7,14 +7,14 @@ const LAYER := 1 << 18
 const WIDTH := 4.4       # 60 degrees across from AWAY: close to the picture's own sharpness in the headset
 const AWAY := 3.8        # metres. Far enough for eyes to rest on
 const PICTURE := Vector2i(1600, 900)
-const BAR_WIDTH := 2.3
+const BAR_PIXEL := 2.3 / 1200   # metres
 const Bar := preload("res://town/opening/bar.gd")
-var picture := SubViewport.new()
+var picture: SubViewport
 var bar := Bar.new()
 var _desk := SubViewport.new()
 var _desk_quad: MeshInstance3D
 var _night := Environment.new()
-var _place := Node3D.new()      # what stays put: the ground and the sky, under your feet
+var _place: Node3D             # what stays put: the ground and the sky, under your feet
 var _beam: MeshInstance3D
 var _dot: MeshInstance3D
 var _eye: Camera3D
@@ -28,23 +28,15 @@ var _at := Vector2(-1, -1)      # where on the bar the laser is
 
 func setup(eye: Camera3D, sky_shader: Shader) -> void:
 	hide()
-	_eye = eye
-	_fade = eye.get_node("Fade")
+	_controls(eye, {&"pause": "A", &"replay": "Point", &"recenter": "X", &"ride": "Point", &"skip": "B"})
 	_night.background_mode = Environment.BG_COLOR
 	_night.background_color = Color("070a18")
+	picture = SubViewport.new()
 	picture.size = PICTURE
 	picture.msaa_3d = Viewport.MSAA_2X
 	picture.gui_disable_input = true
 	picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(picture)
-	_desk.size = Vector2i(Bar.SIZE) + Vector2i(20, 24)   # room for the ink shadow and the swell of a button
-	_desk.transparent_bg = true
-	_desk.disable_3d = true
-	_desk.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_desk)
-	bar.position = Vector2(10, 8)
-	_desk.add_child(bar)
-	bar.setup({&"pause": "A", &"replay": "Point", &"recenter": "X", &"skip": "B"})
 	var high := WIDTH * PICTURE.y / PICTURE.x
 	_quad(self, Vector2(WIDTH + 0.17, high + 0.17), -0.02, _flat(Color("151b36")))
 	_quad(self, Vector2(WIDTH + 0.05, high + 0.05), -0.01, _flat(Color("d9a441")))
@@ -53,12 +45,28 @@ func setup(eye: Camera3D, sky_shader: Shader) -> void:
 	var film := _flat(Color.WHITE)
 	film.albedo_texture = picture.get_texture()
 	_quad(self, Vector2(WIDTH, high), 0.0, film)
+	_desk_quad.position = Vector3(0, -high * 0.5 - 0.33, 0.25)
+	_desk_quad.rotation.x = -0.22
+	_ground(sky_shader)
+
+
+# The bar and the laser that works it. The ride has the same.
+func _controls(eye: Camera3D, keys: Dictionary) -> void:
+	_eye = eye
+	_fade = eye.get_node("Fade")
+	bar.position = Vector2(10, 8)
+	_desk.add_child(bar)
+	bar.setup(keys)
+	_desk.size = Vector2i(bar.size) + Vector2i(20, 24)   # room for the ink shadow and the swell of a button
+	_desk.transparent_bg = true
+	_desk.disable_3d = true
+	_desk.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_desk)
 	var controls := _flat(Color.WHITE)
 	controls.albedo_texture = _desk.get_texture()
 	controls.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_desk_quad = _quad(self, Vector2(BAR_WIDTH, BAR_WIDTH * _desk.size.y / _desk.size.x), 0.0, controls)
-	_desk_quad.position = Vector3(0, -high * 0.5 - 0.33, 0.25)
-	_desk_quad.rotation.x = -0.22
+	_desk_quad = _quad(self, Vector2(_desk.size) * BAR_PIXEL, 0.0, controls)
+	_desk_quad.hide()   # nothing is drawn on it yet
 	_beam = _quad(self, Vector2(0.006, 1.0), 0.0, _flat(Menu.YELLOW))
 	_beam.top_level = true
 	var spot := _flat(Menu.INK)
@@ -67,7 +75,6 @@ func setup(eye: Camera3D, sky_shader: Shader) -> void:
 	_dot.mesh.radius = 0.011
 	_dot.mesh.height = 0.022
 	_dot.mesh.material = spot
-	_ground(sky_shader)
 
 
 func _flat(tint: Color) -> StandardMaterial3D:
@@ -97,6 +104,7 @@ func _mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> MeshInstance3D:
 
 # A still horizon and ground give the eye something steady while the film moves.
 func _ground(sky_shader: Shader) -> void:
+	_place = Node3D.new()
 	add_child(_place)
 	_place.top_level = true
 	var sky := ShaderMaterial.new()
@@ -136,6 +144,7 @@ func open(film_camera: Camera3D, lend: Array[Node]) -> void:
 	film_camera.cull_mask &= ~(LAYER | _fade.layers)
 	film_camera.make_current()
 	recenter()
+	show_bar(false)
 	_mask = _eye.cull_mask
 	_air = _eye.environment
 	_eye.environment = _night
@@ -152,6 +161,7 @@ func close() -> void:
 	for item: Node in _homes:
 		item.reparent(_homes[item], false)
 	_homes.clear()
+	_eye.make_current()   # the film's camera would stay in charge
 
 
 # In front of you, wherever you look, but never tilted: the horizon stays level.
@@ -163,6 +173,11 @@ func recenter() -> void:
 	global_position = _eye.global_position + ahead * AWAY + Vector3.UP * 0.12
 	look_at(global_position - ahead, Vector3.UP, true)
 	_place.global_position = _eye.global_position + ahead * AWAY - Vector3.UP * 1.75
+
+
+# The ride moves you here. This screen stays where it is.
+func follow(_frame: float) -> void:
+	pass
 
 
 func draw_frame() -> void:

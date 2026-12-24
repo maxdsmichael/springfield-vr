@@ -96,6 +96,9 @@ func setup(p: Node3D, main: Node) -> void:
 
 	_build_charcoal_bed()
 	_seen = [prop, _coals_root.get_node("AshBed"), _coals_root.get_node("CharcoalGrate"), _coals_root.get_node("PillowedBriquettes")]
+	for part in prop.get_children():
+		if part is MeshInstance3D and House.extras(part).has("wheel"):
+			_seen.append(part)
 	for mi in _seen:
 		mi.mesh.generate_triangle_mesh()   # made now, at load, not the first time the stream comes near
 

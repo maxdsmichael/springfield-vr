@@ -194,6 +194,7 @@ func run(app: Node) -> void:
 	_check(app.festivals.holiday == "hanukkah" and app.weather.mode == "hurricane", "Classic hands the mix back")
 	_mix.choose("july4")
 	_play.cinema = true
+	_play.ride = false
 	_mix.play(false)
 	await _rolling()
 	_check(app.festivals._fireworks.visible and app.house.view.film == app.opening.camera, "fireworks in the cinema")

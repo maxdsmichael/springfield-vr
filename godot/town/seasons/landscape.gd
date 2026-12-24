@@ -10,6 +10,7 @@ const SEASONS := ["summer", "spring", "autumn", "winter"]
 var outdoors := ShaderMaterial.new()
 var roofs := ShaderMaterial.new()
 var asphalt := ShaderMaterial.new()
+var painted: Array[ShaderMaterial] = []   # cars and other things that stand out in it: whoever makes one adds its paint
 var understory := UNDERSTORY.new()
 var _shingles: Array[ShaderMaterial] = []
 var _wind := Vector2.ZERO
@@ -69,7 +70,7 @@ func set_climate(season: String, mode: String) -> void:
 	for paint: ShaderMaterial in [outdoors, roofs, asphalt]:
 		paint.set_shader_parameter("rain", rain)
 		paint.set_shader_parameter("snow", snow)
-	for paint in _shingles:
+	for paint: ShaderMaterial in _shingles + painted:
 		paint.set_shader_parameter("snow", snow)
 		paint.set_shader_parameter("rain", rain)
 	understory.set_climate(season, rain)

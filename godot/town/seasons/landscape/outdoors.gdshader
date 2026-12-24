@@ -10,7 +10,10 @@ uniform float rain = 0.0;
 uniform vec2 wind = vec2(0.0);
 uniform sampler2D drifts : filter_linear_mipmap, repeat_enable;
 
+#include "res://town/seasons/landscape/grain.gdshaderinc"
+
 varying vec3 world;
+varying vec3 facing;
 varying float exposed;
 
 vec3 autumn(float swatch) {
@@ -24,6 +27,7 @@ vec3 autumn(float swatch) {
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float up = (MODEL_NORMAL_MATRIX * NORMAL).y;
+	facing = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	float tag = COLOR.a;
 	exposed = smoothstep(.1, .63, up);
 	if (roof_only) {
@@ -70,7 +74,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 paint = COLOR.rgb;
+	vec3 paint = surface_grain(COLOR.rgb, world, facing, COLOR.a, roof_only, length(CAMERA_POSITION_WORLD - world));
 	float sheen = 0.;
 	if (season == 2 && COLOR.a > .84 && COLOR.a < .9) {
 		float dry = texture(drifts, world.xz * vec2(.037, .029)).r;

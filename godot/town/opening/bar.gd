@@ -28,12 +28,12 @@ func setup(keys: Dictionary) -> void:
 	var face := Menu.font()
 	theme = Menu.cartoon(face)
 	add_theme_stylebox_override("panel", Menu._box(Menu.CREAM, Menu.LINE, 34, 7, Vector2(26, 14)))
-	custom_minimum_size = SIZE
-	size = SIZE
+	custom_minimum_size = SIZE + Vector2(216 * maxi(0, keys.size() - 4), 0)
+	size = custom_minimum_size
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	add_child(row)
-	for what: StringName in [&"pause", &"replay", &"recenter", &"skip"]:
+	for what: StringName in [&"pause", &"replay", &"recenter", &"ride", &"screen", &"skip"]:
 		if not keys.has(what):
 			continue
 		var pile := VBoxContainer.new()

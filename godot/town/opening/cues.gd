@@ -8,6 +8,7 @@ const CONDUCTOR := [35.11,35.81,36.46,37.195,37.90,38.755,39.88,40.52,40.94,41.3
 const SOLO := [41.78,42.24,42.47,42.95,43.11,43.44,43.66]
 const WHEEL := [54.74,56.725,58.09,58.715,59.33]
 const COUCH := [69.76,70.06,70.62,70.945]
+const INSIDE := 66.274532   # the driveway shot goes into the wagon
 const MUSIC := preload("res://town/opening/music.gd").ROOM
 const LANE := Vector3(94.78,-.34,80.75)
 const ORANGE := Color("f68026")
@@ -25,6 +26,7 @@ var _beam := Node3D.new()
 var _bundle := Node3D.new()
 var _cycle := Node3D.new()
 var _wheels: Array[Node3D] = []
+var _crank := Node3D.new()
 var _board := Node3D.new()
 var _rod := Node3D.new()
 var _group: Array[Node3D] = [_rod,_board,_pacifier,_sax,_bundle]
@@ -185,13 +187,30 @@ func _bicycle(finish: Material) -> void:
 	frame.box(Vector3(-.34,.954,0),Vector3(.042,.043,.55),steel)
 	for side: int in [-1,1]:
 		frame.box(Vector3(-.34,.954,side*.244),Vector3(.053,.053,.125),ink)
-		frame.box(Vector3(.058,.267,side*.138),Vector3(.121,.037,.117),GOLD)
-		frame.box(Vector3(.05,.27,side*.077),Vector3(.031,.042,.115),steel)
 	frame.box(Vector3(.17,.84,0),Vector3(.233,.076,.174),ink)
 	_bar(frame,rear,Vector3(.63,.652,0),.018,steel)
 	_bar(frame,saddle,Vector3(.344,.652,0),.022,steel)
 	frame.box(Vector3(.502,.652,0),Vector3(.52,.036,.28),steel)
 	frame.bake(_cycle,"Frame",finish,0)
+	# The arms stand opposite each other on a toothed ring, with a pedal at each end.
+	_crank.position = crank
+	_cycle.add_child(_crank)
+	var arms := Batch.new()
+	for j in 18:
+		_bar(arms,.088*Vector3.UP.rotated(Vector3.BACK,j*TAU/18.)+Vector3(0,0,.05),.088*Vector3.UP.rotated(Vector3.BACK,(j+1)*TAU/18.)+Vector3(0,0,.05),.014,steel)
+		if j%6 == 0:
+			_bar(arms,Vector3(0,0,.05),.088*Vector3.UP.rotated(Vector3.BACK,j*TAU/18.)+Vector3(0,0,.05),.012,steel)
+	for side: int in [-1,1]:
+		arms.box(Vector3(0,.075*side,side*.077),Vector3(.022,.165,.018),steel)
+	arms.box(Vector3.ZERO,Vector3(.034,.034,.168),steel)
+	arms.bake(_crank,"Crank",finish,0)
+	for side: int in [-1,1]:
+		var pedal := Node3D.new()
+		_crank.add_child(pedal)
+		pedal.position = Vector3(0,.150*side,side*.138)
+		var tread := Batch.new()
+		tread.box(Vector3.ZERO,Vector3(.105,.024,.105),GOLD)
+		tread.bake(pedal,"Pedal",finish,0)
 	for hub: Vector3 in [rear,fork]:
 		var wheel := Node3D.new()
 		_cycle.add_child(wheel)
@@ -210,20 +229,47 @@ func _bicycle(finish: Material) -> void:
 		rim.bake(wheel,"Wheel",finish,0)
 
 
+# How far out from the drive's middle it swings: to the pavement, and clear of the mailbox.
+func _bend(x: float) -> float:
+	return 1.95*smoothstep(18.3,24.5,x)+2.35*(1.-smoothstep(10.6,15.2,x))
+
+
+# The drive lies a little above the pavement on either side of it.
+func _floor(x: float) -> float:
+	return -.258-.08*smoothstep(17.,17.5,x)-.075*(1.-smoothstep(11.6,14.8,x))
+
+
 func _pass_car(t: float) -> void:
+	# Along the pavement, over the foot of the drive, and out again round the hedge.
 	var distance := 7.25*(t-64.38)
-	_cycle.position = Vector3(13.86-distance,-.255,9.915)
-	_cycle.rotation = Vector3(0,0,.013*sin(distance*5))
+	var x := 13.86-distance
+	var front := _floor(x-.492)
+	var rear := _floor(x+.496)
+	_cycle.position = Vector3(x,(front+rear)*.5,9.915+_bend(x))
+	_cycle.rotation = Vector3(0,atan((_bend(x-.05)-_bend(x+.05))/.1),atan((rear-front)/.988))
 	for wheel in _wheels:
 		wheel.rotation.z = distance/.302
+	_crank.rotation.z = distance/.302/2.6   # geared up
+	for pedal in _crank.get_children():
+		if pedal is not MeshInstance3D:
+			pedal.rotation.z = -_crank.rotation.z   # a pedal stays level
 	_sax.position = _cycle.to_global(Vector3(.49,.654,0))
 	_sax.rotation = Vector3(.08,-.24,.08+.132*_click(t,64.41))
 	_sax.scale = Vector3.ONE*.58
 
 
+# Leave the bicycle's track across the drive (director.gd, lay_tracks).
+func roll(marks: Node, t: float) -> void:
+	if t >= INSIDE:
+		return
+	_pass_car(t)
+	for wheel in _wheels:
+		marks.roll(wheel.get_instance_id(),_cycle.to_global(wheel.position+Vector3.DOWN*.302),.052,7.25)
+
+
 func _couch(t: float) -> void:
-	# Five familiar props rush past the front of the sofa, hesitate,
-	# then jump together. Their lowest points meet the cushions at 71.72.
+	# Five familiar props rush in from the back yard, past the front of the sofa,
+	# hesitate, then jump together. Their lowest points meet the cushions at 71.72.
 	var jump := clampf((t-71.16)/.56,0,1)
 	var thump := _click(t,71.72)
 	var bob := maxf(0.,sin(PI*clampf((t-71.72)/.20,0,1)))
@@ -231,10 +277,12 @@ func _couch(t: float) -> void:
 	for i in _group.size():
 		var prop := _group[i]
 		var pass_by := smoothstep(68.23+i*.103,69.47+i*.088,t)
-		var z := lerpf(-4.66-i*.32,-1.75+(2-i)*.318,pass_by)
+		var late := maxf(0.,69.47+i*.088-t)   # seconds before it stops
+		var z := -1.75+(2-i)*.318-5.4*late*late/(late+.6)
 		var y := .171 + .144*absf(sin((t-68.26)*PI*5.6))*(1.-pass_by)
 		y += jump*(.268-.171)+1.62*jump*(1.-jump)+.048*bob
-		var pivot := Vector3(3.067+.55*jump,y,z)
+		y -= .33*(1.-smoothstep(-6.,-5.6,z))   # the yard lies lower than the step
+		var pivot := Vector3(lerpf(3.42,3.067,smoothstep(-4.3,-3.,z))+.55*jump,y,z)   # through the middle of the door
 		var lean := (pass_by-1.)*.71+.115*sin(i*2.6+3.*t)+.18*thump
 		var size := 1.
 		var height := .0
@@ -272,8 +320,7 @@ func _couch(t: float) -> void:
 func pose(frame: float, t: float, shot: int, cart: Node3D, wagon: Node3D) -> void:
 	var home := shot == 1629
 	_pacifier.visible = shot == 647 or (shot == 747 and t >= 32.58) or home or shot == 1297
-	# Give the front wheel and its shadow a run-in past the wide right edge.
-	_cycle.visible = shot == 1454 and t >= 62.82 and t < 65.32
+	_cycle.visible = shot == 1454 and t < INSIDE
 	_sax.visible = shot == 996 or home or _cycle.visible
 	_baton.visible = shot == 839 or shot == 935
 	_board.visible = home

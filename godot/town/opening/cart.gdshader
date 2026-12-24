@@ -3,11 +3,14 @@
 // continuously, even when the sun's shadow texels span several wires.
 shader_type spatial;
 render_mode shadows_disabled;
+#include "res://shaders/speck.gdshaderinc"
 
 varying vec3 local_position;
+varying vec3 side;
 
 void vertex() {
 	local_position = VERTEX;
+	side = abs(NORMAL);
 	if (!OUTPUT_IS_SRGB) {
 		COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)),
 				step(vec3(0.04045), COLOR.rgb));
@@ -24,6 +27,11 @@ void fragment() {
 		float gap = 1.0 - smoothstep(0.022, 0.085, p.x);
 		shade -= rail * 0.19 + base * 0.24 + gap * 0.23;
 	}
-	ALBEDO = COLOR.rgb * shade;
+	vec3 paint = COLOR.rgb;
+	if (COLOR.a < 0.5) {   // the bags are paper
+		vec2 at = side.x > side.z ? local_position.zy : local_position.xy;
+		paint = kraft(paint, at, max(length(fwidth(at)), 0.00005));
+	}
+	ALBEDO = paint * shade;
 	ROUGHNESS = 1.0;
 }

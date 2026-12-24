@@ -46,6 +46,7 @@ func setup(house: House, shelter: Cover) -> void:
 	glass.set_shader_parameter("detailed", Settings.pc_detail)
 	glass.render_priority = 3
 	paving.shader = preload("res://shaders/rain_paving.gdshader")
+	paving.render_priority = -2   # the ground is under all that is see-through: spray, drops, wheel tracks
 	# A small fixed patch of noise, shared by all the paving. Sampling it
 	# is cheaper than calculating overlapping pools in each eye.
 	var noise := FastNoiseLite.new()

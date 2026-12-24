@@ -2,7 +2,7 @@ extends Node3D
 ## Unoccupied scenery. Local +Z is the grille. Dimensions include the bumpers.
 const Batch = preload("res://town/exteriors/batch.gd")
 const Layers = preload("res://lib/layers.gd")
-const RUBBER := Color("#211f2e")
+const RUBBER := Color("#211f2e", .8)   # alpha names the finish (shaders/finish.gdshader)
 const INK := Color("#332739")
 const CHROME := Color("#c8d7db")
 const STEEL := Color("#566076")
@@ -23,11 +23,10 @@ var _type: int
 var _belt: float
 
 
-func setup(_app: Node, _roads: Dictionary, lots: Array) -> void:
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.vertex_color_is_srgb = true
-	paint.roughness = 0.69
+func setup(app: Node, _roads: Dictionary, lots: Array) -> void:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/finish.gdshader")
+	app.landscape.painted.append(paint)
 	for lot: Dictionary in lots:
 		if lot.id not in ["kwik", "plant", "row-10", "row-12"]:
 			continue
@@ -66,7 +65,7 @@ func setup(_app: Node, _roads: Dictionary, lots: Array) -> void:
 
 
 func _pad(x: float, z: float, width: float, depth: float, parallel: bool) -> void:
-	_shell.box(Vector3(x, 0.004, z), Vector3(width, 0.01, depth), Color("#696a80"))
+	_shell.box(Vector3(x, 0.004, z), Vector3(width, 0.01, depth), Color("#696a80", .8))
 	var spaces := 1 if parallel else 3
 	for i in spaces + 1:
 		var at := Vector3(x + (width - 0.22) * (float(i) / spaces - 0.5), 0.011, z)
@@ -95,7 +94,7 @@ func _car(at: Vector3, yaw: float, model: int, tint: Color) -> void:
 		_shell.box(Vector3(0, 0.31, 1.942 * s), Vector3(1.65, 0.092, 0.055), RUBBER)
 	_ends()
 	_cabin()
-	_shadow(Vector3.ZERO, 0.817, 2.052, Color("#464457"), 0.002)
+	_shadow(Vector3.ZERO, 0.817, 2.052, Color("#464457", .8), 0.002)
 	_solid(Vector3(0, (_belt + 0.21) / 2, 0), Vector3(1.661, _belt - 0.21, 4.092))
 
 

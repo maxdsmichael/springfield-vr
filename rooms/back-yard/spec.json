@@ -3757,6 +3757,42 @@
       },
       "split": [
         {
+          "name": "barbecue wheel west",
+          "wheel": true,
+          "surface": "rubber",
+          "pieces": "whole",
+          "box": [
+            [
+              6.29,
+              1.81,
+              0.0
+            ],
+            [
+              6.36,
+              2.01,
+              0.2
+            ]
+          ]
+        },
+        {
+          "name": "barbecue wheel east",
+          "wheel": true,
+          "surface": "rubber",
+          "pieces": "whole",
+          "box": [
+            [
+              6.84,
+              1.81,
+              0.0
+            ],
+            [
+              6.91,
+              2.01,
+              0.2
+            ]
+          ]
+        },
+        {
           "name": "barbecue lid",
           "pieces": "whole",
           "loose": true,

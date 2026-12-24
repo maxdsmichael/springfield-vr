@@ -17,7 +17,7 @@ func setup(town: Node) -> void:
 	_lamps.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_lamps.vertex_color_use_as_albedo = true
 	_lamps.vertex_color_is_srgb = true
-	_mount(town.car, false)
+	_mount(town.car._model.sprung, false)   # they lean with the body
 	_mount(town.opening._drive._saloon.body, true)
 	_mount(town.opening._drive._wagon.body, true)
 	town.car.driving_changed.connect(_drive)

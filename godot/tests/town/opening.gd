@@ -9,8 +9,13 @@ func run(app: Node) -> void:
 	var pilot: Node = app.get_node("Opening")
 	var old_camera := get_viewport().get_camera_3d()
 	var old_feet: Vector3 = app.player.body.global_position
-	app.house.set_time_of_day("day")
-	app.weather.configure("clear","summer")
+	# A preset from the season picker films the same shots in that weather.
+	var preset: String = recipe.get("preset","")
+	if preset:
+		app.seasons.choose(preset)
+	else:
+		app.house.set_time_of_day("day")
+		app.weather.configure("clear","summer")
 	for i in 20:
 		await get_tree().process_frame
 	pilot.begin(true)
@@ -18,12 +23,16 @@ func run(app: Node) -> void:
 		push_error("The desktop tour did not start")
 		get_tree().quit(1)
 		return
+	if preset:
+		app.seasons.begin_film(false)
 	var frames: Array = recipe.get("frames",[])
 	if frames.is_empty():
 		frames = range(pilot.FRAMES)
 	for index in frames:
 		var f := int(index)
 		pilot.pose(float(f))
+		if preset:
+			app.squalls.film_frame(f / pilot.RATE)
 		if pilot.CUTS.has(f):
 			print("CUT ", f, " ", pilot.camera.global_position)
 		for j in int(recipe.get("hold",1)):
@@ -34,6 +43,8 @@ func run(app: Node) -> void:
 			push_error("Failed to save review frame")
 			get_tree().quit(1)
 			return
+	if preset:
+		app.seasons.end_film()
 	pilot.finish()
 	await get_tree().process_frame
 	if old_camera != get_viewport().get_camera_3d() or not app.player.body.global_position.is_equal_approx(old_feet):
