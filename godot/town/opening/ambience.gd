@@ -22,7 +22,8 @@ func setup(town: Node) -> void:
 	var takes := Sounds.takes("thunder_far")
 	if not takes.is_empty():
 		_roll.stream = takes[0]
-	for take in Sounds.takes("puddle_splash"):
+	var takes_wet := Sounds.takes("puddle_splash")
+	for take in takes_wet + takes_wet:   # twice: in a storm the next hit comes before the first has died away
 		var player := AudioStreamPlayer.new()
 		player.stream = Sounds.decoded(take)
 		add_child(player)
@@ -47,24 +48,24 @@ func start(classic: bool, music: bool, season: String, mode: String) -> void:
 		cue = "crickets"
 	elif season == "spring":
 		cue = "suburb_day"
+	_last = 0.0
+	_thunder_at = INF
+	_outdoors = 1.0
+	_gain = 0.125 if music else 0.38
 	if cue.is_empty():
-		return
+		return   # a clear summer day has no bed, but its street may still be wet
 	# The outdoor mix has already warmed and looped these streams at boot.
 	_bed.stream = _town.weather.sound.players[cue].stream
 	if not _bed.stream:
 		return
-	_last = 0.0
-	_thunder_at = INF
-	_gain = 0.125 if music else 0.38
 	if cue == "wind_winter" and mode != "blizzard":
 		_gain *= 0.52
-	_outdoors = 1.0
 	_bed.volume_db = -80.0
 	_bed.play()
 
 
 func frame(t: float, eye: Vector3) -> void:
-	if not _bed.playing:
+	if _last < 0.0:
 		return
 	var step := clampf(t - _last, 0.0, 0.1)
 	for hit in splashes:
@@ -110,6 +111,7 @@ func pause(on: bool) -> void:
 
 
 func stop() -> void:
+	_last = -1.0
 	_bed.stop()
 	_roll.stop()
 	for player in _wade:
