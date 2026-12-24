@@ -572,9 +572,10 @@ def main(args: list[str]) -> int:
     draw_tiles()
     if args[:1] == ['--tiles']:
         return 0
-    for room in args or [*sorted(p.parent.name for p in GENERATED.glob('*/room.glb')), 'fittings']:
-        dress_room(room)
-        print('stuff:', room, flush=True)
+    rooms = args or [*sorted(p.parent.name for p in GENERATED.glob('*/room.glb')), 'fittings']
+    with ProcessPoolExecutor(6) as pool:   # no room needs another one
+        for room, _ in zip(rooms, pool.map(dress_room, rooms)):
+            print('stuff:', room, flush=True)
     return 0
 
 
