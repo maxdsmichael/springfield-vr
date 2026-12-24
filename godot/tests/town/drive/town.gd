@@ -351,12 +351,13 @@ func _on_drawn_ground() -> void:
 		"the middle of a street": [Vector3(60, 0, z + LANE), -PI / 2, 1.0],
 		"a crossing, askew": [Vector3(x + .5, 0, z + 1.5), .6, 1.0],
 		"a gutter": [Vector3(66, 0, land.zs[1] + 2.4), -PI / 2, 1.0],
-		"a hill": [Vector3(land.xs[1] + 40.0, 0, land.zs[4] + LANE), -PI / 2, 4.0],
-		"the walk before our house": [Vector3(23, 0, 12.2), -PI / 2, 1.5],
-		"a forecourt": [Vector3(kwik.entry.x + 3.0, 0, kwik.entry.z + 4.5), 0.0, 2.0],
+		"a hill": [Vector3(land.xs[1] + 40.0, 0, land.zs[4] + LANE), -PI / 2, 1.5],
+		"the walk before our house": [Vector3(23, 0, 12.2), -PI / 2, 1.0],
+		"a forecourt": [Vector3(kwik.entry.x + 3.0, 0, kwik.entry.z + 4.5), 0.0, 1.0],
 		"a lawn": [Vector3(-125, 0, 8.0), 0.0, 1.0],
-		"the foot of our drive": [Vector3(13.4, 0, 9.4), 0.0, 1.5],
-		"halfway out of it": [Vector3(13.4, 0, 10.5), 0.0, 1.5],
+		"the foot of our drive": [Vector3(13.4, 0, 9.4), 0.0, 1.0],
+		"halfway out of it": [Vector3(13.4, 0, 10.5), 0.0, 1.0],
+		"two wheels on a pavement": [Vector3(40, 0, z - HALF_ROAD + 1.014), -PI / 2, 1.0],
 	}
 	for car: Node3D in [sedan, wagon, app.car]:
 		for title: String in places:
