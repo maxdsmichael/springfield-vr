@@ -18,7 +18,7 @@ const UNDERFOOT := {"carpet": "carpet", "wood": "floorboards", "ceramic": "china
 const RISER := Color(0.84, 0.84, 0.84)     # of the colour of the tread
 const CEILING_ENERGY := 1.7
 const PENDANT_ENERGY := 1.2
-const PARTY_WALL := 1 << 17     # drawing layer of the unseen walls that keep the light of a lamp in its room
+const PARTY_WALL := 1 << 14     # drawing layer of the unseen walls that keep the light of a lamp in its room, and of nothing else
 const SOLID := ["wall", "partition", "head", "stairs well"]   # what the walls of a room are called. Its rails, posts and tiles are not
 
 var house: House
