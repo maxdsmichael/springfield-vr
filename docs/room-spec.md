@@ -362,6 +362,8 @@ For side-by-side drawers, give `drawer_widths` one list per row. The numbers are
 
 A cupboard is painted in the room's `cabinet`, `kick`, `door` and `knob` colours. `"colours"` repaints any of those four in other colours of the room's, for furniture that isn't the kitchen units: `"colours": {"cabinet": "desk", "door": "desk drawer", "knob": "desk knob"}` makes a desk beside a closet.
 
+`"closet": true` with one door is a closet in a wall. Its box fills the hole in the wall, and the door laps 5 mm over the wall round it. Where the hole ends in the corner of the room, the door stops short of the other wall's skirting. The rim behind the door has the wall's colour, so no dark crack shows beside it.
+
 To put something in a drawer, make it a `grabbable` box or prop and place it on the drawer's bottom, inside the carcass: it rides out with the drawer. The gym's chest has a block in its top drawer.
 
 ## Cameras and checks

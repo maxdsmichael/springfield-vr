@@ -510,6 +510,8 @@ func _closet(t: Node) -> void:
 	if door == null:
 		return
 	var box: AABB = door.part.global_transform * (door.part as MeshInstance3D).mesh.get_aabb()
+	t.check("the shut closet door covers its hole, 80 by 205 cm, up to the skirting beside it (%.3f by %.3f m)" % [box.size.x, box.size.y],
+			box.size.x > 0.78 and box.size.y > 2.04)
 	var hinge_x: float = door.get("_pivot").x
 	var handle := Vector3(box.end.x - 0.06 if absf(box.end.x - hinge_x) > absf(box.position.x - hinge_x) else box.position.x + 0.06, at(0, 0, 1.0).y, box.position.z)
 	await t._go(t.left, handle + Vector3(0, 0, -0.3))

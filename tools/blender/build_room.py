@@ -50,6 +50,7 @@ LINING = 0.015       # the boards lining the opening's sides and top
 LEAF = 0.04          # the door's own thickness
 LEAF_GAP = 0.003     # between the door and its lining
 FLOOR_GAP = 0.01     # under the door
+CLOSET_LAP = 0.005   # how far the door of a closet laps over the wall round its hole
 SILL = 0.008         # how high a front door's sill board stands, on the outside of the door (under the body's notice)
 KNOB_HEIGHT = 0.95   # the middle of a knob, off the floor
 BACKSET = 0.065      # from the door's free edge to the middle of its knob
@@ -2352,7 +2353,8 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
     it never leaves its own width of the face while it opens to a right angle: it can't turn into the
     carcass or into the door beside it. "filler" leaves plain face at the ends, "hinges" says which end
     each door hangs from, "swing" how far they open. A hollow cupboard has a stile behind each gap
-    between two doors, so nothing shows between them."""
+    between two doors, so nothing shows between them. A closet with one door is a hole in a wall: its door
+    laps over the hole's edge and the carcass has the wall's paint there, so no dark crack runs beside it."""
     M = {k: flat_material('fitted ' + k, v) for k, v in spec['colours'].items()}
 
     def note(name, lo, hi, tag):
@@ -2504,10 +2506,22 @@ def build_fitted(scene, spec: dict, report: dict) -> None:
                 stile = bounds([front + along * (mid - 0.02) - out * 0.02 + Vector((0, 0, z0_open)),
                                 front + along * (mid + 0.02) + Vector((0, 0, z1_open))])
                 join(carcass.data, box_mesh('stile', *stile, M['cabinet']))
+        alone = closet and n == 1 and not rows
+        if alone:
+            carcass.data.materials.append(M['wall'])
+            for face in carcass.data.polygons:
+                if face.normal.dot(out) > 0.99 and abs((face.center - front).dot(out)) < 0.0001:
+                    face.material_index = len(carcass.data.materials) - 1
         for i in range(n):
             w = (a1 - a0) / n
             d0, d1 = a0 + i * w + 0.012, a0 + (i + 1) * w - 0.012
             z0, z1 = lo.z + kick + 0.025, z_top - rows * row
+            if alone:
+                # Where the hole runs into the corner of the room there is no wall to lap over, and the door swings past a skirting.
+                reach, clear = Vector(spec['size']).to_3d().dot(along), spec['skirting']['depth'] + LEAF_GAP
+                d0 = a0 - CLOSET_LAP if a0 > 0.01 else a0 + clear
+                d1 = a1 + CLOSET_LAP if a1 < reach - 0.01 else a1 - clear
+                z0, z1 = lo.z + FLOOR_GAP, hi.z + CLOSET_LAP
             hinge_low = i % 2 == 0 or (i == n - 1 and n % 2 == 1)
             if 'hinges' in c:   # the spec says which end each door hangs from
                 hinge_low = c['hinges'][i] == 'low'

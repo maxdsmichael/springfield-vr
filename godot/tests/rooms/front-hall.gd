@@ -366,6 +366,9 @@ func _closet_clears_table(t: Node) -> void:
 	t.check("the front hall has its closet door and its side table", door != null and tables.size() == 1)
 	if door == null or tables.is_empty():
 		return
+	var shut: AABB = door.part.global_transform * (door.part as MeshInstance3D).get_aabb()
+	t.check("the shut closet door covers its hole, 90 by 205 cm, with no dark crack beside it (%.3f by %.3f m)" % [shut.size.x, shut.size.y],
+			shut.size.x > 0.90 and shut.size.y > 2.04)
 	var table: MeshInstance3D = tables[0]
 	var box: AABB = table.global_transform * table.get_aabb()
 	# Check the whole swing. A rotated door's bounding box would include the empty
