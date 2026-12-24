@@ -269,6 +269,7 @@ func _build(paint: Material) -> Mesh:
 	for side: float in [-1.0, 1.0]:
 		s.tube([Vector3(side * .022, .056, .060), Vector3(side * .021, .030, .054), Vector3(side * .015, .016, .052), Vector3(side * .010, .012, .056), Vector3(side * .009, .012, .061)],
 				[.013, .0095, .0072, .0068, 0.0], dark, 12)
+	s.part(5)
 	# A small acorn held between the lowered paws right under the chin while sitting.
 	s.ball(Vector3(0, .014, .058), Vector3(.0085, .0105, .0085), Color("#7a441f"), Basis(Vector3.RIGHT, .35), Color.TRANSPARENT, 0.0, 14, 10)
 	s.ball(Vector3(0, .019, .054), Vector3(.0092, .0050, .0092), Color("#462814"), Basis(Vector3.RIGHT, .35), Color.TRANSPARENT, 0.0, 14, 8)

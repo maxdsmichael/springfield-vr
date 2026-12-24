@@ -1,6 +1,6 @@
 // The squirrel. Its script says where it is and how it moves. The pose follows from `running`:
 // at 0 it sits up with its paws at its mouth, at 1 it stretches out and bounds.
-// Parts: 1 tail, 2 head, 3 forelegs, 4 hind legs, 0 body.
+// Parts: 1 tail, 2 head, 3 forelegs, 4 hind legs, 5 the acorn in its paws, 0 body.
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, shadows_disabled;
 #include "res://town/life/life.gdshaderinc"
@@ -17,6 +17,10 @@ void vertex() {
 	float part = floor(COLOR.a * 10.0 + .5);
 	vec3 p = VERTEX;
 	vec3 q = NORMAL;
+	if (part > 4.5) {
+		p = mix(p, vec3(0.0, .014, .058), min(1.0, running * 2.0));     // it has it only while it sits
+		part = 3.0;
+	}
 	float gait = sin(stride * 26.0);
 	const vec2 HIP = vec2(.045, -.045);     // y and z
 	float rear = .95 * (1.0 - running) + .10 * gait * running;
