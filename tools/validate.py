@@ -535,7 +535,8 @@ def check_room(name: str, models: dict) -> Problems:
             p.need(is_number(fj.get('apron', 0.0)) and 0.0 <= fj.get('apron', 0.0) <= 1.0, fjw, 'apron is south threshold apron depth in metres')
             for ax_i, ax_k in enumerate(('x', 'y')):
                 cuts_v = fj.get(ax_k, [])
-                p.need(isinstance(cuts_v, list) and all(is_number(c) and 0 < c < spec['size'][ax_i] for c in cuts_v),
+                far = spec['size'][ax_i] if is_point(spec.get('size'), 2) else float('inf')   # a missing size is reported already
+                p.need(isinstance(cuts_v, list) and all(is_number(c) and 0 < c < far for c in cuts_v),
                        fjw, f'"{ax_k}" is a list of cut positions inside the room along {ax_k}')
     for op in spec.get('openings', []):
         ow = f'{where} opening "{op.get("name")}"'
@@ -787,7 +788,7 @@ def check_room(name: str, models: dict) -> Problems:
 
 def outer_wall_at(spec: dict, x: float, y: float) -> str | None:
     """The wall of an indoor room that this place is inside. A doorway or a window in it is free."""
-    if 'outdoors' in spec:   # a yard has only some walls
+    if 'outdoors' in spec or not is_point(spec.get('size'), 2):   # a yard has only some walls; a missing size is reported already
         return None
     width, depth = spec['size']
     for wall, past, along, length in (('west', -x, y, depth), ('east', x - width, y, depth), ('south', -y, x, width), ('north', y - depth, x, width)):

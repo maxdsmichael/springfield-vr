@@ -493,6 +493,11 @@ class PartialBuild(unittest.TestCase):
             with mock.patch.object(validate, 'ROOMS', Path(rooms)):
                 return list(validate.check_room(room, validate.load_models()))
 
+    def test_a_room_without_a_size_is_named_and_not_a_crash(self):
+        for room in ('front-hall', 'garage'):   # props beside a wall, and joints cut in the floor: both are measured by the size
+            said = self.altered(room, lambda spec: spec.pop('size'))
+            self.assertTrue(any('size is [width east-west' in p for p in said), said)
+
     def test_banister_bars_stand_clear_of_the_side_of_the_stairs(self):
         def move(spec):
             rail = next(r for r in spec['railings'] if r['name'] == 'banister')
