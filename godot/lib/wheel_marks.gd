@@ -417,7 +417,7 @@ func _throw(trail: Trail, from: Vector3, to: Vector3, ahead: Vector3, width: flo
 			# On a wet street a sliding tyre raises thin spray. Thick white puffs would be smoke.
 			var kind := POWDER if snow > .02 else (MIST if rain > 0 else DUST)
 			_speck(kind, start, ahead * speed * .22 + out * (.3 + 1.3 * up) + Vector3.UP * (.4 + 1.5 * _chance.randf()),
-					.7 + .6 * up, (.42 + .75 * _chance.randf()) * big * (.7 if kind == MIST else 1.0), .22 if kind == MIST else .62, to.y)
+					.7 + .6 * up, (.42 + .75 * _chance.randf()) * big * (.7 if kind == MIST else 1.0), .22 if kind == MIST else (.62 if kind == DUST else .28 + .36 * snow), to.y)
 		elif snow > .02:
 			if dice > .62:
 				_speck(CLOD, start, ahead * speed * (.1 + .3 * up) + out * (.2 + .5 * pace) + Vector3.UP * (.5 + 1.9 * pace * up),
