@@ -34,7 +34,7 @@ const ON_TAIL := .6          # with only one axle on the ground, in a tail stop 
 const LANDS := 0.3           # metres a second: its wheels meet the ground more slowly than this without a sound
 const LANDED := 0.4          # seconds: the other axle and a small bounce are the same landing
 
-const PAVED := 1 << 24       # a physics layer of its own: the paving where the town draws it (board_ride.gd, _pave)
+const PAVED := Layers.PAVING # the paving where the town draws it (board_ride.gd, _pave)
 const RUG := .035            # metres: what lies so little over a floor is a rug or a threshold, and wheels stand on it
 const GRASS_DRAG := 5.5      # metres a second, each second, that grass takes from it with all four wheels in it
 const SINK := .003           # metres its wheels press into the grass you see. More, and the lawn would cut them off in a straight line

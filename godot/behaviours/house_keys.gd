@@ -123,7 +123,7 @@ func _physics_process(dt: float) -> void:
 			if world.y < bottom.y:
 				bottom = world
 	var ray := PhysicsRayQueryParameters3D.create(bottom + Vector3.UP * 0.018,
-			bottom + Vector3.DOWN * 0.004, Layers.HAND_WORLD | Layers.WORLD)
+			bottom + Vector3.DOWN * 0.004, Layers.HAND_WORLD | Layers.WORLD | Layers.PAVING)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or not hit.collider is StaticBody3D or hit.normal.y < 0.995:
 		return

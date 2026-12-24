@@ -378,7 +378,7 @@ func _firm(at: Vector3, way: Vector3) -> Vector3:
 # The town's solid land lies a little under what is drawn on it: 7 millimetres under the street, 12 under the walks, 16 under
 # the paths of the parks. Its lawns are drawn 6 millimetres under it, but not our own, nor those of parks and gardens. Nobody
 # sees that under a shoe, but it cut the board's small wheels flat. So the board has the paving as it is drawn, on a physics
-# layer that nothing else asks for, and those lawns too. What is neither is grass. Once, as the town is built.
+# layer of its own (Layers.PAVING: what you drop lies on it too), and those lawns. What is neither is grass. Once, as the town is built.
 func _pave() -> void:
 	var work := []
 	for label: String in PAVERS:

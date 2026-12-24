@@ -322,7 +322,7 @@ func _spawn_flying_cap(at: Vector3) -> void:
 	_loose_cap.name = "BottleCap"
 	_loose_cap.set_meta("surface", "metal")
 	_loose_cap.collision_layer = Layers.ITEMS
-	_loose_cap.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS
+	_loose_cap.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.PAVING
 	_loose_cap.mass = 0.015
 	_loose_cap.continuous_cd = true
 	var shape := CollisionShape3D.new()

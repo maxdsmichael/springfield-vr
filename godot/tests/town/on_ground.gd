@@ -36,7 +36,7 @@ func run(the_app: Node) -> void:
 		_folder = args[args.find("--views") + 1]
 	add_child(_camera)
 	var only := args[args.find("--only") + 1] if "--only" in args else ""
-	for part: String in ["start", "parked", "film", "driven", "loose", "shards", "rolls"]:
+	for part: String in ["start", "parked", "film", "driven", "loose", "small", "shards", "rolls"]:
 		if only.is_empty() or part in only.split(","):
 			print("-- ", part)
 			await call("_" + part)
@@ -251,7 +251,10 @@ func _put(thing: Carried, foot: Vector3) -> void:   # upright, its lowest point 
 
 # How far the lowest corner of what you see of it is over the ground you see, in millimetres.
 func _over(thing: Carried) -> float:
-	var looks := thing.looks as MeshInstance3D
+	return _mesh_over(thing.looks)
+
+
+func _mesh_over(looks: MeshInstance3D) -> float:
 	if not looks in _skips:
 		_skips.append(looks)
 		_seen_at = Vector3.INF
@@ -284,6 +287,52 @@ func _loose() -> void:
 		else:
 			_check(absf(_furthest(gaps)) < NEAR, "%s (its paving is %.1f mm over the land)" % [told, _paving_at(at)])
 		await _picture("dropped on " + place[0], at, Vector3.BACK)
+
+
+# What sets its own collision mask: a marble taken out of the slingshot and one that was shot, the cap of a bottle, and the house keys,
+# which look for the floor under them themselves.
+func _small() -> void:
+	var sling: Node = app.house.behaviours.filter(func(b: Node) -> bool: return b.get_script().resource_path.ends_with("/slingshot.gd"))[0]
+	var bottle: Node = app.house.behaviours.filter(func(b: Node) -> bool: return b.get_script().resource_path.ends_with("/bottle.gd"))[0]
+	var keys: Node = app.house.behaviours.filter(func(b: Node) -> bool: return b.get_script().resource_path.ends_with("/house_keys.gd"))[0]
+	for place: Array in _places().slice(0, 2):
+		var at: Vector3 = place[1]
+		player.spawn(at + Vector3(0, 0, 1.6), 0)
+		await _frames(4)
+		var out: Carried = sling.spawn_marble()
+		sling._release_unfired_ammo()
+		var shot: Carried = sling.spawn_marble()
+		sling._fire(Vector3.DOWN, 0.0)
+		_put(out, at + Vector3(-.4, .10, 0))
+		_put(shot, at + Vector3(.4, .10, 0))
+		bottle._spawn_flying_cap(at + Vector3(0, .05, -.4))
+		var cap: RigidBody3D = bottle._loose_cap
+		cap.global_transform = Transform3D(Basis.IDENTITY, at + Vector3(0, .05, -.4))
+		cap.linear_velocity = Vector3.ZERO
+		cap.angular_velocity = Vector3.ZERO
+		var ring: RigidBody3D = keys.carried.body
+		var by: Vector3 = at + Vector3(0, .10, 0) - ring.global_position
+		keys.carried.knock_free()
+		keys._free_links()
+		for part: RigidBody3D in [ring] + keys.links:
+			part.global_position += by
+			part.force_update_transform()
+			part.linear_velocity = Vector3.ZERO
+			part.angular_velocity = Vector3.ZERO
+		await _frames(288)
+		await get_tree().process_frame
+		var meshes := [out, shot].map(func(marble: Carried) -> Node: return marble.body.find_children("*", "MeshInstance3D", false, false)[0])
+		meshes.append(cap.find_children("*", "MeshInstance3D", true, false)[0])
+		var gaps := meshes.map(_mesh_over)
+		var bunch: Array = keys._pieces.map(_mesh_over)      # one key can lie on another, but the lowest lies on the ground
+		_check(absf(_furthest(gaps)) < NEAR and absf(bunch.min()) < NEAR,
+				"on %s, a marble taken out, one that was shot and a bottle cap lie %s mm over what you see, the house keys %s" % [place[0], _told(gaps), _told(bunch)])
+		await _picture("small on " + place[0], at, Vector3.BACK)
+		_skips.erase(meshes[-1])
+		_seen_at = Vector3.INF
+		cap.queue_free()
+	keys.tidy()
+	sling.tidy()
 
 
 # The paving is there before the physics takes its first step: what lies in the yard and the street from the start stays where it

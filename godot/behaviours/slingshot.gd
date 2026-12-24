@@ -427,7 +427,7 @@ func _release_unfired_ammo() -> void:
 		loaded_item.body.freeze = false
 		loaded_item.body.gravity_scale = 1.0
 		loaded_item.body.collision_layer = Layers.ITEMS
-		loaded_item.body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
+		loaded_item.body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.PAVING
 	loaded_item = null
 
 
@@ -451,7 +451,7 @@ func _fire(aim_dir: Vector3, power: float, release_hand: XRController3D = null) 
 	projectile.body.freeze = false
 	projectile.body.gravity_scale = 1.0
 	projectile.body.collision_layer = Layers.ITEMS
-	projectile.body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED
+	projectile.body.collision_mask = Layers.WORLD | Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.PAVING
 	projectile.body.global_position = fork_mid + aim_dir * 0.065
 	projectile.body.sleeping = false
 	projectile.body.linear_velocity = aim_dir * launch_speed
