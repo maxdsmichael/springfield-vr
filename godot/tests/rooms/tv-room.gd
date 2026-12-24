@@ -17,6 +17,7 @@ func run(t: Node) -> void:
 		_pc_lighting(t, tv)
 		_pc_furniture(t, tv)
 	_antenna_shapes(t, tv)
+	_round_arches(t)
 	await _volume_knob(t, "the TV's", tv.volume_knob, tv.feed, Vector3(0.03, 0, 0))
 	await _volume_knob(t, "the record player's", records.volume_knob, records.feed, Vector3(0, -0.008, 0.02))
 	await _remote(t, tv)
@@ -36,6 +37,23 @@ func run(t: Node) -> void:
 	var feet := player.body.global_position
 	t.check("back at the start, standing (feet at %s)" % feet, not player.seated and player.body.enabled
 			and feet.distance_to(t.app.house.spawn_at) < 0.02 and absf(player.head.position.y - 1.6) < 0.001)
+
+
+# The inner side of an arch is cut in flat strips. Their corners have the normals of the true curve, so it is lit as one
+# round face; the walls round it keep their flat ones.
+func _round_arches(t: Node) -> void:
+	var walls := 0
+	for wall: MeshInstance3D in t.app.house.get_node(ROOM).find_children("wall *", "MeshInstance3D", true, false):
+		var bent := 0
+		for surface in wall.mesh.get_surface_count():
+			var arrays := wall.mesh.surface_get_arrays(surface)
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			for i in range(0, corners.size(), 3):
+				if normals[corners[i]].dot(normals[corners[i + 1]]) < 0.999 or normals[corners[i]].dot(normals[corners[i + 2]]) < 0.999:
+					bent += 1
+		walls += 1 if bent == 32 else 0   # 16 strips of two triangles
+	t.check("the three arches of the TV room are lit as smooth curves (%d are)" % walls, walls == 3)
 
 
 # The set's light on the room: the steady blue-white without a glow track; with one (tools/media.py), it

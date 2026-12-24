@@ -2810,9 +2810,44 @@ def find_overlaps(scene, report: dict) -> None:
 
 # ---------- output ----------
 
-def export(scene, out: str, report: dict) -> None:
+def round_arches(scene, spec: dict) -> None:
+    """Light the round top of every arch as one curve: the wall's cut and the boards of a door's frame bend in flat strips,
+    and each strip took a shade of its own. Their corners get the true normal of the curve. The shape stays as it
+    is, so do the ink lines and what a hand meets, and every other face keeps its sharp edges."""
+    offset = Vector((list(spec.get('offset', [0, 0])) + [0])[:3])
+    walls, arches = wall_frames(spec), []
+    for op in spec['openings']:
+        if op['type'] == 'arch':
+            w, r = walls[op['wall']], op['width'] / 2
+            arches.append((offset + w['o'] + w['a'] * (op['from'] + r) + Vector((0, 0, op.get('sill', 0.0) + op['height'] - r)), w['out'], r))
+    for ob in scene.objects if arches else []:
+        if ob.type != 'MESH' or not (ob.get('kind') in ('wall', 'trim') or 'portal_key' in ob):
+            continue
+        me, place = ob.data, ob.matrix_world
+        turned = place.to_3x3()
+        own = {}   # corner -> its normal
+        for f in me.polygons:
+            normal = (turned @ f.normal).normalized()
+            for middle, out, r in arches:
+                spokes = [place @ me.vertices[i].co - middle for i in f.vertices]
+                if abs(normal.dot(out)) > 1e-3 or min(s.z for s in spokes) < -1e-4 or not all(-0.1 < s.dot(out) < 0.4 for s in spokes):
+                    continue
+                spokes = [s - out * s.dot(out) for s in spokes]   # from the arch's middle line to each corner
+                reach = [s.length for s in spokes]
+                if max(reach) - min(reach) > 1e-3 or abs(reach[0] - r) > CASING + 0.01:
+                    continue
+                way = 1 if normal.dot(spokes[0]) > 0 else -1
+                f.use_smooth = True
+                for corner, spoke in zip(f.loop_indices, spokes):
+                    own[corner] = (turned.inverted() @ (spoke * way)).normalized()
+        if own:
+            me.normals_split_custom_set([own.get(i, (0, 0, 0)) for i in range(len(me.loops))])   # nothing: the face's own
+
+
+def export(scene, spec: dict, out: str, report: dict) -> None:
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'room.blend'))
+    round_arches(scene, spec)   # after the save: the ink's hull is made from room.blend, and stays as it is
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'room.glb'), export_format='GLB', export_apply=True,
                               export_yup=True, export_cameras=False, export_lights=False, export_extras=True,
                               use_active_scene=True)   # only the room, not the game house it was cut from
@@ -2921,7 +2956,7 @@ def main() -> None:
             json.dump(spec, saved)
     else:
         shutil.copy(spec_path, os.path.join(out, 'spec.json'))
-    export(scene, out, report)
+    export(scene, spec, out, report)
     render_shots(scene, spec, out)
     import pc_edges
     pc_edges.bake(scene, spec, out)
