@@ -389,7 +389,7 @@ func begin(layout: Dictionary, main: Node) -> void:
 							break
 				if in_yard:
 					_windows_into[yard] = _windows_into.get(yard, []) + [windows.size() - 1]
-	_sort_nodes()
+	_sort_nodes(layout.get("roofs", []))
 	on = true
 	for room: String in live:   # switched on while the house was loading (a TV's autostart)
 		_glass(room)
@@ -632,7 +632,7 @@ static func _corners(box: AABB) -> Array:
 # that can leave their room (Holdable.roams: loose things, rags) are kept apart (_loose). Those a room
 # put there are drawn with the room they lie in now; those a behaviour made (a record, a torn piece of
 # paper) are always drawn.
-func _sort_nodes() -> void:
+func _sort_nodes(roofs: Array) -> void:
 	var roaming := {}   # instance id of each thing that draws a roaming thing -> true
 	var all_looks := {}   # what is seen of each roaming thing -> true
 	for h in get_tree().get_nodes_in_group(Holdable.GROUP):
@@ -733,6 +733,8 @@ func _sort_nodes() -> void:
 						yard_panes.append(idx)
 		if not yard_panes.is_empty():
 			_groups["room " + yard] += yard_panes
+	if Settings.pc_detail:
+		_lend_shells(roofs)
 	# Each thing once in a group. A doorway takes what hangs on each thing near it, and a door's leaf is
 	# in its own room already, so the same thing could be found twice: then it would be walked over twice
 	# every time the group comes into view or goes.
@@ -766,6 +768,35 @@ func _sort_nodes() -> void:
 			drawn[g] = true
 			for n in _groups[g]:
 				_wants[n] += 1
+
+
+# Half of the house stands in the front yard's scene and half in the back yard's. From one yard you see the
+# other half over the roof and past the corner, also while the side path is out of view (_look_along_path): its
+# walls, its gable, its chimney. So two yards that a path joins lend each other what stands on the house: the
+# merged walls and the roofs over the rooms, five surfaces. The car, the porch and the bushes stay with their yard.
+# The headset's light look goes without: nobody has measured there what it costs.
+func _lend_shells(roofs: Array) -> void:
+	for yard: String in _yard_passages:
+		for path: Dictionary in _yard_passages[yard]:
+			var other: Node = _scenes[path.other][0]
+			var shell: Array[Node] = [other.get_node_or_null(^"StaticBatch"), other.get_node_or_null(^"Lines"),
+					_scenes[path.other][1].get_node_or_null(^"Ink")]   # the last two only draw with the outlines on
+			for roof: Dictionary in roofs:
+				if roof.room == path.other and _over_a_room(AABB(_point(roof.box[0]), _point(roof.box[1]) - _point(roof.box[0]))):
+					shell.append(other.get_node_or_null(NodePath(String(roof.name))))
+			for part: Node in shell:
+				if part:
+					for vi in _visuals(part):
+						_groups[_key_of[yard]].append(_index(vi))
+
+
+func _over_a_room(roof: AABB) -> bool:
+	for room: String in rooms:
+		if not _yards.has(room) and not _town_boxes.has(room) and rooms[room].get_center().y < roof.position.y \
+				and Rect2(roof.position.x, roof.position.z, roof.size.x, roof.size.z).intersects(
+						Rect2(rooms[room].position.x, rooms[room].position.z, rooms[room].size.x, rooms[room].size.z)):
+			return true
+	return false
 
 
 # Unbatched fittings (doors, drawers, their ink) used to appear together

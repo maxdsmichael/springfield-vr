@@ -992,6 +992,18 @@ func _room_view() -> void:
 	await _frames(3)
 	check("looking at the street, only the porch is drawn", view.drawn.keys() == ["room front-porch"])
 
+	# Each yard's scene holds half of the outside of the house. From the back lawn, with the side path out of view,
+	# the front half of the roof stands over the back one. The PC draws it, and nothing else of the front yard.
+	camera.look_at_from_position(at.call(14.6, 13.0, 1.3), at.call(14.5, 3.0, 4.5))
+	await _frames(3)
+	view.settle()
+	var seen := func(part: String) -> bool: return (app.house.get_node(part).layers & camera.cull_mask) != 0
+	var shell := ["front-porch/StaticBatch", "front-porch/roof", "front-porch/garage roof"]
+	check("from the back lawn the front yard is out of view", view.drawn.has("room back-yard") and not view.drawn.has("room front-porch"))
+	check("and the front half of the house is %s" % ("whole" if Settings.pc_detail else "not drawn in the light look"),
+			shell.all(func(part: String) -> bool: return seen.call(part) == Settings.pc_detail))
+	check("but not the porch, nor the car", not seen.call("front-porch/porch roof") and not seen.call("front-porch/homers car"))
+
 	# A room that comes into view is awake in the frame it is first drawn. From the garage, everything
 	# upstairs rests. Then from the foot of the front stairs the upstairs hall is drawn, though it is not
 	# next to the front hall, nor near the head (on the front porch) or the hands (in the TV room).
