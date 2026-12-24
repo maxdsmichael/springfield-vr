@@ -5,6 +5,7 @@ extends Node
 
 const Stock := preload("res://town/flora/stock.gd")
 const Growth := preload("res://town/flora/growth.gd")
+const Garden := preload("res://town/home/garden.gd")
 # Where the park walks meet the pavement (roads.gd, _park_connectors).
 const MOUTHS: Array[Rect2] = [Rect2(-16.1, 53.9, 3.1, 4.2), Rect2(51, 53.9, 5.1, 4.2),
 	Rect2(-82.1, 132.1, 2.1, 3.8), Rect2(-30, 132.1, 2.1, 3.8), Rect2(-56.9, 100.9, 3.8, 2.1), Rect2(-56.9, 165, 3.8, 2.1),
@@ -25,7 +26,7 @@ func run(app: Node) -> void:
 	var hollow := _inside_out()
 	bad += _check(hollow.is_empty(), "every plant is right side out " + str(hollow))
 	bad += _check(_hedge_joined(), "neighbouring hedge shadows meet at the foot and crown")
-	var sawn := _sawn_off()
+	var sawn := _sawn_off(app)
 	bad += _check(sawn.is_empty(), "the leaves close over every limb " + str(sawn))
 	var roots := [app.get_node("Street furniture/Town plants"), app.get_node("Grounds/Formal planting")]
 	var land: RefCounted = app.terrain
@@ -105,9 +106,9 @@ func _inside_out() -> Array:
 	return bad
 
 
-# A limb that runs straight into a big smooth lobe looks sawn off. Follow the edges of its bark: wherever one goes in, the
-# first thing it meets is one of the puffs that sit round it.
-func _sawn_off() -> Array:
+# A limb that runs straight into a big smooth lobe looks sawn off. Follow the edges of its bark: wherever one goes in, a puff
+# has to sit there and stand out of the leaves, or there is only a dot on the lobe.
+func _sawn_off(app: Node) -> Array:
 	var bad := []
 	Growth.prepare()
 	for kind: StringName in TREES + ([&"magnolia"] as Array[StringName]):
@@ -117,29 +118,55 @@ func _sawn_off() -> Array:
 			var grown := Growth.new()
 			grown._rng.seed = hash([kind, variant])
 			grown.call("_" + kind, variant)
-			var crown := grown._lobes.size()
 			grown._close_over()
-			var into := grown._lobes.map(func(lobe: Array) -> Transform3D: return (lobe[0] as Transform3D).affine_inverse())
-			var cut := 0
-			var ends := 0
-			for e in grown._thick.size():
-				var a := grown.points[grown._along[e * 2]]
-				var b := grown.points[grown._along[e * 2 + 1]]
-				var steps := ceili(a.distance_to(b) / 0.02)
-				var was := -2       # -2 before the first step, -1 out in the open
-				for k in steps + 1:
-					var p := a.lerp(b, float(k) / steps)
-					var now := -1
-					for i in into.size():
-						if (into[i] * p).length_squared() < 0.9:
-							now = i      # the last one counts, and the puffs come last
-					if was == -1 and now >= 0:
-						ends += 1
-						cut += int(now < crown)
-					was = now
-			if ends < 9 or cut > ends * 0.1:
-				bad.append([kind, variant, cut, ends])
+			bad.append_array(_cut_limbs(grown, "%s %d" % [kind, variant]))
+	for label: String in Garden.KEPT_TREES:      # 742's own, on their old limbs
+		var yard: Node = app.house.get_node("back-yard")
+		var grown: Growth = Garden._regrow(StringName(label), yard.get_node(label), yard.get_node(label + " trunk"), Garden.KEPT_TREES[label])
+		bad.append_array(_cut_limbs(grown, label))
 	return bad
+
+
+func _cut_limbs(grown: Growth, label: String) -> Array:
+	var crown := grown._lobes.filter(func(lobe: Array) -> bool: return lobe[2] != Growth.DEEP and lobe[3].a < 0.3)
+	var puffs := []      # where, how big, and how far the side of it that shows most stands out of the leaves
+	for lobe: Array in grown._lobes:
+		if lobe[2] == Growth.DEEP:
+			var shape: Transform3D = lobe[0]
+			var out := 0.0
+			for p: Vector3 in Growth._balls[Vector2i(1, lobe[1])][0]:
+				out = maxf(out, _clear(crown, shape * p, out))
+			puffs.append([shape.origin, shape.basis.x.length(), out])
+	var ends := 0
+	var cut := 0
+	for e in grown._along.size() / 2:
+		var a := grown.points[grown._along[e * 2]]
+		var b := grown.points[grown._along[e * 2 + 1]]
+		var steps := ceili(a.distance_to(b) / 0.02)
+		var open := false
+		for k in steps + 1:
+			var p := a.lerp(b, float(k) / steps)
+			var free := _clear(crown, p, 0.0) > 0.0
+			if open and not free:
+				ends += 1
+				cut += int(not puffs.any(func(puff: Array) -> bool: return puff[2] > 0.05 and puff[0].distance_to(p) < puff[1] * 1.3))
+			open = free
+	print("  limbs of %s: %d edges go in, %d of them bare, %d puffs" % [label, ends, cut, puffs.size()])
+	return [[label, cut, ends]] if ends < 9 or cut > ends * 0.1 else []
+
+
+# How far a point lies outside the leaves, or something below `least` if it is nearer than that.
+func _clear(crown: Array, at: Vector3, least: float) -> float:
+	var free := INF
+	for lobe: Array in crown:
+		var shape: Transform3D = lobe[0]
+		if shape.origin.distance_to(at) > Growth._reach(shape) * 1.04 + minf(free, 0.5):
+			continue
+		var way := shape.affine_inverse() * at
+		free = minf(free, (way.length() - Growth._bulge(lobe[1], way.normalized())) * Growth._least(shape))
+		if free <= least:
+			return least
+	return minf(free, 0.5)
 
 
 # The plain copy casts shadows even close up. Probe both ends of a one-metre

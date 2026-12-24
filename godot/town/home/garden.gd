@@ -146,7 +146,7 @@ func _fence(beds: Planter, box: AABB) -> void:
 
 
 # The old limbs under a new crown: one cloud of rounded lobes, seated where the old lobes were.
-static func _regrow(kind: StringName, crown: MeshInstance3D, trunk: MeshInstance3D, seed: int) -> void:
+static func _regrow(kind: StringName, crown: MeshInstance3D, trunk: MeshInstance3D, seed: int) -> Growth:
 	Stock.plant(&"oak", 0)    # the stock grows everything on the first call
 	Growth.prepare()
 	var reader := Lobes.new()
@@ -182,6 +182,7 @@ static func _regrow(kind: StringName, crown: MeshInstance3D, trunk: MeshInstance
 	var plain: Growth = made[1]
 	Stock._plants[[kind, 0]] = {mesh = mesh, trunk = .3, height = bounds.end.y, canopy = bounds.size.x * .5,
 			plain = [plain.points, plain.normals, plain.paints, plain.uv, plain.uv2, Stock._as_points(plain.index)]}
+	return made[0]
 
 
 # In winter the crown is gone, and what held it up has to be there.
@@ -236,11 +237,31 @@ static func _bark(grown: Growth, mesh: Mesh, frame: Transform3D) -> void:
 			# These trunks never say how far round a corner is. Below 0 the shader works that out (foliage.gdshader).
 			grown._point(points[k], frame.basis * normals[k], tint, Vector2(-.25, points[k].y), .5)
 		var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		for k in corners.size():
-			grown.index.push_back(first + corners[k])
-			if grown.fine:
-				grown._along.append_array([first + corners[k], first + corners[k - 2 if k % 3 == 2 else k + 1]])
-				grown._thick.push_back(.05)
+		for k in corners:
+			grown.index.push_back(first + k)
+		if grown.fine:
+			_edges(grown, first, corners)
+
+
+# Which edges of an old trunk run along it, and how thick it is there. It is made of rings with eight corners. So the shortest
+# side of a triangle lies in a ring and tells how wide that is, and the longest goes across.
+static func _edges(grown: Growth, first: int, corners: PackedInt32Array) -> void:
+	var wide := {}
+	var along := PackedInt32Array()
+	for f in range(0, corners.size(), 3):
+		var sides := []
+		for k in 3:
+			var a := first + corners[f + k]
+			var b := first + corners[f + (k + 1) % 3]
+			sides.append([grown.points[a].distance_to(grown.points[b]), a, b])
+		sides.sort()
+		for k: int in sides[0].slice(1):
+			var at := grown.points[k].snappedf(.001)
+			wide[at] = minf(wide.get(at, INF), sides[0][0] * .5 / sin(PI / 8.0))
+		along.append_array(sides[1].slice(1))
+	for k in along:
+		grown._thick.push_back(wide[grown.points[k].snappedf(.001)])
+	grown._along.append_array(along)
 
 
 # The house's own bushes, in the format of the town's merged copies.

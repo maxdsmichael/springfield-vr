@@ -33,6 +33,7 @@ const HONEY := Color("#c28750")
 const IVORY := Color("#f6ecd6")
 
 static var _balls := {}
+static var _bumps: Array[PackedVector3Array] = []     # which way the bumps of each lump point
 
 const TWIG := 0.0       # the tone that marks a twig. The shader draws those in winter only
 const DEEP := -0.35     # the tone of the leaves round a limb. Their undersides are darker than any other (foliage.gdshader)
@@ -66,7 +67,7 @@ var _leaf_size := 0.085
 var _soil := 0.05       # no leaf grows lower than this
 var _flowers: Array[Vector4] = []     # and none grows through a flower: where those sit, and how far each reaches
 var _along := PackedInt32Array()      # the edges that run along the limbs, two corners each,
-var _thick := PackedFloat32Array()    # and how thick the limb is there
+var _thick := PackedFloat32Array()    # and how thick the limb is at each
 var _piece := 0.0       # how long a straight piece in the outline of a lobe may be close up. 0 is a tree: large lobes, seen from below
 var _rng := RandomNumberGenerator.new()
 
@@ -77,6 +78,13 @@ static func prepare() -> void:
 		if Stuff.on():
 			TIMBER.assign([&"shed"])
 		for lump in 4:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 40 + lump
+			_bumps.push_back(PackedVector3Array())
+			for k in 9:    # spread evenly, then nudged
+				var y := 1.0 - 2.0 * (k + 0.5) / 9.0
+				var around := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + lump)
+				_bumps[lump].push_back((around * sqrt(1.0 - y * y) + Vector3.UP * y + Vector3(rng.randf(), rng.randf(), rng.randf()) * 0.35).normalized())
 			for level in 4:
 				_balls[Vector2i(level, lump)] = _ball(level, lump)
 			for pieces: int in [3, 5, 6]:      # the sizes between those
@@ -131,24 +139,22 @@ static func _ball(level: int, lump: int, pieces := 1) -> Array:
 				m.push_back(middles[key])
 			finer.append_array([faces[f], m[0], m[2], faces[f + 1], m[1], m[0], faces[f + 2], m[2], m[1], m[0], m[1], m[2]])
 		faces = finer
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 40 + lump
-	var bumps: Array[Vector3] = []
-	for k in 9:    # spread evenly, then nudged
-		var y := 1.0 - 2.0 * (k + 0.5) / 9.0
-		var around := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4 + lump)
-		bumps.append((around * sqrt(1.0 - y * y) + Vector3.UP * y + Vector3(rng.randf(), rng.randf(), rng.randf()) * 0.35).normalized())
 	var out := PackedVector3Array()
 	for v in p:
-		var lift := 0.0
-		for bump in bumps:
-			lift = maxf(lift, smoothstep(0.62, 1.0, v.dot(bump)))
-		out.push_back(v * (0.93 + 0.11 * lift))
+		out.push_back(v * _bulge(lump, v))
 	# Shade it mostly as the round ball it started as, so a tone ends in one clean curve.
 	var soft := _smooth(out, faces)
 	for i in soft.size():
 		soft[i] = (soft[i] * 0.35 + p[i]).normalized()
 	return [out, soft, faces]
+
+
+# How far out the side of a lobe is drawn that way, as a part of its size.
+static func _bulge(lump: int, way: Vector3) -> float:
+	var lift := 0.0
+	for bump in _bumps[lump]:
+		lift = maxf(lift, smoothstep(0.62, 1.0, way.dot(bump)))
+	return 0.93 + 0.11 * lift
 
 
 static func _smooth(p: PackedVector3Array, faces: PackedInt32Array) -> PackedVector3Array:
@@ -218,9 +224,9 @@ func _close_over() -> void:
 	var reach := PackedFloat32Array()
 	for lobe: Array in _lobes:
 		into.push_back((lobe[0] as Transform3D).affine_inverse())
-		reach.push_back(_reach(lobe[0]) if lobe[3].a < 0.3 else -INF)
+		reach.push_back(_reach(lobe[0]) * 1.04 if lobe[3].a < 0.3 else -INF)
 	var taken := PackedVector3Array()
-	for e in _thick.size():
+	for e in _along.size() / 2:
 		var a := points[_along[e * 2]]
 		var b := points[_along[e * 2 + 1]]
 		var half := a.distance_to(b) * 0.5
@@ -228,12 +234,9 @@ func _close_over() -> void:
 		for i in crown:
 			if _lobes[i][0].origin.distance_to((a + b) * 0.5) > reach[i] + half:
 				continue
-			var from := into[i] * a
-			var way := into[i] * b - from
-			var middle := -from.dot(way) / way.length_squared()
-			var rest := middle * middle - (from.length_squared() - 0.9) / way.length_squared()
-			if rest > 0.0:
-				spans.push_back(Vector3(middle - sqrt(rest), middle + sqrt(rest), i))
+			var span := _pierced(into[i] * a, into[i] * b, _lobes[i][1])
+			if span.x < span.y:
+				spans.push_back(Vector3(span.x, span.y, i))
 		for span in spans:
 			for t: float in [span.x, span.y]:
 				var seen := t > 0.0 and t < 1.0
@@ -242,14 +245,40 @@ func _close_over() -> void:
 				if not seen:
 					continue
 				var lobe: Array = _lobes[int(span.z)]
-				var r := (0.075 + 0.8 * _thick[e]) * (0.8 + 0.45 * _luck(taken.size() + 900))
+				var r := (0.075 + 0.8 * lerpf(_thick[e * 2], _thick[e * 2 + 1], t)) * (0.8 + 0.45 * _luck(taken.size() + 900))
+				r = minf(r, _least(lobe[0]) * 0.5)      # a thick trunk may stand in a slim crown
 				var at := a.lerp(b, t)     # beside the limb, and a little way up into the lobe
 				at += normals[_along[e * 2]] * r * 0.55 + at.direction_to(lobe[0].origin) * r * 0.15
+				# Most of it has to stand out of the leaves, or it is only a dot on them. So bring it out of the lobe beside it too.
+				for i in crown:
+					if _lobes[i][0].origin.distance_to(at) < reach[i]:
+						var way := into[i] * at
+						var most := _bulge(_lobes[i][1], way.normalized()) - r * 0.3 / _least(_lobes[i][0])
+						if way.length() > most:
+							continue
+						at = _lobes[i][0] * (way.normalized() * most)
 				for other in taken:
 					seen = seen and other.distance_to(at) > r * 1.1
 				if seen:
 					taken.push_back(at)
 					_lobe(at, Vector3.ONE * r, DEEP, lobe[3], NEEDLE if lobe[3].a > 0.1 else LEAF, lobe[5], false, lobe[4])
+
+
+# From where to where a line lies in a lobe, both seen from the lobe itself. Its side is not round but has bumps, and in a
+# big lobe those are as high as a puff. So guess, look how far out the side is there, and guess again.
+static func _pierced(a: Vector3, b: Vector3, lump: int) -> Vector2:
+	var way := b - a
+	var middle := -a.dot(way) / way.length_squared()
+	var off := (a + way * middle).length_squared()
+	var span := Vector2(middle, middle)
+	if off > 1.08:
+		return span
+	for k in 2:
+		var side := 0.98
+		for n in 3:
+			span[k] = middle + (k * 2 - 1) * sqrt(maxf(0.0, side * side - off) / way.length_squared())
+			side = _bulge(lump, (a + way * span[k]).normalized())
+	return span
 
 
 func _leaf_out() -> void:
@@ -551,6 +580,10 @@ static func _reach(shape: Transform3D) -> float:
 	return maxf(shape.basis.x.length(), maxf(shape.basis.y.length(), shape.basis.z.length()))
 
 
+static func _least(shape: Transform3D) -> float:
+	return minf(shape.basis.x.length(), minf(shape.basis.y.length(), shape.basis.z.length()))
+
+
 func _point(at: Vector3, normal: Vector3, paint: Color, leaf: Vector2, tone: float) -> int:
 	points.push_back(at)
 	normals.push_back(normal)
@@ -591,7 +624,7 @@ func _wood(line: Array, radii: Array, paint: Color, sides := 8, flare := 0.0, to
 				index.append_array([at - sides - 2, at, at - 1, at - sides - 2, at - sides - 1, at])
 				if fine and tone > TWIG and radii[i] + radii[i - 1] > 0.06:
 					_along.append_array([at - sides - 1, at])
-					_thick.push_back((radii[i] + radii[i - 1]) * 0.5)
+					_thick.append_array([radii[i - 1], radii[i]])
 
 
 # A limb, its fork and its twigs. In winter they are the tree.
