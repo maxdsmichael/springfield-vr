@@ -13,6 +13,7 @@ const Cargo := preload("res://lib/interact/cargo.gd")
 const Trim := preload("res://lib/car_trim.gd")
 const EngineVoice := preload("res://town/vehicle/engine_voice.gd")
 const Motoring := preload("res://town/seasons/motoring.gd")
+const Toys := preload("res://town/vehicle/cabin_toys.gd")
 const RADIUS := .322                     # metres, of a tyre
 const SEAT := Transform3D(Basis(), Vector3(0, 0, -.0635))     # the prop's own middle, seen from the middle of the axles
 # Each wheel and its middle in the prop, in the order of the chassis's _heights.
@@ -122,6 +123,8 @@ const LINES := {
 	&"pull": ["No room here. Pull the stick back a little.", ""],
 	&"street": ["Hold B: back on the street.", "R: back on the street."],
 }
+const LEARNS: Array[StringName] = [&"place", &"go", &"out"]      # once you have done it, the card does not explain it again,
+const IN_VAIN := 10.0                    # unless you have pulled a trigger in vain, and the car still stands so many seconds later
 
 var prop: MeshInstance3D
 var base := RigidBody3D.new()
@@ -207,6 +210,8 @@ var _card := Node3D.new()
 var _lines := {}                         # a name of LINES -> its label
 var _line: Label3D
 var _telling: Tween
+var _vain := 0.0                         # seconds
+var toys: Toys                           # what else there is for a hand. None without the dashboard
 
 
 # ---------- at load ----------
@@ -232,7 +237,8 @@ func fit(one: Node) -> void:
 		# On a screen no hand is tracked, and a click on the rim is no way to steer. And the sedan's stalk ends close
 		# behind the rim: a palm that is nearer to that wants the lever.
 		wheel.allowed = func(c: XRController3D) -> bool:
-			return c.get_has_tracking_data() and wheel.reach(c.global_position) < _lever.reach(c.global_position)
+			var at := c.global_position
+			return c.get_has_tracking_data() and wheel.reach(at) < minf(_lever.reach(at), toys.stalk.reach(at))
 		wheel._second.allowed = wheel.allowed
 		wheel.moved.connect(func(angle: float) -> void:
 			_steer = -angle / WHEEL_LOCK
@@ -251,6 +257,11 @@ func fit(one: Node) -> void:
 		wheel.others.append(_key.part)
 		wheel.others.append(_lever.part)
 		_make_card()
+		toys = Toys.new()
+		add_child(toys)
+		toys.fit(self)
+		for grip: Turner in [toys.stalk, toys.visors[0]]:
+			wheel.others.append(grip.part)
 	for door: Door in one.doors:
 		_fit_door(door)
 	if one.horn_button:
@@ -396,6 +407,8 @@ func start(town: Node) -> void:
 	_marks = town.house.wheel_marks
 	_paths = town.landscape
 	home = prop.global_transform
+	if toys:
+		toys.start(town)
 	_cut_wheels(town.house)
 	global_transform = home * SEAT.affine_inverse()
 	if not _one.sedan:                   # it stands indoors
@@ -621,6 +634,8 @@ func go_home(loaded := false) -> void:
 		gear = 0
 		_show_lever(0)
 		_press_pedals(Vector2.ZERO)
+		toys.tidy()
+		_one.wipers_off()
 	_hush()
 	_called = false
 	_forget_walls()
@@ -723,6 +738,8 @@ func crosses(from: Vector3, to: Vector3) -> bool:
 func _shut_all() -> void:
 	for leaf in leaves:
 		leaf.set_angle(0)
+	if toys:
+		toys.look_at_doors()
 	if _easing:
 		_easing.kill()
 	_straight = 0
@@ -839,6 +856,7 @@ func begin() -> void:
 
 func quit() -> void:
 	speed = 0
+	_vain = 0
 	_push = 0
 	_gas = 0
 	horn(false)                          # your finger may still be on it
@@ -850,6 +868,8 @@ func quit() -> void:
 	_shift(0)
 	_turn_key(false)
 	_press_pedals(Vector2.ZERO)
+	toys.leave()
+	_one.wipers_off()
 	driven = false
 	_one.washer_tank.show()
 	_one.braking = false
@@ -919,6 +939,7 @@ func step(ask: Controls, dt: float) -> void:
 	_try(wish if ask.brake == 0.0 else 0.0, ask.by_hand, dt)      # held by the brake, it is not in front of a wall
 	if rolling != (speed != 0.0 or wish != 0.0):
 		_set_off(not rolling)
+	_explain(dt)
 	_settle(pace, dt)
 	moved = _ease_eye(dt) or global_transform != was
 
@@ -1132,6 +1153,11 @@ func _tap(ticks: Array) -> void:
 # On the road nothing opens, and what lies in it comes along.
 func _set_off(on: bool) -> void:
 	rolling = on
+	if on and driven:
+		learn(&"place")
+		learn(&"go")
+	if toys:
+		toys.look_at_doors()
 	_look_up()
 	for door: Door in _one.doors:
 		if door.bolted and not on and door.holder and door.body.freeze:       # a hand has waited at it, and it opens now
@@ -1317,9 +1343,9 @@ func _work(wish: float, pace: float, dt: float) -> void:
 	_gas = works if works == 0.0 or works > _gas else move_toward(_gas, works, dt * EASES)
 
 
-# How much of the cabin is shut: each open door takes a quarter off.
+# How much of the cabin is shut: each open door takes a quarter off, and each open window, on the way too.
 func _shut_in() -> void:
-	var open := 0.0
+	var open := toys.open[0] + toys.open[1]
 	if not rolling:
 		for leaf in _openings:
 			open += clampf(inverse_lerp(Hinge.LATCHED, SoundWalls.AJAR, absf(leaf.angle())), 0.0, 1.0)
@@ -1416,10 +1442,12 @@ func _show_lever(tooth: float) -> void:
 
 # ---------- its card ----------
 
-# It stands up, says one of its LINES, and lies down again. `then`: and another one after it.
-func tell(line: StringName, seconds := 4.0, then := &"") -> void:
+# It stands up, says one of its LINES, and lies down again. `then`: and another one after it. `again`: whatever you know already.
+func tell(line: StringName, seconds := 4.0, then := &"", again := false) -> void:
 	var next: Label3D = _lines.get(line)
-	if next == null:
+	if next == null or not again and line in LEARNS and line in _one.app.settings.learned:
+		if then:
+			tell(then, seconds, &"", again)
 		return
 	if _telling:
 		_telling.kill()
@@ -1435,9 +1463,33 @@ func tell(line: StringName, seconds := 4.0, then := &"") -> void:
 	_telling.tween_property(_card, "rotation:x", CARD_UP, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_telling.tween_interval(seconds)
 	if then:
-		_telling.tween_callback(tell.bind(then))
+		_telling.tween_callback(tell.bind(then, 4.0, &"", again))
 	else:
 		_telling.tween_callback(_put_card_down)
+
+
+# You have done it: from now on you know it, after a restart, too.
+func learn(line: StringName) -> void:
+	var settings: Settings = _one.app.settings
+	if not line in settings.learned:
+		settings.learned.append(line)
+		settings.save()
+
+
+# A trigger does nothing without a hand on the wheel. Who has forgotten that is told again.
+func _explain(dt: float) -> void:
+	if rolling or wheel.hands_on() > 0:
+		_vain = 0.0
+		return
+	if _vain > 0.0:
+		_vain += dt
+	else:
+		for c: XRController3D in _one.app.player.hands:
+			if c.get_has_tracking_data() and _one.app.grabber.held(c) == null and _one.app.grabber.trigger_analog(c) > Controls.PEDAL:
+				_vain = dt
+	if _vain > IN_VAIN:
+		_vain = 0.0
+		tell(&"go", 8.0, &"out", true)
 
 
 func _put_card_down() -> void:

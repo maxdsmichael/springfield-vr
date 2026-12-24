@@ -209,8 +209,9 @@ func cabin(prop: Node3D, sedan: bool) -> MeshInstance3D:
 	cushion(Vector3(0,1.206,-.471),Vector3(.032,.124,.036),charcoal)
 	cushion(Vector3(0,1.153,-.46),Vector3(.242,.078,.039),charcoal)
 	cushion(Vector3(0,1.153,-.438),Vector3(.223,.06,.009),Color("#A5BCC7"))
-	for x in [-.366,.366]:
-		cushion(Vector3(x,1.237,-.337),Vector3(.38,.03,.169),Color("#B98271"),.1)
+	if not Settings.pc_detail:   # nor do these stand still there
+		for x in [-.366,.366]:
+			cushion(Vector3(x,1.237,-.337),Vector3(.38,.03,.169),Color("#B98271"),.1)
 	cushion(Vector3(0,1.247,.345),Vector3(.16,.028,.111),Color("#DDC4A0"))
 	return finish(prop, "sedan cabin trim" if sedan else "wagon cabin trim")
 

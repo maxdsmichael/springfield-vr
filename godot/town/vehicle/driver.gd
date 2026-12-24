@@ -317,6 +317,7 @@ func _can_stand() -> bool:
 
 func _get_out() -> void:
 	if _can_stand():
+		car.learn(&"out")
 		player.stand()
 	else:
 		car.no_way(1.0, ask.by_hand)

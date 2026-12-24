@@ -846,7 +846,8 @@ func _letter_boxes() -> void:
 
 # ---------- without the recordings ----------
 
-# Not one drive_* there: no player for them, no error, and the car drives as before.
+# Not one drive_* there: no player for them, no error, and the car drives as before. The voice, the nose, the horn and the
+# windows' crank have their own.
 func _missing() -> void:
 	var gone := 0
 	for list: Dictionary in [Sounds._files, Sounds._streams, Sounds._loops, Sounds._takes]:
@@ -865,7 +866,7 @@ func _missing() -> void:
 	sedan._make_sounds()
 	await _frames(4)
 	var made: Array = sedan.prop.find_children("*", "AudioStreamPlayer3D", true, false).filter(func(p: Node) -> bool: return p.get_parent() == sedan.prop).map(func(p: Node) -> String: return p.name)
-	_check(gone > 60 and sedan._engine == null and sedan._road == null and sedan._skid == null and made.size() == 3, "%d names of the road gone: no player for them, only %s" % [gone, made])
+	_check(gone > 60 and sedan._engine == null and sedan._road == null and sedan._skid == null and made.size() == 4, "%d names of the road gone: no player for them, only %s" % [gone, made])
 	await _in_and_awake(sedan)
 	_check(sedan.state == sedan.READY, "it still starts")
 	_stand_at(sedan, Vector3(-150, 0, land.zs[3] + LANE), -PI / 2)

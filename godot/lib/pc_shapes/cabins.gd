@@ -58,7 +58,7 @@ static func _beside(part: MeshInstance3D, title: String, at: Vector3, d: Drawn) 
 	var piece := MeshInstance3D.new()
 	piece.name = title
 	piece.mesh = d.mesh_with(null)
-	piece.position = at
+	piece.transform = part.transform * Transform3D(Basis(), at)
 	piece.set_surface_override_material(0, part.get_surface_override_material(0))
 	part.get_parent().add_child(piece)
 	Stuff.show(piece, 0)
@@ -428,21 +428,30 @@ static func _left(d: Drawn, vinyl: Color, mat: Color, sedan: bool) -> void:
 	_shell(d, Vector3(-.415, .381, -.341), Vector3.UP, Vector3.FORWARD, [RUBBER, [.0, Vector2(.26, .15), .02], [.0045, Vector2(.253, .143), .0165]], 4)
 	for i in 5:
 		_piping(d, PackedVector3Array([Vector3(-.525, .3855, -.391 + i * .025), Vector3(-.305, .3855, -.391 + i * .025)]), Vector3.UP, .0038, RIB, 3)
-	_visor(d, vinyl)
+	_visor_hooks(d)
 
 
 # --- the roof ---------------------------------------------------------------------------------------------------------
 
+# How the left one lies under the roof, and the rod it turns on, in that.
+const VISOR_LIES := Transform3D(Basis(Vector3.RIGHT, .1), Vector3(-.366, 1.233, -.337))
+const VISOR_ROD := Vector3(0, .006, -.079)
+
+
+# The pad with its rod. The driver of the town folds it down, so its upper side is drawn, too.
 static func _visor(d: Drawn, vinyl: Color) -> void:
-	d.frame = Transform3D(Basis(Vector3.RIGHT, .1), Vector3(-.366, 1.233, -.337))
-	_shell(d, Vector3.ZERO, Vector3.DOWN, Vector3.BACK, [VISOR, [-.0060, Vector2(.379, .168), .040], [.0050, Vector2(.379, .168), .040],
+	d.body(Vector3.ZERO, Vector3.DOWN, Vector3.BACK, [VISOR, [-.0060, Vector2(.373, .162), .037], [-.0050, Vector2(.379, .168), .040], [.0050, Vector2(.379, .168), .040],
 			[.0103, Vector2(.366, .155), .034], [.0125, Vector2(.336, .126), .022]], 5)
 	var seam := PackedVector3Array()
 	for p in Drawn.plate(Vector2(.376, .165), .0385, 5):
 		seam.push_back(Vector3(p.x, 0, -p.y))
 	_loop(d, seam, Vector3.UP, .0046, vinyl)
-	# It turns on a rod: a bracket at the pillar, and near the mirror a hook that goes round it from below.
-	d.rod(Vector3(-.205, .006, -.079), Vector3(.216, .006, -.079), .0045, CHROME, 8)
+	d.rod(VISOR_ROD - Vector3(.205, 0, 0), VISOR_ROD + Vector3(.216, 0, 0), .0045, CHROME, 8)
+
+
+# What holds the rod: a bracket at the pillar, and near the mirror a hook that goes round it from below.
+static func _visor_hooks(d: Drawn) -> void:
+	d.frame = VISOR_LIES
 	_shell(d, Vector3(-.205, .022, -.079), Vector3.DOWN, Vector3.BACK, [CHARCOAL, [.0, Vector2(.030, .040), .010], [.0260, Vector2(.026, .025), .008]], 3)
 	d.turn(Vector3(.209, .022, -.0745), Vector3.DOWN, [CHARCOAL, Vector2(.0125, 0), Vector2(.0118, .0080), Vector2(0, .0094)], 14)
 	var hook := PackedVector3Array([Vector3(.209, .016, -.0705)])
@@ -611,6 +620,13 @@ static func cabin(part: MeshInstance3D, sedan: bool) -> void:
 	_console(d, vinyl, sedan)
 	_ramp(d)
 	_wear(d.mesh_with(null), part)
+	for side: float in [-1.0, 1.0]:
+		d = _drawing(stuffs)
+		d.frame = Transform3D(VISOR_LIES.basis, VISOR_LIES.basis * -VISOR_ROD)
+		_visor(d, vinyl)
+		if side > 0:
+			_mirror(d)
+		_beside(part, "visor right" if side > 0 else "visor left", VISOR_LIES * VISOR_ROD * Vector3(-side, 1, 1), d)
 	# The wide one stops the car, the tall one drives it.
 	for pedal: Array in [["brake pedal", -.49, Vector2(.098, .070)], ["gas pedal", -.335, Vector2(.066, .104)]]:
 		d = _drawing(stuffs)
@@ -654,20 +670,34 @@ static func liner(part: MeshInstance3D, side: float, rear: bool, sedan: bool) ->
 	for p in Drawn.plate(Vector2(run - .042, .104), .024, 5):
 		seam.push_back(Vector3(p.x + (a + b) * .5, p.y + .764, .0135))
 	_loop(d, seam, Vector3.BACK, .0042, PIPING, PI * .5)
-	_arm(d, .206 if rear else .261)
+	# In front a hand goes all the way round with the crank: between the dash and the rest, over the pocket.
+	_arm(d, 0.0 if rear else -.235, .206 if rear else .150)
 	_handle(d, .156 if rear else .198)
-	_crank(d)
-	_pocket(d, -.04, .195 if rear else .2475)
-	if not rear:
+	_pocket(d, -.04 if rear else -.235, .195 if rear else .150)
+	if rear:
+		d.frame = d.frame.translated_local(Vector3(.277, .560, 0))
+		_crank(d)
+	else:
 		d.frame = Transform3D.IDENTITY
 		_wing(d)
 	if side > 0:
 		_mirror(d)
 	_wear(d.mesh_with(null), part)
+	if not rear:
+		d = _drawing({})
+		d.frame.basis = Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT)
+		_crank(d)
+		if side > 0:
+			_mirror(d)
+		_beside(part, "window crank", CRANK * Vector3(-side, 1, 1), d)
 
 
-# A padded rest, with a cup in it to pull the door shut.
-static func _arm(d: Drawn, reach: float) -> void:
+# The middle of a front window's crank, on the left lining.
+const CRANK := Vector3(-.825, .585, -.370)
+
+
+# A padded rest, with a cup in it to pull the door shut. `middle`: along the door.
+static func _arm(d: Drawn, middle: float, reach: float) -> void:
 	var rings: Array[PackedVector3Array] = []
 	for i in 12:
 		var bend := lerpf(.14, PI * .5, mini(i, 11 - i) / 5.0)          # its ends are round
@@ -675,14 +705,14 @@ static func _arm(d: Drawn, reach: float) -> void:
 		var ring := PackedVector3Array()
 		for p: Vector2 in [Vector2(.6890, .010), Vector2(.6920, .032), Vector2(.6880, .052), Vector2(.6740, .0635), Vector2(.6570, .0630), Vector2(.6430, .0510),
 				Vector2(.6340, .0300), Vector2(.6300, .010)]:
-			ring.push_back(Vector3((s.x - reach) * (1 if i < 6 else -1), .661 + (p.x - .661) * lerpf(1, s.y, .75), .010 + (p.y - .010) * s.y))
+			ring.push_back(Vector3(middle + (s.x - reach) * (1 if i < 6 else -1), .661 + (p.x - .661) * lerpf(1, s.y, .75), .010 + (p.y - .010) * s.y))
 		rings.push_back(ring)
 	_loft(d, rings, ARM, Vector3.RIGHT)
 	var seam := _edge(rings)          # it runs round both ends into the door
 	seam.insert(0, Vector3(seam[0].x, seam[0].y, .006))
 	seam.push_back(Vector3(seam[-1].x, seam[-1].y, .006))
 	_piping(d, seam, Vector3.LEFT, .0036, HEM)
-	_shell(d, Vector3(reach * .35, .6890, .034), Vector3.UP, Vector3.FORWARD, [HEM, [.0, Vector2(.147, .035), .0165], [.0064, Vector2(.1435, .0315), .0150],
+	_shell(d, Vector3(middle + minf(reach * .35, reach - .12), .6890, .034), Vector3.UP, Vector3.FORWARD, [HEM, [.0, Vector2(.147, .035), .0165], [.0064, Vector2(.1435, .0315), .0150],
 			[.0062, Vector2(.134, .022), .0105], INK, [.0030, Vector2(.132, .020), .0095]], 4)
 
 
@@ -701,15 +731,16 @@ static func _handle(d: Drawn, x: float) -> void:
 	d.turn(Vector3(x + .051, .755, .0370), Vector3.BACK, [CHROME, Vector2(.0056, 0), Vector2(.0046, .0024), Vector2(0, .0031)], 12)
 
 
-# The window's crank: a stepped boss, a bent arm and a knob that turns in the hand.
+# A window's crank, about its middle: a stepped boss, a bent arm and a knob that turns in the hand.
 static func _crank(d: Drawn) -> void:
-	d.turn(Vector3(.277, .560, .010), Vector3.BACK, [CHROME, Vector2(.0310, 0), Vector2(.0300, .0054), Vector2(.0195, .0080)], 24)
-	d.turn(Vector3(.277, .560, .010), Vector3.BACK, [CHROME, Vector2(.0205, .0070), Vector2(.0194, .0140), Vector2(.0125, .0168), Vector2(.0121, .0298), Vector2(.0098, .0322), Vector2(0, .0326)], 14)
-	var path := PackedVector3Array([Vector3(.284, .560, .032), Vector3(.262, .560, .036), Vector3(.225, .560, .0415), Vector3(.180, .560, .0420)])
+	d.turn(Vector3(0, 0, .010), Vector3.BACK, [CHROME, Vector2(.0310, 0), Vector2(.0300, .0054), Vector2(.0195, .0080)], 24)
+	d.turn(Vector3(0, 0, .010), Vector3.BACK, [CHROME, Vector2(.0205, .0070), Vector2(.0194, .0140), Vector2(.0125, .0168), Vector2(.0121, .0298), Vector2(.0098, .0322), Vector2(0, .0326)], 14)
+	var path := PackedVector3Array([Vector3(.007, 0, .032), Vector3(-.015, 0, .036), Vector3(-.052, 0, .0415), Vector3(-.097, 0, .0420)])
 	var run := Drawn.length(path)
 	d.sweep(path, [CHROME, Vector2(.0060, 0), Vector2(.0100, .010), Vector2(.0095, run - .012), Vector2(.0062, run - .0025), Vector2(0, run)], 8,
 			Vector2(1, .45), Vector3.UP)
-	d.turn(Vector3(.180, .560, .0430), Vector3.BACK, [KNOB, Vector2(.0080, 0), Vector2(.0178, .0062), Vector2(.0195, .0145), Vector2(.0174, .0236), Vector2(.0088, .0305),
+	d.turn(Vector3(-.097, 0, .0430), Vector3.BACK, [KNOB, Vector2(.0080, 0), Vector2(.0178, .0062), Vector2(.0195, .0145), Vector2(.0174, .0236), Vector2(.0088, .0305),
+
 			CHROME, Vector2(0, .0322)], 14)
 
 

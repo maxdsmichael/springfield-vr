@@ -16,6 +16,15 @@ const STALK := Vector3(34, 8, -50)     # where the right one comes out of the co
 # The driver's visor (lib/pc_shapes/cabins.gd), and the remote on its lower face, near the edge and tipped to your eyes.
 const VISOR := Transform3D(Basis(Vector3.RIGHT, .1), Vector3(-.366, 1.233, -.337))
 const REMOTE := Transform3D(Basis(Vector3.RIGHT, PI / 2 - .3), Vector3(.105, -.013, .046))
+const MAP := Vector2(338, 138)         # the card behind the passenger's visor,
+const MAP_SCALE := .46                 # its millimetres for a metre of the town,
+const MAP_MIDDLE := Vector2(30, 35)    # what lies in its middle,
+const MAP_NAMES := {"home": ["Home", Vector3(0,11,0)], "school": ["School", Vector3(-4,11,0)], "kwik": ["", Vector3(44,11,0)], "moes": ["", Vector3(53,0,0)],
+		"plant": ["Power plant", Vector3(-6,11,0)]}      # and the five places on it. Where nothing else is said, the name is that of the lot
+# The four indicators, in the bumpers: their middle, how wide and high they are, and whether the car has them already.
+const SIGNALS := {true: [[Vector3(430,342,-2362), Vector2(118,34), false], [Vector3(430,342,2362), Vector2(118,34), false]],
+		false: [[Vector3(508,341.5,-2450), Vector2(134,40), true], [Vector3(528.5,338,2445), Vector2(54,46), false]]}
+const AMBER := Color("#C98A2B")
 const GREEN := Color("#36E066")
 const FACE := Color("#27384A")
 const MINT := Color("#A9F3E8")
@@ -261,7 +270,88 @@ func remote(frame: Node3D) -> MeshInstance3D:
 	return button
 
 
+# What the town makes besides (town/vehicle/cabin_toys.gd). It shines, or it is not seen.
+func _shines(part: MeshInstance3D) -> MeshInstance3D:
+	part.material_override = material()
+	part.material_override.set_shader_parameter("powered", true)
+	part.hide()
+	return part
+
+
+# Between the dials, under the speed: there the wheel hides neither.
+func arrow(frame: Node3D, side: int) -> MeshInstance3D:
+	line(Vector3.ZERO, Vector2(-11*side,0), Vector2(-4*side,0), 5.4, GREEN, .95)
+	var head := PackedVector3Array()
+	for i in 3:
+		head.append(Vector3(1,0,0).rotated(Vector3.BACK, TAU*i/3 + PI*.5*(1-side)) * 9.2)
+	_cap(head)
+	return _shines(finish(frame, "indicator arrow", SPEED + Vector3(74*side,-44,2)))
+
+
+# The glass in the roof, over the one that is drawn (lib/pc_shapes/cabins.gd, _lamp).
+func cabin_lamp(frame: Node3D) -> MeshInstance3D:
+	panel(Vector3.ZERO, 153,103,19,16, Color("#FFE3AE"), 8, .92)
+	var lamp := _shines(finish(frame, "cabin lamp glass"))
+	lamp.transform = Transform3D(Basis(Vector3.RIGHT, PI/2), Vector3(0,1.2312,.345))
+	return lamp
+
+
+# The indicators in both bumpers. Over those lies the lit glass of the left side, and that of the right side.
+func signals(frame: Node3D) -> Array[MeshInstance3D]:
+	var dull: RefCounted = _shapes._dash(made)
+	var both: Array[MeshInstance3D] = []
+	for side: int in [-1, 1]:
+		var lit: RefCounted = _shapes._dash(made)
+		for place: Array in SIGNALS[sedan]:
+			var at: Vector3 = place[0] * Vector3(side,1,1)
+			var way := Vector3(0,0,signf(at.z))
+			var wide: Vector2 = place[1]
+			if not place[2]:
+				dull.body(at, way, Vector3.UP, [STEEL, [-12, wide + Vector2(10,10), 8], [5, wide + Vector2(10,10), 8], [7.5, wide + Vector2(5,5), 6], [5, wide, 4],
+						AMBER, [5, wide, 4], [8, wide - Vector2(3,3), 4]], 3)
+			lit.body(at, way, Vector3.UP, [AMBER, [4, wide + Vector2(2,2), 4], [9.5, wide - Vector2(2,2), 4]], 3)
+		take(lit)
+		both.append(finish(frame, "indicator glass"))
+		both[-1].hide()
+	take(dull)
+	finish(frame, "indicators")
+	return both
+
+
+# A map of the town, for the back of a visor: the streets, and a name at each of five places. It does not say where you are.
+# One draw for all that is not a name.
+func town_map(on: Node3D, roads: Dictionary, lots: Array) -> MeshInstance3D:
+	panel(Vector3.ZERO, MAP.x, MAP.y, 24, 1, CREAM, .6)
+	panel(Vector3.BACK * .2, MAP.x - 8, MAP.y - 8, 20, 0, Color("#A9CB8C"), 0)
+	var edge := (MAP - Vector2(8, 8)) * .5
+	for street: Array in [[5.4, Color("#7C8F78"), .4], [3.8, CREAM, .6]]:      # a dark one, and a pale one on it
+		for x: float in roads.xs:
+			var at := _on_map(x, 0).x
+			line(Vector3.BACK * street[2], Vector2(at, -edge.y), Vector2(at, edge.y), street[0], street[1])
+		for z: float in roads.zs:
+			var at := _on_map(0, z).y
+			if absf(at) < edge.y - 3.0:
+				line(Vector3.BACK * street[2], Vector2(-edge.x, at), Vector2(edge.x, at), street[0], street[1])
+	var names := {}
+	for lot: Dictionary in lots:
+		if lot.id in MAP_NAMES:
+			var at := _on_map(lot.entry.x, lot.entry.z)
+			disc(Vector3(at.x, at.y, 1.0), 4.8, .3, INK)
+			disc(Vector3(at.x, at.y, 1.3), 3.5, .3, RED if lot.id != "home" else Color("#3E86C8"))
+			names[MAP_NAMES[lot.id][0] if MAP_NAMES[lot.id][0] else lot.label] = Vector3(at.x, at.y, 1.6) + MAP_NAMES[lot.id][1]
+	var part := finish(on, "town map")
+	part.transform = Transform3D(VISOR.basis) * Transform3D(Basis(Vector3.RIGHT, -PI/2), Vector3(0,.0006,.079))
+	for title: String in names:
+		Trim.letter(part, title, names[title] * .001, .0125, INK).font = Menu.font()
+	return part
+
+
+func _on_map(x: float, z: float) -> Vector2:
+	return Vector2(x - MAP_MIDDLE.x, MAP_MIDDLE.y - z) * MAP_SCALE
+
+
 # The lamp of the remote: green while the garage door moves, else red.
+
 func door_moves(on: bool) -> void:
 	_door_lamps[0].visible = not on
 	_door_lamps[1].visible = on
@@ -403,10 +493,13 @@ func wheel(frame: Node3D, hub: Vector3, tilt: Basis) -> MeshInstance3D:
 	# existing steering column.
 	var lies := Transform3D(tilt, hub)
 	take(_shapes.column(made))
-	_stalk(-1, STALK * Vector3(-1,1,1))
 	var column := finish(frame, "steering column")
 	column.transform = lies
 	_touchable(column)
+	_stalk(-1, Vector3.ZERO)
+	var signals := finish(frame, "indicator lever")
+	signals.transform = lies * Transform3D(Basis(), STALK * Vector3(-.001,.001,.001))
+	_touchable(signals)
 	if sedan:
 		_stalk(1, Vector3.ZERO)
 		var lever := finish(frame, "gear lever")

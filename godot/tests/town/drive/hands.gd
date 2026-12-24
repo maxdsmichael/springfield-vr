@@ -27,6 +27,8 @@ var _worst := {}
 
 func _begin(the_app: Node) -> void:
 	app = the_app
+	Settings.file = "user://drive-check-%d.cfg" % OS.get_process_id()      # what a test drives and learns is not saved in your own settings
+	app.settings.learned.clear()
 	player = app.player
 	left = player.left
 	right = player.right
@@ -41,6 +43,7 @@ func _begin(the_app: Node) -> void:
 
 # The last line of a test. A red one ends the run with 1: the app's own ending would say 0.
 func _done() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
 	for c: XRController3D in trackers:
 		XRServer.remove_tracker(trackers[c])
 	if _failed == 0:
