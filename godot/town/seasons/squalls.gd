@@ -37,6 +37,8 @@ var _from := {}
 var _aim := {"snow_air": 0.0, "closed": 0.0, "density": 0.0012, "energy": 1.0, "colour": Color.WHITE}
 var _count := 0        # drops of this weather when it is in full swing
 var _leaving := 0      # and of the one before, still coming down after it
+var _gone := ""        # which weather that was
+var _held := []        # a change that the film has interrupted
 var _shower := false   # the wet came from rain, not from melting snow
 
 
@@ -74,6 +76,7 @@ func set_climate(_season: String, mode: String) -> void:
 
 # The last drops of a shower still come down when it is over. fall.change() has hidden them all.
 func _trail(was: String) -> void:
+	_gone = was
 	var level: int = Settings.SNOW_LEVELS.get(was, 0)
 	_leaving = _drops(was)
 	_fall.speed = Fall.FALL_SPEEDS[level]
@@ -100,6 +103,24 @@ func arrive() -> void:
 	_leaving = 0
 	set_process(_wet)
 	_draw_air(late)
+
+
+# The film shows the finished weather. Afterwards the change goes on from where it was.
+func hold(on: bool) -> void:
+	if on:
+		_held = [_blend, _from, _leaving, _gone]
+	arrive()
+	if on or _held.is_empty():
+		return
+	if _held[0] < 1.0:
+		_blend = _held[0]
+		_from = _held[1]
+		if _held[2] > 0:
+			_trail(_held[3])
+			_fall.drops.multimesh.visible_instance_count = roundi(_leaving * (1.0 - _blend))
+		set_process(true)
+		_draw_air()
+	_held = []
 
 
 # The ground and the sky change together (landscape.gd): while a shower gathers the cloud closes in

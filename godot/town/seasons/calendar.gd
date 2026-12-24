@@ -139,9 +139,7 @@ func _select(key: String, value: String) -> void:
 func forecast(season: String, weather: String) -> void:
 	_select("season", season)
 	_select("weather", weather)
-	_town.landscape.easing = true
-	_apply()
-	_town.landscape.easing = false
+	_ease()
 
 
 func time_of_day(time: String) -> void:
@@ -187,7 +185,12 @@ func step(key: String, direction: int) -> void:
 			_look.step(key, direction)
 	else:
 		_town.settings.step(key, direction)
-	_town.landscape.easing = true
+	_ease()
+
+
+# Nothing can soak or dry while the film has paused the town, so there a change arrives finished.
+func _ease() -> void:
+	_town.landscape.easing = not _filming
 	_apply()
 	_town.landscape.easing = false
 

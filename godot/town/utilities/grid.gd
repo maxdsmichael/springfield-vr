@@ -317,7 +317,18 @@ func storm(index: int, litres: float) -> float:
 
 # --- power -----------------------------------------------------------------
 
+# A breaker. While lightning has cut the supply it only decides whether the block comes back with the others.
 func set_power(block: String, on: bool) -> void:
+	if not _fed or not _tripped.is_empty():
+		_tripped.erase(block)
+		if on:
+			_tripped.append(block)
+	if _fed:
+		_switching.erase(block)
+		_feed(block, on)
+
+
+func _feed(block: String, on: bool) -> void:
 	var b: RefCounted = _block(block)
 	if b.power_on == on:
 		return
@@ -340,8 +351,12 @@ func trip(on: bool) -> void:
 
 
 func _switch() -> void:
+	var from := Time.get_ticks_usec()
 	for i in mini(3, _switching.size()):
-		set_power(_switching.pop_back(), _fed)
+		_feed(_switching.pop_back(), _fed)
+		# A block with rooms you can walk into costs as much as ten others. It has the frame to itself.
+		if Time.get_ticks_usec() - from > 1000:
+			break
 	if _fed and _switching.is_empty():
 		_tripped.clear()
 

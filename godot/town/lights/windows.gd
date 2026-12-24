@@ -12,6 +12,8 @@ const REACH := 112.0    # let the trim outlast the light
 # The lamps beside the doors, in hours after noon: the first comes on, and each next group so much later.
 # Then the same for going out in the morning. night.gdshader draws them and fixtures.gd lights the step below.
 const PORCH := Vector4(5.3, .16, 18.2, .2)
+# The shops do the same, each with its windows and its sign: ten groups, which count on from the four at the doors.
+const SHOP := Vector4(5.2, .1, 18.0, .1)
 
 var glazing := ShaderMaterial.new()
 var _panes := Node3D.new()
@@ -28,7 +30,7 @@ var _kind := ""
 var _seed := 0
 var _night := false
 var sconces := []     # [where, lot id, group]: a lamp beside a front door. fixtures.gd lights them
-var spills := []      # [where, lot id, width]: a lit shop window at street level
+var spills := []      # [where, lot id, width, group]: a lit shop window at street level
 var _id := ""
 
 
@@ -38,6 +40,7 @@ func setup() -> void:
 	glazing.shader = preload("res://town/lights/glazing.gdshader")
 	_paint.shader = preload("res://town/lights/night.gdshader")
 	_paint.set_shader_parameter("porch_hours", PORCH)
+	_paint.set_shader_parameter("shop_hours", SHOP)
 	visible = _night
 
 
@@ -99,7 +102,9 @@ static func dusk(hour: float) -> float:
 
 static func porch(hour: float, group: int) -> bool:
 	var late := fposmod(hour + 12.0, 24.0)
-	return late >= PORCH.x + PORCH.y * group and late <= PORCH.z + PORCH.w * group
+	var turn := group if group < 4 else group - 4
+	var hours := PORCH if group < 4 else SHOP
+	return late >= hours.x + hours.y * turn and late <= hours.z + hours.w * turn
 
 
 func set_power(block: String, on: bool) -> void:
@@ -127,9 +132,14 @@ func facet(frame: Transform3D, a: Vector3, b: Vector3, c: Vector3, tint: Color,
 	_glass.face(a, b, c, tint, d)
 
 
-# A number for one lamp, in the spare alpha byte. A sign keeps its one and never goes out.
+# A number for one lamp, in the spare alpha byte: 0 to 239 for a window, then the shops, then the door lamps.
 static func _own(tint: Color, key: int) -> Color:
-	return Color(tint, posmod(hash(key), 250) / 255.0)
+	return Color(tint, posmod(hash(key), 240) / 255.0)
+
+
+# Everything a shop leaves on all night has the shop's number.
+func _open(tint: Color) -> Color:
+	return Color(tint, (240 + posmod(_seed, 10)) / 255.0)
 
 
 # Real, shallow spaces for the buildings that have no walkable floor plan.
@@ -172,9 +182,9 @@ func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float
 		var before: Vector3 = spills[-1][0] if spills and spills[-1][1] == _id else Vector3.INF
 		var here := placement * Vector3(0, -.2, 1.3)
 		if before.distance_to(here) > 3.4:
-			spills.append([here, _id, w])
+			spills.append([here, _id, w, 4 + posmod(_seed, 10)])
 	if lit:
-		_batch.panel(0, 0, -depth + .025, w + 2 * flare, h + 2 * flare, tint if shop else _own(tint, key))
+		_batch.panel(0, 0, -depth + .025, w + 2 * flare, h + 2 * flare, _open(tint) if shop else _own(tint, key))
 	if w < .54 or h < .6 or depth < .38:
 		return
 	if home and key & 4:
@@ -220,7 +230,7 @@ func _showcase(w: float, h: float, depth: float, key: int, bakery: bool) -> void
 			var at := Vector3(board, (.305 - j * .11) * h, -depth + .117)
 			var chalk := rim if j == 0 else Color("ffefc4")
 			_inside.lettering(labels[j], at, .34 * w, .092 * h, chalk)
-			_batch.lettering(labels[j], at + Vector3.BACK * .01, .34 * w, .092 * h, chalk.darkened(.28))
+			_batch.lettering(labels[j], at + Vector3.BACK * .01, .34 * w, .092 * h, _open(chalk.darkened(.28)))
 	for j in (0 if bakery else 4):
 		var y := (.32 - j * .081) * h
 		var line := .18 + .012 * ((key + j) % 6)
@@ -229,9 +239,9 @@ func _showcase(w: float, h: float, depth: float, key: int, bakery: bool) -> void
 	_inside.box(Vector3(-amount * w * .31, .018, -.68 * depth),
 			Vector3(.048, h, .065), wood.darkened(.38))
 	_inside.box(Vector3(0, h * .431, -.27), Vector3(w * .86, .067, .09), wood)
-	_batch.panel(0, h * .415, -.219, w * .83, .028, Color("ffe6b8"))
-	_batch.panel(0, -.12 * h, -depth + .071, w, .029, Color("ffb669"))
-	_batch.panel(0, -.5 * h + .085, -.182, w * .91, .034, Color("ffdf9b"))
+	_batch.panel(0, h * .415, -.219, w * .83, .028, _open(Color("ffe6b8")))
+	_batch.panel(0, -.12 * h, -depth + .071, w, .029, _open(Color("ffb669")))
+	_batch.panel(0, -.5 * h + .085, -.182, w * .91, .034, _open(Color("ffdf9b")))
 
 
 func _drapes(w: float, h: float, key: int) -> void:
@@ -254,12 +264,12 @@ func _drapes(w: float, h: float, key: int) -> void:
 
 func highlight(frame: Transform3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
 	_batch.frame = frame
-	_batch.face(a, b, c, tint, d)
+	_batch.face(a, b, c, _open(tint), d)
 
 
 func luminous(frame: Transform3D, glyph: String, at: Vector3, w: float, h: float, tint: Color) -> void:
 	_batch.frame = frame
-	_batch.lettering(glyph, at, w, h, tint)
+	_batch.lettering(glyph, at, w, h, _open(tint))
 
 
 func entry(frame: Transform3D, x: float, opening: bool) -> void:
@@ -281,6 +291,6 @@ func signboard(frame: Transform3D, words: String, x: float, y: float, width: flo
 	# Light signs with dark type from behind. On dark signs only the
 	# original lettering lights up, including the pink tavern name.
 	if background.get_luminance() > letters.get_luminance():
-		_batch.panel(x, y, z + 0.018, width - 0.1, height - 0.1, background)
+		_batch.panel(x, y, z + 0.018, width - 0.1, height - 0.1, _open(background))
 	else:
-		_batch.lettering(words, Vector3(x, y, z + 0.03), width * 0.89, height * 0.69, letters)
+		_batch.lettering(words, Vector3(x, y, z + 0.03), width * 0.89, height * 0.69, _open(letters))

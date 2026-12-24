@@ -60,6 +60,17 @@ func run(town: Node) -> void:
 	_check(near.all(func(n: Node3D) -> bool: return not n.visible) and decor.get_shader_parameter("lit").x == 0.0,
 			"both the park glass and the lamp go out with the district")
 	town.grid.set_power(district, true)
+	# Every shop has its own minute in the evening, and all are open at night.
+	var shops: Array = town.shells.lights.spills
+	var open := func(hour: float) -> int: return shops.filter(func(shop: Array) -> bool: return town.shells.lights.porch(hour, shop[3])).size()
+	_check(open.call(17.1) == 0 and open.call(17.65) > 0 and open.call(17.65) < shops.size(), "the shops light up one by one")
+	_check(open.call(18.2) == shops.size() and open.call(3.0) == shops.size() and open.call(7.0) == 0, "and burn all night")
+	# Whatever lights a park, its reflections in the wet walks hang on the same district.
+	for glass in lanterns:
+		var park: Array = parks.PARKS.reduce(func(a: Array, b: Array) -> Array:
+			return a if Vector2(a[1] - glass.x, a[2] - glass.z).length() < Vector2(b[1] - glass.x, b[2] - glass.z).length() else b)
+		var site: int = town.landscape._feeds[town.landscape._lamps.find(glass)]
+		_check(town.lots[site].block == parks._blocks[parks.PARKS.find(park)], "the reflection of the lamp at %s hangs on %s" % [glass, town.lots[site].block])
 	# And so must a lamp in a street, with its light on the ground and its reflection in a puddle.
 	var globes: PackedVector3Array = town.streets.lamp_globes
 	var block: String = town.lots[town.streets.lamp_sites[0]].block

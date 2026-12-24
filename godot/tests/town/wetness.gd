@@ -26,6 +26,12 @@ func _deepest(town: Node, from: float, to: float) -> float:
 	return most
 
 
+func _switched(town: Node) -> void:
+	await get_tree().physics_frame
+	while not town.grid._switching.is_empty():
+		await get_tree().physics_frame
+
+
 func run(town: Node) -> void:
 	var land: Node = town.landscape
 	var ground: RefCounted = land.ground
@@ -124,13 +130,25 @@ func run(town: Node) -> void:
 	# Lightning darkens the whole town, and the blocks come back.
 	town.house.set_time_of_day("night")
 	town.weather._supply(false)
-	for i in 40:
-		await get_tree().physics_frame
+	await _switched(town)
 	_check(town.lamps == 0.0 and town.grid.summary().blocks_dark == town.grid.blocks().size(), "every block is dark")
+	var block: String = town.lots[town.index.moes].block
+	town.grid.set_power(block, true)
+	_check(town.grid.summary().blocks_dark == town.grid.blocks().size(), "a breaker brings no power to a dead town")
+	town.grid.set_power(block, false)
 	town.weather._supply(true)
-	for i in 40:
-		await get_tree().physics_frame
-	_check(town.lamps == 1.0 and town.grid.summary().blocks_dark == 0, "and light again")
+	await _switched(town)
+	_check(town.lamps == 1.0 and town.grid.summary().blocks_dark == 1, "all light again, but for the breaker that is off")
+	# One district leaves the map of the lamps and comes back, and the rest of it is as it was.
+	town.grid.set_power(block, true)
+	land._bake_lamps()
+	var pools: PackedByteArray = land._glow.get_data()
+	town.grid.set_power(block, false)
+	land._bake_lamps()
+	_check(land._glow.get_data() != pools, "the pools of that block are gone")
+	town.grid.set_power(block, true)
+	land._bake_lamps()
+	_check(land._glow.get_data() == pools, "and back, to the last texel")
 	town.house.set_time_of_day("day")
 
 	# A film that starts on a half-dry street gives it back, and it goes on drying.

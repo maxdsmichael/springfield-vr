@@ -447,7 +447,7 @@ func lantern(x: float, z: float) -> void:
 	live.lamp(spot(x, z, 3.27), Vector3(0.185, 0.21, 0.185))
 	_solid_round(x, z, 0.14, 3.0)
 	_parent.lanterns.append(spot(x, z, 3.27))
-	app.landscape.lamp(spot(x, z, 3.27), app.feeder(Vector3(x, 0, z)))     # wet paths mirror it
+	app.landscape.lamp(spot(x, z, 3.27), app.nearest_site(_origin))     # wet paths mirror it, on the park's own power (parks.gd)
 	glow(x, z, 3.27, 8.5, 1.9)
 
 

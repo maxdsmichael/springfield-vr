@@ -120,7 +120,7 @@ Put down anything you’re holding and get out of the car. On desktop, press **F
 
 The controls hide after a few seconds. Move the mouse or point at the screen to see them again.
 
-Choose **Seasons** during the opening to change the season, weather, time or decorations while the music continues. The changes last for this showing, including replays. The first song keeps playing. **Done** closes the picker. The desktop weather shortcuts F1 through F7 also work.
+Choose **Seasons** during the opening to change the season, weather, time or decorations while the music continues. The changes last for this showing, including replays. The town's own streets keep their water and snow. The first song keeps playing. **Done** closes the picker. The desktop weather shortcuts F1 through F7 also work.
 
 **Explore** pauses on the current shot. The props, weather and music wait while you fly the camera. Press **H** for a clear view on desktop and again to bring back the controls. **Resume** returns to the shot and carries on from the same moment. In a headset only the picture on the cinema screen moves. Esc or B closes the picker first, then returns a moved camera to the shot, then leaves the film.
 
@@ -217,7 +217,7 @@ The light follows the hour. Dawn is pink and hazy, noon is clear, the late sun i
 
 Rooms do not take this light. A flat box of room light stands in each one, so an hour can change outdoors without changing the kitchen. A new building you can walk into needs a box too. Rooms in the house plan get one by themselves. Others are listed in `daylight.gd`.
 
-After dark every lamp post, park lantern, front door and shop window throws a pool of light. The pools grow slowly at dusk and fade at dawn. They go out with their district. When lightning trips the power at 742, the whole town goes dark with it. At 742 the pools follow the porch, living room and dining room switches.
+After dark every lamp post, park lantern, front door and shop window throws a pool of light. The pools grow slowly at dusk and fade at dawn. The shops switch on one after another. All of these lights go out with their district. When lightning trips the power at 742, the whole town goes dark with it. A breaker you turn on with F8 meanwhile only counts once the supply is back. At 742 the pools follow the porch, living room and dining room switches.
 
 Under rain cloud and at night there is no shadow map at all. That saves about a millisecond a frame. The moon brightens its own side of the sky instead.
 

@@ -145,7 +145,7 @@ func _after_dark(app: Node) -> void:
 		_light(door[0], WARM, 4.2, 1.0, true, door[2])
 	for pane: Array in app.shells.lights.spills:
 		_site = app.index[pane[1]]
-		_light(pane[0], WARM, 3.2 + .5 * minf(pane[2], 4.0), 1.2, true)
+		_light(pane[0], WARM, 3.2 + .5 * minf(pane[2], 4.0), 1.2, true, pane[3])
 	_home(app.house, app.index.home)
 
 
@@ -210,7 +210,7 @@ func _grocery(lot: Dictionary, lit: Material) -> void:
 	faces.bake(circuit, "Diffusers", lit, 56)
 
 
-# `light` is what shines in it, and `group` counts the lamps beside the doors, which come on in turn.
+# `light` is what shines in it, and `group` counts the door lamps and the shops, which come on in turn.
 func _register(item: Node3D, night_only: bool, light := item as Light3D, group := -1) -> void:
 	var district: String = _lots[_site].block
 	if not _groups.has(district):

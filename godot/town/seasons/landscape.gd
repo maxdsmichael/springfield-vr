@@ -79,9 +79,10 @@ var _lamps := PackedVector3Array()
 var _feeds := PackedInt32Array()    # and the building whose district feeds each
 var _lamps_at := Vector3.INF
 var _pools: ImageTexture        # the light under the street lamps, as a map
-var _baked := PackedVector3Array()    # the lamps in it
+var _glow: Image                # the picture behind it
+var _corner := Vector2.ZERO     # where on the ground it begins
+var _baked := PackedByteArray()       # which of the lamps are in it
 var _sockets := Timer.new()     # a power cut goes from block to block: wait until it is all round
-var _night := false
 var _low := Color.BLACK
 var _high := Color.BLACK
 var _drip_in := 0.0
@@ -159,9 +160,7 @@ func setup(town: Node) -> void:
 	for i in town.streets.lamp_globes.size():      # the parks and the valley have put theirs in already
 		lamp(town.streets.lamp_globes[i], town.streets.lamp_sites[i])
 	town.grid.power_changed.connect(func(_block: String, _on: bool) -> void:
-		_lamps_at = Vector3.INF
-		if ground.wet > 0.0:
-			lamps_near(town.head.global_position)
+		relight()
 		_sockets.start())
 
 	understory.name = "Under the trees"
@@ -366,26 +365,38 @@ func _twin(paint: Material) -> Material:
 # A metre per texel. The two post heights get separate channels because
 # their reflections fall in different places. The same map lights the
 # road and both sidewalks without adding a draw or a light per post.
-# A power cut in one district takes its lamps out of the map.
+# A power cut in one district takes its lamps out of the map. All of them at once would be a long
+# frame, so only the patch round the lamps that changed is painted again.
 func _bake_lamps() -> void:
 	var globes: PackedVector3Array = _town.streets.lamp_globes
-	var lit := PackedVector3Array()
-	for i in globes.size():
-		if _town.grid.has_power(_town.streets.lamp_sites[i]):
-			lit.append(globes[i])
 	# When lightning has taken out the whole town, `lamplight` keeps the map dark.
-	if globes.is_empty() or lit == _baked or not _town.weather.supplied:
+	if globes.is_empty() or not _town.weather.supplied:
 		return
-	_baked = lit
-	var bounds := Rect2(Vector2(globes[0].x, globes[0].z), Vector2.ZERO)
-	for at in globes:
-		bounds = bounds.expand(Vector2(at.x, at.z))
-	bounds = bounds.grow(9.0)
-	var size := Vector2i(bounds.size.ceil())
-	var field := Image.create_empty(size.x, size.y, false, Image.FORMAT_RG8)
-	for at in lit:
+	if _glow == null:
+		var bounds := Rect2(Vector2(globes[0].x, globes[0].z), Vector2.ZERO)
+		for at in globes:
+			bounds = bounds.expand(Vector2(at.x, at.z))
+		bounds = bounds.grow(9.0)
+		_corner = bounds.position
+		_glow = Image.create_empty(ceili(bounds.size.x), ceili(bounds.size.y), false, Image.FORMAT_RG8)
+		_baked.resize(globes.size())
+	var field := _glow
+	var patch := Rect2i()
+	for i in globes.size():
+		var on := int(_town.grid.has_power(_town.streets.lamp_sites[i]))
+		if on != _baked[i]:
+			_baked[i] = on
+			patch = patch.merge(_pool(globes[i])) if patch.has_area() else _pool(globes[i])
+	if not patch.has_area():
+		return
+	field.fill_rect(patch, Color.BLACK)
+	for i in globes.size():
+		# A pool that only reaches into the patch is painted over itself, which changes nothing.
+		var at := globes[i]
+		if not _baked[i] or not _pool(at).intersects(patch):
+			continue
 		var high: bool = at.y - _town.terrain.height(at.x, at.z) > 3.4
-		var centre := Vector2(at.x, at.z) - bounds.position - Vector2(.5, .5)
+		var centre := Vector2(at.x, at.z) - _corner - Vector2(.5, .5)
 		var mid := Vector2i(centre.round())
 		for y in range(mid.y - 6, mid.y + 7):
 			for x in range(mid.x - 6, mid.x + 7):
@@ -405,10 +416,15 @@ func _bake_lamps() -> void:
 		_pools.update(field)
 		return
 	_pools = ImageTexture.create_from_image(field)
-	var uv := Vector4(bounds.position.x, bounds.position.y, 1.0 / size.x, 1.0 / size.y)
+	var uv := Vector4(_corner.x, _corner.y, 1.0 / field.get_width(), 1.0 / field.get_height())
 	# Late additions to the street need the same pool of light across the join.
 	_tell("lamps", _pools)
 	_tell("lamp_uv", uv)
+
+
+# The texels one lamp can light.
+func _pool(at: Vector3) -> Rect2i:
+	return Rect2i(Vector2i((Vector2(at.x, at.z) - _corner - Vector2(.5, .5)).round()) - Vector2i(6, 6), Vector2i(13, 13))
 
 
 func set_night(share: float) -> void:
@@ -438,7 +454,8 @@ func finish() -> void:
 	ground.settle()
 	_apply()
 	_town.squalls.arrive()
-	if ground.rain == 0.0 and _town.grid:
+	# A dry scene in the film leaves the water in the town where it is.
+	if ground.rain == 0.0 and _town.grid and _kept.is_empty():
 		_town.grid.drain()
 
 
@@ -452,10 +469,10 @@ func _tick() -> void:
 	if not ground.settled():
 		ground.advance(TICK)
 		_apply()
-	elif not (_night and ground.wet > 0.0):
+	elif not (_town.lamps > 0.0 and ground.wet > 0.0):
 		_clock.stop()
 	var eye: Vector3 = _town.head.global_position
-	if _night and ground.wet > 0.0:
+	if ground.wet > 0.0:
 		lamps_near(eye)
 	if ground.rain == 0.0 and (ground.wet > .12 or ground.slush > .2):
 		_drip(eye)
@@ -524,7 +541,7 @@ func _apply() -> void:
 		_town.weather.melt = melt
 		_town.weather.runoff.set_rain(_town.weather._rate())
 		_town.run_off()
-	if not _clock.is_stopped() or _night and ground.wet > 0.0:
+	if not _clock.is_stopped() or _town.lamps > 0.0 and ground.wet > 0.0:
 		_clock.start()
 
 
@@ -557,25 +574,21 @@ func sunlight(hour: float, overcast: float) -> void:
 	_low = low.lerp(Color(.155, .21, .30) * dim + Color(.012, .020, .060) * (w.w / sum), grey)
 	_high = high.lerp(Color(.048, .075, .135) * dim + Color(.006, .010, .034) * (w.w / sum), grey)
 	_mirror(0.0)
-	_night = w.w > .5 or dusk > .6
 	var fair := (1.0 - smoothstep(.10, .60, overcast)) * w.x / sum
 	_tell("shade", Vector3(.30 * fair, .35 + .65 * minf(1.0, _wind.length()), w.w / sum))
-	if _night and ground.wet > 0.0:
-		_lamps_at = Vector3.INF
-		lamps_near(_town.head.global_position)
-		_clock.start()
-	elif not _night:
-		_lamps_at = Vector3.INF
+	relight()
+
+
+# The lamps have come on, grown or gone out: find the ones in the wet ground again.
+func relight() -> void:
+	_lamps_at = Vector3.INF
+	if _town.lamps == 0.0:
 		var dark := PackedVector4Array()
 		dark.resize(8)
 		_tell("wet_lamps", dark)
-
-
-# The lamps have come on or gone out: find the ones in the wet ground again.
-func relight() -> void:
-	_lamps_at = Vector3.INF
-	if ground.wet > 0.0:
+	elif ground.wet > 0.0:
 		lamps_near(_town.head.global_position)
+		_clock.start()
 
 
 func _mirror(flash: float) -> void:
@@ -598,7 +611,7 @@ func lamp(at: Vector3, site: int) -> void:
 
 # Only eight lamps can shine in the water at once, so take the ones ahead of and beside you.
 func lamps_near(eye: Vector3) -> void:
-	if not _night or eye.distance_squared_to(_lamps_at) < 1.0:
+	if _town.lamps == 0.0 or eye.distance_squared_to(_lamps_at) < 1.0:
 		return
 	_lamps_at = eye
 	var near := []
@@ -627,7 +640,7 @@ func hold(on: bool) -> void:
 			_clock.start()
 	_lamps_at = Vector3.INF
 	_apply()
-	_town.squalls.arrive()
+	_town.squalls.hold(on)
 
 
 func set_wind(wind: Vector2, blown := Vector2.INF) -> void:
