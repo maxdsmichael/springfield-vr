@@ -466,8 +466,8 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `knock_plastic_3.ogg` | Recorded Freesound edit. CC0. |
 | `lamp_click.wav` | Keep. Recorded lamp switch engaging. Also stands in for the push buttons on both sides of the garage. |
 | `lamp_off.ogg` | Keep. The return stroke on the same switch. |
-| `mantel_clock_tick_1.ogg` | Recut, and not heard since. A mantel clock's tick. The first cut was boomy and had an echo. CC BY 4.0. |
-| `mantel_clock_tick_2.ogg` | Recut, and not heard since. The same clock's tock. The first cut was boomy and had an echo. CC BY 4.0. |
+| `mantel_clock_tick_1.ogg` | Not heard yet. An antique clock's tick. CC BY 4.0. |
+| `mantel_clock_tick_2.ogg` | Not heard yet. The same clock's tock. CC BY 4.0. |
 | `mitten_rub.wav` | Recorded cloth rub. Check for one swish at the peg when putting on or returning a mitten. CC0. |
 | `monument_palm_1.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |
 | `monument_palm_2.ogg` | Not heard yet. A hand on a concrete wall. That it is the flat hand was judged from its spectrum. CC0. |

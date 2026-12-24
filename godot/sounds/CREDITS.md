@@ -347,7 +347,7 @@ These are cuts of ten Freesound recordings, made from Freesound's high-quality p
 | `hutch_glass_shut_1.ogg`, `hutch_glass_shut_2.ogg`, `hutch_glass_shut_3.ogg` | [door wood cabinet with inlaid glass open close clicks3.flac](https://freesound.org/people/kyles/sounds/452214/) by kyles | Three closings, cut at 6.7, 14.5 and 11.8 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `mirror_cabinet_shut.ogg` | [MedicineCabinet_OpenClose.aif](https://freesound.org/people/kbnevel/sounds/119843/) by kbnevel | The second action, cut from 3.63 to 4.25 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `spin_click_1.ogg`, `spin_click_2.ogg`, `spin_click_3.ogg`, `spin_click_4.ogg`, `spin_click_5.ogg` | [ratchet.wav](https://freesound.org/people/gnuchoi/sounds/417637/) by gnuchoi | Five single ticks. High-pass at 250 Hz. Limited. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| `mantel_clock_tick_1.ogg`, `mantel_clock_tick_2.ogg` | [MantelClockTicks.wav](https://freesound.org/people/daveincamas/sounds/27086/) by daveincamas | One tick at 3.11 s and one tock at 4.18 s, 0.08 s each. One microphone of the pair, high-pass at 130 Hz. The boom at 222 Hz is turned down by 14 dB. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `mantel_clock_tick_1.ogg`, `mantel_clock_tick_2.ogg` | [Antique Clock Ticking then Strikes Once](https://freesound.org/people/iainmccurdy/sounds/646411/) by iainmccurdy | One tick at 4.57 s and one tock at 3.77 s, 0.08 s each. One microphone of the pair, high-pass at 180 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Weather and the neighbourhood
 
