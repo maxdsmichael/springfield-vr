@@ -109,6 +109,7 @@ var made := ""               # and what that is made of indoors: "wood", "carpet
 var _blades := false         # the last soft ground it found was grass
 var held := 0.0              # how much of the board is in something soft, 0 to 1. The ride tells it too
 var _ray := PhysicsRayQueryParameters3D.new()
+var _built := PhysicsRayQueryParameters3D.new()   # looks for what is built on the land, and goes through that itself
 var _seen: RemoteTransform3D              # hangs what you see of it on the body: _wade() moves it a little
 var _rims: Array[Vector3] = []            # the lowest point of each wheel, on the board,
 var _off: Array[float] = []               # and how far over the body's you see it
@@ -157,6 +158,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		_shape_ends.call_deferred()       # the PC's drawing of it comes in when the whole house is built
 		body.max_contacts_reported = 16   # four wheels and an end, on the paving and on the land just under it
 	_ray.exclude = [body.get_rid()]
+	_built.exclude = [body.get_rid()]
+	_built.collision_mask = Layers.HAND_WORLD
 	for part: Node in body.get_children():
 		if part is CollisionShape3D and part.has_meta("prop"):
 			_rims.append(Vector3(part.position.x, carried.box.position.y, part.position.z))
@@ -401,6 +404,7 @@ func on_ground(the_paving: StaticBody3D, the_grit: StaticBody3D, the_lids: Stati
 	lids = the_lids
 	turf = the_turf
 	lawn = the_land
+	_built.exclude = [body.get_rid(), lawn]
 	body.collision_mask |= PAVED
 	if Settings.pc_detail and app.get("landscape"):
 		_sow(app.landscape.outdoors)
@@ -556,21 +560,29 @@ func tread(met: Dictionary) -> float:
 		var patch := body.get_world_3d().direct_space_state.intersect_ray(_ray)
 		if patch and (patch.collider == paving or patch.collider == lids):
 			return patch.position.y
-		soft = 1.0
-		_blades = true
-		return (patch.position.y if patch and patch.collider == turf else high - UNDER) - SINK
-	_ray.from = met.position + Vector3.UP * RUG
-	_ray.to = met.position + Vector3.DOWN * .02
-	_ray.collision_mask = Layers.HAND_WORLD
-	var over := body.get_world_3d().direct_space_state.intersect_ray(_ray)
+		_built_on(met)
+		if made == "" or made == "grass":   # else it is the floor of a shop, which lies level with the land under it
+			made = ""
+			soft = 1.0
+			_blades = true
+			return (patch.position.y if patch and patch.collider == turf else high - UNDER) - SINK
+	var over := _built_on(met)
 	if over.is_empty():
 		return high
-	made = Matter.surface(over.collider, over.shape, over.position)
 	if made == "grass":
 		soft = 1.0
 		_blades = true
 		return over.position.y - SINK
 	return maxf(high, over.position.y)
+
+
+# What a wheel stands on there that is built: a floor, a rug or a threshold. Sets `made`.
+func _built_on(met: Dictionary) -> Dictionary:
+	_built.from = met.position + Vector3.UP * RUG
+	_built.to = met.position + Vector3.DOWN * .02
+	var over := body.get_world_3d().direct_space_state.intersect_ray(_built)
+	made = Matter.surface(over.collider, over.shape, over.position) if over else ""
+	return over
 
 
 # Its wheels are on carpet or a rug.
