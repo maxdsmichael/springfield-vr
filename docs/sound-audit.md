@@ -515,7 +515,7 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `skateboard_push_2.ogg` | Not heard yet. A second push from the same ride. CC0. |
 | `skateboard_push_3.ogg` | Not heard yet. A push from another ride, on a street. The weight comes back onto the board near its end. CC0. |
 | `skateboard_push_4.ogg` | Not heard yet. A second push from that ride. Listen in all four whether the wheels in them are too loud over the board's own roll. CC0. |
-| `skateboard_roll_carpet.wav` | Not heard yet. A stand-in for carpet and rugs: the roll on the street, 10 dB softer and dull. A real board on carpet is still wanted. CC0. |
+| `skateboard_roll_carpet.wav` | Not heard yet. A stand-in for a board on carpet and rugs: the wheels of a suitcase on a real carpet. Listen whether it sounds of wheels and not of a case, and whether its ticks and thumps come round again. A real board on carpet is still wanted. CC0. |
 | `skateboard_roll_street.wav` | Not heard yet. Wheels on a street. Short, so listen for its return. CC0. |
 | `skateboard_roll_wood.wav` | Heard, and good. A board rolls over the planks of a bridge. For real wooden floors: the music shop and the office in town. Listen for its return after five seconds. CC0. |
 | `skateboard_scrape_1.ogg` | Not heard yet. A long drag. It rattles more than it hisses. CC0. |

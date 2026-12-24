@@ -7,7 +7,9 @@ number. The links and licences are in godot/sounds/CREDITS.md. Players do not
 need these sources or FFmpeg.
 """
 import argparse
+import array
 import math
+from itertools import zip_longest
 from pathlib import Path
 
 if __package__:
@@ -88,14 +90,20 @@ ALSO = {
 # that the street changes a little from one end of the cut to the other.
 # On the planks of a wooden bridge, with nobody on it. It gets .9 dB softer each
 # second as it slows down, and that is taken out again.
-# There is no recording of a board on carpet yet. A pile swallows the hiss and the clatter and leaves a dull rumble,
-# so until there is one it is the street's roll without its treble, and 10 dB softer.
+# There is no recording of a board on carpet yet. So that is a suitcase on small wheels, pulled over a carpet. The right
+# microphone has the least of the case's own hum, and the high-pass takes its shaking. The case also ticks, and hard. A
+# pile would swallow that, and so does the low-pass: without it the ticks stand further out of the roll than those of
+# the street and the wood do.
 # Name, source ID, in/out, sample peak, overlap, high-pass, more filters.
 ROLLS = [
     ('skateboard_roll_street', 478165, 67.65, 72.70, -15, .8, 80, LEFT),
     ('skateboard_roll_wood', 243762, 47.00, 53.00, -12, .8, 80, "pan=mono|c0=c1,volume='pow(10,.045*t)':eval=frame"),
-    ('skateboard_roll_carpet', 478165, 67.65, 72.70, -24, .8, 60, LEFT + ',lowpass=f=400,lowpass=f=400'),
+    ('skateboard_roll_carpet', 275173, 45.30, 51.10, -23.2, .8, 170, 'pan=mono|c0=c1,highpass=f=170,lowpass=f=1800'),
 ]
+# The suitcase thumps 4 to 5 times a second, by guess from one wheel with a flat spot. So a second passage of the same
+# roll, as long and as loud, lies over the first. Its thumps fall between the others, as those of a board's eight
+# wheels would, and the level is steadier. Both are stretches without a knock. Where the second one starts:
+ROLLS_ALSO = {'skateboard_roll_carpet': [53.05]}
 
 
 def seamless(pcm, overlap):
@@ -131,7 +139,10 @@ def main():
         save(args.output / f'{name}.ogg', pcm, peak, fade_out=tail, squeeze=squeeze, quality=9)
 
     for name, number, start, end, peak, overlap, highpass, filters in ROLLS:
-        ring = seamless(decoded(source(number), start, end - start, highpass_hz=highpass, more_filters=filters), overlap)
+        passages = [decoded(source(number), at, end - start, highpass_hz=highpass, more_filters=filters)
+                    for at in [start] + ROLLS_ALSO.get(name, [])]
+        # A cut out of an Ogg can come out some samples short.
+        ring = seamless(array.array('f', map(sum, zip_longest(*passages, fillvalue=0))), overlap)
         # The ring already closes. save() then fades between two equal bits and changes nothing.
         again = ring[:64]
         save(args.output / f'{name}.wav', ring + again, peak, crossfade=len(again) / RATE)
