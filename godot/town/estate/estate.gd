@@ -27,8 +27,7 @@ func setup(_app: Node, lots: Array) -> void:
 		_bake("Manor trim",false)
 		for p in _fires:
 			_flame(p)
-		_vista()
-		_bake("Panorama and candle glass",true)
+		_bake("Candle glass",true)
 		_b = null
 		return
 
@@ -105,7 +104,7 @@ func _sconce(x: float, h := 2.55) -> void:
 		_oval(elbow-Vector3.UP*.086,Vector3(.046,.112,.046),GLASS,8,4)
 
 
-func _finish_wall(lo: float, hi: float, bays: int, skirt := true) -> void:
+func _finish_wall(lo: float, hi: float, bays: int, skirt := true, frames := true) -> void:
 	var mid := (lo+hi)/2
 	var length_m := hi-lo
 	var w := length_m/bays
@@ -121,10 +120,22 @@ func _finish_wall(lo: float, hi: float, bays: int, skirt := true) -> void:
 		if skirt:
 			_frame(x,.69,.054,w-.112,.812,.052,IVORY)
 			_frame(x,.69,.068,w-.218,.706,.017,BRASS)
+		if not frames:
+			continue
 		_frame(x,3.21,.025,w-.127,3.62,.066,WINE)
 		_frame(x,3.21,.049,w-.225,3.520,.023,GILT)
 		_frame(x,3.21,.024,w-.34,3.406,.036,ROSE)
 		_oval(Vector3(x,4.796,.061),Vector3(.093,.093,.023),BRASS,8,4)
+
+
+# Interior casing round a true window cut: an architrave, a gilt bead and,
+# for the low openings, a marble stool shelf under the sill.
+func _casing(x: float, sill: float, w: float, h: float, stool: bool = true) -> void:
+	var cy: float = sill+h*.5
+	_frame(x,cy,.018,w+.26,h+.26,.065,IVORY)
+	_frame(x,cy,.052,w+.06,h+.06,.024,GILT)
+	if stool:
+		_box(x,sill-.072,.03,w+.42,.1,.15,MARBLE)
 
 
 func _portal(x: float, width: float) -> void:
@@ -167,18 +178,20 @@ func _hall() -> void:
 	_sconce(9.75)
 	_frame(8,.684,.04,1.10,.822,.042,BRASS)
 	_box(8,1.217,.054,5.4,.073,.095,BRASS)
-	# Keep the switch and wall outlet beside the front opening exposed.
+	# Keep the switch and wall outlet beside the front opening exposed, and
+	# the panelling clear of the fanlight and oculus cuts over the doorway.
 	_b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(22,0,0))
 	for x: float in [8.53,13.47]:
-		_finish_wall(x-1.42,x+1.42,2,false)
+		_finish_wall(x-1.42,x+1.42,2,false,false)
 		_sconce(x)
-		_picture(x,3.99,1.84,1.27)
-	_box(11,2.408,.052,2.28,.213,.16,BRASS)
-	_box(11,2.552,.064,2.53,.083,.193,IVORY)
-	_frame(11,3.738,.058,1.763,1.78,.077,GILT)
-	_oval(Vector3(11,3.738,.058),Vector3(.676,.687,.097),WALNUT,20,10)
-	_oval(Vector3(11,3.738,.107),Vector3(.588,.593,.083),JADE,20,10)
-	_b.lettering("B",Vector3(11,3.738,.195),.519,.668,LIGHT)
+		_picture(x,3.8,1.84,1.27)
+	for x: float in [8.4,13.6]:
+		_frame(x,4.85,.02,.58,.58,.04,GILT)
+	_casing(11,2.34,1.76,.86,false)
+	_frame(11,4.15,.058,1.763,1.4,.077,GILT)
+	_oval(Vector3(11,4.15,.058),Vector3(.616,.627,.097),WALNUT,20,10)
+	_oval(Vector3(11,4.15,.107),Vector3(.528,.533,.083),JADE,20,10)
+	_b.lettering("B",Vector3(11,4.15,.195),.519,.63,LIGHT)
 	_b.frame = Transform3D.IDENTITY
 	for s: int in [-1,1]:
 		for d: float in [.627,.682,.752]:
@@ -243,7 +256,10 @@ func _chair(x: float, north: float) -> void:
 func _parlor() -> void:
 	_b.frame = Transform3D(Basis(Vector3.UP,PI/2),Vector3.ZERO)
 	_finish_wall(.09,7.11,4)
-	_finish_wall(9.91,16.95,3,false)
+	_finish_wall(9.91,14.65,2,false)
+	# The strip past the desk holds the true west garden window.
+	_finish_wall(14.65,16.95,1,false,false)
+	_casing(15.7,.9,1.4,2.4)
 	_sconce(5.31)
 	_sconce(11.095)
 	_picture(2.72,3.12,1.34,1.98)
@@ -274,10 +290,15 @@ func _parlor() -> void:
 	_b.frame = Transform3D(Basis.IDENTITY,Vector3(0,0,-17))
 	_finish_wall(.12,6.762,3)
 	_picture(3.44,3.2,1.85,2.01)
+	# South wall: the French windows and their upper arches are true cuts,
+	# so run the bands only and case each opening instead of panelling it.
 	_b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(6.88,0,0))
-	_finish_wall(.08,3.21,2)
-	_sconce(1.634)
-	_frame(4.68,2.022,.034,1.55,1.592,.059,GILT)
+	_finish_wall(.08,6.8,1,false,false)
+	_sconce(1.98)
+	for x: float in [.78,3.18]:
+		_casing(x,.55,1.2,2.95)
+		_casing(x,3.9,.84,1.12,false)
+	_frame(5.18,2.022,.034,1.55,1.592,.059,GILT)
 	_b.frame = Transform3D.IDENTITY
 	for z: float in [6.75,10.25]:
 		_chair(2.25,z)
@@ -290,9 +311,12 @@ func _parlor() -> void:
 
 func _library() -> void:
 	_b.frame = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(22,0,-17))
-	_finish_wall(.11,7.66,4,false)
-	_picture(3.004,3.08,1.44,2.025)
-	_sconce(6.704)
+	_finish_wall(.11,4.55,2,false)
+	# The strip north of the bookcases holds the true east garden window.
+	_finish_wall(4.55,7.66,1,false,false)
+	_casing(5.75,.9,1.5,2.4)
+	_picture(3.44,3.08,1.44,2.025)
+	_sconce(7.0)
 	_finish_wall(14.12,16.91,2)
 	_sconce(10.9,3.49)
 	# Book bindings project from the spec's solid rows without extending past shelf edges.
@@ -330,9 +354,14 @@ func _library() -> void:
 	_finish_wall(15.25,17.76,1)
 	_finish_wall(19.24,21.91,1)
 	_frame(18.5,1.9,.045,1.306,1.18,.074,GILT)
+	# South wall: band only, with casings round the true French windows and
+	# the upper arches, and the landscape kept clear of the glass.
 	_b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(22,0,0))
-	_finish_wall(.081,6.78,3,false)
-	_picture(3.433,2.87,1.9,2.257)
+	_finish_wall(.081,6.78,1,false,false)
+	for x: float in [3.7,6.1]:
+		_casing(x,.55,1.2,2.95)
+		_casing(x,3.9,.84,1.12,false)
+	_picture(1.55,2.87,1.9,2.257)
 	_b.frame = Transform3D.IDENTITY
 	_chair(20.15,9.95)
 	_box(18.2,.009,-6.3,4.383,.013,3.726,JADE)
@@ -382,57 +411,3 @@ func _gallery() -> void:
 		_oval(Vector3(side*3.745,5.261,.085),Vector3(.128,.129,.125),GILT)
 	_box(0,5.262,.075,7.453,.087,.089,BRASS)
 	_b.frame = Transform3D.IDENTITY
-
-
-# A layered mountain lake fills the old flat rectangle. Draw the silhouette of
-# each ridge as a strip so the view holds up from the gallery at arm's length.
-func _vista() -> void:
-	_b.frame = Transform3D(Basis.IDENTITY,Vector3(11,0,-16.898))
-	for j in 32:
-		var u := float(j)/31.0
-		var sky := Color("ffbb86").lerp(Color("75c4de"),smoothstep(.23,.97,u))
-		_b.panel(0,1.60+(j+.5)*3.30/32,0,5.90,3.30/32,sky)
-	_disc2(.821,3.811,.002,.401,Color("fff09a"))
-	for cloud: Array in [[-1.31,4.155,.57],[1.834,4.632,.46],[-2.36,3.728,.33],[1.57,3.71,.357]]:
-		var x: float = cloud[0]
-		var y: float = cloud[1]
-		var r: float = cloud[2]
-		_silhouette([_ellipse(x,y,r,r*.114),
-				_ellipse(x-r*.23,y+.049,r*.361,r*.361*.513),
-				_ellipse(x+r*.153,y+.057,r*.264,r*.132)],.004,IVORY)
-	for k in 3:
-		var col := [Color("99859a"),Color("646886"),Color("387481")]
-		var prev := Vector3.ZERO
-		for j in 97:
-			var x := -2.95+5.9*j/96
-			var h := 2.19+(.22-k*.042)*absf(x)+(.58-.225*k)
-			h += .152*sin(x*3.97+k*6.83)+.065*sin(x*9+k*12)+.023*sin(21*x+k)
-			var next := Vector3(x,h,.006+.002*k)
-			if j:
-				_b.face(Vector3(prev.x,1.6,prev.z),Vector3(next.x,1.6,next.z),next,col[k],prev)
-			prev = next
-	_b.panel(0,1.97,.013,5.9,.74,Color("75b3bc"))
-	for j in 16:
-		_b.panel(.821+.089*sin(j*12),2.319-j*.044,.015,.32+.083*cos(j*1.8),.018,Color("ffe5ab"))
-	for s: int in [-1,1]:
-		var trees: Array[PackedVector2Array] = []
-		for j in 26:
-			var u := float(j)/25
-			var x := s*(2.722-u*1.571)
-			var h := 1.121-u*.576+.126*sin(j*.774+s)
-			for row in 3:
-				var width := .209-.038*row
-				var y := 1.768+row*.172
-				trees.append(PackedVector2Array([Vector2(x-width,y),Vector2(x+width,y),
-						Vector2(x,y+h*(1-.15*row))]))
-		_silhouette(trees,.018,Color("275462"))
-		var shrubs: Array[PackedVector2Array] = []
-		for j in 8:
-			shrubs.append(_ellipse(s*(2.61-j*.271),1.741+.05*sin(j),.326,.326*.47))
-		_silhouette(shrubs,.02,Color("436c51"))
-	for j in 4:
-		var p := Vector3(-.616+.234*j,3.601+.138*sin(j),.021)
-		for s: int in [-1,1]:
-			var tip := p+Vector3(.109*s,.051,.0)
-			var wing := p+Vector3(.04*s,.046,0)
-			_b.face(p,tip if s > 0 else wing,wing if s > 0 else tip,INK)

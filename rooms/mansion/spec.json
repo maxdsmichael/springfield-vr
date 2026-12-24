@@ -1,6 +1,6 @@
 {
   "room": "mansion",
-  "about": "The mansion's ground floor: a double-height entry hall with a grand marble stair up to a railed gallery facing a huge gold-framed painted vista, a finished reception room with a fireplace and a laid tea table in the west wing, and a library in the east wing. Original clean-room dressing throughout; the exterior renderer adds the outside windows and the exterior artist builds the estate approach.",
+  "about": "The mansion's ground floor: a double-height entry hall with a grand marble stair up to a railed gallery facing a huge gold-framed window over the rear garden, a finished reception room with a fireplace and a laid tea table in the west wing, and a library in the east wing. Original clean-room dressing throughout; true glazed windows all round; the exterior renderer adds the outside windows and the exterior artist builds the estate approach.",
   "size": [22, 17],
   "ceiling": 5.6,
   "wall_thickness": 0.06,
@@ -13,11 +13,24 @@
     "sky": "#8FC9F0", "beyond": "#5A3A44",
     "cabinet": "#6B3A2A", "door": "#7C4A33", "knob": "#C9A43A", "kick": "#3E2418", "railing": "#D9B44A",
     "gold": "#D9B44A", "ivory": "#F2E8D5", "velvet": "#7C2A33", "hearth": "#55555E", "firebox": "#26211C",
-    "vista sky": "#C8E4F4", "vista sun": "#F3D37A", "vista hill far": "#9CC08A", "vista hill": "#6E9E5B",
     "book green": "#4F7A52", "book blue": "#4A6B9C", "book plum": "#5E3A5E"
   },
   "openings": [
-    {"name": "street", "wall": "south", "type": "square", "from": 10.0, "width": 2.0, "height": 2.3, "open": true}
+    {"name": "street", "wall": "south", "type": "square", "from": 10.0, "width": 2.0, "height": 2.3, "open": true},
+    {"type": "window", "name": "reception french west", "wall": "south", "sill": 0.55, "from": 3.1, "width": 1.2, "height": 2.95},
+    {"type": "window", "name": "reception french east", "wall": "south", "sill": 0.55, "from": 5.5, "width": 1.2, "height": 2.95},
+    {"type": "window", "name": "library french west", "wall": "south", "sill": 0.55, "from": 15.3, "width": 1.2, "height": 2.95},
+    {"type": "window", "name": "library french east", "wall": "south", "sill": 0.55, "from": 17.7, "width": 1.2, "height": 2.95},
+    {"type": "window", "name": "reception upper west", "wall": "south", "sill": 3.9, "from": 3.28, "width": 0.84, "height": 1.12},
+    {"type": "window", "name": "reception upper east", "wall": "south", "sill": 3.9, "from": 5.68, "width": 0.84, "height": 1.12},
+    {"type": "window", "name": "library upper west", "wall": "south", "sill": 3.9, "from": 15.48, "width": 0.84, "height": 1.12},
+    {"type": "window", "name": "library upper east", "wall": "south", "sill": 3.9, "from": 17.88, "width": 0.84, "height": 1.12},
+    {"type": "window", "name": "hall oculus west", "wall": "south", "sill": 4.61, "from": 8.16, "width": 0.48, "height": 0.48},
+    {"type": "window", "name": "hall oculus east", "wall": "south", "sill": 4.61, "from": 13.36, "width": 0.48, "height": 0.48},
+    {"type": "window", "name": "entrance fanlight", "wall": "south", "sill": 2.34, "from": 10.12, "width": 1.76, "height": 0.86},
+    {"type": "window", "name": "garden view", "wall": "north", "sill": 1.6, "from": 8.05, "width": 5.9, "height": 3.3},
+    {"type": "window", "name": "reception garden window", "wall": "west", "sill": 0.9, "from": 15.0, "width": 1.4, "height": 2.4},
+    {"type": "window", "name": "library garden window", "wall": "east", "sill": 0.9, "from": 10.5, "width": 1.5, "height": 2.4}
   ],
   "stairs": [
     {"name": "grand stair", "box": [[9.5, 11.0], [12.5, 13.4]], "up": "north", "rise": 1.2, "steps": 6, "colour": "floor", "surface": "ceramic"}
@@ -82,9 +95,9 @@
     {"name": "mantel flowers", "tag": "grabbable", "material": "ceramic", "mass": 0.85,
      "source": {"model": "buffet_flowers"}, "fit": {"x": 0.26, "y": 0.27, "z": 0.4}, "at": {"x": 0.39, "y": 7.6, "z": {"bottom": 1.5}}},
     {"name": "plate rack", "tag": "fixed", "note": "Arched china rack over the sideboard; its backboard curves over the display plate.",
-     "source": {"model": "plate_rack"}, "fit": {"y": 1.0}, "rot": 90, "at": {"x": 2.2, "flush": "south", "z": {"bottom": 1.55}}},
+     "source": {"model": "plate_rack"}, "fit": {"y": 1.0}, "rot": 90, "at": {"x": 1.7, "flush": "south", "z": {"bottom": 1.55}}},
     {"name": "display plate", "tag": "grabbable", "material": "ceramic", "has_place": true, "rot": 90,
-     "source": {"model": "display_plate"}, "fit": {"x": 0.042, "y": 0.355, "z": 0.27}, "at": {"x": 2.2, "y": 0.103, "z": {"bottom": 1.976}}},
+     "source": {"model": "display_plate"}, "fit": {"x": 0.042, "y": 0.355, "z": 0.27}, "at": {"x": 1.7, "y": 0.103, "z": {"bottom": 1.976}}},
     {"name": "valley picture", "tag": "grabbable", "material": "picture_frame", "has_place": true, "rot": 90, "note": "Framed sunset print over the writing desk.",
      "source": {"model": "valley_print"}, "fit": {"x": 0.84, "y": 0.04, "z": 0.52}, "at": {"y": 13.9, "flush": "west", "z": {"centre": 2.1}}},
     {"name": "goldfish picture", "tag": "grabbable", "material": "picture_frame", "has_place": true,
@@ -148,10 +161,6 @@
     {"name": "vista frame bottom", "colour": "gold", "decoration": true, "batch": "estate vista", "box": [[7.9, 16.88, 1.45], [14.1, 16.92, 1.6]]},
     {"name": "vista frame west", "colour": "gold", "decoration": true, "batch": "estate vista", "box": [[7.9, 16.88, 1.6], [8.05, 16.92, 4.9]]},
     {"name": "vista frame east", "colour": "gold", "decoration": true, "batch": "estate vista", "box": [[13.95, 16.88, 1.6], [14.1, 16.92, 4.9]]},
-    {"name": "vista sky", "colour": "vista sky", "decoration": true, "batch": "estate vista", "box": [[8.05, 16.96, 1.6], [13.95, 16.995, 4.9]]},
-    {"name": "vista sun", "colour": "vista sun", "decoration": true, "batch": "estate vista", "box": [[10.3, 16.94, 3.3], [11.7, 16.958, 4.4]]},
-    {"name": "vista hill far", "colour": "vista hill far", "decoration": true, "batch": "estate vista", "box": [[8.05, 16.92, 1.6], [13.95, 16.938, 2.7]]},
-    {"name": "vista hill near", "colour": "vista hill", "decoration": true, "batch": "estate vista", "box": [[8.05, 16.9, 1.6], [13.95, 16.918, 2.2]]},
 
     {"name": "tea table top", "colour": "cabinet", "box": [[3.6, 7.9, 0.4], [4.7, 9.1, 0.46]]},
     {"name": "tea table leg sw", "colour": "cabinet", "box": [[3.64, 7.94, 0.0], [3.76, 8.06, 0.4]]},
@@ -217,7 +226,7 @@
     {"name": "trophy cup north", "colour": "gold", "tag": "grabbable", "material": "metal", "mass": 1.2, "box": [[15.28, 9.5, 1.0], [15.48, 9.7, 1.32]]}
   ],
   "cupboards": [
-    {"name": "sideboard", "box": [[1.0, 0.0, 0.0], [3.4, 0.6, 0.98]], "face": "north", "doors": 2, "drawers": 1, "shelves": 1, "swing": 90},
+    {"name": "sideboard", "box": [[0.5, 0.0, 0.0], [2.9, 0.6, 0.98]], "face": "north", "doors": 2, "drawers": 1, "shelves": 1, "swing": 90},
     {"name": "writing desk", "box": [[0.0, 13.0, 0.0], [0.66, 14.8, 0.76]], "face": "east", "drawers": 2, "drawer_widths": [[1, 1], [1, 1]]},
     {"name": "trophy cabinet", "box": [[15.12, 8.0, 0.0], [15.72, 10.2, 1.0]], "face": "east", "doors": 2, "shelves": 1, "swing": 90},
     {"name": "map chest", "box": [[21.36, 12.6, 0.0], [22.0, 14.6, 0.9]], "face": "west", "drawers": 3}
