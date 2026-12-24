@@ -45,7 +45,7 @@ See the [credits](CREDITS.md#the-town-and-the-teddy-bear).
 
 ## The car and the board
 
-The board plays its sounds, and `town/vehicle/engine_voice.gd` plays the engine. The other sounds of the car wait for their code. Only some of them have been listened to. The third column says how each one is meant to play. See the [credits](CREDITS.md#the-car-and-the-board) and the [listening audit](../../docs/sound-audit.md#the-car-and-the-board).
+The board plays its sounds, `town/vehicle/engine_voice.gd` plays the engine, and `town/vehicle/family_car.gd` most of the others. `drive_gravel`, the turn signal, the parking brake, the window cranks and `car_key_in` still wait for their code. Only some of them have been listened to. The third column says how each one is meant to play. See the [credits](CREDITS.md#the-car-and-the-board) and the [listening audit](../../docs/sound-audit.md#the-car-and-the-board).
 
 Sounds that start with `drive_` belong to the moving car. Sounds that start with `car_` also fit a parked one.
 
@@ -64,7 +64,7 @@ Sounds that start with `drive_` belong to the moving car. Sounds that start with
 | `drive_bump_1` | Wheels over a low edge, heard inside an old small car | Once, over the road loop | [jhumbucker](https://freesound.org/people/jhumbucker/sounds/193781/), CC0 1.0 |
 | `drive_bump_2` | Wheels over a kerb, heard inside an old small car | Once, over the road loop | [jhumbucker](https://freesound.org/people/jhumbucker/sounds/193781/), CC0 1.0 |
 | `drive_skid` | Locked tyres screeching until the car stands | Once | [YleArkisto](https://freesound.org/people/YleArkisto/sounds/244782/), CC BY 4.0 |
-| `car_wiper_wet_out`, `car_wiper_wet_back` | A small car's wiper hissing over wet glass in the rain, heard from inside, and the thump as it turns. In rain, and after the washer has sprayed. Two strokes the same way, for on the way back this blade is hardly heard | Once per sweep | [NHumphrey](https://freesound.org/people/NHumphrey/sounds/200975/), CC0 1.0 |
+| `car_wiper_wet_out`, `car_wiper_wet_back` | A small car's wiper hissing over wet glass in the rain, heard from inside, and the thump as it turns. In rain, and after the washer has sprayed. Two strokes the same way, for on the way back this blade hisses 7 dB softer | Once per sweep | [NHumphrey](https://freesound.org/people/NHumphrey/sounds/200975/), CC0 1.0 |
 | `car_wiper_dry_out`, `car_wiper_dry_back` | The same on dry glass, where the rubber squeaks: the washer's bottle is empty and it does not rain | Once per sweep | [kev_durr](https://freesound.org/people/kev_durr/sounds/349188/), CC0 1.0 |
 | `car_indicator_on`, `car_indicator_off` | The two clicks of a turn signal relay | Once per click | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635999/), CC BY 4.0 |
 | `car_key_in` | A key sliding into the ignition | Once | [j_soundeffects](https://freesound.org/people/j_soundeffects/sounds/635992/), CC BY 4.0 |

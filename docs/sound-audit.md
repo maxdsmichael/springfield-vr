@@ -38,16 +38,15 @@ oscillating lawn sprinkler on grass, a mallard and washing flapping on a line.
 
 ## Tyres and wheels
 
-A wheel in a puddle plays the recorded hand splashes. Tyres on snow, spray
-from a wet road and a locked tyre are silent. So is the bump when the
-sedan hits something: you feel it in both hands. The skid now has a recording,
-`drive_skid`, that waits for the code. We still need recordings of
-a car on packed snow, a car passing on a wet street and a slow
-bump against a car's body.
+A wheel in a puddle plays the recorded hand splashes. A locked tyre plays
+`drive_skid` on a dry road. Tyres on snow and spray from a wet road are silent.
+So is the bump when the sedan hits something: you feel it in both hands. We
+still need recordings of a car on packed snow, a car passing on a wet street
+and a slow bump against a car's body.
 
 ## The car and the board
 
-These sounds were chosen by measuring them and looking at pictures of them. Only some of them have been heard. The board plays its own, and `godot/town/vehicle/engine_voice.gd` plays the engine. The other sounds of the car wait for their code.
+These sounds were chosen by measuring them and looking at pictures of them. Only some of them have been heard. The board plays its own, `godot/town/vehicle/engine_voice.gd` plays the engine, and `godot/town/vehicle/family_car.gd` most of the others. `drive_gravel`, the turn signal, the parking brake, the window cranks and `car_key_in` still wait for their code.
 
 Each file has its own line under [Packaged effects](#packaged-effects). Start with the weak ones: `drive_road` and the three drags. Then the new ones: both bumps, the wet wipers, the gear lever, the horn, the four pushes and `skateboard_roll_carpet`. Listen to each loop for five rounds. A stone, a tick or a dip that comes round again is a fault. Let the engine go slowly from idle to full gas and back. Listen for the places where one loop takes over from the next.
 
