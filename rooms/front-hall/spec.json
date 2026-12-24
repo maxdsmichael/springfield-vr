@@ -19,6 +19,7 @@
   "size": [2.4, 5.0],
   "offset": [4.44, -5.24],
   "ceiling": 2.44,
+  "floor_surface": "carpet",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#8FC9F0",

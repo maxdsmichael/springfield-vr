@@ -20,7 +20,7 @@ Metres. The origin is the room's **inside south-west corner at floor level**. **
 | `skirting` | yes | `{"height": 0.10, "depth": 0.015}` |
 | `offset` | | `[x, y]`: where the room's south-west corner is in the house. Default `[0, 0]`. A third number is the height of its floor, for a room on another floor: upstairs is `2.74`, the basement `-2.74` |
 | `colours` | yes | `wall`, `skirting`, `floor`, `ceiling`, `sky` (through windows), `beyond` (the placeholder behind arches), as `#RRGGBB`. Add `floor2` with `floor_tiles`, `cabinet`, `kick`, `door`, `knob` with `cupboards`, `door`, `knob` with a door in a doorway, and `railing` with `railings`. `threshold` paints the floor through the wall of an open opening (default `floor`). An outdoor room's windows need `trim` |
-| `floor_surface` | | What hands and loose objects hear on the floor and its thresholds. Defaults to wood. |
+| `floor_surface` | | What the floor is made of: `carpet`, `concrete`, `ceramic`... It sets what hands, loose objects and the skateboard's wheels hear on it and on its thresholds, how the room echoes, and what the PC version draws: planks on wood, a nap on carpet. Defaults to wood, so say it for every other floor. Outdoors the doorsills are always concrete. |
 | `wall_surface` | | Wall finish used for room reflections. Defaults to painted plaster. Use a surface such as `ceramic` for tile. Furnishings in front of the wall contribute their own materials. |
 | `floor_tiles` | | tile size for a chequered floor in `floor` and `floor2` |
 | `floor_joints` | | `{"x": [...], "y": [...], "width": 0.014, "apron": 0.14}`: poured-concrete saw-cut expansion joints in `joint` and an optional south doorway apron in `apron` across a monolithic `floor` slab |

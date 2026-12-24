@@ -28,6 +28,7 @@
   "size": [3.2, 5.0],
   "offset": [7.08, -5.24],
   "ceiling": 2.44,
+  "floor_surface": "carpet",
   "wall_thickness": 0.12,
   "skirting": {"height": 0.1, "depth": 0.015},
   "colours": {"wall": "#E98FB0", "skirting": "#C96A93", "floor": "#2F8C74", "ceiling": "#F3B9CC", "sky": "#8FC9F0", "beyond": "#B8869A", "cabinet": "#8E62A6", "door": "#3E7FCF", "knob": "#F4F1E6", "kick": "#5E3A70", "plum": "#63447F", "blue": "#3869A7", "brass": "#E0AB40", "linen": "#4CB9AD"},

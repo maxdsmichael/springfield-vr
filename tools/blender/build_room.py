@@ -1300,7 +1300,8 @@ def build_shell(scene, spec: dict, report: dict) -> None:
                 for v in me.vertices:
                     if v.co.z < 0 and abs((v.co - w['o']).dot(w['out'])) < 1e-5:
                         v.co -= w['out'] * (z1 - z0)
-            return link(scene, name, me, kind=kind, surface=spec.get('floor_surface', 'wood'))
+            # Out of doors the floor is the lawn, but a doorsill is stone.
+            return link(scene, name, me, kind=kind, surface='concrete' if outdoors else spec.get('floor_surface', 'wood'))
         return link(scene, name, me, kind=kind) if kind else bpy.data.objects.new(name, me)
 
     if outdoors:
@@ -1312,7 +1313,7 @@ def build_shell(scene, spec: dict, report: dict) -> None:
         ceiling.materials.append(M['ceiling'])
         link(scene, 'ceiling', ceiling, kind='ceiling')
     for ob in scene.objects:
-        if ob.get('kind') == 'floor':
+        if ob.get('kind') == 'floor' and 'surface' not in ob:
             ob['surface'] = spec.get('floor_surface', 'wood')
     for s in spec.get('stairs', []):
         build_stairs(scene, s, spec, {**M, **{k: M[s['colour']] for k in ('floor', 'skirting', 'wall')}} if 'colour' in s else M)

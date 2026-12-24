@@ -633,7 +633,8 @@ func _object_contacts() -> void:
 	t.check("each touchable house collider has an impact material", count > 500 and unresolved.is_empty())
 	for pair in [["garage/floor", "concrete"], ["bathroom/floor", "ceramic"], ["rumpus-room/floor", "carpet"],
 			["living-room/fireplace", "concrete"], ["tv-room/couch", "cloth"], ["kitchen/stove", "metal"],
-			["front-hall/wall south", "wood"], ["front-porch/driveway", "concrete"]]:
+			["front-hall/wall south", "wood"], ["front-porch/driveway", "concrete"], ["front-hall/floor", "carpet"],
+			["dining-room/floor", "carpet"], ["kitchen-hallway/floor", "carpet"], ["front-porch/threshold front", "concrete"], ["back-yard/threshold patio", "concrete"]]:
 		t.check("%s sounds like %s (got %s)" % [pair[0], pair[1], by_room.get(pair[0])], by_room.get(pair[0]) == pair[1])
 
 	var window := house.get_node("kitchen").find_child("window pane", true, false) as Node3D
