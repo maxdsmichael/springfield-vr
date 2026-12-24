@@ -47,7 +47,8 @@ var _slides_from := Transform3D()   # It began there, in the controller's frame,
 var _slides_round := Vector3.ZERO   # and swings out so far on the way, in the same frame: round what it held
 var _slides_after := 0    # and the hand itself is in its hold one step of the physics after this one
 var _hangs := false       # it has let go, and is not yet clear of where it did:
-var _hangs_at := Vector3.ZERO   # here
+var _hangs_at := Vector3.ZERO   # here,
+var _hangs_on: Node3D           # on this, if it is something fixed: a drawer slides on after it was let go, and the place with it
 var _fitted := Transform3D()   # the placing the fingers were last tried on (clear_of), and what they found there,
 var _fit := {}                 # so close_round does not work it out a second time
 var _surface := GripFit.new()
@@ -293,7 +294,8 @@ func glide(thing: Node3D, clear: Transform3D) -> void:
 	_slides_fast = GLIDE
 	_slides_after = -1       # the hand itself is there already
 	_hangs = true
-	_hangs_at = clear.origin
+	_hangs_on = null if thing is RigidBody3D else thing
+	_hangs_at = _hangs_on.to_local(clear.origin) if _hangs_on else clear.origin
 	_slides_round = _drawn.way_out(thing, _seen_at(), clear, hand.global_basis)
 
 
@@ -304,9 +306,10 @@ func glide(thing: Node3D, clear: Transform3D) -> void:
 func _come_loose() -> void:
 	var solid := Hands.collision_hand(hand)
 	var behind := solid.global_position.distance_to(hand.global_position)
-	if solid.mode != XRToolsCollisionHand.CollisionHandMode.COLLIDE or behind > FAR_OFF or solid.global_position.distance_to(_hangs_at) > CLEAR:
+	var place := _hangs_on.to_global(_hangs_at) if is_instance_valid(_hangs_on) else _hangs_at
+	if solid.mode != XRToolsCollisionHand.CollisionHandMode.COLLIDE or behind > FAR_OFF or solid.global_position.distance_to(place) > CLEAR:
 		_hangs = false
-	elif behind > HANGS and not _shut_off(solid) and not solid.test_move(hand.global_transform, Vector3.ZERO, null, .001, true):
+	elif behind > HANGS and not _shut_off(solid, place) and not solid.test_move(hand.global_transform, Vector3.ZERO, null, .001, true):
 		_slides_from = hand.global_transform.affine_inverse() * _seen_at()
 		_slides = 1.0
 		_slides_fast = GLIDE
@@ -315,10 +318,11 @@ func _come_loose() -> void:
 		Hands.put(hand, hand.global_transform)
 
 
-# Whether something stands between where it let go and your real hand. Not from where the hand is now: for a moment a door that
-# was let go is not solid to it, and it may be halfway in. And as far as your real fingers: they go through a thin door first.
-func _shut_off(solid: XRToolsCollisionHand) -> bool:
-	var way := PhysicsRayQueryParameters3D.create(_hangs_at, hand.global_transform * Hands.FINGERS, solid.collision_mask | Layers.HINGED)
+# Whether something stands between the place where it let go and your real hand. Not from where the hand is now: for a
+# moment a door that was let go is not solid to it, and it may be halfway in. And as far as your real fingers: they go
+# through a thin door first.
+func _shut_off(solid: XRToolsCollisionHand, place: Vector3) -> bool:
+	var way := PhysicsRayQueryParameters3D.create(place, hand.global_transform * Hands.FINGERS, solid.collision_mask | Layers.HINGED)
 	return not solid.get_world_3d().direct_space_state.intersect_ray(way).is_empty()
 
 

@@ -74,6 +74,11 @@ func run(tt: Node) -> void:
 			for way: Dictionary in ways(thing):
 				await _push_on(thing, way, t.right)
 				await _push_on(thing, way, t.left)
+		only = PackedStringArray(["vanity middle drawer 1"])
+		for thing: Holdable in every():
+			for way: Dictionary in ways(thing):
+				await _fling(thing, way, t.right)
+				await _fling(thing, way, t.left)
 	for c in rulers:
 		rulers[c].done()
 	_print_worst()
@@ -394,6 +399,27 @@ func _push_on(thing: Holdable, way: Dictionary, c: XRController3D) -> void:
 	c.global_position -= way.fingers * .3
 	await t._frames(3)
 	thing.tidy()
+
+
+# A drawer pulled open at 3 m/s and let go slides on after the hand. It does not hold back the hand you see.
+func _fling(thing: Holdable, way: Dictionary, c: XRController3D) -> void:
+	await _come(way, way.fingers * .14, c)
+	t.squeezing[c] = true
+	app.grabber.take(c, thing)
+	await t._frames(16)
+	for i in 9:
+		c.global_position -= way.fingers * 3.0 / 72.0
+		if i == 2:
+			t.squeezing[c] = false
+			app.grabber.release(c)
+		await t.get_tree().physics_frame
+	await t._frames(12)
+	var off := Hands.collision_hand(c).global_position.distance_to(c.global_position)
+	t.check("%s, %s, %s hand: flung open and let go, the hand you see is with the real one (%.0f mm off)" % [seen_of(thing).name, way.name, Hands.side(c), off * 1000], off < .03)
+	c.global_position -= way.fingers * .3
+	await t._frames(30)
+	thing.tidy()
+	await t._frames(3)
 
 
 func _apart(a: Node3D, b: Node3D) -> float:       # in degrees
