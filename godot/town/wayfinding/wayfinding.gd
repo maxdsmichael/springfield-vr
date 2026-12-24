@@ -3,19 +3,19 @@
 extends Node3D
 
 const Batch := preload("res://town/exteriors/batch.gd")
-const INK := Color("282337")
-const IVORY := Color("fff0c6")
-const GOLD := Color("f5bc47")
-const BLUE := Color("275676")
-const GREEN := Color("19534e")
-const RED := Color("88354a")
-const MINT := Color("9de5cf")
-const SOUTH := Vector3.BACK
+const INK: Color = Color("282337")
+const IVORY: Color = Color("fff0c6")
+const GOLD: Color = Color("f5bc47")
+const BLUE: Color = Color("275676")
+const GREEN: Color = Color("19534e")
+const RED: Color = Color("88354a")
+const MINT: Color = Color("9de5cf")
+const SOUTH: Vector3 = Vector3.BACK
 
-var _paint := StandardMaterial3D.new()
+var _paint: StandardMaterial3D = StandardMaterial3D.new()
 var _b: Batch
 var _origin: Vector3
-var _district := ""
+var _district: String = ""
 var _live: MeshInstance3D
 var _dark: MeshInstance3D
 
@@ -36,7 +36,7 @@ func setup(app: Node, lots: Array) -> void:
 			"plant":
 				_district = site.block
 				_plant()
-				var grid = app.get("grid")
+				var grid: Variant = app.get("grid")
 				if grid:
 					grid.power_changed.connect(_power)
 					_power(_district, grid.has_power(grid.index_of("plant")))
@@ -52,16 +52,16 @@ func setup(app: Node, lots: Array) -> void:
 
 # Batch draws its front faces toward local +Z. Up cross normal is the
 # reader's right, even for a plaque on either side of the hallway.
-func _mount(east: float, north: float, height: float, normal := SOUTH) -> void:
-	var at := _origin + Vector3(east, height, -north)
+func _mount(east: float, north: float, height: float, normal: Vector3 = SOUTH) -> void:
+	var at: Vector3 = _origin + Vector3(east, height, -north)
 	_b.frame = Transform3D(Basis(Vector3.UP.cross(normal), Vector3.UP, normal), at)
 
 
-func _text(words: String, x: float, y: float, width: float, h: float, color: Color, z := 0.032) -> void:
+func _text(words: String, x: float, y: float, width: float, h: float, color: Color, z: float = 0.032) -> void:
 	_b.lettering(words, Vector3(x, y, z), width, h, color)
 
 
-func _plate(w: float, h: float, face: Color, rim := INK) -> void:
+func _plate(w: float, h: float, face: Color, rim: Color = INK) -> void:
 	_b.box(Vector3(0, 0, 0.012), Vector3(w, h, 0.024), rim)
 	_b.panel(0, 0, 0.027, w - 0.032, h - 0.032, face)
 	for side: float in [-1.0, 1.0]:
@@ -69,7 +69,7 @@ func _plate(w: float, h: float, face: Color, rim := INK) -> void:
 
 
 func _arrow(x: float, y: float, angle: float, size: float, color: Color) -> void:
-	var saved := _b.frame
+	var saved: Transform3D = _b.frame
 	_b.frame = saved * Transform3D(Basis(Vector3.BACK, angle), Vector3(x, y, 0.033))
 	_b.panel(-0.17 * size, 0, 0, size * 0.66, size * 0.27, color)
 	_b.face(Vector3(0.16, -0.48, 0) * size, Vector3(0.61, 0, 0) * size,
@@ -117,29 +117,35 @@ func _classroom_details() -> void:
 	_b.panel(0, 0, 0, 8.68, 11.48, Color("9e5560"))
 	_mount(13.79, 11.42, 2.83)
 	_b.box(Vector3(-0.27, -0.38, 0.035), Vector3(0.035, 1.58, 0.035), GOLD)
-	for i in 13:
-		_b.panel(0.205, 0.27 - 0.043 * i, 0.045, 0.91, 0.043,
+	for i: int in 13:
+		_b.panel(0.205, 0.27 - 0.043 * float(i), 0.045, 0.91, 0.043,
 				Color("ad3349") if i % 2 == 0 else IVORY)
 	_b.panel(-0.067, 0.141, 0.049, 0.365, 0.301, Color("353e72"))
-	for row in 9:
-		for col in 6 - (row % 2):
-			_b.panel(-0.217 + col * 0.06 + (row % 2) * 0.03, 0.265 - row * 0.031,
+	for row: int in 9:
+		for col: int in 6 - (row % 2):
+			_b.panel(-0.217 + float(col) * 0.06 + float(row % 2) * 0.03, 0.265 - float(row) * 0.031,
 					0.053, 0.015, 0.015, IVORY)
 	# Stagger the shade pulls along the window wall.
-	for i in 4:
+	for i: int in 4:
 		var north: float = [1.525, 3.455, 5.385, 10.09][i]
-		var width := 1.97 if i == 3 else 1.81
+		var width: float = 1.97 if i == 3 else 1.81
 		var drop: float = [0.35, 0.53, 0.32, 0.72][i]
+		var cloth_h: float = drop - 0.0165
 		_mount(21.893, north, 3.43, Vector3.LEFT)
 		_b.box(Vector3(0, 0, 0.018), Vector3(width, 0.076, 0.085), Color("563a41"))
-		_b.panel(0, -0.5 * drop, 0.037, width - 0.04, drop, Color("e1be89"))
+		_b.box(Vector3(0, -0.5 * cloth_h, 0.037), Vector3(width - 0.04, cloth_h, 0.008), Color("e1be89"))
 		_b.box(Vector3(0, -drop, 0.04), Vector3(width - 0.03, 0.033, 0.021), Color("9d6848"))
 		_b.box(Vector3(0, -drop - 0.072, 0.041), Vector3(0.009, 0.112, 0.009), IVORY)
 		_b.box(Vector3(0, -drop - 0.154, 0.042), Vector3(0.029, 0.052, 0.028), IVORY)
+	_mount(14.02, 0.06, 2.184, Vector3.FORWARD)
+	_b.box(Vector3(0.0, 0.0, 0.026), Vector3(1.07, 0.064, 0.052), Color("563a41"))
+	for east_bank: float in [16.605, 19.795]:
+		_mount(east_bank, 0.065, 2.71, Vector3.FORWARD)
+		_b.box(Vector3(0.0, 0.0, 0.028), Vector3(2.82, 0.068, 0.056), Color("563a41"))
 	# Exercise books left in the rear row. Keep the front desks clear for the loose props.
-	for i in [0, 2, 4, 5]:
-		var col := int(i) % 3
-		_mount(15.5 + 2.1 * col, 2.45 if i < 3 else 4.8, 0.68)
+	for i: int in [0, 2, 4, 5]:
+		var col: int = i % 3
+		_mount(15.5 + 2.1 * float(col), 2.45 if i < 3 else 4.8, 0.68)
 		_b.frame.basis = Basis(Vector3.UP, -0.125 if i == 0 else 0.14)
 		var tint: Color = [GOLD, MINT, BLUE][col]
 		_b.box(Vector3.UP * 0.009, Vector3(0.19, 0.018, 0.25), IVORY)
@@ -262,7 +268,7 @@ func _tag(words: String, east: float, height: float, width: float) -> void:
 
 
 func _indicator(words: String, tint: Color) -> MeshInstance3D:
-	var indicator := Batch.new()
+	var indicator: Batch = Batch.new()
 	indicator.frame = _b.frame
 	indicator.box(Vector3(0.68, 0, 0.036), Vector3(0.068, 0.068, 0.018), tint)
 	indicator.lettering(words, Vector3(0.936, 0, 0.032), 0.345, 0.068, tint)
