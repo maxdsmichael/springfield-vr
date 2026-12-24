@@ -2,6 +2,7 @@
 extends RefCounted
 
 const LAMP := preload("res://behaviours/lamp.gd")
+const MIRROR := preload("res://behaviours/mirror.gd")
 const Detail := preload("res://lib/pc_detail.gd")
 
 
@@ -100,6 +101,11 @@ func _stays_in(t: Node) -> void:
 	t.check("the sun does not see the walls of the lamps", not t.app.sun.shadow_caster_mask & Detail.PARTY_WALL)
 	var bare: Array = house.view.portals.filter(func(way: Dictionary) -> bool: return way.door and not way.door.part.has_node("Lamp wall"))
 	t.check("a shut door stops the light too", bare.is_empty())
+	var mirrors: Array = t.app.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node is MIRROR and not node._pair_src.is_empty())
+	var shown: Array = mirrors.filter(func(mirror: Node) -> bool:
+		return mirror._pair_src.any(func(part: Variant) -> bool: return is_instance_valid(part) and part.layers & Detail.PARTY_WALL))
+	t.check("none of %d mirrors shows an unseen wall or door %s" % [mirrors.size(), shown.map(func(mirror: Node) -> String: return mirror._my_room_name)],
+			mirrors.size() >= 4 and shown.is_empty())
 	await t._frames(120)     # RoomView puts the rooms away that are out of view
 	var gone: Array[String] = []
 	for way: Dictionary in house.view.portals:

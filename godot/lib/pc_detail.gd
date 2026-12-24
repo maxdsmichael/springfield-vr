@@ -478,6 +478,7 @@ func _lamp_wall(mesh: Mesh, paint: Material) -> MeshInstance3D:
 	shade.layers = PARTY_WALL
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	shade.set_meta("no_ink", true)
+	shade.set_meta("no_reflection", true)    # a mirror draws its own copy of what is in the room, and it would show
 	return shade
 
 
