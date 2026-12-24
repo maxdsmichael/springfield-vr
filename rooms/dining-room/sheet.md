@@ -84,8 +84,8 @@ The ten original models come from `tools/blender/make_dining.py`. The game's cab
 | Sound | What it is | Made by |
 |---|---|---|
 | `dimmer_click` | the dimmer knob passing a step: a small soft tick | Kenney recording (godot/sounds/CREDITS.md) |
-| `chandelier_jingle` | the chandelier knocked: its glass drops jingling | Kenney recording (godot/sounds/CREDITS.md) |
-| `hutch_glass_shut` | a glass door of the hutch shutting: a light knock and a chink of glass | Kenney recording (godot/sounds/CREDITS.md) |
+| `chandelier_jingle` | the chandelier knocked: its glass drops jingling | recording of a crystal chandelier (godot/sounds/CREDITS.md) |
+| `hutch_glass_shut` | a glass door of the hutch shutting: a light knock and a rattle | recording of a cabinet door with glass (godot/sounds/CREDITS.md) |
 | `hutch_door_shut` | a cupboard door of the hutch shutting: a dull knock and its catch | Kenney recording (godot/sounds/CREDITS.md) |
 
 Reused: `knob_click` (a hutch door's catch as it opens), `slide_knock` and `slide_shut` (the drawer), `land_wood`, `land_metal`, `land_glass` and `break_glass` (chairs, candlesticks and china).

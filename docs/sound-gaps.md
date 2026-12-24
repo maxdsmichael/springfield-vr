@@ -10,11 +10,7 @@ Follow the [recording guide](../CONTRIBUTING.md#contributing-a-recording) and [r
 
 | Sound | What it is now | What it should sound like | Search for |
 |---|---|---|---|
-| `piano_lid_shut` | A real wooden knock, with the strings humming after it: the tails of three real piano notes, laid over the knock | A piano's lid or fallboard slammed: a heavy wooden thud, then the strings ringing softly | `piano lid slam` or `piano fallboard close` |
-| `lisa_book_slide` | RPG Audio's `cloth4`: a cloth rub, the nearest Kenney has | A hardback book drawn out along a wooden shelf: a short, soft papery scrape | `book slide shelf` |
-| `shower_curtain_rings` | Mostly RPG Audio's `drawKnife3`: a knife drawn from a sheath, with a buckle's chink. Played about three times a second while the curtain moves | Metal curtain rings sliding along a rod: a light scrape with small chinks, under 0.4 s | `shower curtain rings` or `curtain rod rings slide` |
-| `chandelier_jingle`, `chandelier_jingle_take2`, and the glass in `mirror_cabinet_shut` and `hutch_glass_shut` | Layered wood and glass contacts. The timing and level approximate each fixture | Crystal drops knocking together; bottles chinking in a cabinet; a glass door pane rattling as it shuts | `crystal chandelier tinkle`, `glass bottles clink` |
-| `spin_click`, `dimmer_click`, `mantel_clock_tick`, `laundry_drum` | Real recordings, but all cut from one door latch's clacks (RPG Audio `metalClick` and `metalLatch`) | A ratchet's tick, a dimmer's soft detent, a mantel clock's tick and tock, a washer drum's tick | `ratchet click`, `clock tick tock`, `dimmer switch` |
+| `dimmer_click`, `laundry_drum` | Real recordings, but both cut from one door latch's clacks (RPG Audio `metalClick`) | A dimmer's soft detent, a washer drum's tick | `dimmer switch` or `washing machine drum turn by hand` |
 | `till_key_1` to `till_key_5` | Keys on an antique mechanical register | A 1980s electronic till: a shorter plastic key with a soft stop | `cash register keys` or `electronic till keypad` |
 | `slush_pour`, and `knob_click` on its valve | A soda fountain slowed down, with a rotary switch for the paddle | Frozen drink folding into a cup, and the lever springing back | `slush machine dispense` or `slushie pour` |
 | `knob_click` and `knob_chunk` in the plant's vending machine | A rotary switch for the key, and an old radio's selector, played slower, for the works | A big plastic key, then a motor turning a coil and a heavy clunk with nothing falling | `vending machine button` or `vending machine mechanism` |

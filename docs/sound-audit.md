@@ -140,7 +140,7 @@ Lift each receiver and pass it between hands. The hook releases once at the base
 | Drop the grill or its lid | Sheet metal rings, so the grill and its lid play their own recorded clang when they land on the patio or anything hard, not the surface's knock. | The 14 kg grill and the 2.7 kg lid both clang. On the grass, a rug or a bed the soft landing wins. |
 | Use the microwave | Each successful door release and closure plays its own recording at the latch. The keypad, fan and completion signal have separate takes. | Pull the handle, then try the bar. Check for one release and a lower closing clunk. Repeat during a blackout. The keypad should stay silent. A powered fault uses its appliance beep alone. |
 
-The chandelier now uses three short glass contacts at their recorded pitches. The glass-front hutch and bathroom cabinet close with wood first and a much quieter rattle. The toilet seat closes with plastic against ceramic.
+The chandelier, the glass-front hutch and the bathroom cabinet now play recordings of such things. Nobody has listened to them yet. The toilet seat closes with plastic against ceramic.
 
 A hand, a held prop and a thrown prop use the surface at the contact point. Rap a wall with a wood block, move to the oven, then try the couch with the same block. The wall uses the front-door recordings, the oven uses metal taps, and the couch absorbs the strike. Soft objects also damp the surface they hit. A glass object can still shatter after a hard impact.
 
@@ -195,7 +195,7 @@ Use dry, close, mono-friendly CC0 or CC BY recordings. Keep the contributor, sou
 | Wood, glass, metal, plastic, cloth, paper and ceramic impacts at soft and hard strengths | Wood, metal, plastic, cloth and ceramic each have three hand takes. Glass has light taps, three intact drops and three breaks. China has its own break. Books and rubber still share a generic soft impact. A tile floor and a concrete slab need their own heavier taps. |
 | Wood front-door knock and mechanical two-note doorbell | The wood knock is the reference for the house. The brass knocker is a recording. The chime's two tubes use one bar each of a real two-bar chime, struck by the plunger or by hand. |
 | Handheld lighter flick, separate flame hiss and fireplace crackle | Recorded flicks and a hearth loop are in this branch. A sustained close flame hiss would help distinguish the flame from the click. |
-| Upright piano, fallboard and lamp pull chain | The playable piano has soft and hard CC0 layers. The fallboard is a combination of recorded wood and strings. Source a real fallboard and a pull chain. |
+| Upright piano and lamp pull chain | The playable piano has soft and hard CC0 layers. Its lid is a recording of a slammed piano lid. Source a pull chain. |
 | Record player dust cover and stylus landing | Both use quiet recorded impacts as stand-ins. A dry lid-close and a close-miked stylus landing would replace them. |
 | Dishwasher latch and fridge hum | The dishwasher pump, refrigerator doors and microwave door have direct recordings. Source the fridge compressor and dishwasher latch. The microwave spark effect has no separate recording yet. |
 | Water and spills | The opening and impact have separate recordings. The eight new loops use mono 24 kHz cuts with a 70 ms crossfade. Check transitions, balance and muffling on Quest. Deep water, washing up, the shower and the last sink gurgle still need dedicated takes. For a stream deflected by skin, plastic, rubber or paper, the first impact stays silent until we have those recordings. |
@@ -263,6 +263,10 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `car_window_crank_4.ogg` | Not heard yet. A fourth piece, from the window going up. CC BY 4.0. |
 | `car_wiper_back.ogg` | Not heard yet. The turn at the other end. Which end is which is a guess. CC BY 4.0. |
 | `car_wiper_out.ogg` | Not heard yet. The thump as the wipers turn round. The rub on the glass cannot be heard. CC BY 4.0. |
+| `chandelier_jingle_1.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
+| `chandelier_jingle_2.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
+| `chandelier_jingle_3.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
+| `chandelier_jingle_4.ogg` | Not heard yet. A crystal chandelier, knocked. CC BY 4.0. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
 | `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
@@ -271,8 +275,6 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `break_glass_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `break_glass_3.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `car_horn.ogg` | Keep. CC0 recording of a 1985 car's horn. |
-| `chandelier_jingle.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
-| `chandelier_jingle_take2.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `crickets.ogg` | Keep. Summer crickets in a garden at night. CC0 1.0. |
 | `dial_tone.wav` | Keep. Electronic signal. |
 | `dimmer_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
@@ -400,11 +402,13 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `garage_door_thud.wav` | Keep. Previously credited recording or layered recording. |
 | `hand_sizzle_1.ogg` | Keep. CC BY 3.0. On PC, listen for one quiet hiss as a snowball puts out the logs. |
 | `hand_sizzle_2.ogg` | Keep. CC BY 3.0 and CC0 recordings of a sizzle. |
+| `hutch_glass_shut_1.ogg` | Not heard yet. A wooden cabinet door with glass, shutting. Listen whether you hear the glass. CC0. |
+| `hutch_glass_shut_2.ogg` | Not heard yet. A wooden cabinet door with glass, shutting. Listen whether you hear the glass. CC0. |
+| `hutch_glass_shut_3.ogg` | Not heard yet. A wooden cabinet door with glass, shutting. Listen whether you hear the glass. CC0. |
 | `leaf_blower.wav` | Real blower motor and air. Listen through two wraps at full power and release it to hear the coast down. CC0. |
 | `hood_fan.wav` | Recorded Freesound edit. CC0. |
 | `hose_rewind.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `hutch_door_shut.wav` | Keep. Previously credited recording or layered recording. |
-| `hutch_glass_shut.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
 | `key_0.wav` | Keep. Electronic signal. |
 | `key_1.wav` | Keep. Electronic signal. |
 | `key_2.wav` | Keep. Electronic signal. |
@@ -435,8 +439,21 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `knock_plastic_3.ogg` | Recorded Freesound edit. CC0. |
 | `lamp_click.wav` | Keep. Recorded lamp switch engaging. Also stands in for the push buttons on both sides of the garage. |
 | `lamp_off.ogg` | Keep. The return stroke on the same switch. |
+| `mantel_clock_tick_1.ogg` | Not heard yet. A mantel clock's tick. CC BY 4.0. |
+| `mantel_clock_tick_2.ogg` | Not heard yet. The tock after that tick. CC BY 4.0. |
+| `mitten_rub.wav` | Recorded cloth rub. Check for one swish at the peg when putting on or returning a mitten. CC0. |
 | `phone_lift.ogg` | Keep. Recorded landline receiver lifting off the hook. |
 | `phone_seat.ogg` | Keep. The same receiver returning to its cradle. |
+| `piano_lid_shut.ogg` | Not heard yet. The slam overloaded the recorder. Listen for a harsh crack, and for the strings after it. CC BY 3.0. |
+| `shower_curtain_rings.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
+| `shower_curtain_rings_take2.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
+| `shower_curtain_rings_take3.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
+| `shower_curtain_rings_take4.ogg` | Not heard yet. Curtain rings pulled along a rail. CC0. |
+| `spin_click_1.ogg` | Not heard yet. One tick of a ratchet. CC0. |
+| `spin_click_2.ogg` | Not heard yet. One tick of a ratchet. CC0. |
+| `spin_click_3.ogg` | Not heard yet. One tick of a ratchet. CC0. |
+| `spin_click_4.ogg` | Not heard yet. One tick of a ratchet. CC0. |
+| `spin_click_5.ogg` | Not heard yet. One tick of a ratchet. CC0. |
 | `wall_on_1.ogg` | Keep. Recorded wall toggle engaging. |
 | `wall_on_2.ogg` | Keep. Second throw on the same toggle. |
 | `wall_off_1.ogg` | Keep. Recorded return stroke. |
@@ -510,16 +527,15 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `lighter_click_2.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lighter_click_3.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `lisa_book_shelve.wav` | Keep. Previously credited recording or layered recording. |
-| `lisa_book_slide.wav` | Recorded cloth rub. Check for one swish at the peg when putting on or returning a mitten. Still a stand-in for the book slide. |
+| `lisa_book_slide.ogg` | Not heard yet. A book dragged over wood. CC0. |
 | `lisa_globe_tick.wav` | Keep. Previously credited recording or layered recording. |
-| `mantel_clock_tick.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `microwave_ding.wav` | Recorded Freesound edit. CC0. |
 | `microwave_hum.wav` | Recorded Freesound edit. CC0. |
 | `microwave_key.wav` | Recorded Freesound edit. CC0. |
 | `microwave_open.wav` | Keep. A microwave door unlatching after the final keypad beep was cut away. |
 | `microwave_shut.wav` | Keep. The same microwave closing, with the natural rattle of the housing. |
 | `mirror_cabinet_open.wav` | Keep. A magnetic cupboard catch releasing. Also used for the furnace door. |
-| `mirror_cabinet_shut.wav` | Layered CC0 material recordings. A recording of the complete fixture is still wanted. |
+| `mirror_cabinet_shut.ogg` | Not heard yet. A medicine cabinet. Check that it is the shutting, not the opening. CC0. |
 | `needle_drop.ogg` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `note_music_box.ogg` | Keep. CC BY 4.0 recording of a music box note, C6. |
 | `pacifier_squeak.ogg` | Keep as a quiet two-beat fallback at the mouth when no episode clips match. Check that pickup, knocks and drops never trigger this CC BY 4.0 rubber toy recording. |
@@ -535,37 +551,36 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `organ_plenum.wav` | Full Renaissance registration. Check releases with the shutters closed. |
 | `organ_stops.wav` | Four recorded switch actions. Check level at the bench. No separate pedal thumps or key clacks yet. |
 | `organ_wood.wav` | Renaissance 8-foot. Listen to a single note as the shutters move. |
-| `piano_a0.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_a1.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_a2.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_a3.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_a4.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_a5.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_a6.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_a7.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c1.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c2.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c3.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c4.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c5.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c6.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c7.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_c8.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_ds1.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_ds2.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_ds3.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_ds4.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_ds5.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_ds6.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_ds7.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_fs1.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_fs2.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_fs3.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_fs4.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_fs5.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_fs6.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_fs7.ogg` | Legacy CC BY grand piano bank. The lid recipe uses three note tails. |
-| `piano_lid_shut.wav` | Keep. Previously credited recording or layered recording. |
+| `piano_a0.ogg` | Legacy CC BY grand piano bank. |
+| `piano_a1.ogg` | Legacy CC BY grand piano bank. |
+| `piano_a2.ogg` | Legacy CC BY grand piano bank. |
+| `piano_a3.ogg` | Legacy CC BY grand piano bank. |
+| `piano_a4.ogg` | Legacy CC BY grand piano bank. |
+| `piano_a5.ogg` | Legacy CC BY grand piano bank. |
+| `piano_a6.ogg` | Legacy CC BY grand piano bank. |
+| `piano_a7.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c1.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c2.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c3.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c4.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c5.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c6.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c7.ogg` | Legacy CC BY grand piano bank. |
+| `piano_c8.ogg` | Legacy CC BY grand piano bank. |
+| `piano_ds1.ogg` | Legacy CC BY grand piano bank. |
+| `piano_ds2.ogg` | Legacy CC BY grand piano bank. |
+| `piano_ds3.ogg` | Legacy CC BY grand piano bank. |
+| `piano_ds4.ogg` | Legacy CC BY grand piano bank. |
+| `piano_ds5.ogg` | Legacy CC BY grand piano bank. |
+| `piano_ds6.ogg` | Legacy CC BY grand piano bank. |
+| `piano_ds7.ogg` | Legacy CC BY grand piano bank. |
+| `piano_fs1.ogg` | Legacy CC BY grand piano bank. |
+| `piano_fs2.ogg` | Legacy CC BY grand piano bank. |
+| `piano_fs3.ogg` | Legacy CC BY grand piano bank. |
+| `piano_fs4.ogg` | Legacy CC BY grand piano bank. |
+| `piano_fs5.ogg` | Legacy CC BY grand piano bank. |
+| `piano_fs6.ogg` | Legacy CC BY grand piano bank. |
+| `piano_fs7.ogg` | Legacy CC BY grand piano bank. |
 | `picture_knock.wav` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `picture_knock_1.ogg` | Keep. Direct CC0 recording edited for playback. |
 | `picture_knock_2.ogg` | Keep. Direct CC0 recording edited for playback. |
@@ -600,7 +615,6 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `sax_note.ogg` | Recorded Freesound edit. CC0. |
 | `scorchbug_roar.ogg` | Keep. Recorded balloon burner, CC0. Listen for one strong start and an even roar over two loop joins. Check the balance on Quest. |
 | `scorchbug_tail.ogg` | Keep. The same burner shutting off, CC0. A quick second burst cuts the tail short. Dousing or dropping the prop should be silent. |
-| `shower_curtain_rings.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `skateboard_roll.wav` | Recorded wheels at a steady roll. Quiet start removed, 100 ms crossfade. CC0. |
 | `slide_knock.wav` | Keep. Previously credited recording or layered recording. |
 | `slide_knock_take2.wav` | Keep. Previously credited recording or layered recording. |
@@ -612,7 +626,6 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `soap_slip_1.ogg` | Keep. CC0 recording of wet squelches. |
 | `soap_slip_2.ogg` | Keep. CC0 recording of wet squelches. |
 | `soap_slip_3.ogg` | Keep. CC0 recording of wet squelches. |
-| `spin_click.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `spray_mist_1.ogg` | Keep. CC0 recordings of a spray bottle's trigger. |
 | `spray_mist_2.ogg` | Keep. CC0 recordings of a spray bottle's trigger. |
 | `spray_mist_3.ogg` | Keep. CC0 recordings of a spray bottle's trigger. |

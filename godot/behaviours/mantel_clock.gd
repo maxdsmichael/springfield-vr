@@ -16,6 +16,8 @@ var _axis := Vector3.ZERO         # out of the face, toward whoever looks at it
 var _hour_rest: Transform3D
 var _minute_rest: Transform3D
 var _tick := AudioStreamPlayer3D.new()
+var _beats: Array[AudioStream] = []   # the tick, then the tock
+var _beat := 0
 var _timer := Timer.new()
 var setter := Holdable.new()      # on the minute hand: the hand that takes it turns it, and so sets the time
 var _set_minutes := 0             # while it is being set: the time it has been turned to, in minutes since midnight
@@ -45,7 +47,7 @@ func setup(prop: Node3D, main: Node) -> void:
 		_axis = -_axis
 	_hour_rest = hour_hand.global_transform
 	_minute_rest = minute_hand.global_transform
-	_tick.stream = Sounds.stream("mantel_clock_tick")
+	_beats = Sounds.takes("mantel_clock_tick")
 	_tick.volume_db = -28.0
 	_tick.unit_size = 0.6
 	_tick.max_distance = 4.0
@@ -70,8 +72,10 @@ func setup(prop: Node3D, main: Node) -> void:
 
 func _on_second() -> void:
 	show_time(app.house.time_dict())
-	if _tick.stream:
+	if not _beats.is_empty():
+		_tick.stream = Sounds.decoded(_beats[_beat])
 		_tick.play()
+		_beat = (_beat + 1) % _beats.size()
 
 
 # A hand has the minute hand: it points at that hand, and the house's time goes round with it.

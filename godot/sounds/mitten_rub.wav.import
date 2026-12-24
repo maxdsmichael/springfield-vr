@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bjo7dos6fggxs"
-path="res://.godot/imported/spin_click.wav-989a226f12083bfcb75f661703488855.sample"
+uid="uid://41j6jpeangh4"
+path="res://.godot/imported/mitten_rub.wav-b82bb9707b480828bb49d7da68d191a8.sample"
 
 [deps]
 
-source_file="res://sounds/spin_click.wav"
-dest_files=["res://.godot/imported/spin_click.wav-989a226f12083bfcb75f661703488855.sample"]
+source_file="res://sounds/mitten_rub.wav"
+dest_files=["res://.godot/imported/mitten_rub.wav-b82bb9707b480828bb49d7da68d191a8.sample"]
 
 [params]
 

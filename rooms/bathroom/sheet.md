@@ -68,10 +68,10 @@ The toilet and the sink are the half bath's own props, moved and turned by a scr
 
 ## Sounds
 
-All three are now Kenney recordings (`godot/sounds/CREDITS.md`). The toilet's (`toilet_flush`, `toilet_refill`, `toilet_clack`) are the half bath's, the running water is the shared `water_run`, and the door's are the doors part's.
+All three are recordings of the real things (`godot/sounds/CREDITS.md`). The toilet's (`toilet_flush`, `toilet_refill`, `toilet_clack`) are the half bath's, the running water is the shared `water_run`, and the door's are the doors part's.
 
 | Sound | What it is |
 |---|---|
-| `mirror_cabinet_shut` | the mirror cabinet's magnet catch snapping shut: a sharp click, a hollow knock of the cabinet and the bottles inside rattling |
+| `mirror_cabinet_shut` | the mirror cabinet's door shutting: a light touch, then a dull thud |
 | `mirror_cabinet_open` | the catch letting go as the door opens: a soft little click |
 | `shower_curtain_rings` | the shower curtain's metal rings scraping and chinking along the rod as it is drawn |

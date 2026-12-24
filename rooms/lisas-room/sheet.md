@@ -82,7 +82,7 @@ None.
 
 ## Sounds
 
-New sounds. `sax_note` is a recording of an alto saxophone; the other three are Kenney recordings (`godot/sounds/CREDITS.md`):
+New sounds. `sax_note` is a recording of an alto saxophone and `lisa_book_slide` one of a book on wood; the other two are Kenney recordings (`godot/sounds/CREDITS.md`):
 
 | Sound | What it is |
 |---|---|

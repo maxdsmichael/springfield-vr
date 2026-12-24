@@ -56,17 +56,6 @@ class Layer:
     fade_out: float = 0.02
 
 
-def strings(seconds: float) -> np.ndarray:
-    """A piano's low strings humming an untidy chord for a moment after its lid slams. Kenney has no piano,
-    so this is the tails of three low notes of the house's real piano (A2, D sharp 3 and F sharp 3, cut by
-    tools/salamander_notes.py, which must run first): from 0.4 s in, past the hammers, so the strings only
-    hum, as when they are shaken rather than struck."""
-    t = np.arange(int(RATE * seconds)) / RATE
-    tails = [decode(SOUNDS / f'{name}.ogg', start=0.4)[:len(t)] for name in ('piano_a2', 'piano_ds3', 'piano_fs3')]
-    hum = sum(np.pad(x, (0, len(t) - len(x))) for x in tails)
-    return hum * np.exp(-t * 2.2) * np.minimum(1.0, t / 0.014)
-
-
 # name: (level in dB against the landing sounds, [take, ...]), each take a list of layers.
 # The game turns some of these down again as it plays them (`loud` in Sounds.play); the levels allow for it.
 RECIPES = {
@@ -79,9 +68,8 @@ RECIPES = {
         [Layer('impact/impactWood_medium_004', 0.0, 0.18, fade_out=0.04),
          Layer('impact/impactPlank_medium_003', 0.0, 0.22, at=0.004, db=-6, pitch=1.12, fade_out=0.05)],
     ]),
-    # Ticks are cut from RPG Audio's metalClick (a real latch: a dull clack at 0.09 s, a bright one at 0.27 s)
+    # The ticks below are cut from RPG Audio's metalClick (a real latch: a dull clack at 0.09 s, a bright one at 0.27 s)
     # and metalLatch (one bright snap at 0.04 s).
-    'spin_click': (-8, [[Layer('rpg/metalClick', 0.266, 0.31, fade_in=0.001, fade_out=0.015)]]),   # the gym wheel's ratchet
     # Drawers and sliding doors (lib/interact/slide.gd): a soft knock at the end of the run, and a wooden
     # bump with a small catch going home.
     'slide_knock': (-4, [
@@ -99,9 +87,7 @@ RECIPES = {
     # The basement: the washer lid or dryer door shutting (sheet metal and a catch), a drum's soft tick.
     'laundry_shut': (0, [[Layer('impact/impactTin_medium_000'), Layer('rpg/metalLatch', at=0.015, db=-10)]]),
     'laundry_drum': (-14, [[Layer('rpg/metalClick', 0.084, 0.15, pitch=0.9, fade_in=0.001, fade_out=0.03)]]),
-    # Metal rings sliding along the shower rod, played about three times a second while they move.
-    'shower_curtain_rings': (-6, [[Layer('rpg/drawKnife3', 0.08, 0.38, fade_out=0.05), Layer('rpg/beltHandle1', db=-8)]]),
-    # The dining room: the dimmer's detent, the chandelier's glass drops, the hutch doors shutting.
+    # The dining room: the dimmer's detent, the hutch's wooden doors shutting.
     'dimmer_click': (-10, [[Layer('rpg/metalClick', 0.266, 0.30, pitch=1.3, fade_in=0.001, fade_out=0.012)]]),
     'hutch_door_shut': (-3, [[Layer('impact/impactWood_medium_003'),
                               Layer('rpg/metalClick', 0.266, 0.31, at=0.03, db=-8, fade_in=0.001, fade_out=0.015)]]),
@@ -133,13 +119,11 @@ RECIPES = {
                         Layer('rpg/metalClick', 0.266, 0.31, at=0.065, db=-5, pitch=1.05)]]),
     # The half bath: a toilet seat clacking down onto porcelain, and the paper roll rustling.
     'paper_rustle': (-10, [[Layer('rpg/bookFlip3')]]),
-    # Lisa's room: a book slid out of the shelf (a soft rub, the nearest Kenney has), pushed home, the globe.
-    'lisa_book_slide': (-8, [[Layer('rpg/cloth4', 0.0, 0.25, pitch=0.9, fade_out=0.05)]]),
+    # The front hall: a mitten pulled on, or hung back on its peg. A soft rub of cloth.
+    'mitten_rub': (-8, [[Layer('rpg/cloth4', 0.0, 0.25, pitch=0.9, fade_out=0.05)]]),
+    # Lisa's room: a book pushed home, the globe.
     'lisa_book_shelve': (-4, [[Layer('rpg/bookPlace2')]]),
     'lisa_globe_tick': (-12, [[Layer('impact/impactGeneric_light_001', 0.0, 0.04, pitch=1.3, fade_in=0.001, fade_out=0.015)]]),
-    # The living room: the piano's lid slamming (a real wooden knock, then the real piano's strings), the clock.
-    'piano_lid_shut': (0, [[Layer('impact/impactWood_heavy_003'), Layer('strings', at=0.005, db=-7, fade_out=0.3)]]),
-    'mantel_clock_tick': (-4, [[Layer('rpg/metalLatch', 0.038, 0.07, pitch=1.15, fade_in=0.001, fade_out=0.012)]]),
     # The rumpus room: the punching bag (three takes: it is hit again and again), the toy box.
     'punching_bag_thump': (-1, [
         [Layer('impact/impactPunch_heavy_002', fade_out=0.08)],
@@ -217,11 +201,8 @@ def fades(x: np.ndarray, fade_in: float, fade_out: float) -> np.ndarray:
 
 
 def layer(packs: Path, part: Layer) -> np.ndarray:
-    if part.file == 'strings':
-        x = strings(1.4)
-    else:
-        pack, name = part.file.split('/')
-        x = decode(packs / PACKS[pack] / 'Audio' / f'{name}.ogg', part.start, part.end, part.pitch)
+    pack, name = part.file.split('/')
+    x = decode(packs / PACKS[pack] / 'Audio' / f'{name}.ogg', part.start, part.end, part.pitch)
     x = fades(x, part.fade_in, part.fade_out)
     return x / max(np.max(np.abs(x)), 1e-9) * 10 ** (part.db / 20)
 

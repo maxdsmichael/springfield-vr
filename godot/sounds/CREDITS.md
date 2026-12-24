@@ -124,7 +124,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `door_knock.wav` | Impact Sounds `impactWood_medium_001.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_000.ogg` (0 to 0.22 s, at 1.08 speed, 5 ms in, -6 dB) | -2 dB |
 | `door_knock_take2.wav` | Impact Sounds `impactWood_medium_002.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_002.ogg` (0 to 0.22 s, at 1.04 speed, 5 ms in, -6 dB) | -2 dB |
 | `door_knock_take3.wav` | Impact Sounds `impactWood_medium_004.ogg` (0 to 0.18 s) + Impact Sounds `impactPlank_medium_003.ogg` (0 to 0.22 s, at 1.12 speed, 4 ms in, -6 dB) | -2 dB |
-| `spin_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.31 s: its second, bright clack) | -8 dB |
 | `slide_knock.wav` | Impact Sounds `impactWood_light_002.ogg` (0 to 0.15 s) | -4 dB |
 | `slide_knock_take2.wav` | Impact Sounds `impactWood_light_004.ogg` (0 to 0.15 s) | -4 dB |
 | `slide_shut.wav` | Impact Sounds `impactWood_medium_002.ogg` + RPG Audio `metalLatch.ogg` (0.038 to 0.08 s, 20 ms in, -8 dB) | -2 dB |
@@ -133,7 +132,6 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `toaster_pop.wav` | RPG Audio `metalLatch.ogg` (0.03 to 0.24 s, -2 dB) + Impact Sounds `impactTin_medium_002.ogg` (0 to 0.16 s, 6 ms in, -4 dB) | -3 dB |
 | `laundry_shut.wav` | Impact Sounds `impactTin_medium_000.ogg` + RPG Audio `metalLatch.ogg` (15 ms in, -10 dB) | +0 dB |
 | `laundry_drum.wav` | RPG Audio `metalClick.ogg` (0.084 to 0.15 s: its first clack, at 0.9 speed) | -14 dB |
-| `shower_curtain_rings.wav` | RPG Audio `drawKnife3.ogg` (0.08 to 0.38 s) + RPG Audio `beltHandle1.ogg` (-8 dB) | -6 dB |
 | `dimmer_click.wav` | RPG Audio `metalClick.ogg` (0.266 to 0.3 s, at 1.3 speed) | -10 dB |
 | `hutch_door_shut.wav` | Impact Sounds `impactWood_medium_003.ogg` + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, 30 ms in, -8 dB) | -3 dB |
 | `garage_door_thud.wav` | Impact Sounds `impactPlank_medium_001.ogg` (0 to 0.3 s) + Impact Sounds `impactMetal_heavy_001.ogg` (10 ms in, -4 dB) | +2 dB |
@@ -147,11 +145,9 @@ A name with `_take2`, `_take3` is another take of the same sound: `Sounds.play` 
 | `vcr_eject.wav` | RPG Audio `metalLatch.ogg` (0.035 to 0.12 s, at 1.08 speed, -3 dB) + RPG Audio `beltHandle1.ogg` (0.02 to 0.38 s, at 1.22 speed, 25 ms in, -2 dB) + Impact Sounds `impactGeneric_light_003.ogg` (0 to 0.12 s, 260 ms in, -4 dB) | -3 dB |
 | `vcr_latch.wav` | Impact Sounds `impactGeneric_light_000.ogg` (0 to 0.12 s, at 0.84 speed) + RPG Audio `metalLatch.ogg` (0.03 to 0.16 s, at 0.92 speed, 18 ms in, -1 dB) + RPG Audio `metalClick.ogg` (0.266 to 0.31 s, at 1.05 speed, 65 ms in, -5 dB) | -2 dB |
 | `paper_rustle.wav` | RPG Audio `bookFlip3.ogg` | -10 dB |
-| `lisa_book_slide.wav` | RPG Audio `cloth4.ogg` (0 to 0.25 s, at 0.9 speed) | -8 dB |
+| `mitten_rub.wav` | RPG Audio `cloth4.ogg` (0 to 0.25 s, at 0.9 speed) | -8 dB |
 | `lisa_book_shelve.wav` | RPG Audio `bookPlace2.ogg` | -4 dB |
 | `lisa_globe_tick.wav` | Impact Sounds `impactGeneric_light_001.ogg` (0 to 0.04 s, at 1.3 speed) | -12 dB |
-| `piano_lid_shut.wav` | Impact Sounds `impactWood_heavy_003.ogg` + the strings humming (5 ms in, -7 dB): the tails of our piano notes `piano_a2.ogg`, `piano_ds3.ogg` and `piano_fs3.ogg` from 0.4 s in, past the hammers, mixed and faded (Salamander Grand Piano, below) | +0 dB |
-| `mantel_clock_tick.wav` | RPG Audio `metalLatch.ogg` (0.038 to 0.07 s, at 1.15 speed) | -4 dB |
 | `punching_bag_thump.wav` | Impact Sounds `impactPunch_heavy_002.ogg` | -1 dB |
 | `punching_bag_thump_take2.wav` | Impact Sounds `impactPunch_heavy_000.ogg` | -1 dB |
 | `punching_bag_thump_take3.wav` | Impact Sounds `impactPunch_heavy_003.ogg` | -1 dB |
@@ -311,14 +307,26 @@ These replaced effects that used to be synthesized (AGENTS.md rule 9). They are 
 | `xylophone_c5.ogg` | [Xylophone - C5 (Xylo_Medium_C5_ff_01_far.wav)](https://freesound.org/people/sgossner/sounds/374700/) by sgossner | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `note_music_box.ogg` | [C2.aif](https://freesound.org/people/UbikPhonik/sounds/177951/) by UbikPhonik | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the following credited CC0 recordings. It retains their recorded pitches.
+The same [edit script](../../tools/sounds/recordings/house_foley.py) mixes the following credited CC0 recordings. It keeps their recorded pitches.
 
 | Files | Recorded layers |
 |---|---|
-| `hutch_glass_shut.wav` | Kenney wood drawer knock followed by a quieter Kenney glass tap |
-| `mirror_cabinet_shut.wav` | Kenney wood door and latch followed by a quieter Kenney glass tap |
-| `chandelier_jingle.wav`, `chandelier_jingle_take2.wav` | Three Kenney light glass contacts in two different sequences |
 | `toilet_clack.wav` | stevielematt's plastic tap followed by a quieter ceramic tap by Penny_1527 |
+
+## The house's small mechanisms
+
+These are cuts of eight Freesound recordings, made from Freesound's high-quality previews. The [edit list](../../tools/sounds/recordings/house_foley.py) names each source by its ID, with the in and out points, filters, peak and fades. Every cut is mono, freed of low rumble and faded at its end. The pitch is as recorded.
+
+| Files | Recording and creator | Our edits | Licence |
+|---|---|---|---|
+| `piano_lid_shut.ogg` | [Piano lid slamming.wav](https://freesound.org/people/NEDDYBLOWER/sounds/110972/) by NEDDYBLOWER | Cut from 0.018 to 1.47 s. A limiter holds the slam down by 11 dB, so that the strings are heard after it. | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| `lisa_book_slide.ogg` | [Drag_Book_Wood_3N.wav](https://freesound.org/people/SholeColtis/sounds/683413/) by SholeColtis | One slide, cut from 0.293 to 0.86 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `shower_curtain_rings.ogg`, `shower_curtain_rings_take2.ogg`, `shower_curtain_rings_take3.ogg`, `shower_curtain_rings_take4.ogg` | [Open Close Curtain.wav](https://freesound.org/people/shelbyshark/sounds/521218/) by shelbyshark | Four pulls. High-pass at 200 Hz. Lightly limited. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `chandelier_jingle_1.ogg`, `chandelier_jingle_2.ogg`, `chandelier_jingle_3.ogg`, `chandelier_jingle_4.ogg` | [Crystal Chandelier.wav](https://freesound.org/people/Gamufreaku/sounds/655239/) by Gamufreaku | Four jingles, cut at 19.2, 34.3, 22.0 and 20.3 s. High-pass at 300 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `hutch_glass_shut_1.ogg`, `hutch_glass_shut_2.ogg`, `hutch_glass_shut_3.ogg` | [door wood cabinet with inlaid glass open close clicks3.flac](https://freesound.org/people/kyles/sounds/452214/) by kyles | Three closings, cut at 6.7, 14.5 and 11.8 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `mirror_cabinet_shut.ogg` | [MedicineCabinet_OpenClose.aif](https://freesound.org/people/kbnevel/sounds/119843/) by kbnevel | The second action, cut from 3.62 to 4.25 s. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `spin_click_1.ogg`, `spin_click_2.ogg`, `spin_click_3.ogg`, `spin_click_4.ogg`, `spin_click_5.ogg` | [ratchet.wav](https://freesound.org/people/gnuchoi/sounds/417637/) by gnuchoi | Five single ticks. High-pass at 250 Hz. Limited. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `mantel_clock_tick_1.ogg`, `mantel_clock_tick_2.ogg` | [MantelClockTicks.wav](https://freesound.org/people/daveincamas/sounds/27086/) by daveincamas | One tick at 7.52 s and the tock after it at 7.86 s. One microphone of the pair, high-pass at 130 Hz. | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
 ## Weather and the neighbourhood
 
@@ -368,7 +376,7 @@ The [leaf edits](../../tools/sounds/recordings/leaves.py) use six different mome
 
 ## Salamander Grand Piano (ScoreMux)
 
-The playable living-room piano's 30 `piano_*.ogg` notes (and the three low-note tails in the lid-slam recipe) come from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, a Yamaha C5 grand recorded note by note. The [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) licence text is in [salamander-license.txt](salamander-license.txt).
+The playable living-room piano's 30 `piano_*.ogg` notes come from the [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm, a Yamaha C5 grand recorded note by note. The [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) licence text is in [salamander-license.txt](salamander-license.txt).
 
 How it got here:
 

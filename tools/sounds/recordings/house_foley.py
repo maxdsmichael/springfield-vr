@@ -1,4 +1,4 @@
-"""Edit already-downloaded Freesound high-quality previews named <sound ID>.mp3.
+"""Edit already-downloaded Freesound high-quality previews. A file name starts with the sound's ID.
 
     python tools/sounds/recordings/house_foley.py <source folder>
 
@@ -157,7 +157,44 @@ CUTS = [
     # Tuned notes, at their recorded pitch. The xylophone's written C5 sounds C6, as a xylophone's does.
     ('xylophone_c5.ogg', 374700, 0, 1.88, -4, 0, .2),
     ('note_music_box.ogg', 177951, .004, 2.3, -2, 0, .3),
+] + [
+    # The thing itself, in place of a stand-in. CLEAN has their filters. Each starts 4.5 ms before its first
+    # contact, when save()'s fade-in is over, and is about as loud as the stand-in was (loudest 0.1 s, A-weighted).
+    # The slam overloaded the recorder for its first 80 ms. The strings ring on under it for more than a second.
+    ('piano_lid_shut.ogg', 110972, .0178, 1.47, -14, 0, .4),
+    # It starts with a small catch as the book comes loose. The rub then grows, as a real pull does.
+    ('lisa_book_slide.ogg', 683413, .2925, .86, -3.5, 0, .14),
+    # Parts of one pull each way, because the game plays one after another while the curtain moves.
+    ('shower_curtain_rings.ogg', 521218, 1.6432, 1.944, -2, 0, .08),
+    ('shower_curtain_rings_take2.ogg', 521218, 1.8169, 2.17, -2, 0, .18),
+    ('shower_curtain_rings_take3.ogg', 521218, 4.1707, 4.53, -3.5, 0, .16),
+    ('shower_curtain_rings_take4.ogg', 521218, 4.2981, 4.61, -2, 0, .20),
+    ('chandelier_jingle_1.ogg', 655239, 19.2008, 19.67, -8, 0, .10),
+    ('chandelier_jingle_2.ogg', 655239, 34.3452, 35.17, -4, 0, .14),
+    ('chandelier_jingle_3.ogg', 655239, 22.0486, 22.73, -4.5, 0, .10),
+    ('chandelier_jingle_4.ogg', 655239, 20.2868, 20.73, -7.5, 0, .10),
+    # The wood lands and the door settles against it, with a small rattle.
+    ('hutch_glass_shut_1.ogg', 452214, 6.6856, 7.16, -11, 0, .16),
+    ('hutch_glass_shut_2.ogg', 452214, 14.4896, 15.0, -13, 0, .16),
+    ('hutch_glass_shut_3.ogg', 452214, 11.8465, 12.245, -10, 0, .16),
+    # The door touches its frame, and the magnet pulls it home.
+    ('mirror_cabinet_shut.ogg', 119843, 3.6195, 4.25, -14, 0, .35),
+    ('spin_click_1.ogg', 417637, 72.7736, 72.863, -2.9, 0, .05),
+    ('spin_click_2.ogg', 417637, 72.4872, 72.577, -1.7, 0, .05),
+    ('spin_click_3.ogg', 417637, 73.0715, 73.161, -2.1, 0, .05),
+    ('spin_click_4.ogg', 417637, 73.6905, 73.780, -2.6, 0, .05),
+    ('spin_click_5.ogg', 417637, 74.3656, 74.455, -2.1, 0, .05),
+    # The tick, then the tock that followed it.
+    ('mantel_clock_tick_1.ogg', 27086, 7.5201, 7.65, -7, 0, .07),
+    ('mantel_clock_tick_2.ogg', 27086, 7.8649, 8.01, -7.5, 0, .08),
 ]
+
+# High-pass and more filters for each of those recordings: rumble, a lamp's hum, or one microphone of a pair that
+# stood apart. They are short, dry and heard alone, so they are also saved at the higher quality.
+CLEAN = {
+    110972: (40, ''), 683413: (80, ''), 521218: (200, 'highpass=f=200'), 655239: (300, 'highpass=f=300'),
+    452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'), 27086: (130, 'pan=mono|c0=c1'),
+}
 
 # Real squelches, squeaks and plops are far peakier than the made sounds they replaced. These are held
 # down by a limiter (prepare.save) by this many decibels, so they are about as loud. The soap is held
@@ -172,19 +209,16 @@ SQUEEZE = {
     'crown_cap_1.ogg': 3, 'crown_cap_2.ogg': 3,
     'door_knocker_1.ogg': 8, 'door_knocker_2.ogg': 8, 'door_knocker_3.ogg': 8, 'door_knocker_4.ogg': 8,
     'beanbag_plop_2.ogg': 5, 'duck_plop_1.ogg': 4, 'duck_plop_2.ogg': 5,
+    # The strings under the slam would be lost: the slam is held down, so they come up.
+    'piano_lid_shut.ogg': 11,
+    'shower_curtain_rings.ogg': 2, 'shower_curtain_rings_take2.ogg': 7, 'shower_curtain_rings_take4.ogg': 1,
+    'spin_click_1.ogg': 2, 'spin_click_2.ogg': 7, 'spin_click_3.ogg': 4, 'spin_click_4.ogg': 7, 'spin_click_5.ogg': 6,
     'pacifier_squeak.ogg': 7, 'soap_slip_1.ogg': 8, 'soap_slip_2.ogg': 8, 'soap_slip_3.ogg': 8,
 }
 
 
 # Filename, gain in dB relative to the first contact, and delay in seconds.
-# The glass rattles briefly after the wood lands. A heavier knock should not ring like a bell.
 MIXES = {
-    'hutch_glass_shut.wav': (-11, [('slide_knock.wav', 0, 0), ('land_glass_2.ogg', -15, .018)]),
-    'mirror_cabinet_shut.wav': (-12, [('hutch_door_shut.wav', 0, 0), ('land_glass_3.ogg', -17, .033)]),
-    'chandelier_jingle.wav': (-14, [('land_glass_2.ogg', 0, 0), ('land_glass_1.ogg', -4, .042),
-                                     ('land_glass_3.ogg', -10, .119)]),
-    'chandelier_jingle_take2.wav': (-14, [('land_glass_3.ogg', 0, 0), ('land_glass_2.ogg', -6, .073),
-                                           ('land_glass_1.ogg', -12, .161)]),
     'toilet_clack.wav': (-11, [('knock_plastic_2.ogg', 0, 0), ('knock_ceramic_3.ogg', -11, .011)]),
 }
 
@@ -203,8 +237,13 @@ CHIME_NOT_BAR_1 = 'bandreject=f=796:width_type=h:width=24,bandreject=f=796:width
 CHIME = ['doorbell_ding.ogg', 'doorbell_dong.ogg']
 
 
+def preview(sources, sound_id):
+    """Freesound names its previews <ID>.mp3 or <ID>_<author>.mp3 (or .ogg)."""
+    return next(sources.glob(f'{sound_id}[._]*'))
+
+
 def door_chime(sources, output):
-    source = sources / f'{CHIME_ID}.mp3'
+    source = preview(sources, CHIME_ID)
     start, length, fade = .080, 4.9, (1.25, 1.45)   # seconds into the ding: the crossfade, before bar 2's strike at 1.514
     strike = decoded(source, start, length, highpass_hz=250)   # below that is the room's rumble
     ring = decoded(source, start, length, highpass_hz=250, more_filters=CHIME_BAR_1)
@@ -272,21 +311,24 @@ def main():
         if only is not None and sound_id not in only:
             continue
         # Eirikr's bell rings over the motor winding down. Keep the metal ring clear.
-        highpass = 550 if name == 'microwave_ding.wav' else 28
-        filters = ''
+        highpass, filters = CLEAN.get(sound_id, (550 if name == 'microwave_ding.wav' else 28, ''))
         if name == 'sump_tail.ogg':
             # Remove the mic rumble and soften the bright tub resonance below the iron grate.
             highpass = 68
             filters = 'lowpass=f=3000,afade=t=in:d=0.06'
-        pcm = decoded(args.sources / f'{sound_id}.mp3', start, end - start, highpass_hz=highpass,
-                      more_filters=filters)
+        source = preview(args.sources, sound_id)
+        if sound_id in CLEAN:   # cut by counting samples: a seek in an Ogg can land 9 ms off
+            pcm = decoded(source, highpass_hz=highpass, more_filters=filters)[round(start * RATE):round(end * RATE)]
+        else:
+            pcm = decoded(source, start, end - start, highpass_hz=highpass, more_filters=filters)
         if name == 'crown_cap_1.ogg':
             # Keep the real puff of air but close the pause before the cap pops.
             cut, resume, join = round(.072 * RATE), round(.184 * RATE), round(.004 * RATE)
             for i in range(join):
                 pcm[cut - join + i] += (pcm[resume + i] - pcm[cut - join + i]) * i / join
             del pcm[cut:resume + join]
-        save(args.output / name, pcm, peak, overlap, *fade, squeeze=SQUEEZE.get(name, 0))
+        save(args.output / name, pcm, peak, overlap, *fade, squeeze=SQUEEZE.get(name, 0),
+             quality=9 if sound_id in CLEAN else 5)
     if only is None or CHIME_ID in only:
         door_chime(args.sources, args.output)
     if only is None:

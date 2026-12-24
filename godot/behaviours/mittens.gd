@@ -54,7 +54,7 @@ func _available(c: XRController3D, hook: Holdable) -> bool:
 func _change(c: XRController3D, hook: Holdable) -> void:
 	_grabber.finish_action(c)
 	_dress(c, hook, hook.part.visible)
-	Sounds.play("lisa_book_slide", hook.part.global_position, -5, randf_range(.93, 1.05))
+	Sounds.play("mitten_rub", hook.part.global_position, -5, randf_range(.93, 1.05))
 
 
 func _dress(c: XRController3D, hook: Holdable, putting_on: bool) -> void:
