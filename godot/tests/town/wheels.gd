@@ -107,6 +107,33 @@ func _edges() -> void:
 	_check(absf(volume / (.4*.2*.3) - .989584) < .0001, "a cut box is closed and faces outward (%.6f)" % volume)   # one corner missing changes it by .0004
 
 
+# The PC draws the red car anew, the Quest keeps its light one. All that moves, and all that a hand holds, is in the same place.
+func _two_drawings(town: Node) -> void:
+	_check(town.car._model.has_method("running") == Settings.pc_detail, "the PC has its own red car, and only the PC")
+	var made: Array[RefCounted] = [preload("res://town/vehicle/coachwork.gd").new(), preload("res://town/vehicle/red_car.gd").new()]
+	var bodies: Array[AABB] = []
+	var cars: Array[Node3D] = []
+	for model in made:
+		var car := Node3D.new()
+		cars.append(car)
+		model.build(car)
+		var body := AABB()
+		var count := 0
+		for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+			count += part.mesh.get_faces().size() / 3
+			if part.name == "Coachwork":
+				body = part.mesh.get_aabb()
+		bodies.append(body)
+		_check(count < 90000, "%d triangles are no more than the family cars have" % count)
+		for i in 4:
+			var tyre: MeshInstance3D = model.wheels[i].get_child(0)
+			_check(model.wheels[i].position.is_equal_approx(made[0].wheels[i].position) and absf(tyre.mesh.get_aabb().end.y - .322) < .001, "a wheel is where it was")
+		_check(model.steering.transform.is_equal_approx(made[0].steering.transform) and model.needle.position.distance_to(made[0].needle.position) < .002, "so are the steering wheel and the needle")
+	for car in cars:
+		car.free()
+	_check(bodies[0].grow(.015).encloses(bodies[1]) and bodies[1].grow(.015).encloses(bodies[0]), "both are of one size: %s and %s" % bodies)
+
+
 # A change of the forecast takes its time, and the tracks go with their snow.
 func _thaw(town: Node, marks: Node, drive: Callable) -> void:
 	town.seasons.forecast("winter", "snow")
@@ -189,6 +216,7 @@ func run(town: Node) -> void:
 
 	await _springs(town)
 	_edges()
+	_two_drawings(town)
 
 	town.weather.configure("snow", "winter")
 	_check(marks.snow_at(road) > .5, "there is snow on the street")

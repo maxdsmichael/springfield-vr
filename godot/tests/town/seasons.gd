@@ -352,6 +352,9 @@ func run(app: Node) -> void:
 	await _frames(6)
 	_check(app.car.driving and _mix.motoring._screens[0].visible and _mix.motoring._beams[0].visible,
 			"wipers and headlamps as soon as the driver gets in")
+	if Settings.pc_detail:      # that red car has lamps and wipers of its own
+		var red: RefCounted = app.car._model
+		_check(red._material.get_shader_parameter("lit") == 1.0 and not red._arms.visible, "its own lamps glow, and its wipers leave their rest")
 	await _picture("spring-drive")
 	_press(KEY_F1)
 	_check(not _mix.motoring._screens[0].visible and not _mix.motoring._beams[0].visible, "clear windshield at noon")
@@ -362,6 +365,8 @@ func run(app: Node) -> void:
 	_press(KEY_E)
 	await _frames(6)
 	_check(not app.car.driving and not _mix.motoring._beams[0].visible, "parked car lights out")
+	if Settings.pc_detail:
+		_check(app.car._model._material.get_shader_parameter("lit") == 0.0 and app.car._model._arms.visible, "its own lamps too, and its wipers rest")
 	_mix.choose("clear")
 	_check(app.weather.mode == "clear" and not app.squalls.is_processing() and not app.festivals._fireworks.visible,
 			"clear day switches off the effects")
