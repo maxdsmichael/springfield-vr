@@ -320,6 +320,7 @@ func _horizon() -> void:
 # Concentrate the first two maps on doorways, storefronts and the opposite
 # sidewalk. The last reaches a whole block, or the end of a street looks unlit.
 func _sun_shadows() -> void:
+	sun.light_cull_mask &= ~preload("res://town/home/home.gd").SUNLESS
 	sun.directional_shadow_max_distance = 62.0
 	if not Settings.pc_detail or RenderingServer.get_current_rendering_method() != "forward_plus":
 		sun.directional_shadow_split_1 = .23

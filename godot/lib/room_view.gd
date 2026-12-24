@@ -429,6 +429,16 @@ func _join_room(room: String, n: int) -> void:
 		_shown[n] = 0
 
 
+# This part is drawn on other layers from now on, also when its room comes back into view.
+func relayer(visual: VisualInstance3D, layers: int) -> void:
+	visual.layers = layers
+	if on and visual.has_meta("room_view"):
+		var n: int = visual.get_meta("room_view")
+		_layers[n] = layers
+		if not _shown[n]:
+			visual.layers = hidden_layer
+
+
 # ---------- the cars of the town ----------
 
 # A car of the town is a small room of its own: what works in it sleeps and wakes by its box, wherever it stands. What

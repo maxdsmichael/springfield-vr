@@ -14,6 +14,7 @@ const WALK_END := 13.38    # the far edge of the public walk
 const DRIVE := preload("res://town/exteriors/grammar.gd").HOME_DRIVE
 const GABLE := Color("#4d6b86")
 const SQUARE := 1.68       # as long as the squares of a front walk next door
+const SUNLESS := 1 << 14   # a layer to draw on that the sun leaves out (fronts)
 
 # The house app's own street. The town has one.
 const STREET := ["street", "kerb", "sidewalk", "driveway", "street storm drain"]
@@ -152,29 +153,46 @@ static func coated(house: Node3D) -> Array[GeometryInstance3D]:
 
 # A door belongs to the room behind it, and goes as dark as that when its lamps are off. The side towards the
 # street is out of doors. It gets a paint on the mesh itself, which the house app never dims (house.gd, _paint).
+#
+# The garage door is cut in two along its middle. A shadow of the sun starts a few centimetres past what throws it
+# (town/main.gd, _sun_shadows), and the door is no thicker: every ledge on the inside shone through as a row of
+# bright dashes. Shut, moving or under the ceiling, that side never sees the sun, so it stands on a layer that the
+# sun leaves out.
 static func fronts(house: Node3D) -> void:
-	var doors: Array[Node] = house.get_node("garage/garage door opener").find_children("moving garage door section *", "MeshInstance3D", true, false)
+	var opener := house.get_node("garage/garage door opener")
+	var doors: Array[Node] = opener.find_children("moving garage door section *", "MeshInstance3D", true, false)
+	var middle := (doors[0].global_transform * doors[0].get_aabb()).get_center().z as float
 	doors.append(house.get_node("front-hall/front door"))
 	for door: MeshInstance3D in doors:
 		if String(door.name).begins_with("Ink"):
 			continue
+		var garage := opener.is_ancestor_of(door)
 		var split := ArrayMesh.new()
 		var paints: Array[Material] = []
+		var lining := split              # the front door stays in one piece: open, the sun does shine on its inside
+		var lining_paints := paints
+		if garage:
+			lining = ArrayMesh.new()
+			lining_paints = []
 		for i in door.mesh.get_surface_count():
 			var arrays := door.mesh.surface_get_arrays(i)
+			var points: PackedVector3Array = door.global_transform * arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			var inner := PackedInt32Array()
 			var outer := PackedInt32Array()
 			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 			for k in range(0, index.size(), 3):
-				var side := outer if (door.global_basis * normals[index[k]]).normalized().z > .7 else inner
+				var street := (door.global_basis * normals[index[k]]).normalized().z > .7
+				if garage:
+					street = minf(points[index[k]].z, minf(points[index[k + 1]].z, points[index[k + 2]].z)) > middle
+				var side := outer if street else inner
 				side.append_array([index[k], index[k + 1], index[k + 2]])
 			for out: bool in [false, true]:
 				var side := outer if out else inner
 				if side.is_empty():
 					continue
 				arrays[Mesh.ARRAY_INDEX] = side
-				split.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Stuff.kept(door.mesh, i))
+				(split if out else lining).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Stuff.kept(door.mesh, i))
 				var paint := door.get_active_material(i)
 				if out:
 					paint = paint.duplicate()
@@ -182,7 +200,21 @@ static func fronts(house: Node3D) -> void:
 					if paint is BaseMaterial3D:
 						paint.albedo_color = paint.get_meta("lit", paint.albedo_color)
 					split.surface_set_material(split.get_surface_count() - 1, paint)
-				paints.append(null if out else paint)
+				(paints if out else lining_paints).append(null if out else paint)
+		if split.get_surface_count() == 0:      # a rib: all of it is on the inside
+			house.view.relayer(door, SUNLESS)
+			continue
+		if garage and lining.get_surface_count():
+			var inside := MeshInstance3D.new()
+			inside.name = "Inside"
+			inside.mesh = lining
+			for i in lining_paints.size():
+				inside.set_surface_override_material(i, lining_paints[i])
+			inside.layers = SUNLESS
+			inside.cast_shadow = door.cast_shadow
+			inside.set_meta(&"no_ink", true)
+			door.add_child(inside)
+			house.view.add_room_effect("garage", inside)
 		door.mesh = split
 		for i in paints.size():
 			door.set_surface_override_material(i, paints[i])

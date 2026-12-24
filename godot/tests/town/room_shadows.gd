@@ -106,12 +106,34 @@ func _lids(sheet: TriangleMesh) -> void:
 	_check(ceilings > 20 and bare.is_empty(), "each of the %d ceilings has a lid over its corners: %s" % [ceilings, bare])
 
 
+# The garage door is thinner than the gap at which a shadow of the sun begins. Its inside stands on a layer of its own that
+# the sun leaves out, also after it was out of view.
+func _garage_door() -> void:
+	var opener: Node = app.house.behaviours.filter(func(b: Node) -> bool: return b.get_script().resource_path.ends_with("/garage_door.gd"))[0]
+	var sun: int = app.sun.light_cull_mask
+	for at: Vector3 in [Vector3(7.0, 4.2, .95), Vector3(15.6, 1.5, -.6)]:      # upstairs, then in the garage
+		camera.look_at_from_position(at, Vector3(14.0, 1.2, 3.6))
+		view.look(camera)
+		view.settle()
+	var lit := []
+	for section: MeshInstance3D in opener.sections:
+		var middle := section.to_global(section.mesh.get_aabb().position).z
+		if section.layers & sun == 0 or not section.has_node(^"Inside"):
+			lit.append(section.name)
+		for part: MeshInstance3D in section.find_children("*", "MeshInstance3D", true, false):
+			if part.material_override == null and (part.layers & sun != 0 or part.layers & camera.cull_mask == 0) \
+					and (part.global_transform * part.get_aabb()).position.z < middle:
+				lit.append("%s/%s" % [section.name, part.name])
+	_check(opener.sections.size() == 4 and lit.is_empty(), "no sun on the inside of the garage door, and it is drawn: %s" % [lit])
+
+
 func run(the_app: Node) -> void:
 	app = the_app
 	view = app.house.view
 	add_child(camera)
 	camera.make_current()
 	await _shell()
+	_garage_door()
 	var box: AABB = view.rooms[ROOM]
 	var inside := box.get_center()
 
