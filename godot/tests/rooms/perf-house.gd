@@ -17,7 +17,7 @@ func run(t: Node) -> void:
 	var empty_sources := 0
 	for group: PackedInt32Array in view._groups.values():
 		for n in group:
-			if view._nodes[n].has_meta("batched"):
+			if is_instance_valid(view._nodes[n]) and view._nodes[n].has_meta("batched"):   # another room's test may have freed one
 				empty_sources += 1
 	t.check("crossing a threshold only switches the merged geometry", empty_sources == 0)
 	t.check("the empty source meshes stay parked", thresholds.all(func(m: MeshInstance3D) -> bool:
