@@ -95,6 +95,7 @@ func build(app: Node) -> void:
 	walls.name = "SoundWalls"
 	add_child(walls)
 	Water.prepare_runoff(app)
+	Fire.here(app)
 	var manifest_file := GENERATED + "house.json"
 	if not FileAccess.file_exists(manifest_file):
 		push_error("No built house. Run: python tools/build.py")
@@ -378,16 +379,15 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 	if Settings.pc_detail:
 		out.append(Water.spray_paint())
 	out.append(Fire.Patch.paint())
-	var puff := StandardMaterial3D.new()   # as Fire.spawn_puff paints smoke and steam
-	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.append(puff)
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
 			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader",
 			"res://shaders/pc_hand.gdshader" if Settings.pc_detail else "res://shaders/hand_skin.gdshader",
 			"res://shaders/hearth_embers.gdshader", "res://shaders/paper_towel.gdshader", "res://shaders/rain_glass.gdshader",
-			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader"]:
+			"res://shaders/rain_paving.gdshader", "res://shaders/snow_ground.gdshader", "res://shaders/branch_snow.gdshader",
+			"res://shaders/char.gdshader", "res://shaders/burnt_sheet.gdshader", "res://shaders/burnt_ink.gdshader",
+			"res://shaders/burnt_line.gdshader", "res://shaders/burnt_cloth.gdshader"]:
 		if ResourceLoader.exists(path):
 			var sh: Shader = load(path)
 			_warm_keep.append(sh)
@@ -973,6 +973,7 @@ func _add_collision(mi: MeshInstance3D) -> void:
 	var info := extras(mi)
 	var kind: String = info.get("kind", "prop")
 	if kind == "sky" or info.get("decoration", false):
+		_add_fuel(mi)
 		return
 	if info.has("hinge") or info.has("slide") or info.has("spin") or info.has("swings") or info.has("cloth") or _loose(info):   # a door, a drawer, a wheel, a hanging lamp, a curtain or a loose thing has a body of its own
 		return
@@ -1035,6 +1036,17 @@ func _add_collision(mi: MeshInstance3D) -> void:
 		_static_body(mi, Layers.WORLD, true).add_child(_shape(world_shape))
 	else:
 		_static_body(mi, Layers.FURNITURE, true).add_child(_box(mi))
+
+
+# Hedges, bushes and the crowns of trees stop nobody, so they have no shape for hands or feet. Fire and
+# water still find them.
+func _add_fuel(mi: MeshInstance3D) -> void:
+	if mi.mesh == null or not preload("res://lib/fuel.gd").of(preload("res://lib/fuel.gd").of_part(mi)).burns:
+		return
+	var leafy := ConcavePolygonShape3D.new()
+	leafy.backface_collision = true
+	leafy.set_faces(mi.mesh.get_faces())
+	_static_body(mi, Layers.FUEL, true).add_child(_shape(leafy))
 
 
 func _static_body(mi: MeshInstance3D, layer: int, in_solids: bool) -> StaticBody3D:
@@ -1908,6 +1920,8 @@ func show_ink(silhouette: float, line_width: float) -> void:
 			n.visible = line_width > 0.0
 	ink_material.set_shader_parameter("ink", silhouette)
 	line_material.set_shader_parameter("width_px", line_width)
+	if is_instance_valid(Fire.blaze):
+		Fire.blaze.view.show_ink(silhouette > 0.0, silhouette)
 
 
 # A room's lights, off or on. No lamps are simulated: the house is drawn in flat colours, and lamps

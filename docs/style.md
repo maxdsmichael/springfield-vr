@@ -46,6 +46,23 @@ Keep the deep blue at night. A few stars have four short points. The others are 
 | Overcast | `#BDCFDE` to `#4F638A` | Two banks with scalloped edges, darker in a storm |
 | Snow on grass | `#B3CFED` and `#EDF7FF` | Blue shade and a bright top |
 
+### Fire
+
+Every fire in the house is drawn the same way, from a candle to a burning fence. A flame is flat colour in three layers, one inside the other, with rounded sides and one point. The ink goes round the whole fire and not round each flame in it. Smoke is a trail of puffs with one outline.
+
+| Where | Colour | Note |
+|---|---|---|
+| Flame | `#FFE857`, `#FF8F1C`, `#F54C0D` | core, body and rim |
+| Gas flame | `#C7F0FF`, `#339EFF`, `#1F57E6` | the same three; a candle and a lighter have a blue foot |
+| Embers and sparks | `#FFDB66`, `#FF8C1A`, `#DB3D0A`, `#73170A` | from young to dying; the second and third are also the glowing edge of burning paper and cloth |
+| Coals and their ash | `#2B211F`, `#615954` | in the hearth |
+| Burnt wood, paper and cloth | `#A85C25`, `#592E17`, `#181113` | singed, brown and black towards the fire |
+| Ash and soot | `#4F474C` | where wood has burnt right down, and on what cannot burn |
+| Smoke | `#4C474F` | paler from paper and leaves, `#221E21` from plastic and rubber |
+| Steam | `#F2F7FF` | |
+| Light on the walls | `#FF8A29` | |
+| Ink | `#1A1010` | the Outlines setting takes it off flames and smoke too |
+
 ### Autumn leaves
 
 Keep the hedges green. Give each tree a different mix of gold `#FFCB49`, orange `#ED7233`, red `#D8462D` and brown `#97512C`. Match the fallen leaves to the tree above them.

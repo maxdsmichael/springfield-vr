@@ -53,6 +53,8 @@ SLICE_NEEDS = {
     'umbrella': {'front-hall'},
     'rain-runoff': {'front-porch', 'back-yard', 'garage', 'living-room', 'front-hall', 'kitchen'},
     'scorch': {'living-room'},
+    'fire': {'living-room', 'front-hall', 'front-porch', 'barts-room'},
+    'fire-view': {'front-hall', 'front-porch'},
     'lighter-fluid': {'living-room', 'back-yard'},
     'perf-mirror': {'half-bath'},
     'outlines': set(),

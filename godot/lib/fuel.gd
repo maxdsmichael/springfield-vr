@@ -1,0 +1,250 @@
+# What a surface is made of, as far as fire cares: how hot it must get to catch, how long a patch of it
+# burns, how much water stays on it. One table, so every curtain burns like a curtain and nobody marks a
+# single prop as burnable. Fire asks on() about the spot it touches, and gets one of these.
+#
+# This is not Matter.surface(). That one names a sound: it calls a cork board rubber, sand grass, and
+# whatever says nothing wood, which is right for a knock and wrong for a flame. Here a surface nobody
+# named is read from its kind, its name and its paint, and what is still unknown does not burn.
+#
+# To make one part burn differently, give it "burns" in its room's spec (docs/room-spec.md), or a body
+# made in code the meta "burns". To add a material, add a line.
+#   catches   kelvin above the air at which it catches. Left out: it never burns, it only takes soot
+#   heats     kilojoules that warm a square metre of its face by one kelvin: low catches fast
+#   lasts     seconds one patch burns, for a piece as thick as `thick`. Thicker lasts longer
+#   gives     kilowatts from a burning square metre
+#   holds     litres of water that stay on a square metre
+#   eaten     it burns away to nothing. The rest stays standing, black
+extends RefCounted
+
+const TABLE := {
+	"paper": {"catches": 210.0, "heats": 0.15, "lasts": 4.0, "gives": 300.0, "holds": 0.35, "eaten": true, "thick": 0.003},
+	"leaves": {"catches": 210.0, "heats": 0.15, "lasts": 5.0, "gives": 260.0, "holds": 0.3, "eaten": true, "thick": 0.05},
+	"cloth": {"catches": 270.0, "heats": 0.35, "lasts": 9.0, "gives": 280.0, "holds": 0.8, "eaten": true, "thick": 0.006},
+	"foliage": {"catches": 280.0, "heats": 0.6, "lasts": 14.0, "gives": 350.0, "holds": 0.15, "thick": 0.3},
+	"carpet": {"catches": 300.0, "heats": 0.9, "lasts": 40.0, "gives": 250.0, "holds": 1.0, "thick": 0.01},
+	"upholstery": {"catches": 280.0, "heats": 0.6, "lasts": 70.0, "gives": 300.0, "holds": 1.2, "thick": 0.3},
+	"wood": {"catches": 330.0, "heats": 1.2, "lasts": 130.0, "gives": 250.0, "holds": 0.25, "thick": 0.02},
+	"picture_frame": {"catches": 320.0, "heats": 0.9, "lasts": 60.0, "gives": 250.0, "holds": 0.2, "thick": 0.02},
+	"shingle": {"catches": 350.0, "heats": 1.6, "lasts": 200.0, "gives": 300.0, "holds": 0.1, "thick": 0.02},
+	"plastic": {"catches": 380.0, "heats": 2.2, "lasts": 60.0, "gives": 350.0, "holds": 0.03, "thick": 0.02},
+	"rubber": {"catches": 400.0, "heats": 3.0, "lasts": 120.0, "gives": 400.0, "holds": 0.03, "thick": 0.02},
+	# These take soot and never burn.
+	"metal": {"heats": 3.0, "holds": 0.03}, "sheet_metal": {"heats": 1.5, "holds": 0.03},
+	"glass": {"heats": 3.0, "holds": 0.03}, "ceramic": {"heats": 4.0, "holds": 0.05},
+	"concrete": {"heats": 8.0, "holds": 0.3}, "plaster": {"heats": 5.0, "holds": 0.3},
+	"brick": {"heats": 8.0, "holds": 0.3}, "stone": {"heats": 8.0, "holds": 0.1},
+	"slate": {"heats": 6.0, "holds": 0.1}, "asphalt": {"heats": 8.0, "holds": 0.2},
+	"soil": {"heats": 8.0, "holds": 2.0}, "grass": {"heats": 6.0, "holds": 1.5},
+	"ice": {"heats": 20.0, "holds": 0.0}, "unknown": {"heats": 5.0, "holds": 0.0},
+}
+const AIR := 0.035       # kW a square metre loses for each kelvin it is above the air
+const SPREADS := 24.0    # kW a square metre that a burning patch gives the one beside it (lib/blaze.gd)
+
+# A part that names no material is read from its kind, then its name, then its paint: the first line that
+# fits. Names go before paints because one paint colours many things. These were checked against every
+# unnamed part of the house and the town, and docs/room-spec.md says how to name one instead.
+const SETTLED := [   # a few paints say it for certain
+	["metal", "^(gondola|gondola base|cooler steel|cooler inside|steel|chrome)$"],
+	["glass", "^cooler glass$"],
+]
+const NAMES := [
+	["wood", "^side table"],
+	["picture_frame", "^(poster|portrait|pony picture|jazz picture|moving picture|wall pictures)|shift photo|corner picture"],
+	["cloth", "^canvas hammock|cot (mattress|blanket)|\\bvelvet$|trophy case back|student bench \\d+ (back|seat)"],
+	["soil", "\\bsoil$"],
+	["foliage", "\\baloe\\b"],
+	["stone", "chalkboard slate"],
+	["paper", "^form boxes|^book row|\\bbooks\\b|copy paper|garland|boat sign|drawings|poster|notice board|menu board|lunch queue|^river |\\bcork$|dartboard"],
+	["glass", "tv screen|vending glass|freezer body"],
+	["plastic", "^tv$|^moving tv (knob|button)|record knob|vending button|exit sign|\\bclock$|pencils$|floor marks|^(star )?toy box$"],
+	["metal", "cold cupboard|^breaker cabinet|lockers?\\b|locker (bank|pair|plinth)|^tank rail|^register$|antenna|tape hook|\\block$|\\blamps? |\\blamp$|ceiling (bulb|lamp)|tool chest|xylophone|vending|gauge|^basement door$|^(lift frame|pull)$|office files"],
+	["wood", "closet|bookcase|bookshelf|cubby|pigeonhole|counter|desk|bench|trough|chime post|cradle|umbrella stand|curtains|frame"],
+]
+const PAINTS := [
+	["shingle", "^(flanders |doghouse )?roof$|^slot 0$"],
+	["brick", "brick"],
+	["concrete", "chimney|coping|hearth|firebox|concrete|joint|kerb"],
+	["glass", "glass|mirror$|viewer"],
+	["foliage", "leaf|hedge"],
+	["soil", "soil|^sand$"],
+	["cloth", "fabric|vinyl|velvet|felt|linen|cushion|denim|crimson"],
+	["ceramic", "porcelain|\\btile|\\btub\\b"],
+	["metal", "chest red|chrome|steel|locker|gondola|console$|cooler|grate|pipe$|^metal|bracket|^brass$|gold$|kitchen green"],
+	["paper", "^paper |cardboard|comic|note cream"],
+]
+const PREFIX := "^(shell|fitted|door bevel|door|prop|part|model|dots|cap)\\s+"
+const SHELL := ["wall", "floor", "trim", "ceiling", "beyond", "sky"]
+
+
+class Stuff:
+	var name: String
+	var catches: float
+	var heats: float
+	var lasts: float
+	var gives: float
+	var holds: float
+	var eaten: bool
+	var thick: float
+	var burns: bool
+	var crosses: float   # seconds a flame needs to cross one patch sideways
+
+
+static var _stuffs := {}
+static var _rules := {}      # "settled", "names", "paints" -> the lines above with their patterns ready
+static var _prefix: RegEx
+
+
+# Read once at the start: a pattern made as a flame first touches a wall would be a hitch.
+static func ready_up() -> void:
+	if not _stuffs.is_empty():
+		return
+	for name: String in TABLE:
+		var line: Dictionary = TABLE[name]
+		var s := Stuff.new()
+		s.name = name
+		s.burns = line.has("catches")
+		s.catches = line.get("catches", INF)
+		s.heats = line.heats
+		s.lasts = line.get("lasts", 0.0)
+		s.gives = line.get("gives", 0.0)
+		s.holds = line.holds
+		s.eaten = line.get("eaten", false)
+		s.thick = line.get("thick", 0.02)
+		s.crosses = -s.heats / AIR * log(1.0 - s.catches * AIR / SPREADS) if s.burns else 0.0
+		_stuffs[name] = s
+	_prefix = RegEx.create_from_string(PREFIX)
+	for list: Array in [["settled", SETTLED], ["names", NAMES], ["paints", PAINTS]]:
+		_rules[list[0]] = list[1].map(func(line: Array) -> Array: return [line[0], RegEx.create_from_string(line[1])])
+
+
+static func of(name: String) -> Stuff:
+	ready_up()
+	return _stuffs.get(name, _stuffs.unknown)
+
+
+# What fire finds at `at` on a body, where it struck that body's shape `shape` (-1: not known).
+static func on(body: Object, shape := -1, at := Vector3.INF) -> Stuff:
+	return of(name_on(body, shape, at))
+
+
+static func name_on(body: Object, shape := -1, at := Vector3.INF) -> String:
+	if body == null:
+		return "unknown"
+	if shape >= 0 and body is CollisionObject3D:   # one body can stand for many things: the town's fences
+		var owner: Object = body.shape_owner_get_owner(body.shape_find_owner(shape))
+		if owner and owner.has_meta(&"burns"):
+			return owner.get_meta(&"burns")
+	if body.has_meta(&"burns"):
+		return body.get_meta(&"burns")
+	if body.has_meta(&"surface"):
+		return body.get_meta(&"surface")
+	var thing := Holdable.of(body)
+	if thing is Cloth:
+		return "cloth"
+	var part := Matter._struck_part(body, shape)
+	if part == null:
+		return "unknown"
+	var boxed := _boxed(part, at)
+	if boxed:
+		return boxed
+	return of_part(part, thing)
+
+
+# What one drawn part is made of. Worked out once for each.
+static func of_part(part: Node, thing: Holdable = null) -> String:
+	if not part.has_meta(&"fuel"):
+		part.set_meta(&"fuel", _named(part, thing))
+	return part.get_meta(&"fuel")
+
+
+# A part made of several things says which box of it is what (tools/blender/build_room.py).
+static func _boxed(part: Node, at: Vector3) -> String:
+	var info := House.extras(part)
+	if not at.is_finite() or not info.has("contact_boxes"):
+		return ""
+	var point: Vector3 = part.to_local(at)
+	var bounds: Array = info.contact_boxes
+	var names: PackedStringArray = info.contact_surfaces.split("|")
+	for i in names.size():
+		var lo := Vector3(bounds[i * 6], bounds[i * 6 + 1], bounds[i * 6 + 2])
+		var hi := Vector3(bounds[i * 6 + 3], bounds[i * 6 + 4], bounds[i * 6 + 5])
+		if AABB(lo, hi - lo).grow(0.004).has_point(point):
+			return names[i]
+	return ""
+
+
+static func _named(part: Node, thing: Holdable) -> String:
+	var node := part
+	while node:   # said outright, by itself or by the prop it is a part of
+		var info := House.extras(node)
+		if info.has("burns"):
+			return info.burns
+		if info.has("cloth"):
+			return "cloth"
+		if info.has("surface") or info.has("material"):
+			var said: String = info.get("surface", info.get("material", ""))
+			if said == "grass" and not info.get("kind", "prop") in SHELL:
+				return "foliage"   # a hedge or a pot plant: it rustles like the lawn, and burns like a bush
+			if said == "cloth" and _upholstered(node, thing):
+				return "upholstery"
+			return said
+		if info.get("handle", false):
+			return "metal"
+		if info.get("kind", "") in SHELL:
+			break
+		node = node.get_parent()
+	return _read(part)
+
+
+# Bedding and seats are cloth over something thick. They blacken where a rag is gone in seconds.
+static func _upholstered(part: Node, thing: Holdable) -> bool:
+	if not part is MeshInstance3D or part.mesh == null:
+		return false
+	var size: Vector3 = part.mesh.get_aabb().size
+	return minf(size.x, minf(size.y, size.z)) > 0.1 or (thing == null and size.length() > 1.6)
+
+
+static func _read(part: Node) -> String:
+	ready_up()
+	var kind: String = House.extras(part).get("kind", "prop")
+	var name := String(part.name).to_lower()
+	if kind in ["ceiling", "sky", "beyond"] or name == "stairwell lid":
+		return "plaster" if kind != "beyond" else "unknown"
+	if kind == "trim" and ("roof" in name or "gable" in name):
+		return "shingle"
+	var paint := paint_of(part)
+	if kind == "wall" and paint in ["wall", "flanders wall", ""]:
+		return "wood" if _outdoors(part) else "plaster"   # a yard's walls are the house's painted siding
+	for line: Array in _rules.settled:
+		if line[1].search(paint):
+			return line[0]
+	for line: Array in _rules.names:
+		if line[1].search(name):
+			return line[0]
+	for line: Array in _rules.paints:
+		if line[1].search(paint):
+			return line[0]
+	return "unknown" if kind == "wall" else "wood"   # what is left is joinery: skirting, doors, cabinets, shelves, posts
+
+
+# The name its paint has in Blender, without the word that says which list it came from.
+static func paint_of(part: Node) -> String:
+	if not part is MeshInstance3D or part.mesh == null or part.mesh.get_surface_count() == 0:
+		return ""
+	var paint: Material = part.get_active_material(0)
+	if paint == null:
+		return ""
+	var name := paint.resource_name.to_lower()
+	var dot := name.rfind(".")
+	if dot > 0 and name.substr(dot + 1).is_valid_int():
+		name = name.left(dot)
+	return _prefix.sub(name.strip_edges(), "")
+
+
+static func _outdoors(part: Node) -> bool:
+	var node := part
+	while node:
+		if String(node.name).ends_with("front-porch") or String(node.name).ends_with("back-yard"):
+			return true
+		node = node.get_parent()
+	return false

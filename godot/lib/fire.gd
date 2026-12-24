@@ -1,8 +1,12 @@
-# Shared cel-shaded fire, cartoon smoke/steam puffs, vessel boiling, and flammable prop scorching.
-# Uses low-poly unshaded meshes with the house's inverted-hull ink outlines so there is zero alpha-sorting
-# overdraw on Quest 3 and every puff reads like classic Simpsons cel animation.
+# The front door to everything that burns, smokes, steams or scorches. What burns and what that does to
+# the things round it is one simulation for the whole world (lib/blaze.gd). An appliance hands its
+# flames to it with light() and takes them back with put_out(); water comes in through wet() and
+# douse(); and the small black mark a wick leaves is made here (scorch_mark).
 class_name Fire
 extends RefCounted
+
+const Flame := preload("res://lib/flame.gd")
+static var blaze: Node          # everything that burns (lib/blaze.gd), made with the house (here)
 
 const GROUP := "fire_sources"   # nodes providing `flame_points() -> Array[Vector3]`; each calls Fire.changed() when it lights or goes out
 const SCORCHED_META := "fire_oven_paints"
@@ -15,8 +19,6 @@ const MARK_GROWS := 0.72        # seconds per unit of wick exposure
 const Patch := preload("res://lib/scorch_patch.gd")
 const DIRECTIONS := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 
-static var _puff_mesh: SphereMesh
-static var _flame_mesh: PrismMesh
 static var hood_suction_at := Vector3.INF   # set by range_hood.gd while its exhaust fan runs
 static var marks := []          # the scorch marks (MeshInstance3D), oldest first. One may have gone with what it was on
 static var _marks_made := 0
@@ -49,83 +51,86 @@ static var _beds: Array[AABB] = []      # the beds (BED) of the lit fires: light
 # near one of its few flame points.
 const BED := AABB(Vector3(-0.22, -0.10, -0.22), Vector3(0.44, 0.36, 0.44))
 
-# Puffs are used again rather than made and freed: a sizzling fire made dozens a second, each a new node,
-# a new material and an outline. They live under one node at the world's origin (_puff_root).
-static var _puffs: Array = []           # puffs that are done, ready to be used again
-static var _puff_root: Node3D
-static var _puff_paint := {}            # one unshaded material per colour, shared by every puff of it
-static var _house: Node                 # for its ink material
 static var _bursts: Array = []          # [place, msec, strength] of the steam bursts just made (spawn_steam_burst)
 
 static var _heat_probe: PhysicsShapeQueryParameters3D
 static var _heat_box: BoxShape3D
 
 
-static func _ensure_meshes() -> void:
-	if _puff_mesh == null:
-		_puff_mesh = SphereMesh.new()
-		_puff_mesh.radial_segments = 8
-		_puff_mesh.rings = 5
-		_puff_mesh.radius = 0.5
-		_puff_mesh.height = 1.0
-	if _flame_mesh == null:
-		_flame_mesh = PrismMesh.new()
-		_flame_mesh.size = Vector3(1.0, 1.0, 1.0)
+# Made once, as the house is built (House.build), with what draws it.
+static func here(app: Node) -> void:
+	var drawing: GDScript = load("res://lib/blaze_view.gd")
+	blaze = drawing.Core.new()
+	blaze.app = app
+	blaze.view = drawing.new()
+	blaze.view.app = app
+	blaze.view.blaze = blaze
+	app.add_child(blaze)
+	app.add_child(blaze.view)
 
 
-# Spawns a cel-shaded cartoon smoke or steam puff that rises, wobbles, swells, and shrinks cleanly to zero.
-# `parent` only says which world it is in: every puff hangs under one node at the origin, and moves in the world.
-static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032, rise := 0.36, life := 1.0, outlined := true) -> MeshInstance3D:
-	if parent == null or not parent.is_inside_tree():
-		return null
-	_ensure_meshes()
-	var tree := parent.get_tree()
-	if _puff_root == null or not is_instance_valid(_puff_root) or not _puff_root.is_inside_tree():
-		_puff_root = Node3D.new()   # under the root, not the House: the House takes each Node3D child of its own for a room
-		_puff_root.name = "Fire puffs"
-		tree.root.add_child(_puff_root)
-		_puffs.clear()
-	var puff: _Puff = null
-	while puff == null and not _puffs.is_empty():
-		puff = _puffs.pop_back()
-		if not is_instance_valid(puff):
-			puff = null
-	if puff == null:
-		puff = _Puff.new()
-		puff.mesh = _puff_mesh
-		_puff_root.add_child(puff)
-	var mat: StandardMaterial3D = _puff_paint.get(colour)
-	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = colour
-		_puff_paint[colour] = mat
-	puff.material_override = mat
-	puff.max_radius = radius
-	puff.rise_speed = rise
-	puff.life = maxf(life, 0.15)
-	puff.age = 0.0
-	puff.phase = randf() * TAU
-	puff.drift = Vector3(randf_range(-0.08, 0.08), 0.0, randf_range(-0.08, 0.08))
-	puff.position = at   # the root is at the origin
-	puff.scale = Vector3.ONE * (radius * 0.45)
-	if outlined and puff.hull == null:
-		if _house == null or not is_instance_valid(_house):
-			_house = tree.root.find_child("House", true, false)
-		if _house and _house.has_method("outline"):
-			puff.hull = MeshInstance3D.new()
-			puff.hull.mesh = _puff_mesh
-			puff.hull.material_override = _house.ink_material
-			puff.add_child(puff.hull)
-	if puff.hull != null:
-		puff.hull.visible = outlined
-	puff.visible = true
-	puff.set_process(true)
-	return puff
+# A flame is lit: from now on it heats what it touches and what hangs over it, lights what waits to be
+# lit, singes hands, and is drawn. Safe to call for one that is lit already.
+static func light(flame: Flame) -> void:
+	if is_instance_valid(blaze):
+		blaze.light(flame)
+
+
+static func put_out(flame: Flame) -> void:
+	if is_instance_valid(blaze):
+		blaze.put_out(flame)
+
+
+# A door between a flame and the room: shut in, it burns on and reaches nothing.
+static func shut_in(flame: Flame, on: bool) -> void:
+	if is_instance_valid(blaze):
+		blaze.shut(flame, on)
+
+
+# This waits to be lit: a wick, soaked coals, leaves. While it waits, each flame that takes its turn is
+# handed to its kindle(flame), which says whether that flame is anywhere near.
+static func waits(thing: Node, yes: bool) -> void:
+	if not is_instance_valid(blaze):
+		return
+	if not yes:
+		blaze.waiting.erase(thing)
+	elif not blaze.waiting.has(thing):
+		blaze.waiting.append(thing)
+
+
+# Water lands on a disc of a surface: `litres` of it, on `solid`. What burns there, is hot, or can hold
+# water takes its share, each drop once. Returns the litres it took; the rest is still the caller's.
+static func wet(at: Vector3, out: Vector3, radius: float, litres: float, solid: Object = null, shape := -1) -> float:
+	return blaze.wet(at, out, radius, litres, solid, shape) if is_instance_valid(blaze) and litres > 0.0 else 0.0
+
+
+# The small black mark a flame leaves where it licks at a thing, finer than the patches the simulation
+# keeps. `at` and `out` are what the physics met; the mark lies on the nearest face that is drawn.
+static func leave_mark(body: Object, flame: Vector3, at: Vector3, out: Vector3, radius: float, dt: float, strength: float) -> void:
+	if body is SoftBody3D:
+		_singe(body, at, radius, dt * strength / MARK_GROWS)
+		return
+	var solid := body as CollisionObject3D
+	var thing := _receiver(solid)
+	if thing == null:
+		return
+	var face := _drawn(thing, at + out * 0.03, at - out * 0.03)
+	if face.is_empty():
+		face = _drawn(thing, flame, flame + (at - flame) * 1.5)
+	_expose(solid, face, radius, dt, strength / MARK_GROWS)
+
+
+# A round puff of smoke or steam that rises, wobbles, swells, and shrinks to nothing (lib/blaze_view.gd).
+# `parent` only says that whoever asks is still in the world.
+static func spawn_puff(parent: Node, at: Vector3, colour: Color, radius := 0.032, rise := 0.36, life := 1.0, outlined := true) -> void:
+	if parent and parent.is_inside_tree() and is_instance_valid(blaze):
+		blaze.view.puff(at, colour, radius, rise, life, outlined)
 
 
 # Checks if any active fire source (lit lighter, stove burner, candle, fireplace, BBQ) has a flame within `within` m of `at`.
 static func any_flame_near(tree: SceneTree, at: Vector3, within := 0.11, ignore: Node = null, sources := GROUP) -> bool:
+	if is_instance_valid(blaze) and blaze.any_near(at, within, ignore, sources if sources != GROUP else &""):
+		return true
 	if sources != GROUP:   # another group (the fireplace asks only its lighters): ask them now
 		for src in tree.get_nodes_in_group(sources):
 			if src == ignore or not src.has_method("flame_points"):
@@ -606,7 +611,7 @@ static func _trace(node: Node3D, from: Vector3, to: Vector3, span: AABB, face: D
 		return
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
-		if mi.name == &"Lines" or String(mi.name).begins_with("Ink"):
+		if mi.name == &"Lines" or mi.name == &"Burn" or String(mi.name).begins_with("Ink"):
 			return
 		if mi.mesh and mi.is_visible_in_tree() and span.intersects(mi.global_transform * mi.mesh.get_aabb()):
 			var faces := mi.mesh.generate_triangle_mesh()
@@ -706,6 +711,8 @@ static func clear_marks(only_on: Node = null) -> void:
 
 
 static func restore_all_scorched(tree: SceneTree) -> void:
+	if is_instance_valid(blaze):
+		blaze.clear()
 	clear_marks()
 	for h in tree.get_nodes_in_group(Holdable.GROUP):
 		if h is Carried and h.has_meta(SCORCHED_META):
@@ -713,34 +720,3 @@ static func restore_all_scorched(tree: SceneTree) -> void:
 	for v in tree.get_nodes_in_group(Vessel.GROUP):
 		if v.has_meta("water_temp"):
 			v.set_meta("water_temp", 0.0)
-
-
-class _Puff extends MeshInstance3D:
-	var max_radius := 0.035
-	var rise_speed := 0.36
-	var life := 1.0
-	var age := 0.0
-	var phase := 0.0
-	var drift := Vector3.ZERO
-	var hull: MeshInstance3D   # its ink outline, made the first time it is used outlined
-
-	func _process(dt: float) -> void:
-		age += dt
-		var t := age / life
-		if t >= 1.0:   # done: hidden, and kept to be used again
-			visible = false
-			set_process(false)
-			Fire._puffs.append(self)
-			return
-		var vel := Vector3(drift.x + sin(age * 4.5 + phase) * 0.05, rise_speed * (1.0 - 0.35 * t), drift.z + cos(age * 4.1 + phase) * 0.05)
-		if Fire.hood_suction_at != Vector3.INF:
-			var to_hood := Fire.hood_suction_at - position
-			if to_hood.length() < 0.85 and to_hood.y > -0.05:
-				vel = vel.lerp(to_hood.normalized() * 0.95, 0.65)
-		position += vel * dt   # its parent is at the origin, so this is where it is in the world
-		var env := sin(minf(t * 1.35, 1.0) * PI)
-		if t < 0.25:
-			env = lerpf(0.35, 1.0, t / 0.25)
-		else:
-			env = maxf(0.02, 1.0 - (t - 0.25) / 0.75)
-		scale = Vector3.ONE * (max_radius * 2.0 * env)

@@ -5,10 +5,8 @@
 #   swaying cel-shaded blue/gold teardrop flame at the steel wand tip.
 # - Tapping the top thumb button latches the flame ON/OFF so you can even toss a lit lighter straight
 #   into a lighter-fluid-soaked hollow kettle barbecue bowl from a safe distance!
-# - Registers in `Fire.GROUP` (`flame_points()`) so touching its flame to soaked BBQ coals, fireplace
-#   logs, or dining-room candlesticks ignites them naturally.
-# - Held within a few centimetres of any solid thing, the flame leaves a small scorch mark on it
-#   (Fire.scorch_mark): never on water, and "Tidy the room" wipes them.
+# - The flame is one of the house's own (lib/flame.gd, Fire.light): it lights soaked coals, logs and
+#   candle wicks, scorches what it is held to, sets paper and cloth alight, and singes the other hand.
 # - Sleeps (`set_process(false)`) whenever unheld and unlit.
 extends Node3D
 
@@ -20,21 +18,14 @@ var latched := false
 
 var _tip_local := Vector3(0.124, 0.008, 0.0)
 var _wand_dir_local := Vector3.RIGHT
-var _flame_root: Node3D
-var _outer_flame: MeshInstance3D
-var _inner_flame: MeshInstance3D
+var _flame := Fire.Flame.new()
 var _trigger_was := false
 var _thumb_was := false
-var _flicker_t := 0.0
-var _previous_tip := Vector3.INF
 
 
 func setup(p: Node3D, main: Node) -> void:
 	app = main
 	prop = p as MeshInstance3D
-	# Keep the previous tip until the wicks, coals and logs have all
-	# checked this physics step, then remember the new one.
-	process_physics_priority = 1
 	add_to_group(Fire.GROUP)
 	add_to_group(&"hearth_lighters")
 
@@ -44,7 +35,16 @@ func setup(p: Node3D, main: Node) -> void:
 			break
 
 	_detect_wand_tip()
-	_build_flame_meshes()
+	_flame.feed = self
+	_flame.on = prop
+	_flame.at = _tip_local
+	_flame.tall = 0.042
+	_flame.wide = 0.017
+	_flame.gas = 0.45
+	_flame.power = 0.1
+	_flame.sears = 0.75
+	if carried != null:
+		_flame.own = [carried.body.get_rid()]
 
 	if carried != null:
 		carried.taken.connect(_on_taken)
@@ -102,72 +102,6 @@ func _detect_wand_tip() -> void:
 		_tip_local = mid + _wand_dir_local * (span * 0.5 + 0.008)
 
 
-func _build_flame_meshes() -> void:
-	_flame_root = Node3D.new()
-	_flame_root.name = "LighterFlame"
-	_flame_root.visible = false
-	prop.add_child(_flame_root)
-	_flame_root.position = _tip_local
-
-	var teardrop := _make_teardrop_flame_mesh(0.0085, 0.042)
-	_outer_flame = MeshInstance3D.new()
-	_outer_flame.set_meta("no_ink", true)
-	_outer_flame.mesh = teardrop
-	_outer_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var outer_mat := StandardMaterial3D.new()
-	outer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outer_mat.albedo_color = Color(1.0, 0.66, 0.12)
-	_outer_flame.material_override = outer_mat
-	_flame_root.add_child(_outer_flame)
-
-	_inner_flame = MeshInstance3D.new()
-	_inner_flame.set_meta("no_ink", true)
-	_inner_flame.mesh = _make_teardrop_flame_mesh(0.0046, 0.021)
-	_inner_flame.position = Vector3(0.0, 0.001, 0.0)
-	_inner_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var inner_mat := StandardMaterial3D.new()
-	inner_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	inner_mat.albedo_color = Color(0.32, 0.72, 1.0)
-	_inner_flame.material_override = inner_mat
-	_flame_root.add_child(_inner_flame)
-
-
-static func _make_teardrop_flame_mesh(max_r: float, h: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var prof := [
-		Vector2(max_r * 0.30, 0.0),
-		Vector2(max_r * 0.92, h * 0.18),
-		Vector2(max_r * 1.00, h * 0.38),
-		Vector2(max_r * 0.72, h * 0.64),
-		Vector2(max_r * 0.34, h * 0.86),
-		Vector2(max_r * 0.04, h),
-	]
-	var sides := 10
-	var rings: Array = []
-	for k in prof.size():
-		var r: float = prof[k].x
-		var y: float = prof[k].y
-		var ring: Array[Vector3] = []
-		for s in sides:
-			var a := TAU * float(s) / float(sides)
-			ring.append(Vector3(cos(a) * r, y, sin(a) * r))
-		rings.append(ring)
-	for k in range(prof.size() - 1):
-		var r0: Array[Vector3] = rings[k]
-		var r1: Array[Vector3] = rings[k + 1]
-		for s in sides:
-			var sn := (s + 1) % sides
-			st.add_vertex(r0[s])
-			st.add_vertex(r1[sn])
-			st.add_vertex(r0[sn])
-			st.add_vertex(r0[s])
-			st.add_vertex(r1[s])
-			st.add_vertex(r1[sn])
-	st.generate_normals()
-	return st.commit()
-
-
 func _on_taken(hand: XRController3D) -> void:
 	_trigger_was = bool(app.grabber.pulling_trigger(hand)) if (app != null and "grabber" in app and hand != null) else false
 	_thumb_was = bool(app.grabber.pressing_thumb(hand)) if (app != null and "grabber" in app and hand != null) else false
@@ -188,10 +122,10 @@ func set_lit(on: bool, click_hand: XRController3D = null) -> void:
 	var changed := (lit != on)
 	lit = on
 	if changed:
-		_previous_tip = Vector3.INF
-		Fire.changed()
-	if _flame_root != null:
-		_flame_root.visible = lit
+		if lit:
+			Fire.light(_flame)
+		else:
+			Fire.put_out(_flame)
 	if changed or click_hand != null:
 		Sounds.play("lighter_click", tip_world(), -5.0, randf_range(0.96, 1.06))
 		if click_hand != null:
@@ -212,24 +146,6 @@ func flame_points() -> Array[Vector3]:
 	return [tip_world() + Vector3(0.0, 0.015, 0.0)]
 
 
-# A spinning, thrown lighter can cross a whole wick in one physics step.
-# Only sweep a continuous flight. Picking up, tidying and tracking snaps
-# must never leave a line of ignition across the room.
-func flame_near(at: Vector3, within: float) -> bool:
-	if not lit:
-		return false
-	var tip := tip_world() + Vector3.UP * 0.015
-	if tip.distance_to(at) <= within:
-		return true
-	if not latched or carried == null or carried.holder or not _previous_tip.is_finite():
-		return false
-	var travel := tip.distance_to(_previous_tip)
-	var max_step := (Carried.TOP_SPEED + Carried.TOP_SPIN * 0.15) * get_physics_process_delta_time()
-	if travel < 0.001 or travel > max_step + 0.015:
-		return false
-	return Geometry3D.get_closest_point_to_segment(at, _previous_tip, tip).distance_to(at) <= within
-
-
 func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 	if not lit or litres <= 0.0005:
 		return false
@@ -242,7 +158,7 @@ func douse_at(at: Vector3, radius: float, litres: float) -> bool:
 	return true
 
 
-func _physics_process(dt: float) -> void:
+func _physics_process(_dt: float) -> void:
 	var hand: XRController3D = carried.holder if carried != null else null
 	if hand != null and app != null and "grabber" in app:
 		var trig := bool(app.grabber.pulling_trigger(hand))
@@ -263,30 +179,12 @@ func _physics_process(dt: float) -> void:
 			set_physics_process(false)
 		return
 
-	_flicker_t += dt * 16.0
-	# Keep the flame standing upright into the world with a gentle lively flicker!
+	# Only a lighter that flies sweeps over what it passes. A hand can snap across the room.
+	if hand != null:
+		_flame.was = Vector3.INF
 	var tip := tip_world()
 	if Fire.on_water(get_tree(), tip + Vector3(0.0, 0.012, 0.0)):
 		douse_at(tip + Vector3(0.0, 0.015, 0.0), 0.10, 0.05)
-		return
-	_previous_tip = tip + Vector3.UP * 0.015
-	var sway_x := sin(_flicker_t * 1.3) * 0.08
-	var sway_z := cos(_flicker_t * 1.1) * 0.08
-	var up := Vector3(sway_x, 1.0, sway_z).normalized()
-	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	var fwd := side.cross(up).normalized()
-	var stretch := 1.0 + 0.14 * sin(_flicker_t * 2.3)
-	_flame_root.global_transform = Transform3D(Basis(side, up * stretch, fwd), tip)
-	Fire.scorch_mark(prop.get_world_3d(), tip + Vector3(0.0, 0.015, 0.0), carried.body if carried != null else null, dt)
-
-	# Singe the OTHER hand if the player holds their free fingers right in the lighter flame!
-	if app != null and "player" in app and app.player != null:
-		for c: XRController3D in app.player.hands:
-			if c == null or c == hand:
-				continue
-			var palm := c.global_transform * Hands.GRIP
-			if palm.distance_to(tip + Vector3(0.0, 0.02, 0.0)) < 0.055:
-				app.player.singe_hand(c, dt, 0.75)
 
 
 func tidy() -> void:
