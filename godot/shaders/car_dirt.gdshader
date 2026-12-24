@@ -85,7 +85,11 @@ void fragment() {
 	vec3 soil = mix(dry_soil, wet_soil, wet * 0.75);
 
 	// Clean paint gleams slightly brighter while freshly wet, plus a brief white cel flash on panel completion:
-	vec3 clean_paint = mix(paint, min(paint * 1.10 + vec3(0.05, 0.06, 0.08), vec3(1.0)), wet * (1.0 - smoothstep(0.0, 0.25, residual)) * 0.65);
+	float fresh = wet;
+#ifdef STUFF
+	fresh *= 1.0 - sky.x;        // but not in the rain: that only makes it darker (soaked)
+#endif
+	vec3 clean_paint = mix(paint, min(paint * 1.10 + vec3(0.05, 0.06, 0.08), vec3(1.0)), fresh * (1.0 - smoothstep(0.0, 0.25, residual)) * 0.65);
 	vec3 surface_col = mix(clean_paint, soil, caked);
 
 	// Frothy white cel suds bead right along the active pressurized wash frontier:
@@ -99,38 +103,25 @@ void fragment() {
 #ifdef STUFF
 	// What lies on the paint does not shine: soil, snow and suds.
 	float bare = clamp(1.0 - 1.9 * caked, 0.0, 1.0) * (1.0 - snow) * (1.0 - clamp(suds, 0.0, 1.0));
-	// Rain wets the paint: it is darker and shines more. Drops stand on what lies flat, and run down the sides.
+	// Rain wets the paint: it is darker and the sky in it is sharper. Drops stand on what lies flat, and run down the sides.
 	float film = sky.x * (1.0 - snow) * (1.0 - metal) * step(0.01, feel.coat);
 	float drop = 0.0;
 	if (film > 0.01) {
-		vec3 lie = normalize(car_normal);
-		float top = smoothstep(0.45, 0.8, lie.y);
-		vec3 lean = vec3(0.0);
-		if (top > 0.01) {
-			vec3 one = beads(car_point.xz * 58.0, 0.70 * film * top);
-			vec3 two = beads(car_point.xz * 25.0 + 7.3, 0.26 * film * top * top);
-			lean = (two.z > one.z ? two : one) * vec3(1.0, 1.0, top);
-			lean = vec3(lean.x, 0.0, lean.y) * lean.z;
-			drop = length(lean) > 0.0 ? max(one.z, two.z) * top : 0.0;
-		} else if (abs(lie.y) < 0.6) {
-			bool sideways = abs(lie.x) > abs(lie.z);
-			vec3 one = runs(vec2(sideways ? car_point.z : car_point.x, car_point.y), 0.7 * film);
-			lean = vec3(sideways ? 0.0 : one.x, -one.y, sideways ? one.x : 0.0) * one.z;
-			drop = one.z;
-		}
+		vec4 water = rain_on(car_point, normalize(car_normal), film);
+		drop = water.w;
 		if (drop > 0.0) {
 			mat3 to_eye = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * transpose(mat3(rest_pose));
-			normal = normalize(normal + to_eye * lean * 0.75);
+			normal = normalize(normal + to_eye * water.xyz * 0.75);
 			bare = max(bare, drop * (1.0 - snow));
 		}
-		surface_col *= 1.0 - 0.20 * film - 0.12 * drop;
+		surface_col *= soaked(film, drop);
 	}
 	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, normal);
 	float along = pow(1.0 - clamp(dot(normal, VIEW), 0.0, 1.0), 5.0);
 	// Lacquer sees the street softly: a sharp line of roofs in it reads as a fold in the metal. Chrome sees it as it is.
-	vec3 seen = around(ray, mix(0.55, feel.rough * 0.5, metal), car_point);
+	vec3 seen = around(ray, mix(lacquer_dull(film), feel.rough * 0.5, metal), car_point);
 	float lacquer = feel.coat * (1.0 - metal);
-	vec3 mirrored = seen * lacquer * (0.05 + 0.62 * along) * (1.0 + 1.3 * film) + mix(vec3(dot(seen, vec3(0.3, 0.55, 0.15))), seen, 0.55) * plain * metal * (0.80 + 0.35 * along);
+	vec3 mirrored = seen * lacquer * lacquer_mirrors(along, film) + mix(vec3(dot(seen, vec3(0.3, 0.55, 0.15))), seen, 0.55) * plain * metal * (0.80 + 0.35 * along);
 	// Paint gives up what the lacquer over it mirrors. Metal has no colour of its own but a dull rest.
 	surface_col = mix(surface_col, surface_col * mix(1.0 - 0.35 * along * lacquer, 0.22, metal), bare);
 	NORMAL = normal;
