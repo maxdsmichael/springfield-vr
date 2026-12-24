@@ -172,8 +172,9 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `laundry_shut`, `laundry_drum` | The basement: the washer lid or dryer door shutting, a drum's soft tick ([sheet](../../rooms/basement/sheet.md)) | Kenney, Impact Sounds and RPG Audio |
 | `mirror_cabinet_open` | Cabinet catch and furnace door release | Recorded magnetic cupboard catch, Freesound, CC0 |
 | `mirror_cabinet_shut` | Bathroom cabinet closing | kbnevel, CC0 ([CREDITS.md](CREDITS.md)) |
-| `curtain_ring_slide_1`, `curtain_ring_slide_2`, `curtain_ring_slide_3`, `curtain_ring_slide_4`, `curtain_ring_slide_5`, `curtain_ring_slide_6`, `curtain_ring_slide_7`, `curtain_ring_slide_8`, `curtain_ring_slide_9` | One ring of a shower curtain or stage curtain sliding a little way along its rail ([behaviours/shower_curtain.gd](../behaviours/shower_curtain.gd)) | shelbyshark, CC0 ([CREDITS.md](CREDITS.md)) |
-| `curtain_ring_clink_1`, `curtain_ring_clink_2` | Two of those rings meeting | shelbyshark, CC0 ([CREDITS.md](CREDITS.md)) |
+| `curtain_ring_slide_1`, `curtain_ring_slide_2`, `curtain_ring_slide_3`, `curtain_ring_slide_4`, `curtain_ring_slide_5`, `curtain_ring_slide_6`, `curtain_ring_slide_7`, `curtain_ring_slide_8`, `curtain_ring_slide_9` | One ring of a shower curtain or stage curtain sliding a little way along its rail ([behaviours/shower_curtain.gd](../behaviours/shower_curtain.gd)) | FOSSarts, CC0 ([CREDITS.md](CREDITS.md)) |
+| `curtain_ring_clink_1`, `curtain_ring_clink_2`, `curtain_ring_clink_3`, `curtain_ring_clink_4` | Two of those rings meeting | FOSSarts, CC0 ([CREDITS.md](CREDITS.md)) |
+| `curtain_ring_scrape` | The soft scrape under those ticks, as long as rings slide. A loop | FOSSarts, CC0 ([CREDITS.md](CREDITS.md)) |
 | `dimmer_click`, `hutch_door_shut` | The dining room: the dimmer, the hutch's lower doors shutting ([sheet](../../rooms/dining-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `chandelier_knock_1`, `chandelier_knock_2`, `chandelier_knock_3`, `chandelier_knock_4` | The dining room's brass chandelier struck | draftcraft over sweet_niche, CC0 ([CREDITS.md](CREDITS.md)) |
 | `chandelier_sway_1`, `chandelier_sway_2`, `chandelier_sway_3` | The same lamp rattling as it swings | toefur, CC0 ([CREDITS.md](CREDITS.md)) |

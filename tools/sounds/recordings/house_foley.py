@@ -7,6 +7,7 @@ See godot/sounds/CREDITS.md for each recording and license.
 """
 import argparse
 import array
+import math
 from pathlib import Path
 
 if __package__:
@@ -166,23 +167,27 @@ CUTS = [
     ('piano_lid_shut_soft.ogg', 528280, 13.8954, 16.2, -3.9, 0, 2.1),
     # It starts with a small catch as the book comes loose. The rub then grows, as a real pull does.
     ('lisa_book_slide.ogg', 683413, .2925, .86, -3.5, 0, .14),
-    # Single rings on a rod (behaviours/shower_curtain.gd plays one for each bit of way a ring slides). The recording
-    # is two quick pulls of a whole curtain. These are the ticks that stand clear of the other rings, each with the
-    # scrape after it (6 has two), and three scrapes from where the pulls begin and end (7 to 9). Those are still of
-    # several rings: no single one stands out. All are about as loud (0.1 s, A-weighted). Shorter than a tenth of a
-    # second, a WAV is smaller than an Ogg and loses nothing.
-    ('curtain_ring_slide_1.wav', 521218, 1.5311, 1.590, -6.6, 0, .03),
-    ('curtain_ring_slide_2.wav', 521218, 1.6447, 1.715, -3.6, 0, .04),
-    ('curtain_ring_slide_3.wav', 521218, 1.7482, 1.795, -2, 0, .03),
-    ('curtain_ring_slide_4.wav', 521218, 1.8804, 1.930, -2.6, 0, .03),
-    ('curtain_ring_slide_5.wav', 521218, 4.3569, 4.410, -4, 0, .03),
-    ('curtain_ring_slide_6.wav', 521218, 4.4643, 4.530, -7.6, 0, .03),
-    ('curtain_ring_slide_7.wav', 521218, 2.000, 2.070, -11.5, 0, .04),
-    ('curtain_ring_slide_8.wav', 521218, 4.385, 4.455, -12.2, 0, .04),
-    ('curtain_ring_slide_9.wav', 521218, 4.010, 4.072, -10.6, 0, .03),
-    # The two sharpest, each near the end of its pull, where the rings run up against each other.
-    ('curtain_ring_clink_1.wav', 521218, 1.9466, 2.010, -2, 0, .04),
-    ('curtain_ring_clink_2.wav', 521218, 4.3193, 4.357, -3.6, 0, .025),
+    # Curtain rings on a rod (behaviours/shower_curtain.gd plays one for each bit of way a ring slides). One hand draws a
+    # bathroom curtain along its rod, slowly and once, and all thirteen are from that one drag. Each starts 3 to 5 ms
+    # before its tick, has the soft scrape that follows it, and fades out before the next tick, after 0.08 s at most: at
+    # a fast pull longer ones run together into a hiss. Shorter than a tenth of a second, a WAV is smaller than an Ogg
+    # and loses nothing.
+    ('curtain_ring_slide_1.wav', 740460, .8190, .8990, -6.1, 0, .068),
+    ('curtain_ring_slide_2.wav', 740460, 1.1880, 1.2450, -6.3, 0, .048),
+    # Here the scrape comes first and the tick 15 ms later.
+    ('curtain_ring_slide_3.wav', 740460, 1.2475, 1.3275, -11.0, 0, .068),
+    ('curtain_ring_slide_4.wav', 740460, 1.6545, 1.7220, -6.1, 0, .057),
+    ('curtain_ring_slide_5.wav', 740460, 1.3575, 1.4375, -7.3, 0, .068),
+    ('curtain_ring_slide_6.wav', 740460, 1.5520, 1.6075, -8.6, 0, .047),
+    ('curtain_ring_slide_7.wav', 740460, 2.1200, 2.2000, -7.5, 0, .068),
+    ('curtain_ring_slide_8.wav', 740460, 1.6085, 1.6540, -8.4, 0, .038),
+    ('curtain_ring_slide_9.wav', 740460, 2.3185, 2.3985, -8.6, 0, .068),
+    # Four hard single knocks of the drag. That two rings meet there is a guess. The second ends before the fourth,
+    # which comes 35 ms after it.
+    ('curtain_ring_clink_1.wav', 740460, .9645, 1.0370, -7.1, 0, .060),
+    ('curtain_ring_clink_2.wav', 740460, 1.7920, 1.8285, -4.1, 0, .025),
+    ('curtain_ring_clink_3.wav', 740460, 2.7830, 2.8630, -6.5, 0, .068),
+    ('curtain_ring_clink_4.wav', 740460, 1.8285, 1.8885, -8.7, 0, .050),
     # An old metal lamp struck with a wooden handle, from a tap to a hard blow. BRASS has what is laid under it.
     ('chandelier_knock_1.ogg', 434331, 14.8169, 15.26, -10.4, 0, .25),
     ('chandelier_knock_2.ogg', 434331, 12.9530, 13.65, -7.7, 0, .35),
@@ -211,7 +216,7 @@ CUTS = [
 # High-pass and more filters for each of those recordings: rumble, a lamp's hum, or one microphone of a pair that
 # stood apart. They are short, dry and heard alone, so they are also saved at the higher quality.
 CLEAN = {
-    528280: (40, ''), 683413: (80, ''), 521218: (300, 'highpass=f=300,pan=mono|c0=c0'),
+    528280: (40, ''), 683413: (80, ''), 740460: (300, 'highpass=f=300,pan=mono|c0=c0'),
     # The lamp hums at 50 Hz. The brass lies under it, so its highs are taken away.
     434331: (180, ''), 280249: (180, ''), 617601: (250, 'lowpass=f=2200,lowpass=f=2200'),
     452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'),
@@ -244,6 +249,12 @@ STRINGS = {
     'piano_lid_shut.ogg': (.08, .30, .02, .12, 8, 650),
     'piano_lid_shut_soft.ogg': (.08, .30, .08, .30, 4, 650),
 }
+
+# The soft scrape that goes on under the ticks of the curtain rings' drag, as a loop: the stretches of it without a
+# tick, end to end. First and last seconds.
+SCRAPE_ID = 740460
+SCRAPE = [(.850, .965), (1.400, 1.545), (1.712, 1.792), (1.905, 2.120), (2.225, 2.315), (2.345, 2.425), (2.665, 2.783),
+          (2.835, 3.003), (3.034, 3.140)]
 
 # Semitones, for the size of the chandelier.
 TRANSPOSE = {434331: -3, 280249: -3, 617601: -3}
@@ -307,6 +318,21 @@ def with_brass(pcm, brass):
     for i, sample in enumerate(brass):
         out[i] += sample * level
     return out
+
+
+def ring_scrape(sources, output):
+    join = round(.015 * RATE)
+    parts = [exact_cut(sources, SCRAPE_ID, start, end) for start, end in SCRAPE]
+    loop = array.array('f', [0]) * sum(len(part) - join for part in parts)
+    at = 0
+    for part in parts:   # each as loud as the next, with equal-power joins, the last one's over the first
+        power = math.sqrt(sum(sample * sample for sample in part) / len(part))
+        for i, sample in enumerate(part):
+            edge = min(1, i / join, (len(part) - 1 - i) / join)
+            loop[(at + i) % len(loop)] += sample / power * math.sin(math.pi / 2 * edge)
+        at += len(part) - join
+    # So soft that the ticks stand some 18 dB over it when the game plays both, as they do in the drag (15 to 25 dB).
+    save(output / 'curtain_ring_scrape.wav', loop + loop[:64], -32, 64 / RATE)   # the join is made already: no fades
 
 
 def door_chime(sources, output):
@@ -400,6 +426,8 @@ def main():
             del pcm[cut:resume + join]
         save(args.output / name, pcm, peak, overlap, *fade, squeeze=SQUEEZE.get(name, 0),
              quality=9 if sound_id in CLEAN else 5)
+    if only is None or SCRAPE_ID in only:
+        ring_scrape(args.sources, args.output)
     if only is None or CHIME_ID in only:
         door_chime(args.sources, args.output)
     if only is None:

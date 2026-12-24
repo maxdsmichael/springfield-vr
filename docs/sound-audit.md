@@ -282,17 +282,20 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `chandelier_sway_3.ogg` | Not heard yet. The short rattle of a lamp, 0.3 s after the knock. CC0. |
 | `crown_cap_1.ogg` | Beer bottle. Clean pop from a CC0 recording. Cut before the cap bounced. |
 | `crown_cap_2.ogg` | Beer bottle. Shorter metal snap from a second CC0 recording. Both takes play without a separate fizz. |
-| `curtain_ring_clink_1.wav` | Not heard yet. The sharpest tick of a pull, for two rings that meet. That they met there is a guess. CC0. |
-| `curtain_ring_clink_2.wav` | Not heard yet. The sharpest tick of a pull, for two rings that meet. That they met there is a guess. CC0. |
-| `curtain_ring_slide_1.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
-| `curtain_ring_slide_2.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
-| `curtain_ring_slide_3.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
-| `curtain_ring_slide_4.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
-| `curtain_ring_slide_5.wav` | Not heard yet. One curtain ring ticking along a rail. CC0. |
-| `curtain_ring_slide_6.wav` | Not heard yet. Two ticks of curtain rings, 0.02 s apart. CC0. |
-| `curtain_ring_slide_7.wav` | Not heard yet. Several curtain rings scraping along a rail at once. No single ring stands out. CC0. |
-| `curtain_ring_slide_8.wav` | Not heard yet. Several curtain rings scraping along a rail at once. No single ring stands out. CC0. |
-| `curtain_ring_slide_9.wav` | Not heard yet. Several curtain rings scraping along a rail at once. No single ring stands out. CC0. |
+| `curtain_ring_clink_1.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_clink_2.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_clink_3.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_clink_4.wav` | Not heard yet. A hard knock out of a slow drag of a curtain, for two rings that meet. That they met there is a guess. CC0. |
+| `curtain_ring_scrape.wav` | Not heard yet. The soft scrape between the ticks of the same drag, as a loop. CC0. |
+| `curtain_ring_slide_1.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_2.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_3.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_4.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_5.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_6.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_7.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_8.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
+| `curtain_ring_slide_9.wav` | Not heard yet. A curtain ring ticking along a rod, out of the same drag. CC0. |
 | `break_ceramic.ogg` | A ceramic cup breaking on kitchen tile. CC0. |
 | `break_glass.ogg` | Legacy recording. The corresponding gameplay cue has numbered takes. |
 | `break_glass_1.ogg` | Keep. Direct CC0 recording edited for playback. |

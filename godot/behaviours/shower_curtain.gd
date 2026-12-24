@@ -2,11 +2,11 @@
 # shared cloth from the spec ("cloth": "curtain"), which slides along its rod on rings when a hand draws
 # it or pushes it aside; this adds what you hear, and lets a hand by a loose thing take that thing.
 #
-# How it sounds: a ring ticks or scrapes for each bit of way that it slides, from where it is on the rod, and
-# clinks when it runs up against the next one. So a curtain drawn slowly gives a few soft single sounds from the
-# rings that move, and one torn open gives a quick run of louder and brighter ones. Every ring has its own pitch
-# and begins with a take of its own. A curtain at rest is silent and this does no work: it only listens to the
-# cloth's `drawn`.
+# How it sounds: a ring ticks for each bit of way that it slides, from where it is on the rod, and clinks when it
+# runs up against the next one. Under the ticks goes one soft scrape for all the rings that slide, from the middle of
+# them. So a curtain drawn slowly gives a few soft single sounds from the rings that move, and one torn open gives a
+# quick run of louder ones. Every ring has its own pitch and begins with a take of its own. A curtain at
+# rest is silent and this does no work: it only listens to the cloth's `drawn`.
 #
 # It gives way to loose things. A curtain hangs a few centimetres inside the tub's front rim, where a
 # rubber duck may sit, and a hand reaching for the duck has its fingertip in the curtain. So a hand that
@@ -23,9 +23,8 @@ const LOUDER := 3.0      # decibels: by so much it must be louder, or voices wou
 const AT_ONCE := 2       # rings that begin in one step. When the cloth jerks many, the others follow a step later, as real ones do
 const EVERY := 0.035     # metres a ring slides from one of its sounds to the next, give or take half...
 const PAUSE := 0.12      # ...and seconds that pass as well, so that a fast one does not buzz
-const FAST := 1.0        # metres a second: a ring this fast is at its loudest and brightest
+const FAST := 1.0        # metres a second: a ring this fast is at its loudest
 const LOUD := -12.0      # decibels: how loud that is
-const DULL := -12.0      # decibels: the treble that a very slow ring lacks (the player's own filter, above 5 kHz)
 const LEAD := 0.024      # seconds of silence before each take, of which a ring skips a chance part (_with_lead)
 const APART := 0.005     # metres past Cloth.GATHERS: rings that touched and came this far apart can clink again
 const HEAVY := 0.85      # the pitch of a stage curtain's hooks: they are bigger than a shower curtain's rings
@@ -46,6 +45,7 @@ class Rings:
 var prop: Node3D
 var curtains: Array[Cloth] = []
 var voices: Array[AudioStreamPlayer3D] = []
+var scrape: AudioStreamPlayer3D   # it plays only while rings slide
 var _busy := PackedInt32Array()   # the physics step in which each voice has played its take out
 var _slides: Array[AudioStream] = []
 var _clinks: Array[AudioStream] = []
@@ -53,10 +53,14 @@ var _pitch := 1.0
 var _begun := 0                   # this step: how many rings have begun...
 var _used := 0                    # ...and a bit for each take they play
 var _step := 0                    # the physics step that _used is of
+var _sliding := 0.0               # metres a second: all the rings that slid since the scrape was last set, together...
+var _where := Vector3.ZERO        # ...and where they were: each one's place times its speed
+var _slid := 0                    # the physics step in which it was last set
 
 
 func setup(the_prop: Node3D, _main: Node) -> void:
 	prop = the_prop
+	set_physics_process(false)
 	_slides = _with_lead(Sounds.takes("curtain_ring_slide"))
 	_clinks = _with_lead(Sounds.takes("curtain_ring_clink"))
 	if prop.find_child("stage curtain rod", true, false):
@@ -72,12 +76,14 @@ func setup(the_prop: Node3D, _main: Node) -> void:
 		return
 	_busy.resize(VOICES)
 	for i in VOICES:
-		var voice := AudioStreamPlayer3D.new()
+		voices.append(AudioStreamPlayer3D.new())
+	scrape = AudioStreamPlayer3D.new()
+	for voice: AudioStreamPlayer3D in voices + [scrape]:
 		voice.unit_size = Sounds.REACH
-		voice.attenuation_filter_db = 0.0   # it has its own (DULL)
-		voices.append(voice)
 		add_child(voice)
 		voice.global_position = curtains[0].part.global_position   # in the room whose walls muffle it
+	scrape.stream = Sounds.looping("curtain_ring_scrape")
+	scrape.pitch_scale = _pitch
 
 
 # A player begins only with a block of the mixer, some 40 to 90 times a second, and a quick run of rings that all
@@ -123,10 +129,14 @@ func _drawn(rings: Rings) -> void:
 		_used = 0
 	var steps := float(Engine.physics_ticks_per_second)
 	var places := rings.cloth._rings
+	var along := rings.cloth._across.normalized()
 	for i in places.size():
 		var way := absf(places[i] - rings.was[i])
 		rings.was[i] = places[i]
 		rings.speed[i] = lerpf(rings.speed[i], way * steps, 0.3)
+		if way > 0.00001:
+			_sliding += rings.speed[i]
+			_where += (rings.cloth._corner + along * places[i]) * rings.speed[i]
 		if i > 0:
 			var gap: float = places[i] - places[i - 1] - Cloth.GATHERS
 			var clash := absf(rings.speed[i] - rings.speed[i - 1])
@@ -139,6 +149,24 @@ func _drawn(rings: Rings) -> void:
 		if way > 0.00001 and rings.to_go[i] < 0.0 and _begun < AT_ONCE:   # one that waited for its turn may hang still by now
 			_ring(rings, i, _slides, 0, rings.speed[i])
 			rings.to_go[i] = randf_range(0.5, 1.5) * (EVERY + PAUSE * rings.speed[i])
+	if _sliding > 0.0:   # not when a hand pulls at rings that have come to the end of the rod
+		set_physics_process(true)
+
+
+# On only while rings slide: the scrape goes with them, and stops soon after them.
+func _physics_process(_dt: float) -> void:
+	var now := Engine.get_physics_frames()
+	if _sliding > 0.0:
+		_slid = now
+		scrape.global_position = _where / _sliding
+		scrape.volume_db = LOUD + linear_to_db(sqrt(maxf(_sliding / FAST, 0.003)))   # as a ring's (_ring), all of them added up
+		if not scrape.playing:
+			scrape.play(randf() * scrape.stream.get_length())
+		_sliding = 0.0
+		_where = Vector3.ZERO
+	elif now - _slid > RESTED:
+		scrape.stop()
+		set_physics_process(false)
 
 
 # One ring is heard, at a speed in metres a second, unless the others drown it out. The energy it gives off grows
@@ -168,7 +196,6 @@ func _ring(rings: Rings, i: int, takes: Array[AudioStream], bits: int, speed: fl
 		voice.stream = takes[pick]
 		voice.pitch_scale = _pitch * (1.0 + 0.06 * sin(i * 2.4)) * lerpf(0.95, 1.05, fast)
 		voice.volume_db = loud
-		voice.attenuation_filter_db = DULL * (1.0 - fast)
 		voice.global_position = rings.cloth._corner + rings.cloth._across.normalized() * rings.was[i]
 		var skipped := randf() * LEAD
 		voice.play(skipped)
