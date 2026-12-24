@@ -27,18 +27,24 @@ float exposure(vec3 p) {
 uniform float daylight = 0.0;
 uniform float open_air = 1.0;      // how far the door of its garage is open, or 2 out in the street (CarWash.weather)
 
-vec3 street(vec3 ray, float dull) {
+vec3 town_seen(vec3 ray, float dull, float rain) {
 	float soft = 0.015 + dull * 0.45;
 	float way = atan(ray.x, ray.z + 1e-5);
 	float roofs = 0.13 + 0.05 * sin(way * 3.0 + 1.0) + 0.025 * sin(way * 7.0 + 2.0);
+	// Wet things mirror sharply, so there the houses beside the street count, not only the skyline far away.
+	roofs += rain * (0.17 + 0.05 * clamp(4.0 * sin(way * 9.0 + 0.5), -1.0, 1.0));
 	vec3 sky = mix(vec3(0.80, 0.91, 0.98), vec3(0.22, 0.47, 0.84), smoothstep(0.10, 0.85, ray.y));
 	vec3 homes = mix(vec3(0.10, 0.14, 0.12), vec3(0.24, 0.20, 0.19), 0.5 + 0.5 * sin(way * 5.0));
 	vec3 ground = mix(vec3(0.42, 0.40, 0.38), vec3(0.17, 0.16, 0.17), smoothstep(-0.10, -0.95, ray.y));
 	vec3 low = mix(ground, homes, smoothstep(-0.04 - soft, -0.02 + soft, ray.y));
 	vec3 seen = mix(low, sky, smoothstep(roofs - soft, roofs + soft, ray.y));
-	seen = mix(seen, vec3(dot(seen, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 0.76, 0.82), weather.x);
+	seen = mix(seen, vec3(dot(seen, vec3(0.3, 0.55, 0.15))) * vec3(0.72, 0.76, 0.82), rain);
 	// By night there is still a little of the sky, and of the street under its lamps.
 	return seen * mix(vec3(0.030, 0.034, 0.055), vec3(1.0), daylight);
+}
+
+vec3 street(vec3 ray, float dull) {
+	return town_seen(ray, dull, weather.x);
 }
 
 // The same for a car in its garage: a dark floor, walls and a paler ceiling, and the street only where the door is open.
@@ -77,6 +83,40 @@ vec3 runs(vec2 at, float share) {
 	float trail = (1.0 - smoothstep(thin * 0.5, thin, abs(side))) * smoothstep(0.10, 0.17, up) * (1.0 - smoothstep(0.35, 0.95, up));
 	float here = step(speck(vec2(lane, floor(down))), share) * (1.0 - smoothstep(0.3, 0.8, fwidth(at.x) * 17.0));
 	return vec3(head > trail ? d : vec2(side / thin, 0.0), max(head, trail * 0.55) * here);
+}
+
+// The drops at a place of the car. facing: the way its skin looks there. film: how wet it is. They stand on what lies flat
+// and run down the sides. Answers how a drop bends the skin there (xyz, in the car's own frame) and how much of it there is.
+vec4 rain_on(vec3 at, vec3 facing, float film) {
+	float top = smoothstep(0.45, 0.8, facing.y);
+	if (top > 0.01) {
+		vec3 one = beads(at.xz * 58.0, 0.70 * film * top);
+		vec3 two = beads(at.xz * 25.0 + 7.3, 0.26 * film * top * top);
+		vec3 lean = two.z > one.z ? two : one;
+		return vec4(vec3(lean.x, 0.0, lean.y) * lean.z * top, max(one.z, two.z) * top);
+	}
+	if (abs(facing.y) < 0.6) {
+		bool sideways = abs(facing.x) > abs(facing.z);
+		vec3 one = runs(vec2(sideways ? at.z : at.x, at.y), 0.7 * film);
+		return vec4(vec3(sideways ? 0.0 : one.x, -one.y, sideways ? one.x : 0.0) * one.z, one.z);
+	}
+	return vec4(0.0);
+}
+
+// Water fills what makes dry lacquer soft. So wet paint is darker, and the sky in it is sharp: seen from above a deep
+// colour, and along the panel a clear picture of the roofs. A bright soft one all over looks like fog on the paint.
+float soaked(float film, float drop) {
+	return 1.0 - 0.29 * film - 0.10 * drop;
+}
+
+// How soft the street is in the lacquer. In dry paint a sharp line of roofs reads as a fold in the metal.
+float lacquer_dull(float film) {
+	return mix(0.55, 0.12, film);
+}
+
+// How much of it the lacquer mirrors. along: 0 looking straight at the panel, 1 looking along it.
+float lacquer_mirrors(float along, float film) {
+	return mix(0.05 + 0.62 * along, 0.045 + 0.90 * along, film);
 }
 #endif
 
