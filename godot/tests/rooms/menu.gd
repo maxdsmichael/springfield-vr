@@ -126,6 +126,7 @@ func _fits() -> void:
 	var panel: Menu = t.app.panel
 	var room := Rect2(Vector2.ZERO, Menu.SIZE).grow(-MARGIN)
 	var seen := []
+	var options := Settings.OPTIONS.filter(func(o: Dictionary) -> bool: return not o.has("town"))
 	for tab: String in Menu.TABS:
 		await _tab(tab)
 		var selected: Button = panel.tabs[tab]
@@ -144,7 +145,7 @@ func _fits() -> void:
 				off.append(c.text)
 		t.check(tab + " keeps labels and buttons inside the screen (%s)" % [off], off.is_empty())
 		var rows := 0
-		for o: Dictionary in Settings.OPTIONS:
+		for o: Dictionary in options:
 			var l: Label = panel.values[o.key]
 			if not l.is_visible_in_tree():
 				continue
@@ -161,7 +162,8 @@ func _fits() -> void:
 		t.check(tab + " only shows its own controls", buttons.size() == Menu.TABS.size() + 1 + rows * 2 + extra)
 		t.app._apply_settings()
 		panel.say("")
-	t.check("all options are available once", seen.size() == Settings.OPTIONS.size() and Settings.OPTIONS.all(func(o: Dictionary) -> bool: return seen.count(o.key) == 1))
+	t.check("the house alone has no row for the town's picture", not panel.values.has("detail") and options.size() == Settings.OPTIONS.size() - 1)
+	t.check("all options are available once", seen.size() == options.size() and options.all(func(o: Dictionary) -> bool: return seen.count(o.key) == 1))
 
 
 func _turn_speed() -> void:

@@ -29,6 +29,7 @@ var festivals := preload("res://town/seasons/festivals.gd").new()
 var squalls := preload("res://town/seasons/squalls.gd").new()
 var seasons := preload("res://town/seasons/calendar.gd").new()
 var light := preload("res://town/sky/daylight.gd").new()
+var picture := preload("res://town/picture_detail.gd").new()
 var _weather_step := Timer.new()
 var _night := false
 var _porch := true
@@ -44,6 +45,7 @@ func _ready() -> void:
 		return
 	_sun_shadows()
 	_build_city()
+	picture.setup(self)
 
 
 # Called while reading the manifest, before the rain shadow is baked.
@@ -345,6 +347,14 @@ func _sun_shadows() -> void:
 		RenderingServer.directional_shadow_atlas_set_size(8192, true)
 	# One step above this looks the same and costs up to 0.7 ms more.
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+
+
+# Hands and thrown things feel best with two steps to a picture. On Low there is one, as on the Quest, where the
+# runtime says how fast its pictures come. A wrong guess would leave pictures without a step.
+func _pc_rate(rate: float) -> void:
+	super._pc_rate(rate)
+	if settings.value("detail") == "low" and roundi(rate) in [72, 80, 90]:
+		Engine.physics_ticks_per_second = roundi(rate)
 
 
 func _daylight(hour: float) -> void:

@@ -31,6 +31,10 @@ const OPTIONS := [
 	{"key": "ink", "group": "Picture & sound", "label": "Ink outlines", "help": "Change the thickness of the cartoon lines.",
 	 "values": [[0.0, 0.0], [0.002, 1.5], [0.0035, 2.0], [0.005, 3.0]],
 	 "names": ["Off", "Thin", "Medium", "Thick"], "default": 2},
+	# What a weaker PC leaves out of the picture (town/picture_detail.gd). Only the PC town shows this row.
+	{"key": "detail", "group": "Picture & sound", "label": "Picture detail", "help": "Step down if the picture stutters.", "town": true,
+	 "values": ["high", "medium", "low"],
+	 "names": ["High", "Medium", "Low"], "default": 0},
 	# For when the headset's own floor level is off: metres to raise (+) or lower (-) you.
 	{"key": "floor", "group": "Comfort", "label": "Height", "help": "Raise or lower your view by 10 cm.",
 	 "values": [0.3, 0.2, 0.1, 0.0, -0.1, -0.2, -0.3, -0.4, -0.5, -0.6, -0.7, -0.8, -0.9, -1.0],

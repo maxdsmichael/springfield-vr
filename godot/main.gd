@@ -413,7 +413,8 @@ func _build_menu() -> void:
 	menu.material = on_top
 	add_child(menu)
 	panel = menu.get_scene_instance()
-	panel.setup(Settings.OPTIONS)
+	var town := Settings.pc_detail and has_meta("town")
+	panel.setup(Settings.OPTIONS.filter(func(o: Dictionary) -> bool: return town or not o.has("town")))
 	panel.fit_cursor(menu)
 	panel.guide_opened.connect(func(): _guide_visited = true)
 	panel.changed.connect(func(key: String, by: int):

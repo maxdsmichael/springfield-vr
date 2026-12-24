@@ -411,6 +411,8 @@ func say(text: String) -> void:
 
 func refresh(settings: Settings) -> void:
 	for option: Dictionary in Settings.OPTIONS:
+		if not values.has(option.key):   # the town's own row
+			continue
 		show_value(option.key, settings.shown(option.key))
 		for i in 2:
 			var disabled := false

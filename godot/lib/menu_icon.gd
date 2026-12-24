@@ -115,6 +115,10 @@ func _draw_icon(icon: String) -> void:
 			_shape([12, 84, 18, 58, 38, 78], PAPER)
 			_shape([55, 21, 66, 10, 86, 30, 75, 41], PINK)
 			_line([13, 82, 20, 75], INK, 8)
+		"detail":
+			_shape([9, 16, 87, 16, 87, 80, 9, 80], BLUE)
+			_shape([12, 77, 12, 66, 33, 42, 49, 60, 62, 49, 84, 68, 84, 77], GREEN)
+			_disc(66, 34, 10, GOLD)
 		"readouts":
 			_line([26, 9, 44, 27, 64, 8])
 			_shape([10, 27, 86, 27, 86, 81, 10, 81], PURPLE)

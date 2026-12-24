@@ -184,6 +184,34 @@ Use the house movement, turn and grip controls. With the right hand free, hold A
 
 The PC profile requests the highest supported rate among 90, 80 and 72 Hz when the runtime allows it. Measure both eyes in the active headset mode. Measure the school from its hall, the playground and the commons stage, where it draws the most. Check the 7G lettering, manor glass, curb runoff and car controls at close range. Check head turns, controller reach, teleport fades, the pool stance and entry and exit comfort. Take the whole intro ride, sitting and standing. A desktop run cannot assess these.
 
+### On a weaker PC
+
+The settings panel has one more row in the town, under **Picture & sound**: **Picture detail**. Everybody starts with High, which is the town as it was made. The change comes at once, with one long frame of about a tenth of a second. The choice is saved.
+
+- **Medium** draws each eye at 85 % of its width and height, reads the sun's shadow with fewer samples and leaves out the contact shade in corners. It is hard to tell from High.
+- **Low** draws each eye at 70 %. The sun has two shadow maps in half the size instead of four, and they end at 62 m instead of 110 m. In a headset at 72, 80 or 90 Hz the physics takes one step to a frame instead of two, as on the Quest. If the runtime does not say its rate, it stays at two.
+
+Measured on a desktop PC with an RTX 5070 Ti at 4,032 × 2,112 pixels, the three steps in turns. Other programs used the PC too. So the card's time is the lowest tenth of what was measured, and the main thread's is the middle one. The main thread is the scripts, the physics and the drawing's own work on the processor.
+
+| | Card: High | Medium | Low | Main thread: High | Medium | Low |
+| --- | --- | --- | --- | --- | --- | --- |
+| Front lawn | 6.7 ms | 4.0 ms | 3.4 ms | 6.5 ms | 6.3 ms | 5.1 ms |
+| Kitchen | 7.8 ms | 5.2 ms | 3.9 ms | 6.8 ms | 6.5 ms | 5.1 ms |
+| Living room | 7.8 ms | 4.9 ms | 3.7 ms | 4.5 ms | 4.6 ms | 4.0 ms |
+| Back yard | 6.6 ms | 4.5 ms | 3.8 ms | 7.0 ms | 7.0 ms | 5.9 ms |
+| Shop street | 5.6 ms | 3.9 ms | 3.2 ms | 3.1 ms | 3.0 ms | 2.7 ms |
+| Inside the shop | 7.5 ms | 4.9 ms | 3.8 ms | 3.5 ms | 3.4 ms | 2.7 ms |
+| Tavern | 7.3 ms | 4.7 ms | 3.7 ms | 3.6 ms | 3.5 ms | 2.8 ms |
+| Night storm | 5.1 ms | 3.1 ms | 2.8 ms | 4.1 ms | 4.7 ms | 3.3 ms |
+
+Medium helps only the card. Low also spares the processor: one physics step instead of two, and up to three in ten of the draw calls, because the sun draws two shadow maps instead of four.
+
+A frame at 72 Hz has 13.9 ms. A card such as an RTX 3060 does about 40 % of the work of this one, and a processor such as a Ryzen 5 3600 about half in one thread. These two shares are estimates. By them Medium takes 8 to 13 ms of the card and up to 14 ms of the processor, and Low 7 to 10 and up to 12. Nobody has tried any of this on a weaker PC or in a headset.
+
+In a headset the size is a share of what the runtime asks for, so a size you choose in the runtime's own app still counts. The engine's sharper scaling (FSR) does not work there, because it cannot write into the headset's pictures.
+
+The steps are in `godot/town/picture_detail.gd`.
+
 ### Check desktop frame times
 
 Build the town first. From the project folder run the following command with the Godot executable on your path. Leave the window open until the check finishes.
@@ -270,6 +298,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `parks.gd` | | Every walk and worn path in the three parks is clear down the middle and along both sides, and has no steps. Also that the blossom bed hides the tavern from 742, lamps and their reflections follow night and power, the picnic waits for dry grass, and the water freezes |
 | `valley.gd` | | The bank meets the lawns without a gap, the river keeps to its course, the walls round the town, rain in the river and the outfalls, clouds over the mountains in snow, lamps that follow the night and the power, and nothing running every frame |
 | `ground_under.gd` | | Solid ground everywhere outdoors round 742 and its neighbours, and every join between the lot, the street and next door can be walked over |
+| `picture_detail.gd` | | What each step of Picture detail leaves out, and that High gives everything back, also after lightning, another hour and tidying |
 | `room_shadows.gd` | | Things in a town room cast no shadow while you are far, and all do again when you come near, a few in each frame. The sun stays out of the rooms you do not see: one unseen mesh throws the shadow of the house. None of it falls on the inside of the garage door. What the sun cannot reach in the house is left out, and casts again once you take it |
 | `home_seam.gd` | | The ground, paint, snow and garden of 742 match next door at every join. In a window it also compares pictures of them. Add `--pictures "<folder>"` to keep those |
 | `drains.gd` | | Every gutter runs downhill to an inlet, inlets keep clear of crossings, drives and walks, crossings meet a dropped kerb, and no rain goes missing |
