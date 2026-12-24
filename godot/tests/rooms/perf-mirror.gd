@@ -22,6 +22,8 @@ func run(t: Node) -> void:
 		await _look(t, origin, eye, glass)
 		t.check("looking at the %s mirror from 0.9 m, it reflects" % room, m.active_reflection)
 		var clones: int = m._refl_room_root.get_child_count()
+		var blank := _blank(m)
+		t.check("the %s mirror shows every part in its own colour (white blocks: %s)" % [room, ", ".join(blank)], blank.is_empty())
 		var t0 := Time.get_ticks_usec()
 		for i in RUNS:
 			m._sync_reflection_poses()
@@ -97,6 +99,21 @@ func run(t: Node) -> void:
 	t.app.player.body.enabled = true
 	t.app.player.spawn(t.app.house.spawn_at, t.app.house.spawn_yaw)
 	await t._frames(4)
+
+
+# The parts whose paint is a shader (the PC's furniture, a lamp) and that the mirror shows plain white: it could not read them.
+func _blank(m: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	for i in m._pair_src.size():
+		var part: Variant = m._pair_src[i]
+		if not is_instance_valid(part) or part.has_meta("reflection_colour"):
+			continue
+		for s in part.mesh.get_surface_count():
+			var shown: ShaderMaterial = m._pair_dst[i].get_active_material(s)
+			if part.get_active_material(s) is ShaderMaterial and shown.get_shader_parameter("use_vcol") == 0.0 \
+					and shown.get_shader_parameter("base_color") == Color.WHITE:
+				out.append(String(part.name))
+	return out
 
 
 # Puts the head at `eye`, turned to face `look` (level, as bench.gd does), and lets a few frames go by.

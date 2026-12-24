@@ -19,6 +19,7 @@ const SLACK_TAN := 0.3        # and how much wider the view is for it, so a turn
 const CULL_GROW := 0.1        # metres the glass is grown by when culling what it shows: for half the eyes' spacing, the
                               # head's moves until the next cull (CULL_MOVE) and the headset's late turn of the view
 const CULL_MOVE := 0.03       # metres the eye moves before the reflected room is culled again
+const GLOW := preload("res://shaders/glow.gdshader")   # a lit lamp's shade
 
 const REFLECT_SHADER := """
 shader_type spatial;
@@ -419,14 +420,39 @@ func _make_refl_mat(colour: Color, outline := false, tex: Texture2D = null, vcol
 	return m
 
 
+# The PC paints its parts with shaders (lib/pc_detail.gd). Their colour is a dye, or it is in the mesh itself,
+# or it is lamplight. False: this shader does not say (a flame, moving water, a halo).
+static func _shader_tells(paint: ShaderMaterial, mesh: Mesh, s: int) -> bool:
+	return paint.shader == GLOW or paint.get_shader_parameter("dye") is Color or _is_coloured(mesh, s)
+
+
+static func _is_coloured(mesh: Mesh, s: int) -> bool:
+	return mesh is ArrayMesh and ((mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
+
+
 # One reflection material per look (colour, picture, vertex colours, outline). Looked up for every
 # reflected prop every frame, so the key is plain ints, not a formatted string.
-func _cached_surface_mat(bmat: BaseMaterial3D, with_outline: bool) -> ShaderMaterial:
-	var col := bmat.albedo_color if bmat != null else Color.WHITE
-	var tex: Texture2D = bmat.albedo_texture if bmat != null else null
+func _surface_mat(src: MeshInstance3D, s: int, with_outline: bool) -> ShaderMaterial:
+	var paint := src.get_active_material(s)
+	if paint is ShaderMaterial and not _shader_tells(paint, src.mesh, s):
+		paint = src.mesh.surface_get_material(s)   # the plain paint underneath
+	var col := Color.WHITE
+	var tex: Texture2D = null
 	var vcol := 0
-	if bmat != null and bmat.vertex_color_use_as_albedo:
-		vcol = 2 if bmat.vertex_color_is_srgb else 1
+	if paint is BaseMaterial3D:
+		var bmat := paint as BaseMaterial3D
+		col = bmat.albedo_color
+		tex = bmat.albedo_texture
+		if bmat.vertex_color_use_as_albedo:
+			vcol = 2 if bmat.vertex_color_is_srgb else 1
+	elif paint is ShaderMaterial:
+		var own := paint as ShaderMaterial
+		if own.shader == GLOW:
+			col = own.get_shader_parameter("light")
+		else:
+			var dye: Variant = own.get_shader_parameter("dye")
+			col = dye if dye is Color else Color.WHITE
+			vcol = 1 if _is_coloured(src.mesh, s) else 0
 	var tex_id := tex.get_instance_id() if tex != null else 0
 	var key := (col.to_rgba32() << 3) | (vcol << 1) | (1 if with_outline else 0)
 	var by_tex: Dictionary = _mat_cache.get(tex_id, {})
@@ -450,14 +476,14 @@ func _apply_refl_materials(dst: MeshInstance3D, src: MeshInstance3D, with_outlin
 		dst.mesh = src.mesh
 	var n_surf := src.mesh.get_surface_count()
 	if n_surf <= 1:
-		var m := _cached_surface_mat(_active_base_material(src, 0), with_outline)
+		var m := _surface_mat(src, 0, with_outline)
 		if dst.material_override != m:
 			dst.material_override = m
 	else:
 		if dst.material_override != null:
 			dst.material_override = null
 		for s in n_surf:
-			var m := _cached_surface_mat(_active_base_material(src, s), with_outline)
+			var m := _surface_mat(src, s, with_outline)
 			if dst.get_surface_override_material(s) != m:
 				dst.set_surface_override_material(s, m)
 
@@ -486,6 +512,11 @@ func _is_auxiliary_visual(mi: MeshInstance3D) -> bool:
 		var sh: Shader = (mi.material_override as ShaderMaterial).shader
 		if sh != null and (sh.resource_path.ends_with("ink.gdshader") or sh.resource_path.ends_with("line.gdshader")):
 			return true
+	# A flame, a halo or a window's pane has no paint that could be told: left out, or it would be a white block.
+	if mi.mesh != null and mi.mesh.get_surface_count() > 0 and not mi.has_meta("reflection_colour"):
+		var paint := mi.get_active_material(0) as ShaderMaterial
+		if paint != null and not _shader_tells(paint, mi.mesh, 0) and mi.mesh.surface_get_material(0) == null:
+			return true
 	return false
 
 
@@ -508,7 +539,7 @@ func _ensure_room_reflection() -> void:
 		var fingers := Hands.fingers(pair.controller)
 		if fingers and fingers.mitten:
 			var mitten := fingers.mitten
-			var wool := _cached_surface_mat(_active_base_material(mitten, 0), true)
+			var wool := _surface_mat(mitten, 0, true)
 			var change := _dress_reflection.bind(pair, pair.source, mitten, wool)
 			mitten.visibility_changed.connect(change)
 			change.call()
