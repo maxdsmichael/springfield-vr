@@ -812,6 +812,7 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 		await t._frames(3)
 		t.check("aimed at the grill's coals %s, the stream lands on them where you see them (%.1f cm off, at %s from the coals)" % [aim[0], tip.distance_to(want) * 100.0, want - c],
 				want != Vector3.INF and Fire.in_bed(c, want) and tip.distance_to(want) < 0.03)
+	_streams_onto_the_coals(t, bbq, lf)
 	# Up at the underside of the bowl, from low down beside the grill: it lands on the bowl, and drips off
 	# onto the patio under it rather than going nowhere.
 	trail.tidy()
@@ -931,6 +932,50 @@ func _barbecue_stream_and_trail(t: Node) -> void:
 	await t._grip(t.left, false)
 	t.app.house.tidy()
 	await t._frames(4)
+
+
+# Streams went through the coals that you see (scorch_patch.gd, meet), and one aim can hit by luck. So the bottle's
+# nozzle is put at 3,000 places above the bowl, the same ones each run, pointed at a spot of the coals, and squeezed
+# for one tick that pours nothing. Each stream should end where it first meets what you see of the grill, in its bed.
+# That place is found in millimetres, as lighter-fluid.gd does it (seen_landing).
+func _streams_onto_the_coals(t: Node, bbq: Node, lf: Node) -> void:
+	var LF: GDScript = load("res://tests/rooms/lighter-fluid.gd")
+	var c: Vector3 = bbq.coals_world()
+	var to_mm := Transform3D(Basis.from_scale(Vector3.ONE * 1000.0), c * -1000.0)
+	var faces := PackedVector3Array()
+	for mi: MeshInstance3D in bbq._seen:
+		faces.append_array(to_mm * mi.global_transform * mi.mesh.get_faces())
+	var seen := TriangleMesh.new()
+	seen.create_from_faces(faces)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 34
+	var home: Transform3D = lf.prop.global_transform
+	var through := 0
+	var beside := 0
+	for i in 3000:
+		var from := c + Vector3(rng.randf_range(0.0, 0.5), rng.randf_range(0.5, 0.8), 0.0).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
+		var to := c + Vector3(rng.randf_range(0.0, 0.2), 0.03, 0.0).rotated(Vector3.UP, rng.randf_range(0.0, TAU))
+		var turn := Basis(Quaternion(Vector3.UP, (to - from).normalized()))   # the nozzle is the bottle's +y (spout_dir)
+		lf.prop.global_transform = Transform3D(turn, from - turn * lf._spout_local)
+		lf._update_continuous_stream(0.9, 0.0, 0.0, 0.0)
+		var tip: Vector3 = LF.stream_tip(lf)
+		var start: Vector3 = lf.spout_world() + lf.spout_dir() * 0.006
+		var prev := start
+		var hit := {}
+		for k in range(1, lf.STREAM_STEPS + 1):
+			var secs := k * 0.024
+			var nxt: Vector3 = start + lf.spout_dir() * lerpf(lf.JET_SPEED_MIN, lf.JET_SPEED_MAX, 0.9) * secs + Vector3.DOWN * 4.9 * secs * secs
+			hit = seen.intersect_segment(to_mm * prev, to_mm * nxt)
+			if hit:
+				break
+			prev = nxt
+		if not Fire.in_bed(c, tip):
+			beside += 1
+		elif hit.is_empty() or (to_mm * tip).distance_to(hit.position) > 5.0:
+			through += 1
+	lf.prop.global_transform = home
+	t.check("of 3,000 streams aimed at the grill's coals, %d go through a coal that you see and %d end outside the bed" % [through, beside],
+			through + beside < 30)
 
 
 # How many spots of the trail lie on what you see of the grill: its drawn faces within 3 cm of each, along

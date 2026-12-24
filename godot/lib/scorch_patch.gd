@@ -74,13 +74,12 @@ func expose(size: float, seconds: float, strength: float) -> void:
 
 
 # Where a line first meets a mesh. Godot takes a triangle for one seen edge on if it is small for the
-# length of the line: on a line of 24 cm, all under 20 square millimetres. The PC's models are made of
-# such triangles. So there the line runs on for 100 m, and what it meets after its end doesn't count.
+# length of the line: on a line of 24 cm, all under 20 square millimetres, and larger ones on a shorter line.
+# The coals are made of such triangles, on the Quest too, and so are the PC's models. So the line runs on for
+# 100 m, and what it meets after its end doesn't count.
 # Godot also leaves out what lies in the first 100 000th of a line, here 1 mm. A stream that flies in short
 # steps went through a coal where a step ended just above it. So the line starts that 1 mm earlier.
 static func meet(faces: TriangleMesh, from: Vector3, to: Vector3) -> Dictionary:
-	if not Settings.pc_detail:
-		return faces.intersect_segment(from, to)
 	var way := (to - from).normalized()
 	var hit := faces.intersect_segment(from - way * 0.001, from + way * 99.999)
 	return hit if hit and from.distance_squared_to(hit.position) <= from.distance_squared_to(to) else {}

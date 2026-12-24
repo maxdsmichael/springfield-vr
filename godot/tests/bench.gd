@@ -298,6 +298,7 @@ func _plan_interactions() -> void:
 	var sets := {}
 	var tap: Node
 	var grill: Node
+	var fluid: Node
 	var deck: Node
 	for prop in app.house.behaviours:
 		var script: Script = prop.get_script()
@@ -309,6 +310,8 @@ func _plan_interactions() -> void:
 			tap = prop
 		elif script == preload("res://behaviours/barbecue.gd"):
 			grill = prop
+		elif script == preload("res://behaviours/lighter_fluid.gd") and prop.get_meta("room").name == &"back-yard":
+			fluid = prop
 	if tap:
 		var sink: Vector3 = tap.water.global_position
 		var gaze := [sink + Vector3(0, 0.48, 0.65), sink - Vector3.UP * 0.16]
@@ -341,6 +344,13 @@ func _plan_interactions() -> void:
 		var coals: Vector3 = grill.coals_world()
 		_steps.append({"name": "flare close", "path": [coals + Vector3(0, 0.75, -0.58), coals + Vector3.UP * 0.47],
 			"secs": 4.0, "start": func(): app.weather.configure("cloudy", "summer"), "flare": grill, "end": grill.tidy})
+		if fluid:
+			var pour := FluidPour.new()
+			pour.main = app
+			pour.prop = fluid
+			pour.grill = grill
+			_steps.append({"name": "fluid close", "path": [coals + Vector3(0, 0.75, -0.58), coals], "secs": 6.0,
+				"hands": pour, "start": pour.start, "end": func(): _say(pour.finish())})
 	var tree := [Vector3(8.35, 3.68, -15.35), Vector3(7.65, 2.35, -4.2)]
 	_steps.append({"name": "sky", "path": tree, "secs": 4.5, "menu": true,
 		"start": func(): app.weather.configure("storm", "autumn"), "action": _change_sky})
@@ -627,6 +637,41 @@ class NurseryLift extends SingleHandLift:
 		var line := "BENCH nursery held=%s beats=%d pairs=%s" % [
 			prop.carried.holder == hand, prop.mouth_sucks - before, prop.get("pairs_played")]
 		restore()
+		return line
+
+
+# Brings the bottle over the cold coals and squeezes it for 4 seconds.
+class FluidPour extends SingleHandLift:
+	var grill: Node
+	var pouring := false
+	var saved_trigger: Callable
+
+	func start() -> void:
+		prop.carried.tidy()   # the fireball of the step before blew it off its table
+		super()
+		saved_trigger = main.grabber.trigger
+		main.grabber.trigger = func(h: XRController3D) -> bool: return h == hand and pouring
+
+	func move(elapsed: float) -> void:
+		grip = elapsed >= 0.4
+		pouring = elapsed >= 1.8 and elapsed < 5.8
+		if item.holder != hand:
+			hand.global_transform = Transform3D(Basis.IDENTITY, home)
+			return
+		var coals: Vector3 = grill.coals_world()
+		var along := smoothstep(0.6, 1.6, elapsed)
+		var nozzle := home.lerp(coals + Vector3(0.12, 0.45, 0.0), along) + Vector3.UP * 0.3 * sin(along * PI)
+		var turn := Basis(Quaternion(item._grip.basis.y.normalized(), (coals - nozzle).normalized()))   # the nozzle is the bottle's +y
+		hand.global_transform = Transform3D(turn, nozzle - turn * (item._grip * prop._spout_local))
+
+	func finish() -> String:
+		var line := "BENCH fluid held=%s poured_ml=%.0f in_bed_ml=%.0f" % [
+			item.holder == hand, (prop.CAPACITY - prop.fluid_left) * 1000.0, grill.fluid_litres * 1000.0]
+		restore()
+		main.grabber.trigger = saved_trigger
+		prop.tidy()
+		grill.tidy()
+		FluidTrail.for_house(main.house, main).tidy()
 		return line
 
 
