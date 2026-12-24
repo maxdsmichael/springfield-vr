@@ -3359,7 +3359,8 @@ func _by_hand() -> void:
 				most = maxf(most, now)
 		loud[one[0]] = most
 		var rolls: bool = one[0] == "on the street"
-		_check((heard > 150 if rolls else heard == 0) and _begun_of("skateboard").is_empty(), "to and fro in a hand %s it is %s (%d of 216 steps, %.1f dB; %s)" % [one[0], "heard rolling" if rolls else "silent", heard, most, _all_begun()])
+		# 165 steps are fast enough to be heard. At a turn the wheels may leave the ground for six steps, and there are six turns.
+		_check((heard > 125 if rolls else heard == 0) and _begun_of("skateboard").is_empty(), "to and fro in a hand %s it is %s (%d of 216 steps, %.1f dB; %s)" % [one[0], "heard rolling" if rolls else "silent", heard, most, _all_begun()])
 		_check(wrong == 0, "and from its first push it sounds like %s (%d steps like a pavement)" % ["the street" if rolls else "nothing", wrong])
 		_check(Haptics.recorded.is_empty() != rolls, "and %s in the hand (%d)" % ["felt" if rolls else "nothing is felt", Haptics.recorded.size()])
 		await _control(right, "grip", 0.0)
