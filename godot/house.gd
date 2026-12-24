@@ -2304,7 +2304,8 @@ func _apply_solar_hour(force_rooms: bool, spread_hidden := false) -> Color:
 		daylight_changed.emit(solar_hour)
 		_repaint_queue.clear()
 		for child in get_children():
-			if child is Node3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
+			# Rooms only: a mesh that hangs on the house itself, like the walls for the lamps' shadows, would take a frame of its own.
+			if child is Node3D and not child is VisualInstance3D and child != _solids and not String(child.name).begins_with("Ink ") and not child in behaviours:
 				# A menu change colours the view immediately. A closed room can
 				# wait its turn, except for its glass seen from a yard.
 				if force_rooms and (not spread_hidden or _in_view(child)):
