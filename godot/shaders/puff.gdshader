@@ -63,7 +63,8 @@ void fragment() {
 	float up = dot(normal, vec3(0.24, 0.95, 0.20));
 	float soft = 0.07 + 0.6 * wear + fwidth(up);     // in thin smoke the tones melt together
 	vec3 belly = dye.rgb * mix(vec3(0.68, 0.73, 0.86), vec3(1.0, 0.42, 0.25), flame);
-	vec3 crown = mix(dye.rgb, mix(vec3(1.0), vec3(1.0, 0.86, 0.35), flame), mix(0.12, 0.75, flame));
+	// A puff of flame gets a little of the yellow from the heart of the flames. With more, or a paler one, a spark looks like popcorn.
+	vec3 crown = mix(dye.rgb, mix(vec3(1.0), vec3(1.0, 0.79, 0.04), flame), mix(0.12, 0.3, flame));
 	vec3 tone = mix(belly, dye.rgb, smoothstep(-soft, soft, up + 0.25));
 	tone = mix(tone, crown, smoothstep(-soft, soft, up - 0.5));
 	ALBEDO = tone * (1.0 - flame);
