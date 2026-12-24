@@ -284,4 +284,6 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `slush/check.gd` | | Vessel contact, mixing, metered volume, power loss and cut-off |
 | `surfaces.gd` | `--spots "100,1.3,7;100,1.3,0" --radius 7` | Search nearby, front-facing triangles for overlap. Check each clear sample in motion. A blocked sample can still show from a different angle. |
 
+For windowed checks with `--pc-detail`, put `--rendering-method forward_plus --rendering-driver vulkan` before the scene path to avoid black trees and overly dark nights.
+
 Check the engine log for script errors as well as the final totals. Use a private folder outside the repository for local inspection captures. Never commit footage, game files, media or generated rooms.
