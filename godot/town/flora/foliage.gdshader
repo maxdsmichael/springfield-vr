@@ -72,7 +72,7 @@ void vertex() {
 		gone = true;            // twigs would only poke out between the leaves
 	}
 	// Bare in winter. Blooms are over by autumn, and a raked pile belongs to autumn alone.
-	gone = gone || part < .1 && season == 3 || part > .5 && part < .7 && season > (part > .63 ? 2 : 1) || part > .9 && season != 2;
+	gone = gone || part < .1 && season == 3 || part > .5 && part < .7 && (season > (part > .63 ? 2 : 1) || merged && snow > .1) || part > .9 && season != 2;
 	if (gone) {
 		VERTEX = root;
 	} else {
@@ -120,6 +120,11 @@ void vertex() {
 		VERTEX.xz += sway;
 		VERTEX += UV.x > -.5 ? foliage_touched(VERTEX) : vec3(0.0);
 		VERTEX.y -= dot(sway, sway) * .12;
+		if (part > .5 && part < .7 && !merged) {
+			// Snow can melt into the spring. The blooms wait for it down in the leaves, or it would lie on flower
+			// heads that hang in the air.
+			VERTEX = mix(VERTEX, root, smoothstep(.02, .20, snow));
+		}
 		if (!merged && INSTANCE_CUSTOM.z > .5) {
 			// Flowers and grass grow up out of the lawn as you come near, instead of popping in.
 			VERTEX = mix(root, VERTEX, 1.0 - .999 * smoothstep(27.0, 35.0, away));
@@ -169,8 +174,11 @@ void fragment() {
 		laid *= 1.0 - smoothstep(.15, .5, weave.y);
 	}
 	if (laid > 0.0) {
-		float lie = n.y + .16 * sin(world.x * 5.1 + world.z * 3.3) * sin(world.z * 4.7 - world.y * 3.0);
-		float line = 1.02 - .74 * laid;
+		float ripple = .16 * sin(world.x * 5.1 + world.z * 3.3) * sin(world.z * 4.7 - world.y * 3.0);
+		// On a steep trunk it would lay a lone leaf of snow. A bough faces up and keeps its cap.
+		float lie = n.y + (part > .7 && part < .9 ? ripple * max(n.y, 0.0) : ripple);
+		// The last of it draws back from the tops too. Without that every level petal stays white to the end.
+		float line = 1.02 - .74 * laid + .3 * (1.0 - smoothstep(0.0, .2, laid));
 		paint = mix(paint, vec3(.45, .62, .84), cut(line - .12, lie));
 		paint = mix(paint, vec3(.86, .93, 1.0), cut(line + .06, lie));
 	}

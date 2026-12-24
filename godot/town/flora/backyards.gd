@@ -20,6 +20,8 @@ const SUNNY := Color("#7bb962d9")
 const PAVED := Color("#acadc1")
 const FENCES: Array[StringName] = [&"board", &"picket", &"rail", &"hedge", &"board", &"hedge"]
 
+var parks: Array[Rect2] = []      # no pad lies on their lawns
+var pads: Array[Rect2] = []       # those that were laid, for the puddle map (seasons/landscape.gd)
 var _land: RefCounted
 var _green: Flora.Planter
 var _shut: Array[Rect2] = []      # houses, parks, forecourts and whatever the gardens already hold
@@ -383,6 +385,9 @@ func _patch(at: Vector2, reach: float, tint: Color) -> void:
 # Cut into short bays, so it can follow the hill and shows its joints.
 func _slab(area: Rect2) -> void:
 	_shut.append(area)
+	if parks.any(func(park: Rect2) -> bool: return park.grow(1.0).intersects(area)):
+		return      # the park's own beds and trees grow up to this wall
+	pads.append(area)
 	var bays := maxi(1, roundi(area.size.x / 2.4))
 	var wide := area.size.x / bays
 	var y: float = _land.G + 0.012

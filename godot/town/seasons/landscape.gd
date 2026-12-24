@@ -40,6 +40,7 @@ const KERB := Vector3(.30, 3.55, 4.15)       # water keeps off the edge of the w
 const CORNER := Vector3(.60, 6.2, 8.2)       # and off the ramps at a crossing
 const BEND := 6.2                            # kerbs turn there about a point this far from both streets
 const HOLLOWS := 2.0                         # metres to a pixel of that picture (terrain.gd, publish)
+const OUTSKIRT := 5.0                        # and how many of those the hollows take to run out at the edge of town
 const PUDDLE := .16                          # above the shore line, the middle of a big puddle
 
 var outdoors := ShaderMaterial.new()
@@ -147,7 +148,7 @@ func setup(town: Node) -> void:
 	cover.publish()        # with the roofs the parks and the streets have put up
 	_noise = _blobs()
 	_hollows = _basins(town.terrain)
-	_slabs = _paving(town.get_node("Roads/Walking paths"), town.get_node("Parks").ways)
+	_slabs = _paving(town.get_node("Roads/Walking paths"), town.get_node("Parks").ways, town.get_node("Gardens").pads)
 	_shared = {
 		"streets": axes, "street_count": count, "drifts": fall.drive.paint.get_shader_parameter("drifts"),
 		"blobs": ImageTexture.create_from_image(_noise), "basins": ImageTexture.create_from_image(_hollows),
@@ -203,7 +204,9 @@ func _blobs() -> Image:
 
 
 # How far each spot lies under the land around it: the ground, blurred, less the ground. With it goes the
-# slope of the land, in green.
+# slope of the land, in green. All the country beyond the town reads the outermost cells, so those need a true
+# slope of their own. And there the hollows run out, because the blur sees the land on one side only, and a bank
+# that falls away from the town would pass for a hollow.
 func _basins(land: RefCounted) -> Image:
 	var picture: Image = land._picture.get_image()
 	var size := picture.get_size()
@@ -214,17 +217,25 @@ func _basins(land: RefCounted) -> Image:
 	var around := wide.get_data().to_float32_array()
 	var out := PackedFloat32Array()
 	out.resize(here.size() * 2)
-	for i in here.size():
-		out[i * 2] = maxf(0.0, around[i] - here[i])
-		if i >= size.x and i < here.size() - size.x:
-			out[i * 2 + 1] = Vector2(here[i + 1] - here[i - 1], here[i + size.x] - here[i - size.x]).length() / (2.0 * HOLLOWS)
+	for y in size.y:
+		var north := mini(y, 1)
+		var south := mini(size.y - 1 - y, 1)
+		for x in size.x:
+			var i := y * size.x + x
+			var west := mini(x, 1)
+			var east := mini(size.x - 1 - x, 1)
+			var inside := mini(mini(x, size.x - 1 - x), mini(y, size.y - 1 - y))
+			out[i * 2] = maxf(0.0, around[i] - here[i]) * smoothstep(0.0, OUTSKIRT, inside)
+			out[i * 2 + 1] = Vector2((here[i + east] - here[i - west]) / (west + east),
+					(here[i + size.x * south] - here[i - size.x * north]) / (north + south)).length() / HOLLOWS
 	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGF, out.to_byte_array())
 
 
 # A plan of the pavement: turf drinks the rain, and concrete does not. Slabs are rectangles, and so is the
-# box round each of their triangles. The walks of the parks are lines, laid down as rows of discs. At one
-# cell to a metre the edges are soft, so a puddle ends in a round shore a little way into the grass.
-func _paving(walks: MeshInstance3D, parks: Dictionary) -> Image:
+# box round each of their triangles. So are the pads behind the shops. The walks of the parks are lines, laid
+# down as rows of discs. At one cell to a metre the edges are soft, so a puddle ends in a round shore a little
+# way into the grass.
+func _paving(walks: MeshInstance3D, parks: Dictionary, pads: Array[Rect2]) -> Image:
 	var land: Rect2 = _town.terrain.LIMITS
 	var plan := Image.create_empty(int(land.size.x) * 4, int(land.size.y) * 4, false, Image.FORMAT_R8)
 	var arrays := walks.mesh.surface_get_arrays(0)
@@ -245,6 +256,8 @@ func _paving(walks: MeshInstance3D, parks: Dictionary) -> Image:
 		var to := Vector2i((high - Vector2(.5, .5)).ceil())
 		if to.x > from.x and to.y > from.y:
 			plan.fill_rect(Rect2i(from, to - from), Color.RED)
+	for pad in pads:
+		plan.fill_rect(Rect2i(Rect2((pad.position - land.position) * 4.0, pad.size * 4.0)), Color.RED)
 	for park: Array in parks.values():
 		for path: PackedVector3Array in park[1]:
 			for i in path.size() - 1:

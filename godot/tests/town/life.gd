@@ -89,6 +89,7 @@ func run(app: Node) -> void:
 	await _expect("clear", "autumn", "day", ["leaves", "sparrows"], ["petals", "butterflies", "bees", "motes", "fireflies"])
 	await _expect("snow", "winter", "day", ["smoke", "steam", "sparrows"], ["butterflies", "bees", "motes", "petals", "leaves", "fireflies", "sprinklers"])
 	_check(not _life._dry, "no washing in the snow")
+	_check(_life.crowd("spring", "clear", 12.0, 1.0, .6).ducks == 0.0 and _life.crowd("spring", "clear", 12.0, 1.0, .1).ducks == 1.0, "the ducks wait until the ice has melted")
 	await _expect("storm", "summer", "day", [], ["butterflies", "bees", "motes", "sparrows", "flocks", "fireflies", "sprinklers"])
 	_check(not pigeons._here and not _life.squirrel._on and not _life._dry, "a storm sends the pigeons, the squirrel and the washing in")
 

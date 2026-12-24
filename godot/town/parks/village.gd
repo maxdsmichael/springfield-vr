@@ -160,18 +160,16 @@ func _picnic(x: float, z: float, yaw: float) -> void:
 
 func _bandstand(x: float, z: float) -> void:
 	var at := Vector3(x, 0, z)
-	mesh.turn(at, Vector3.UP, [EDGING, Vector2(4.55, 0.0), Vector2(4.55, 0.030), IVORY, Vector2(4.40, 0.034), Vector2(0.0, 0.034)], 32)
+	# The alpha marks a floor that stays dry to its edge (outdoors.gdshader).
+	mesh.turn(at, Vector3.UP, [Color(EDGING, 0.92), Vector2(4.55, 0.0), Vector2(4.55, 0.030), Color(IVORY, 0.92), Vector2(4.40, 0.034), Vector2(0.0, 0.034)], 32)
 	# The roof: a scalloped fascia, a bell curve of copper and a little lantern on top.
 	mesh.turn(at, Vector3.UP, [IVORY, Vector2(0.0, 3.52), Vector2(4.62, 3.46), BRICK, Vector2(4.80, 3.46), Vector2(4.80, 3.70), GOLD, Vector2(4.90, 3.72), Vector2(4.90, 3.79),
 			COPPER, Vector2(4.80, 3.82), Vector2(3.70, 4.12), Vector2(2.50, 4.62), Vector2(1.50, 5.26), Vector2(0.92, 5.92), IVORY, Vector2(0.80, 5.92), Vector2(0.80, 6.58),
 			GOLD, Vector2(1.05, 6.60), Vector2(1.05, 6.68), COPPER, Vector2(0.98, 6.70), Vector2(0.62, 7.02), Vector2(0.24, 7.42), GOLD, Vector2(0.08, 7.52), Vector2(0.05, 7.72)], 32)
 	mesh.ball(at + Vector3.UP * 7.80, Vector3.ONE * 0.13, GOLD, 10, 7)
-	# The floor stays dry out to its edge, which is a step. The drip line is a hand farther out.
-	for i in 48:
-		var row := 4.55 * (i - 23.5) / 24.0
-		var half := sqrt(4.55 * 4.55 - row * row)
-		var under := spot(x, z, 3.46)
-		app.weather.cover.shade(Rect2(under.x - half, under.z + row - 4.55 / 48.0, half * 2.0, 4.55 / 24.0), under.y)
+	# The drip line is a hand farther out than the floor. The map stops just inside it, so that none of its
+	# square cells shows on the paving.
+	app.weather.cover.shade_round(spot(x, z, 3.46), 4.46)
 	for i in 8:
 		var turn := TAU * (i + 0.5) / 8
 		var out := Vector3(cos(turn), 0, sin(turn))

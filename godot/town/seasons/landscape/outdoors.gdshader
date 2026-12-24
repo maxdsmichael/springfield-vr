@@ -114,10 +114,14 @@ void fragment() {
 		float px = max(length(fwidth(world)) * .7, .0005);
 		bool ground = up.y > .9 && over < .09;
 		// A wall under the eaves gets wet all the same. Under a porch it stays dry.
+		// A deck with a roof of its own (.92) is dry to its very edge, where the squares of the roof map would show.
 		float open = plant || lawn || (roof_only && tag > .9 && tag < .97) ? 1.
+				: !roof_only && tag > .9 && tag < .93 ? 0.
 				: open_sky(world + up * mix(.60, .14, step(.45, abs(up.y))) + vec3(0., .05, 0.), up.y > .5 && !ground);
-		if (up.y > .9 && open == 0.) {
-			// Wind blows some of it in under the edge of a roof. Without that the dry patch is a ruled box.
+		bool sheltered = open == 0.;
+		if (sheltered && ground && !roof_only && tag > .97) {
+			// Wind blows some of it in over the paving under a roof. Without that the dry patch is a ruled box.
+			// Never on the floor of a shop, which has walls round it, and it never brings in a puddle.
 			vec2 gust = vec2(texture(blobs, world.xz * .61).r, texture(blobs, world.zx * .67 + .3).r) - .5;
 			open = open_sky(world + vec3(gust.x, .05, gust.y) * 2.6, false);
 		}
@@ -156,15 +160,16 @@ void fragment() {
 				// A corner drains down its two ramps, so nothing stands there at all.
 				float corner = 1. - smoothstep(6.2, 8.2, max(offset.x, offset.y));
 				depth -= max(.60 * corner, .30 - .30 * smoothstep(3.55, 4.15, across));
-				depth -= step(tag, .97) * float(!lawn);      // iron lids stand a little proud (roads.gd)
+				depth -= step(tag, .97) * float(!lawn);      // iron lids and flower beds stand a little proud
 				vec4 pond = water_on(world, to_eye, depth, px, dist);
-				water = pond.a * step(.02, damp);
+				water = sheltered ? 0. : pond.a * step(.02, damp);
 				float shore = smoothstep(-.034, -.028, depth);
 				paint *= 1. - damp * (lawn ? .13 : .30) - .20 * damp * shore * (1. - water);
 				float graze = pow(1. - clamp(to_eye.y, 0., 1.), 6.);
 				if (!lawn) {
 					light += sky_low * graze * damp * .22;
-					light += lamps_in(world, to_eye, water, 1.) * damp * .8;
+					// Bare earth (.96) drinks the shine as well.
+					light += tag > .95 && tag < .97 ? vec3(0.) : lamps_in(world, to_eye, water, 1.) * damp * .8;
 				}
 				light = mix(light, pond.rgb, water);
 				paint *= 1. - water * murk();

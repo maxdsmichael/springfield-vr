@@ -19,6 +19,7 @@ const FAIR := ["clear", "cloudy"]
 const WILD := ["storm", "hurricane", "blizzard", "snowed_in"]
 const MOST := 320          # butterflies in the whole town, and as many bees
 const CELL := 64.0
+const THAWED := .25        # with more snow than this the pond is ice (parks/lively.gdshader)
 const EASE := 6.0          # seconds in which everybody comes or goes
 
 var squirrel := preload("res://town/life/squirrel.gd").new()
@@ -69,7 +70,7 @@ func setup(town: Node) -> void:
 
 
 # Who is out, from 0 for nobody to 1 for everybody.
-static func crowd(season: String, mode: String, hour: float, wet: float) -> Dictionary:
+static func crowd(season: String, mode: String, hour: float, wet: float, snow: float) -> Dictionary:
 	var fair := mode in FAIR and wet < .5
 	var warm := season in ["spring", "summer"]
 	var wild := mode in WILD
@@ -88,7 +89,7 @@ static func crowd(season: String, mode: String, hour: float, wet: float) -> Dict
 		steam = .9 if season == "winter" else .4 if season == "autumn" and not day else 0.0,
 		sparrows = 0.0 if wild or not day else .5 if not mode in FAIR or season == "winter" else 1.0,
 		flocks = 0.0 if wild or not day else .5 if not mode in FAIR else 1.0,
-		ducks = 0.0 if season == "winter" else 1.0,      # water off a duck's back
+		ducks = 0.0 if season == "winter" or snow > THAWED else 1.0,      # water off a duck's back
 		pigeons = 0.0 if wild or not day or mode == "snow" else 1.0,
 		squirrel = 0.0 if wild or not day or mode == "rain" else 1.0,
 		sprinklers = .7 if season == "summer" and mode == "clear" and wet == 0.0 and hour >= 6.2 and hour < 10.2 else 0.0,
@@ -107,7 +108,7 @@ func look_out() -> void:
 	var cut: bool = sky != _sky and scene.ground.settled() or absf(hour - _hour) > .3 and absf(hour - _hour) < 23.7
 	_sky = sky
 	_hour = hour
-	var now := crowd(sky[0], sky[1], hour, scene.ground.wet)
+	var now := crowd(sky[0], sky[1], hour, scene.ground.wet, scene.ground.snow)
 	for who: String in _out:
 		_send(who, now[who], cut)
 		_out[who].paint.set_shader_parameter("dull", scene.ground.wet)

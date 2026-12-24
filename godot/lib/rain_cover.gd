@@ -84,6 +84,15 @@ func shade(area: Rect2, high: float) -> void:
 	heights.fill_rect(rect, Color(high, 0, 0))
 
 
+# The same for a round roof. `eave` is a point in the middle, at the height it keeps dry below.
+func shade_round(eave: Vector3, r: float) -> void:
+	var at := (Vector2(eave.x, eave.z) - origin) / pitch
+	r /= pitch
+	for y in range(ceili(at.y - r - .5), floori(at.y + r - .5) + 1):
+		var half := sqrt(maxf(r * r - pow(y + .5 - at.y, 2.0), 0.0))
+		heights.fill_rect(Rect2i(roundi(at.x - half), y, roundi(half * 2.0), 1), Color(eave.y, 0, 0))
+
+
 func publish() -> void:
 	texture.update(heights)
 

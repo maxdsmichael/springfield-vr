@@ -63,6 +63,24 @@ func run(town: Node) -> void:
 	_check(land.puddle_at(Vector3(5, 2.0, 17)) == 0.0, "and none in the air")
 	_check(is_equal_approx(town.house.overcast, 1.0), "the sky has closed in")
 
+	# The country beyond the town reads the outermost cells of the puddle map.
+	var map: Image = land._hollows
+	var last := map.get_size() - Vector2i.ONE
+	var steep := 0.0
+	var deep := 0.0
+	for y in range(1, last.y):
+		for pair: Array in [[0, 1], [last.x, last.x - 1]]:
+			steep = maxf(steep, absf(map.get_pixel(pair[0], y).g - map.get_pixel(pair[1], y).g))
+			deep = maxf(deep, map.get_pixel(pair[0], y).r)
+	for x in range(1, last.x):
+		for pair: Array in [[0, 1], [last.y, last.y - 1]]:
+			steep = maxf(steep, absf(map.get_pixel(x, pair[0]).g - map.get_pixel(x, pair[1]).g))
+			deep = maxf(deep, map.get_pixel(x, pair[0]).r)
+	_check(steep < .06 and deep == 0.0, "the edge of the puddle map is like the land beside it: %.3f, %.3f" % [steep, deep])
+	for pad: Rect2 in town.get_node("Gardens").pads:
+		var mid: Vector2 = pad.get_center() - town.terrain.LIMITS.position + Vector2.ONE
+		_check(land._look_up(land._slabs, mid, false) > .9, "the puddle map knows the pad at %s" % pad)
+
 	town.seasons.forecast("summer", "clear")
 	for i in 60:
 		land.pass_time(1.0)
