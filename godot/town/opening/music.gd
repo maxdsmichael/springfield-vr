@@ -53,17 +53,23 @@ func build(shell: Batch, detail: Batch, parent: Node3D, paint: Material) -> void
 	band.bake(parent, "School band", paint, 48)
 	# Late in the day the sun comes in low and lays its shadow across the floor.
 	(parent.get_node("School band") as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for i in players.scores.size():
-		_d.frame = ROOM * players.scores[i][0]
-		_sheet(Vector3.ZERO, players.scores[i][1], Rect2(1440+304*(i%2),1816,288,216))
+	var walls := _prints.commit()
+	_pages(players.scores)
 	var paper := MeshInstance3D.new()
 	paper.name = "Music room prints"
+	paper.set_meta("posters", walls)
 	paper.mesh = _prints.commit()
 	paper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	paper.set_meta(&"no_ink", true)
 	parent.add_child(paper)
 	shell.frame = saved
 	detail.frame = saved
+
+
+func _pages(scores: Array) -> void:
+	for i in scores.size():
+		_d.frame = ROOM * scores[i][0]
+		_sheet(Vector3.ZERO, scores[i][1], Rect2(1440+304*(i%2),1816,288,216))
 
 
 func _zone(origin := Vector3.ZERO, yaw := 0.0) -> void:

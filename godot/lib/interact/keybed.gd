@@ -1,4 +1,4 @@
-# One action shared by the upright and the church manuals. The instrument
+# One action shared by the upright, celesta and church manuals. The instrument
 # owns its sound, case and wake-up policy. Hands, ink and key travel agree.
 extends Node3D
 
@@ -46,7 +46,8 @@ var _keys_moved := false          # a key went up or down this frame: the meshes
 var _pointing := {}               # hand -> true while its finger points over the keys
 
 
-func build_action(first: int, whites: int) -> void:
+# The celesta uses the same spacing, touch and travel with its own notched keys.
+func layout_keys(first: int, whites: int) -> void:
 	white_count = whites
 	white_wide = length / white_count
 	var note := first
@@ -67,6 +68,9 @@ func build_action(first: int, whites: int) -> void:
 	down.resize(midi.size())
 	down.fill(0)
 
+
+func build_action(first: int, whites: int) -> void:
+	layout_keys(first, whites)
 	var lip_high := maxf(high - KEYBED_CLEAR, 0.012)
 	for k in midi.size():
 		var white := k < white_count

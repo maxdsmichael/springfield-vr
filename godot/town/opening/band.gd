@@ -34,20 +34,58 @@ const PODIUM := Vector2(1.142, 1.083)
 # Where each page of printed music lies, and its size. The room prints them with its other
 # sheets, so the notes stay smooth from across the floor.
 var scores: Array = []
+var desks := {}
 
 var _made := {}
 
 
-func seat(target: Batch) -> void:
-	var stands := [stand(0), stand(1), stand(2)]
+static func place(side: int, row: int, col: int) -> Transform3D:
+	return _turned(-side * (.083 + col * .087),
+			Vector3(side * (1.092 + col * .985), .117 + row * .218, -6.563 - row * 1.67))
+
+
+func seat(target: Batch, concert := false) -> void:
+	var stands := [] if concert else [stand(0), stand(1), stand(2)]
 	for side: int in [-1, 1]:
 		for row in 3:
 			for col in 3:
 				var part: String = (WEST if side < 0 else EAST)[row][col]
 				var order := row * 3 + col + (9 if side > 0 else 0)
-				var at := _turned(-side * (.083 + col * .087),
-						Vector3(side * (1.092 + col * .985), .117 + row * .218, -6.563 - row * 1.67))
-				_place(target, part, at, .06 * sin(order * 2.4))
+				var at := place(side, row, col)
+				if not concert:
+					_place(target, part, at, .06 * sin(order * 2.4))
+				elif part == "snare":
+					_put(target, stool, at * _turned(PI / 3., Vector3(0, 0, -.393)))
+				elif order == 6:
+					_put(target, chair, at.translated_local(Vector3(0, 0, -.172)))
+				elif side > 0 and row == 2:
+					_put(target, chair, at.translated_local(Vector3(0, 0, -.47)))
+				elif part != "bass":
+					_put(target, chair, at)
+				if concert:
+					# Let the whole slide pass above the desk, and leave a
+					# bow's width beside the larger upright instruments.
+					var offset := side * .145
+					var high := .879
+					if order in [3, 10, 12, 13]:
+						offset = .305
+						high = .844
+					if order in [0, 1, 4, 5, 9]:
+						offset = -.133
+					if order == 5:
+						offset = .253
+					if order in [2, 11, 14]:
+						offset = side * .329
+					if order in [6, 8]:
+						offset = -.32
+					if order >= 15:
+						high = 1.036
+						offset = .298
+					if order == 7:
+						offset = -.19
+						music_stand(target, 18, at, .397, .73, 1.29)
+					music_stand(target, order, at, offset, .72, high)
+					continue
 				# The front corners read from a neighbour's stand, and the bass drum
 				# from the cymbal player's.
 				if part in ["sax", "recorder", "drum"]:
@@ -69,9 +107,50 @@ func seat(target: Batch) -> void:
 					_put(target, Drums.beater, desk
 							* Transform3D(Basis(Vector3.BACK, .065 - PI * .5), Vector3(-.21, -.1450, .034)))
 	var front := _turned(0, Vector3(0, .012, -4.33))
-	podium().stamp(target, front)
+	podium(concert).stamp(target, front)
+	if concert:
+		return
 	for s: float in [-1., 1.]:
 		_score(front * _tipped(PODIUM), Vector2(s * .219, .010), Vector2(.430, .490))
+
+
+# One open book per line. The two percussion desks share a player.
+func music_stand(target: Batch, index: int, at: Transform3D, x: float, forward: float, height: float) -> void:
+	var place_at := at * _turned(PI + atan2(x, forward), Vector3(x, 0, forward))
+	var prop := _desk(height, .48, Vector2(.505, .345), .227, .0125)
+	# Rolled back edge, tilt hinge, wing nut and rivets.
+	prop.box(Vector3(0, .152, -.010), Vector3(.433, .011, .007), METAL)
+	prop.rod(Vector3(-.069, -.017, -.036), Vector3(.081, -.017, -.036), .016, METAL, 12)
+	prop.rod(Vector3(.07, -.017, -.036), Vector3(.095, -.017, -.036), .009, BRASS, 9)
+	prop.box(Vector3(.096, -.017, -.036), Vector3(.009, .047, .014), INK)
+	for side: float in [-1., 1.]:
+		var at_side := Vector3(.16 * side, .088, -.011)
+		prop.rod(Vector3(.033 * side, -.017, -.032), at_side, .005, METAL)
+		prop.ball(at_side, Vector3.ONE * .008, BRASS, 8, 5)
+	_bind(target, prop, index, place_at)
+
+
+# The folding music rest fits the top of the celesta. Its book uses
+# the same page anchors as the free-standing desks.
+func keyboard_stand(target: Batch, index: int, at: Transform3D) -> void:
+	var prop := Solids.new()
+	prop.box(Vector3.UP * .008, Vector3(.498, .016, .174), INK)
+	for side: float in [-1., 1.]:
+		var hinge := Vector3(.189 * side, .174, -.013)
+		prop.rod(hinge, Vector3(hinge.x, .013, -.078), .006, BRASS, 10)
+		prop.rod(hinge, Vector3(hinge.x, .013, .069), .005, BRASS, 10)
+		prop.ball(hinge, Vector3.ONE * .012, BRASS, 10, 5)
+	prop.frame = _tipped(Vector2(.184, .32))
+	prop.box(Vector3(0, 0, -.007), Vector3(.492, .331, .014), INK)
+	prop.box(Vector3(0, -.159, .019), Vector3(.492, .009, .049), WOOD)
+	_bind(target, prop, index, at)
+
+
+func _bind(target: Batch, prop: Solids, index: int, place_at: Transform3D) -> void:
+	prop.box(Vector3(0, .005, .003), Vector3(.472, .313, .005), NAVY)
+	prop.box(Vector3(0, .005, .0065), Vector3(.461, .303, .002), PAPER)
+	desks[index] = place_at * prop.frame
+	prop.stamp(target, place_at)
 
 
 func _score(desk: Transform3D, middle: Vector2, size: Vector2) -> void:
@@ -87,7 +166,7 @@ func _place(target: Batch, part: String, at: Transform3D, stray: float) -> void:
 	match part:
 		"snare":
 			_put(target, stool, at * _turned(0, Vector3(0, 0, -.18)))
-			_put(target, Drums.snare, at * _turned(.35, Vector3(0, 0, .16)))
+			_put(target, Drums.snare.bind(false), at * _turned(.35, Vector3(0, 0, .16)))
 			return
 		"drum":
 			_put(target, Drums.bass_drum, at * _turned(-.10, Vector3(-.02, 0, -.12)))
@@ -246,7 +325,8 @@ static func _desk(y: float, tilt: float, size: Vector2, reach: float, bar: float
 
 # Three kinds of desk: an open part, a single sheet, and a folder left closed.
 static func stand(kind: int) -> Solids:
-	var b := _desk(DESKS[kind].x, DESKS[kind].y, Vector2(.505, .345), .265, .0125)
+	var height: Vector2 = DESKS[kind]
+	var b := _desk(height.x, height.y, Vector2(.505, .345), .265, .0125)
 	var desk := b.frame
 	b.frame = Transform3D.IDENTITY
 	for i in 3:
@@ -259,10 +339,11 @@ static func stand(kind: int) -> Solids:
 	return b
 
 
-static func podium() -> Solids:
+static func podium(concert := false) -> Solids:
 	var b := _desk(PODIUM.x, PODIUM.y, Vector2(1.024, .563), .330, .0190)
 	b.box(Vector3(0, .010, .0060), Vector3(.007, .490, .0070), BRASS)
-	baton(b, Vector3(.330, -.196, .0170), Vector3(.470, .190, .0130), BACK, RED)
+	if not concert:
+		baton(b, Vector3(.330, -.196, .0170), Vector3(.470, .190, .0130), BACK, RED)
 	return b
 
 

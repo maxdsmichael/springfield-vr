@@ -395,6 +395,12 @@ The table lists recordings in `godot/sounds`. The [resource index](../godot/soun
 | `paper_rustle.wav` | Replace with a recording of the actual part. Current recorded stand-in. |
 | `paper_tear_1.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
 | `paper_tear_2.ogg` | Keep. CC0 and CC BY 4.0 recordings of toilet paper torn off the roll. |
+| `band_strings.wav` | Compare the plucked bass and bowed cello. Check bow changes, stopped notes and the last chord in the headset. |
+| `band_brass.wav` | Compare short and sustained brass at the podium and beside the slides. Listen for jumps between sampled ranges. |
+| `band_reeds.wav` | Follow the saxophone across the front row and check the harp decay. |
+| `band_percussion.wav` | For the private orchestra, check pedal and mallet contacts, the change into three, the choir registration and the quiet last two beats. Four snare dynamics with alternating takes. Check the roll against the stick tips. Listen for the alternating ride strikes and the end of their decay. Compare xylophone with marimba. |
+| `band_drums.wav` | Try the same stroke with the snare wires on and off. Check that soft and hard attacks alternate takes, that a held tip stays quiet and that the rim and shell speak from the contact. The concert bass uses kick edges and bongos and timpani use tom edges pending dedicated recordings. The snare throw-off stays silent pending licensed engage and release recordings, unless the player supplies those local WAVs. |
+| `band_celesta.wav` | Listen for even attacks at G6 and G sharp 6. Try a chord, lift one finger, hold the pedal and release it. Check localisation from the back of the case in VR. |
 | `organ_bass.wav` | Quiet pedal. Listen for the octave in the lowest notes. |
 | `organ_blower.wav` | Real wind motor. Check the loop and the balance under a single flute. |
 | `organ_bombarde.wav` | Full pedal registration. Check the low end with both manuals coupled. |

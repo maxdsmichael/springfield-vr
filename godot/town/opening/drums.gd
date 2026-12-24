@@ -15,7 +15,7 @@ const SHINE := Color("ffe486")
 const CARPET := Color("9a4773")
 
 
-static func snare() -> Solids:
+static func snare(resting := true) -> Solids:
 	var b := Solids.new()
 	var base := .585
 	# Head, counter hoop, shell and the same again underneath.
@@ -33,8 +33,9 @@ static func snare() -> Solids:
 		b.ball(at + Vector3.UP * .147, Vector3(.0058, .0050, .0058), SILVER, 6, 3)
 	# The throw-off that tightens the wires, and the wires themselves.
 	b.box(Vector3(.190, base + .070, 0), Vector3(.024, .062, .036), SILVER)
-	b.rod(Vector3(.203, base + .086, 0), Vector3(.226, base + .034, 0), .0052, INK)
-	b.box(Vector3(0, base - .0005, 0), Vector3(.300, .004, .040), SILVER)
+	if resting:  # The shop display has a fixed lever. The school strainer moves.
+		b.rod(Vector3(.203, base + .086, 0), Vector3(.226, base + .034, 0), .0052, INK)
+		b.box(Vector3(0, base - .0005, 0), Vector3(.300, .004, .040), SILVER)
 	# Basket arms rise from the post and hook over the lower hoop.
 	for i in 3:
 		var out := Vector3.BACK.rotated(Vector3.UP, TAU * i / 3)
@@ -50,6 +51,8 @@ static func snare() -> Solids:
 	b.turn(Vector3.ZERO, Vector3.UP, [METAL, Vector2(0, .110), Vector2(.013, .112), Vector2(.013, .315),
 			INK, Vector2(.022, .316), Vector2(.022, .356), METAL, Vector2(.0105, .357), Vector2(.0105, .455),
 			INK, Vector2(.022, .456), Vector2(.022, .488), Vector2(0, .492)], 9)
+	if not resting:
+		return b
 	_stick(b, Vector3(-.120, base + .1515, .098), Vector3(.150, base + .1430, -.120))
 	_stick(b, Vector3(.030, base + .1515, .150), Vector3(-.010, base + .1560, -.215))
 	return b
@@ -107,13 +110,14 @@ static func bass_drum() -> Solids:
 
 
 # One of a pair of hand cymbals, dome up, with the leather loop it is held by.
-static func cymbal() -> Solids:
+static func cymbal(strap := true) -> Solids:
 	var b := Solids.new()
 	b.turn(Vector3.ZERO, Vector3.UP, [BRONZE, Vector2(0, .030), Vector2(.200, -.001), SHINE, Vector2(.202, .0005),
 			BRASS, Vector2(.128, .0105), BRONZE, Vector2(.120, .0112), BRASS, Vector2(.054, .0165),
 			SHINE, Vector2(.046, .0225), Vector2(.028, .0350), Vector2(0, .0400)], 30)
 	b.turn(Vector3.UP * .036, Vector3.UP, [RED, Vector2(.031, 0), Vector2(.029, .007), Vector2(0, .009)], 12)
-	b.hoop(Vector3(.010, .070, .006), Vector3(.25, .45, 1), .0290, .0044, INK, 10, 4)
+	if strap:
+		b.hoop(Vector3(.010, .070, .006), Vector3(.25, .45, 1), .0290, .0044, INK, 10, 4)
 	return b
 
 

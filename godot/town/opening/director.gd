@@ -2,6 +2,8 @@ extends Node3D
 ## The opening's shots, as poses of a film camera and its props at any frame. No clock and no media.
 ## The same poses serve Play Intro (playback.gd), single frames and the review reel.
 
+signal camera_active(on: bool)
+
 const MUSIC := preload("res://town/opening/music.gd").ROOM
 const KICK_EYE := Vector3(-126.83,.71,9.04)
 const KICK_AIM := Vector3(-128.46,.17,7.56)
@@ -126,6 +128,7 @@ func open() -> void:
 	_app.car.hide()
 	_previous = -1
 	active = true
+	camera_active.emit(true)
 
 
 # At once, whatever is running.
@@ -138,6 +141,7 @@ func finish() -> void:
 
 func close() -> void:
 	active = false
+	camera_active.emit(false)
 	_app.shells.lights.glazing.set_shader_parameter("camera_pass", false)
 	_school_entry(false, 0.)
 	_music_doors(false, 0.)

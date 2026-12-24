@@ -7,6 +7,10 @@ const LIMIT := 1024 * 1024
 const TEMPO := 0xff
 const MAX_EVENTS := 65536
 
+# The school uses the same bounded reader, with GM programs on all
+# channels and an elapsed-time map for the conductor's downbeats.
+var ensemble := false
+var beats: Array[Vector3] = []  # seconds, quarter notes, seconds per quarter
 var title := "Organ recital"
 var artist := ""
 var events: Array[Vector4i] = []  # milliseconds, MIDI status, key or controller, value
@@ -30,6 +34,7 @@ func decode(data: PackedByteArray) -> bool:
 	artist = ""
 	duration = 0
 	events.clear()
+	beats.clear()
 	_notes = 0
 	_bytes = data
 	_pos = 0
@@ -90,6 +95,8 @@ func _tracks() -> bool:
 	if count > 1:
 		_raw.sort_custom(func(a: Vector4i,b: Vector4i): return a.x < b.x or (a.x == b.x and a.y < b.y))
 	var tempo := 500000
+	if ensemble:
+		beats.append(Vector3(0, 0, .5))
 	var last := 0
 	var usec := 0.
 	for event in _raw:
@@ -99,6 +106,8 @@ func _tracks() -> bool:
 			return false
 		if event.z == TEMPO:
 			tempo = event.w
+			if ensemble:
+				beats.append(Vector3(usec * .000001, float(last) / ppqn, tempo * .000001))
 			continue
 		var ms := roundi(usec/1000.)
 		# Keep even malformed files from queuing an unbounded chord.
@@ -155,9 +164,14 @@ func _track() -> bool:
 		var value := 0 if op in [12,13] else _number(1)
 		if key < 0 or key > 127 or value < 0 or value > 127:
 			return false
-		if channel > 2:
+		if ensemble:
+			if op not in [8, 9, 12] and not (op == 11 and key in [64, 120, 123]):
+				continue
+			if op == 9 and value:
+				_notes += 1
+		elif channel > 2:
 			continue
-		if op == 8 or op == 9:
+		elif op == 8 or op == 9:
 			if key < 36 or key > (67 if channel == 2 else 96):
 				continue
 			if op == 9 and value:

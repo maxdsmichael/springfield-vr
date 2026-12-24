@@ -1,5 +1,29 @@
 # Where the recorded sounds came from
 
+## School band
+
+The four banks below contain isolated [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) notes. The score lives in the player's own media folder.
+
+* `band_strings.wav` and `band_brass.wav` come from [Versilian Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e). Recorded by Sam Gossner and Simon Dalzell. Original cuts by Elan Hickler of Soundemote. The string takes cover violin, viola, cello and bass, with separate bowed and plucked attacks. The F horn and tenor trombone use sustains and short attacks.
+* `band_reeds.wav` and most of `band_percussion.wav` come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) by Versilian Studios LLC and Sam Gossner. Tenor Saxophone, Concert Harp, Snare Drum Modern 1, Xylophone with medium mallets and Marimba.
+* The ride in `band_percussion.wav` is Austin McMahon playing with sticks, from [Virtuosity Drums](https://versilian-studios.com/virtuosity-drums/) by Versilian Studios and Karoryfer Samples. Four [middle microphone takes](https://github.com/studiorack/virtuosity-drums/tree/d41b734e9ce5edce1be375c262b2644de4387061/Samples/mid/ride) at two dynamics.
+
+The school drum kit’s `band_drums.wav` bank contains 74 isolated CC0 strikes. The [packing script](../../tools/sounds/recordings/school_drums.py) selects the microphones, dynamics and alternate takes, mixes to mono, trims the attacks, balances levels and fades the tails at 32 kHz. Keep 16-bit PCM on import.
+
+* The snare with its wires off (Snare Drum Modern 1, Mid), concert bass drum, bongos and timpani come from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) by Versilian Studios LLC and Sam Gossner, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The wires-on hits use the same drum and microphone in `band_percussion.wav`.
+* The snare, tom and kick rim clicks and shell clicks, and the tom and kick head strikes are from [Big Rusty Drums](https://shop.karoryfer.com/pages/free-big-rusty-drums) by Karoryfer Samples, [CC0 1.0](https://github.com/sfzinstruments/karoryfer.big-rusty-drums/blob/f07ce00df34a46b6b08375be56fe116cf15782bc/LICENSE). [Source samples](https://github.com/sfzinstruments/karoryfer.big-rusty-drums/tree/f07ce00df34a46b6b08375be56fe116cf15782bc/Samples).
+
+The optional PC orchestra library lives alongside the player's own score. Its individual note takes also use the three CC0 collections above. The chamber orchestra supplies the additional winds, trumpets, tuba, bowed bass and piano. The community library adds harp, timpani, glockenspiel, cymbals, tambourine, bongos and whistle. Virtuosity adds kick, toms and crash. Two further [CC0](https://creativecommons.org/publicdomain/zero/1.0/) sources supply the electric bass and choir stop.
+
+* [Electric Bass Guitar YR](https://github.com/freepats/electric-bass-YR/tree/8dcb7ea9116f417273ef8c030d15e7b3aa654301) by Andrea Biasior, edited for FreePats by Roberto. Recorded Yamaha RBX.
+* [Group vowel at GameSoundCon 2024](https://freesound.org/people/ShangusBurger/sounds/763909/) recorded by Shane Vincent (ShangusBurger). Tuned and layered for the keyboard.
+
+The school celesta uses a separate bank. The other music boxes in the house keep their existing recording.
+
+The [packing script](../../tools/sounds/recordings/school_band.py) lists each take. It mixes to mono at 32 kHz, trims the starts, fades the ends and balances levels. Import as 16-bit PCM to keep the clip boundaries exact. The game picks the closest root and adjusts playback speed.
+
+`band_celesta.wav` contains 44 individual notes, C3 to G6, from [Celesta by pjcohen](https://freesound.org/people/pjcohen/packs/23108/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [celesta packing script](../../tools/sounds/recordings/celesta.py) lists all Freesound IDs, including the updated C sharp 4. The high-quality Ogg previews were mixed to mono, high-pass filtered, trimmed, level matched, faded and resampled to 32 kHz. Keys above G6 play the higher recordings at an increased speed.
+
 ## Church organ
 
 The [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Aerophones/Edge-blown%20Aerophones) is released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Thanks to Sam Gossner and Versilian Studios LLC.

@@ -79,8 +79,14 @@ func setup(app: Node, destinations: Dictionary) -> void:
 		_keyboard = Keyboard.new()
 		_player.body._movement_providers.append(_keyboard)
 		_player.stick = func() -> Vector2: return _keyboard.push.normalized()
-		_player.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return (_grab if c == _player.right else _bridge and _plant.is_finite())
-		_player.grabber.trigger = func(c: XRController3D) -> bool: return c == _player.right and _use
+		_player.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool:
+			if c == _player.right:
+				return _grab or _app.band.desktop.active
+			return _bridge and _plant.is_finite()
+		_player.grabber.trigger = func(c: XRController3D) -> bool:
+			if _app.band.desktop.active:
+				return c == _player.left and _app.band.desktop.section >= 0
+			return c == _player.right and _use
 		_tip[2] = _player.right
 		_rest()
 		_build_hud()
@@ -219,6 +225,8 @@ func _update_area() -> void:
 				_area.text = "%s   %s" % [SHORTCUTS[i], NAMES[i]]
 				if KEYS[i] == "row-03" and best < 9.:
 					_area.text += "     O   Play organ"
+				if KEYS[i] == "music" and _app.band.available():
+					_area.text += "     Enter   Play / pause     B   Conduct     Backspace   Stop"
 	if _near_door():
 		_area.text = "G   Down to shop" if at.y > 3.1 else "G   Up to roof garden"
 
@@ -342,10 +350,15 @@ func _input(event: InputEvent) -> void:
 	if not _flat or not is_instance_valid(_player):
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if _app.band.desktop.active:
+			_player.grabber.finish_action(_player.right)
 		_cancel()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
 	if _blocked():
+		return
+	if _app.band.desktop.active and _app.band.desktop.input(event, _app.band.pulse, _app.band.sections):
+		_grab = false
 		return
 	if event is InputEventKey:
 		if event.echo:
@@ -458,6 +471,9 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 			int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S)))
 	_keyboard.push = move.normalized() * (4.8 if Input.is_key_pressed(KEY_SHIFT) else 2.1)
 	_update_area()
+	if _app.band.desktop.active:
+		_grab = false
+		return
 	if _bridge:
 		_two_hands(space)
 		return
@@ -473,6 +489,15 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 	var into := ray
 	var hand := _player.right
 	if not _player.grabber.held(hand):
+		# A seated kit's pedal and lower hoop can be well below a standing
+		# visitor's eye. Only drum taps use this longer downward reach.
+		if _tap_pending and not _grab and _app.band.drums.ready_to_play:
+			var tap := _landing.cast(space, eye.origin, eye.origin + ray * 1.95, REACH)
+			if _app.band.drums.tap(tap):
+				_tap_pending = false
+				_poke = false
+				_rest()
+				return
 		var hit := _landing.cast(space, eye.origin, eye.origin + ray * 1.1, REACH)
 		if not hit.is_empty():
 			stop = hit.position

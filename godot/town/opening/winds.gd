@@ -57,7 +57,7 @@ const BODY_TOP := .80
 const BOW := .080
 
 
-static func saxophone() -> Solids:
+static func saxophone(keys: Array = []) -> Solids:
 	var b := Solids.new()
 	var lean := Vector3(.40, .84, .36).normalized()
 	var knee := Vector3(BOW * 2, .345, 0)
@@ -77,13 +77,13 @@ static func saxophone() -> Solids:
 			PALE, Vector2(.1470, end + .001), Vector2(.1525, end + .009), Vector2(.1490, end + .018),
 			Vector2(.1410, end + .017), KEY, Vector2(.1230, end - .004), Vector2(.1010, end - .034),
 			Vector2(.0850, end - .076), INK, Vector2(.0740, end - .13), Vector2(0, end - .14)], 34)
-	_sax_neck(b)
-	_sax_keys(b)
+	_sax_neck(b, keys)
+	_sax_keys(b, keys)
 	_sax_fittings(b)
 	return b
 
 
-static func _sax_neck(b: Solids) -> void:
+static func _sax_neck(b: Solids, keys: Array) -> void:
 	var neck := Solids.flow([Vector3(0, BODY_TOP - .012, 0), Vector3(.002, .872, 0),
 			Vector3(-.024, .938, 0), Vector3(-.082, .966, 0), Vector3(-.152, .950, 0),
 			Vector3(-.212, .912, 0)], 3)
@@ -116,8 +116,12 @@ static func _sax_neck(b: Solids) -> void:
 			[REED, Vector2(0, -.004), Vector2(0, .0015), Vector2(1, .0025)])
 	b.frame = home
 	# Octave key: a cup on the crest and a lever down to the ring on the tenon.
-	_cup(b, Vector3(-.074, .982, 0), Vector3(-.12, 1, 0).normalized(), .0115, KEY, PALE, 8)
-	b.pipe(Solids.flow([Vector3(-.074, .990, 0), Vector3(-.030, .986, .004), Vector3(.012, .950, .008),
+	var vent: Solids = b if keys.is_empty() else keys[6]
+	_sax_pad(b, vent, Vector3(-.074, .986, 0), Vector3(-.12, 1, 0).normalized(), .0115)
+	b.rod(OCTAVE_PIN + Vector3.FORWARD * .025, OCTAVE_PIN + Vector3.BACK * .009, .0035, BRASS, 10)
+	for z: float in [-.015, .016]:
+		_post(b, Vector3(-.015, .932, z * .70), Vector3(.012, .950, z), .005, BRASS)
+	vent.pipe(Solids.flow([Vector3(-.074, .990, 0), Vector3(-.030, .986, .004), Vector3(.012, .950, .008),
 			Vector3(.0305, .894, .008), Vector3(.0315, .842, .004)], 3), .0050, .0050, KEY, 6)
 	b.hoop(Vector3(0, .838, 0), Vector3.UP, .0305, .0050, KEY, 14, 4)
 
@@ -126,7 +130,51 @@ static func _on_body(y: float) -> float:
 	return remap(y, BODY_TOP - .028, BOW * 2, .0275, .0535)
 
 
-static func _sax_keys(b: Solids) -> void:
+# A tone hole stays on the saxophone when its pad rises. Only the
+# lid, felt, arm and touch rotate about the post.
+static func _sax_pad(body: Solids, cup: Solids, at: Vector3, out: Vector3, r: float,
+		pearl := false) -> void:
+	body.turn(at, out, [AQUA, Vector2(r * .80, -r * .65), Vector2(r * .80, r * .18),
+			BRASS, Vector2(r * .83, r * .235), INK, Vector2(r * .68, r * .235),
+			Vector2(0, r * .235)], 14)
+	var profile := [INK, Vector2(0, r * .236), Vector2(r * .80, r * .236),
+			KEY, Vector2(r, r * .25), Vector2(r * 1.04, r * .52)]
+	if pearl:
+		profile.append_array([Vector2(r * .74, r * .64), PEARL, Vector2(r * .62, r * .80), Vector2(0, r * .92)])
+	else:
+		profile.append_array([Vector2(r * .62, r * .70), Vector2(0, r * .76)])
+	cup.turn(at, out, profile, 14)
+
+
+const OCTAVE_PIN := Vector3(.012, .950, .008)
+const BACK := Vector3(-.18, 0, -.984)
+const G_PIN := Vector3(.052, .505, -.004)
+const BODY_PIN := Vector3(-.036, .723, .003)
+const THUMB_PIN := Vector3(-.036, .709, .003)
+
+
+static func palm_pin(i: int) -> Vector3:
+	var y := .752 - i * .048
+	return Vector3.UP * (y - .023) + BACK * (_on_body(y) + .023)
+
+
+static func side_axis(i: int) -> Vector3:
+	return Vector3.BACK.rotated(Vector3.UP, -2.43 if i == 0 else -1.43)
+
+
+static func side_pin(i: int) -> Vector3:
+	var out := side_axis(i)
+	return Vector3.UP * (.634 - i * .052) + out * .053 + Vector3.UP.cross(out) * .022
+
+
+static func _bearing(b: Solids, pin: Vector3, axis: Vector3) -> void:
+	b.rod(pin - axis * .009, pin + axis * .009, .0032, BRASS, 8)
+	for sign: int in [-1, 1]:
+		var end := pin + axis * sign * .008
+		_post(b, end * Vector3(.46, 1, .46), end, .0053, BRASS)
+
+
+static func _sax_keys(b: Solids, keys: Array) -> void:
 	# The two hands' stacks. The holes grow with the bore.
 	var out := Vector3(.30, 0, .954).normalized()
 	var side := Vector3(out.z, 0, -out.x)
@@ -137,8 +185,17 @@ static func _sax_keys(b: Solids) -> void:
 		var y: float = stack[i].x
 		var r: float = stack[i].y
 		var skin := _on_body(y)
-		_cup(b, Vector3(0, y, 0) + out * skin, out, r, KEY, AQUA, 12 if r > .024 else 10, i >= 2 and i <= 7)
-		b.strut(Vector3(0, y, 0) + out * (skin + r * .42) + side * r * .7, _rail(y, out, side), .0045, KEY, 5)
+		var pearl := i >= 2 and i <= 7
+		var cup: Solids = keys[i - 2] if pearl and not keys.is_empty() else b
+		if i == 8 and not keys.is_empty():
+			cup = keys[13]
+		var rail := _rail(y, out, side)
+		_sax_pad(b, cup, Vector3.UP * y + out * skin, out, r, pearl)
+		if i == 8:
+			var pad := rail + side * .026 + Vector3.UP * .024 + out * .016
+			cup.rod(rail, pad, .0043, KEY, 9)
+			cup.ball(pad, Vector3(.013, .013, .008), KEY, 10, 5)
+		cup.strut(Vector3(0, y, 0) + out * (skin + r * .42) + side * r * .7, rail, .0045, KEY, 5)
 	for run: Array in [[.758, .528], [.478, .196]]:
 		var top := _rail(run[0], out, side)
 		var low := _rail(run[1], out, side)
@@ -157,31 +214,44 @@ static func _sax_keys(b: Solids) -> void:
 	var bow := Vector3(.036, .098, 0)
 	_cup(b, bow + under * .058, under, .031, KEY, AQUA, 12)
 	_guard(b, bow + under * .050, under, Vector3(.62, -.62, 0), .046, 0, .044)
-	# Palm keys and side keys on the back, each touch on its own lever.
-	var back := Vector3(-.18, 0, -.984).normalized()
-	var over := Vector3(back.z, 0, -back.x)
+	# Palm keys rock across a cross-pin. A press below the hinge lifts
+	# the lid above it. Stagger the spoons around the player's palm.
+	var back := BACK.normalized()
+	var over := Vector3.UP.cross(back)
 	for i in 3:
-		var y := .752 - i * .046
-		var r := _on_body(y)
-		_cup(b, Vector3(0, y, 0) + back * r, back, .0140, KEY, AQUA, 8)
-		var touch := Vector3(0, y - .098 + i * .016, 0) + back * (r + .024) + over * (i - 1) * .025
-		b.pipe(PackedVector3Array([Vector3(0, y, 0) + back * (r + .008), Vector3(0, y - .038, 0) + back * (r + .016)
-				+ over * (i - 1) * .010, touch]), .0045, .0045, KEY, 5)
-		b.ball(touch, Vector3(.0115, .021, .0065), KEY, 8, 4)
+		var y := .752 - i * .048
+		var at := Vector3.UP * y + back * _on_body(y)
+		var palm: Solids = b if keys.is_empty() else keys[7 + i]
+		var pin := palm_pin(i)
+		var touch := pin + back * .024 - Vector3.UP * .043 + over * (.031 * (1 - i))
+		_sax_pad(b, palm, at, back, .0140)
+		_bearing(b, pin, over)
+		palm.rod(at + back * .006, pin, .0038, KEY, 8)
+		palm.rod(pin, touch, .004, KEY, 8)
+		palm.ball(touch, Vector3(.0115, .018, .0065), KEY, 10, 5)
+	# Each right-hand side key is a single long lever. The mounting
+	# posts carry its axle, with pad and touch on opposite sides.
 	for i in 2:
-		var x := over * (.015 - i * .030)
-		var top := Vector3(0, .600, 0) + back * (_on_body(.600) + .013) + x
-		var low := Vector3(0, .418 - i * .048, 0) + back * (_on_body(.40) + .015) + x
-		b.strut(top, low, .0045, BRASS)
-		_post(b, top * Vector3(.5, 1, .5), top, .0085, BRASS)
-		_post(b, low * Vector3(.5, 1, .5), low, .0085, BRASS)
-		_cup(b, Vector3(0, .634 - i * .052, 0) + back * _on_body(.61) - x * .9, back, .0155, KEY, AQUA, 8)
-		b.ball(low + back * .010 + Vector3.UP * .034, Vector3(.0095, .029, .0065), KEY, 8, 4)
+		var out_side := side_axis(i)
+		var across := Vector3.UP.cross(out_side)
+		var pin := side_pin(i)
+		var foot := Vector3(pin.x, .437 - i * .057, pin.z)
+		var at := Vector3.UP * pin.y + out_side * _on_body(pin.y)
+		var touch := foot + across * .025 + out_side * .008
+		var side_key: Solids = b if keys.is_empty() else keys[10 + i]
+		_sax_pad(b, side_key, at, out_side, .0155)
+		_bearing(b, pin, Vector3.UP)
+		_bearing(b, foot, Vector3.UP)
+		side_key.rod(at + out_side * .007, pin, .0035, KEY, 8)
+		side_key.rod(pin, foot, .0036, BRASS, 8)
+		side_key.rod(foot, touch, .0038, KEY, 8)
+		side_key.ball(touch, Vector3(.010, .025, .009), KEY, 10, 5)
 	# The little finger's table between body and bell.
 	var home := b.frame
 	for i in 3:
-		b.frame = Transform3D(Basis(Vector3.UP, .55), Vector3(.030, .500 - i * .030, -.050))
-		b.raise(Solids.plate(Vector2(.050 if i != 1 else .058, .027), .007, 1), Vector2.ZERO,
+		var lever: Solids = keys[12] if i == 0 and not keys.is_empty() else b
+		lever.frame = Transform3D(Basis(Vector3.UP, .55), Vector3(.030, .500 - i * .030, -.050))
+		lever.raise(Solids.plate(Vector2(.050 if i != 1 else .058, .027), .007, 1), Vector2.ZERO,
 				[KEY, Vector2(1, -.004), Vector2(0, -.004), Vector2(0, .002), Vector2(.14, .004), Vector2(1, .005)])
 	b.frame = home
 	b.strut(Vector3(.028, .520, -.046), Vector3(.041, .225, -.052), .0045, BRASS)
@@ -229,7 +299,31 @@ static func _sax_fittings(b: Solids) -> void:
 const VALVES := [-.069, -.031, .007]
 
 
-static func trumpet() -> Solids:
+# The ring is carried by the top leg of the removable third slide.
+# Keep its collar, bent arm, socket and shoe in that leg's mesh.
+const THIRD_RING := Vector3(.042, .032, .079)
+const THIRD_RADIUS := .013
+
+
+static func third_ring(b: Solids) -> void:
+	var sleeve := Vector3(.012, .008, THIRD_RING.z)
+	var foot := THIRD_RING - Vector3.UP * THIRD_RADIUS
+	b.turn(sleeve, Vector3.BACK, [VALVE, Vector2(.0063, -.009),
+			SHINE, Vector2(.0086, -.008), Vector2(.0086, -.006),
+			VALVE, Vector2(.009, -.005), Vector2(.009, .005),
+			SHINE, Vector2(.0086, .006), Vector2(.0086, .008), Vector2(.0063, .009)], 16)
+	var corner := Vector3(foot.x, sleeve.y, sleeve.z)
+	# Solder to the collar wall. The receiver needs the entire bore.
+	b.pipe(Solids.bend([sleeve + Vector3.RIGHT * .007, corner, foot], .006, .28),
+			.0042, .0035, BRASS, 12)
+	b.turn(sleeve + Vector3.RIGHT * .009, Vector3.RIGHT, [SHINE, Vector2(.0054, -.002),
+			Vector2(.0054, .001), SILVER, Vector2(.0049, .002), Vector2(.0049, .010),
+			SHINE, Vector2(.0054, .011), Vector2(.0054, .013), Vector2(.0037, .014)], 12)
+	b.ball(foot, Vector3(.0044, .0035, .0064), SHINE, 14, 7)
+	b.hoop(THIRD_RING, Vector3.RIGHT, THIRD_RADIUS, .0027, BRASS, 28, 9)
+
+
+static func trumpet(live := false) -> Solids:
 	var b := Solids.new()
 	var bell := Solids.bend([Vector3(.010, -.046, -.069), Vector3(.021, -.046, -.212), Vector3(.021, .048, -.212),
 			Vector3(.021, .048, .275)], .047, .53)
@@ -245,31 +339,58 @@ static func trumpet() -> Solids:
 			Vector3(-.010, -.038, .007)], .041, .53)
 	var run := Solids.length(lead)
 	var slide := .245 + .058
-	b.sweep(lead, [BRASS, Vector2(.0112, 0), Vector2(.0112, .042), Vector2(.0088, .048), Vector2(.0088, slide),
+	b.sweep(lead, [BRASS, Vector2(.0063, -.001), Vector2(.0112, 0), Vector2(.0112, .042), Vector2(.0088, .048), Vector2(.0088, slide),
 			SHINE, Vector2(.0108, slide + .001), Vector2(.0108, slide + .010), VALVE, Vector2(.0086, slide + .011),
 			Vector2(.0086, run - .118), SHINE, Vector2(.0108, run - .117), Vector2(.0108, run - .108),
 			BRASS, Vector2(.0088, run - .107), Vector2(.0088, run)], 7)
-	b.turn(Vector3(-.022, .044, -.238), Vector3.FORWARD, [PAPER, Vector2(.0068, 0), Vector2(.0088, .028),
+	b.turn(Vector3(-.022, .044, -.238), Vector3.FORWARD, [SILVER if live else PAPER, Vector2(.0068, 0), Vector2(.0088, .028),
 			Vector2(.0130, .040), Vector2(.0146, .056), Vector2(.0172, .060), Vector2(.0160, .067),
-			Vector2(.0120, .065), INK, Vector2(0, .050)], 10)
+			Vector2(.0120, .065), INK, Vector2(0, .050)], 20 if live else 10)
 	for z: float in VALVES:
-		b.turn(Vector3(0, -.087, z), Vector3.UP, [BRASS, Vector2(0, 0), Vector2(.0080, .001),
+		var barrel := [BRASS, Vector2(0, 0), Vector2(.0080, .001),
 				Vector2(.0174, .011), Vector2(.0174, .024), VALVE, Vector2(.0156, .025), Vector2(.0156, .144),
-				BRASS, Vector2(.0178, .145), Vector2(.0172, .160), Vector2(.0050, .167), SHINE,
-				Vector2(.0046, .187), PAPER, Vector2(.0138, .188), Vector2(.0138, .194), Vector2(0, .197)], 9)
+				BRASS, Vector2(.0178, .145), Vector2(.0172, .160), Vector2(.0050, .167)]
+		if live:
+			barrel.append(Vector2(0, .167))
+		else:
+			barrel.append_array([SHINE,
+				Vector2(.0046, .187), PAPER, Vector2(.0138, .188), Vector2(.0138, .194), Vector2(0, .197)])
+		b.turn(Vector3(0, -.087, z), Vector3.UP, barrel, 20 if live else 9)
 	b.strut(Vector3(0, .020, VALVES[0]), Vector3(0, .020, VALVES[2]), .0072, BRASS)
 	b.strut(Vector3(0, -.030, VALVES[0]), Vector3(0, -.030, VALVES[2]), .0072, BRASS)
 	# First slide back, second to the side, third forward with its finger ring.
 	_slide(b, Vector3(-.006, .006, VALVES[0]), Vector3(-.006, .006, -.142), .030)
 	_slide(b, Vector3(0, .008, VALVES[1]), Vector3(-.064, .008, VALVES[1]), .030)
-	_slide(b, Vector3(.012, .008, VALVES[2]), Vector3(.012, .008, .118), .032)
-	b.hoop(Vector3(.012, .0275, .072), Vector3.RIGHT, .0130, .0030, BRASS, 10, 4)
+	if live:
+		# Long receivers keep the third slide supported even on low C sharp.
+		for y: float in [.008, -.024]:
+			b.turn(Vector3(.012, y, VALVES[2]), Vector3.BACK, [BRASS, Vector2(.0076, 0),
+					Vector2(.0076, .046), SHINE, Vector2(.0084, .047), Vector2(.0084, .052),
+					SILVER, Vector2(.00565, .053), Vector2(.00565, .088)], 16)
+		# The stop rod rides through this guide between the two legs.
+		var guide := Vector3(.012, -.008, .054)
+		b.rod(guide - Vector3.UP * .004, guide - Vector3.UP * .016, .0028, BRASS, 9)
+		b.turn(guide, Vector3.BACK, [BRASS, Vector2(.0029, -.004), Vector2(.0052, -.004),
+				Vector2(.0052, .004), Vector2(.0029, .004), Vector2(.0029, -.004)], 14)
+		for z: float in VALVES:
+			for y: float in [-.071, .063]:
+				b.hoop(Vector3(0, y, z), Vector3.UP, .0176, .0014, SILVER, 18, 6)
+		# Thumb saddle on the first slide.
+		b.rod(Vector3(-.006, .006, -.118), Vector3(.005, .021, -.118), .003, BRASS)
+		b.pipe(Solids.flow([Vector3(.005, .033, -.132), Vector3(.005, .021, -.118),
+				Vector3(.005, .033, -.104)], 5), .0034, .0034, SHINE, 9)
+	else:
+		_slide(b, Vector3(.012, .008, VALVES[2]), Vector3(.012, .008, .118), .032)
+		third_ring(b)
 	b.pipe(Solids.flow([Vector3(-.022, .050, .004), Vector3(-.023, .068, .006), Vector3(-.024, .079, .020),
 			Vector3(-.024, .070, .038)], 2), .0040, .0034, BRASS, 6)
 	b.strut(Vector3(-.022, .045, -.118), Vector3(.021, .047, -.118), .0040, SHINE)
 	b.strut(Vector3(-.022, .045, .046), Vector3(.021, .047, .046), .0040, SHINE)
 	b.strut(Vector3(-.022, .044, .078), Vector3(-.021, -.038, .078), .0040, SHINE)
 	# Water key under the tuning slide.
+	b.rod(Vector3(-.022, -.030, .137), Vector3(-.022, -.049, .137), .0048, BRASS, 9)
+	b.rod(Vector3(-.020, -.038, .122), Vector3(-.020, -.050, .122), .0035, BRASS, 8)
+	b.rod(Vector3(-.026, -.050, .122), Vector3(-.014, -.050, .122), .0032, SILVER, 8)
 	b.ball(Vector3(-.022, -.049, .137), Vector3(.0066, .0050, .0066), SHINE, 6, 3)
 	b.strut(Vector3(-.022, -.050, .139), Vector3(-.018, -.0500, .096), .0026, SHINE, 4)
 	return b
@@ -292,7 +413,7 @@ static func _slide(b: Solids, from: Vector3, to: Vector3, gap: float) -> void:
 # Standing on its bottom bow, front towards +Z. One bore, growing all the way
 # from the valves to the bell: down the middle, round the inner bow, over the
 # top, down the player's side and round the big bow at the bottom.
-static func tuba() -> Solids:
+static func tuba(live := false) -> Solids:
 	var b := Solids.new()
 	var lean := Vector3(.07, .99, .13).normalized()
 	var outer := Solids.bend([Vector3(-.080, .540, .012), Vector3(-.080, .752, .008), Vector3(-.184, .752, 0),
@@ -317,10 +438,18 @@ static func tuba() -> Solids:
 	var tilt := Basis(Vector3.BACK, -.16)
 	for i in 3:
 		var at := Vector3((i - 1) * .060, .345 + (1 - i) * .009, .098)
-		b.turn(at, tilt.y, [BRASS, Vector2(0, -.012), Vector2(.0120, -.010), Vector2(.0262, .001),
+		var barrel := [BRASS, Vector2(0, -.012), Vector2(.0120, -.010), Vector2(.0262, .001),
 				Vector2(.0262, .020), VALVE, Vector2(.0236, .021), Vector2(.0236, .190), BRASS, Vector2(.0268, .191),
-				Vector2(.0258, .212), Vector2(.0075, .222), SHINE, Vector2(.0070, .252),
-				PAPER, Vector2(.0215, .253), Vector2(.0215, .262), Vector2(0, .268)], 10)
+				Vector2(.0258, .212), Vector2(.0075, .222)]
+		if live:
+			barrel.append(Vector2(0, .222))
+		else:
+			barrel.append_array([SHINE, Vector2(.0070, .252),
+				PAPER, Vector2(.0215, .253), Vector2(.0215, .262), Vector2(0, .268)])
+		b.turn(at, tilt.y, barrel, 18 if live else 10)
+		if live:
+			for h: float in [.007, .194, .207]:
+				b.hoop(at + tilt.y * h, tilt.y, .0266, .0019, SILVER, 18, 5)
 	for y: float in [.500, .400]:
 		b.strut(Vector3(-.058, y, .098), Vector3(.062, y - .019, .098), .0135, BRASS, 7)
 	b.pipe(Solids.bend([Vector3(-.022, .522, .062), Vector3(-.022, .466, .064), Vector3(-.004, .455, .098)],

@@ -80,6 +80,66 @@ For your own arrangements, use format 0 or 1 with ticks per quarter note. Keep t
 
 Press **4** for the school. Walk past the principal’s office and the west lockers. Turn left at the blue double doors and follow the concert posters into the music room. Both doors swing into the locker hall. Press **[** to arrive facing the conductor’s stand.
 
+The podium checks the private media folder at startup. A full orchestra book in `band/orchestra` takes priority. It contains `score.json`, `takes.pcm` and numbered pages. Keep the folder together. The 33 players each have a stand and a separate sound source. The conductor gets a full score. The string desks share bow changes on common attacks. Woodwind keys and brass valves use representative fingerings. The kit, kettles, bongos, cymbals and tuned bars sound on contact. A recorded roll starts with the first stroke.
+
+For the smaller group, put a Standard MIDI File at `band/concert.mid` in your private media folder. The Windows default is `%APPDATA%\SpringfieldTownPC\band\concert.mid`. Restart the town. The game reads it once. No score is included.
+
+* Press **[** and **Enter**, or run `python tools/play_town.py --band-play` to start at the podium. Add `--vr` for PC VR. You can walk around while the band plays.
+* Grip **PLAY / PAUSE** on the left edge of the desk or press **Enter**. Grip **STOP** on the right or press **Backspace**. Leaving the room ends the performance. The menu and intro pause it.
+* Add `--midi-band` to use `concert.mid` even when the orchestra is installed. `--marimba` also selects the MIDI group and plays the mallet line on marimba.
+
+For a MIDI concert, use format 0 or 1 with quarter-note timing and General MIDI program changes. The school plays strings, pizzicato, cello, violin, viola, bass, French horn, tenor trombone, tenor saxophone, harp, celesta and one mallet keyboard (F3 to F6). Channel 10 plays snare (38 or 40) and ride (51 or 59). Other instruments, bends and expression controls are omitted. The brass, sax keys, vents and string stops use common positions. Very high notes and chords with more notes than seats can only be approximated.
+
+With a local score, the players have their own sheet music even before the first beat. The conductor sees every part on the same bar lines. The music turns by itself and freezes on pause. The players count long silences with a number over a thick rest. A short part fits on one spread. Stop rewinds the books. Walk out or play the intro to see the ordinary rehearsal again.
+
+For MIDI files, each part comes from the same notes as that player’s sound and movement. A stacked brass chord is divided among the available chairs. Trombone 3 takes the lower register. The parts show written pitches for horns in F and tenor saxophones in B flat. Double bass and xylophone have opposite octave shifts. Marimba reads at sounding pitch. The page layout assumes four beats per bar. Files over 512 bars still play with blank stands to keep page memory bounded. It estimates rhythms, spelling and phrase dynamics from MIDI. Shared string attacks get matching bow marks. The type and music symbols have [their own credits](../godot/town/band/engraving-licence.md).
+
+Take the cork at the right edge of the podium with either hand and conduct along. On desktop, step close, aim at the handle and hold the left mouse button. Let go to return it. The automatic baton follows the printed meter and tempo. Taking the cork alone leaves the automatic show in charge.
+
+### Play the drums
+
+Look for the two maple sticks in the clips on the snare stand. Take a stick in either hand or tap a drum with a fingertip. Hit the head from above, tap the metal hoop or strike the side. The faster the stroke into the surface, the louder the hit. Lift clear to play again. Release a stick to return it.
+
+Grip the small black and gold lever on the side of the snare. Up pulls the wires tight for the familiar buzz. Down releases them for an open drum sound. The change also applies to the band's next snare hit. The lever moves and gives a short pulse. To hear it click, put your own short recordings (up to four seconds) in the media folder as `band/snare-on.wav` and `band/snare-off.wav` before starting the game. Missing clips stay silent.
+
+The two bongo heads can use your own recordings for drumsticks. In your private media folder, put three single hits per head in `band/bongo-sticks`. Name them `high-1.wav` through `high-3.wav` for the smaller drum and `low-1.wav` through `low-3.wav` for the larger one. Use mono 16-bit PCM at 32 kHz, 40 milliseconds to two seconds per file. Restart after adding them. A complete set plays for the orchestra, held sticks and desktop strikes. Fingertips keep the regular sound. Missing or invalid files leave both drums on their usual recordings.
+
+On desktop, aim at a surface or the lever and tap **Q**. Use **Ctrl+Q** for a soft stroke or **Shift+Q** for an accent. With the orchestra installed, the kit is beside the timpani. Without a score, the snare and concert bass are on the top riser.
+
+### Play the celesta
+
+At the conductor’s desk, turn around. Walk behind the little dark keyboard by the percussion section and face the podium. It works even without a score. In VR, press with either index finger. Use the trigger on an empty hand for sustain. On desktop, step close, aim at a key and hold **Q**. Drag along the keys to play a run. Hold **Ctrl** to lift the dampers. Releasing a key lets its hammer return even when the pedal is down.
+
+The orchestra book keeps the piano part. The celesta is free to play along. With **--midi-band**, both Celesta and Music Box patches (zero-based program numbers 8 and 10) go to the celesta. It plays sounding C3 to C8. The part and full score show the written notes one octave lower. MIDI sustain (CC64) holds the sound independently of the keys.
+
+### Take the lead
+
+Step up to the podium. Grip the gold **CONDUCT** tab between **PLAY / PAUSE** and **STOP**. This brings the band back to the first sounding bar. Take the cork in either hand. With the default settings, click the grip once to keep the baton and again to let go. The strip clipped above the score shows the pattern.
+
+1. Hold the tip still near eye level. Wait for the instruments to rise.
+2. Lift the tip a little higher for a breath. Bring it down firmly for **one**.
+3. Bring **two** in toward the centre of your body. Swing **three** out to the side of your baton hand. Let **three** rebound, then come back in to mark **four** at the same height as **one**. Sweep up from there to prepare the next downbeat. The pattern mirrors for the left hand.
+4. Give each corner a clear turn or a short stop. Try a small, quiet four, then broaden the strokes. The players follow your pace. If the bells droop and the sound thins, give them a clear downbeat and a steady bar to recover.
+5. On the last chord the instruments rise together. Cut across or down for the finish. Watch for the bow. If the players break off and the pages go back, keep the cork and raise it again for another try.
+
+The orchestra strip announces a new meter or tempo one bar early. In **3/4**, go **down, out, up** or press **↓ → ↑**. Resume the inward second beat on returning to **4/4**. Keep the same quarter-note pulse through a meter change. On a written tempo change, the band takes your current pace into account. The next strokes let you shape it again. Count through any rests before the closing gesture.
+
+To bring out a section, point your **empty hand** at a player and hold the trigger on that hand. Wait for the little tap. Keep beating time with the baton. Lift the empty hand by about a handspan for more sound, or lower it to hush that section. Release the trigger to let the balance settle. The harp, celesta and mallet keyboard each answer on their own.
+
+Let go of the cork or step away from the podium during a piece and the band carries on at the same place. **STOP** rewinds the score. Put the baton down before starting **Play Intro**. Leaving the room puts the rehearsal back.
+
+### Conduct with a mouse or keyboard
+
+Press **B** near the podium to take the cork and face the players. Move the mouse up, hold still until they rise, then lift a little higher and draw the pattern. No button needs to stay down. Or press **↑**, wait for the band, press **↑** once more for the breath, then play **↓ ← → ↑** in time. Use **←** or **↓** on the final chord.
+
+Select a section with a key and roll the wheel up or down. Tap the same key again to let go.
+
+| Z | X | C | V | U | I | O | P |
+|---|---|---|---|---|---|---|---|
+| Strings | Horns | Woodwinds | Trombones, trumpets and tuba | Percussion | Xylophone or marimba | Harp | Piano or celesta |
+
+**Enter** pauses or resumes a playing band. **B** hands the piece back. **Backspace** stops it.
+
 The oak double doors opposite the music room open onto the cubby corridor. Walk along it to the commons, where the school eats, reads and puts on plays. The yard doors lead to the playground, and from there back to the hall. The kitchen, the reading room and the toilets open off the same route. The wing’s taps, sinks and toilets are on the school’s own water meter.
 
 The rehearsal and saxophone solo in the opening take place in this room.
@@ -248,6 +308,10 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `shelter.gd` | | Walk from 744 to the shelter and back, open the door from each side, sit, try the supplies, lights and TV, and walk on the roof. In a window, add `--views` and an existing private folder for six inspection views. |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
 | `organ.gd` | | Two keyboards, 32 pedals, stop grips, power, combinations, MIDI and the bench |
+| `band.gd` | | MIDI chords, fingering and quiet arrival. Add `--band-play --midi-band` with a local MIDI file to check the full concert, contact counts, printed parts, page turns, valve travel, baton, pause and exit. |
+| `orchestra.gd` | `--band-play` | With the private mixed-meter book, check all 34 stands, the last four attacks and rest, contact and miss tests, pause in three, tempo transitions and two full performances with the simulated hand and keyboard. |
+| `school_drums.gd` | Run with the orchestra, with `--midi-band` or with `--media "<empty folder>"`. Checks hand, stick and desktop strikes, both wire states, the raised rims, shells and the two sides of the bass drum. |
+| `conductor.gd` | `--band-play --midi-band` | Run the full local MIDI concert with a left hand, then add `--marimba` for the right hand. Checks four-beat gestures, keyboard controls, dynamics, recovery, retry, pauses, cutoff and handoff. Leave out `--band-play` and use `--media "<empty folder>"` to test a school without a score. |
 | `recital.gd` | | MIDI timing, damaged files and a quiet startup. Add `--organ-play --media "<private folder>"` with a score in `organ/recital.mid` to test both pages, playing along, the pews and the final release. |
 | `seasons.gd` | | All twelve presets, the desktop and laser menus, classic playback, sound, driving and a simulated cinema. Use a window and add `--views` with an existing private folder to save pictures. |
 | `season_landscape.gd` | | Trees, roofs, streets and ground cover |

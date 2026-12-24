@@ -165,11 +165,11 @@ static func _bridge(b: Solids, y: float, base: float, half: float, tall: float, 
 
 # ---------- Violin ----------
 # Along +Y, front to +Z. Origin at the button under the chin rest.
-static func violin() -> Solids:
+static func violin(strung := true, cello := false) -> Solids:
 	var b := Solids.new()
 	var size := .358
 	var rise := size * .034
-	_body(b, VIOLIN, size, .034, OAK, SEAT)
+	_body(b, VIOLIN, size, .055 if cello else .034, OAK, SEAT)
 	_f_holes(b, VIOLIN, size, INK)
 	var bridge := size * .418
 	var crown := rise + .036
@@ -196,11 +196,13 @@ static func violin() -> Solids:
 			Vector4(.104, .0170, .023, .028)], INK)
 	b.strut(Vector3(0, .014, .013), Vector3(0, -.006, -.010), .0035, INK, 5)
 	b.ball(Vector3(0, -.004, -.014), Vector3(.006, .006, .006), INK, 7, 4)
+	if cello:
+		return b  # The concert cello has a spike instead of a chin rest.
 	b.sweep(PackedVector3Array([Vector3(-.054, .034, 0), Vector3(-.054, .034, 1)]), [INK, Vector2(.70, .008),
 			Vector2(1, .014), Vector2(.94, .0195), Vector2(.60, .0165), Vector2(0, .0145)], 16, Vector2(.036, .026),
 			Vector3.RIGHT)
 	b.strut(Vector3(-.036, .012, .013), Vector3(-.036, .005, -.030), .0040, METAL, 5)
-	for i in 4:
+	for i in (4 if strung else 0):
 		var x := (i - 1.5) / 1.5
 		b.strut(Vector3(x * .0125, .100, .0285), Vector3(x * .0145, bridge, crown - absf(x) * .003), .0011, PAPER, 3)
 		b.strut(Vector3(x * .0145, bridge, crown - absf(x) * .003), Vector3(x * .0075, .4935, .0245), .0011, PAPER, 3)
@@ -226,7 +228,7 @@ static func bow() -> Solids:
 const SPIKE := .115
 
 
-static func double_bass() -> Solids:
+static func double_bass(strung := true) -> Solids:
 	var b := Solids.new()
 	var size := 1.04
 	var rise := size * .034
@@ -247,18 +249,25 @@ static func double_bass() -> Solids:
 	_scroll(b, Vector3(0, 1.690, -.0310), .0510, .0215, OAK)
 	# Geared tuners: a brass plate each side, a worm and a flat wing.
 	for side: int in [-1, 1]:
-		b.frame = Transform3D(Basis(Vector3.RIGHT, -.27), Vector3(.0290 * side, SPIKE + 1.608, -.016))
+		b.frame = Transform3D(Basis(Vector3.RIGHT, -.27), Vector3(.0265 * side, SPIKE + 1.608, -.016))
 		b.box(Vector3.ZERO, Vector3(.0060, .150, .036), BRASS)
 		for e: float in [-1., 1.]:
 			var post := Vector3(.004 * side, .038 * e, 0)
-			b.strut(post, post + Vector3(.050 * side, 0, 0), .0065, BRASS)
+			# Carry the winding barrel through the cheek of the pegbox.
+			b.rod(post - Vector3.RIGHT * .031 * side, post + Vector3.RIGHT * .052 * side,
+					.0065, BRASS, 10)
+			b.turn(post, Vector3.RIGHT * side, [BRASS, Vector2(.014, -.003),
+					Vector2(.015, -.002), Vector2(.0165, .001)], 14)
+			for j in 3:
+				b.hoop(post - Vector3.RIGHT * (.011 + j * .004) * side,
+						Vector3.RIGHT, .0067, .00135, PAPER, 12, 5)
 			_button(b, post + Vector3(.066 * side, 0, 0), Vector3.BACK, Vector2(.025, .019), .0065, BRASS)
 			b.turn(post, Vector3.RIGHT * side, [BRASS, Vector2(.0165, 0), Vector2(.0165, .009), Vector2(0, .009)], 9)
 	b.frame = Transform3D(Basis.IDENTITY, Vector3.UP * SPIKE)
 	_bar(b, [Vector4(.030, .0230, .034, .050), Vector4(.275, .0510, .080, .102),
 			Vector4(.292, .0450, .082, .100)], INK)
 	b.strut(Vector3(0, .040, .042), Vector3(0, -.004, -.020), .0080, INK)
-	for i in 4:
+	for i in (4 if strung else 0):
 		var x := (i - 1.5) / 1.5
 		var over := Vector3(x * .049, bridge, crown - absf(x) * .012)
 		b.strut(Vector3(x * .034, .284, .100), over, .0034, PAPER, 4)

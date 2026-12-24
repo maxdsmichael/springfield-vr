@@ -86,6 +86,10 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 
 | Sound | What it is | From |
 |---|---|---|
+| `band_strings`, `band_brass` | School concert, bowed and plucked strings, horn and trombone | Versilian Chamber Orchestra Community Edition, CC0 |
+| `band_drums` | School snare wires off, kick, toms, concert bass, bongos, timpani and separate hoop and shell strikes. Wires on uses `band_percussion` | Versilian Community Sample Library and Karoryfer Big Rusty Drums, CC0 |
+| `band_reeds`, `band_percussion` | School saxophones, harp, snare, cymbal and tuned bars. Additional PC orchestra recordings live with the local score and are listed in CREDITS.md | Versilian Community Sample Library and Virtuosity Drums, CC0 |
+| `band_celesta` | Music room celesta, 44 pitched steel bars | [pjcohen, Celesta](https://freesound.org/people/pjcohen/packs/23108/), CC BY 4.0 |
 | `organ_diapason`, `organ_chorus`, `organ_bass`, `organ_bombarde`, `organ_blower` | Great, pedals and wind motor | VCSL Pipe Organ, Simon Dalzell of Ivy Audio and Versilian Studios, CC0 |
 | `organ_wood`, `organ_flute`, `organ_plenum` | Swell, three registrations | VCSL Renaissance Organ, Versilian Studios, CC0 |
 | `organ_stops` | Drawknobs and pistons | InspectorJ, Church Organ Stops, Multi, A, CC BY 4.0 |

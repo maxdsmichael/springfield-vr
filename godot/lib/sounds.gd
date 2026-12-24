@@ -58,9 +58,9 @@ static func warm() -> void:
 			_files[f.get_basename()] = "res://sounds/" + f
 	_warm_began = Time.get_ticks_msec()
 	for file: String in _files.values():
-		# The PC church unpacks these banks itself. Keep them in the index
+		# The PC church and school unpack their own banks. Keep them in the index
 		# for direct requests without reading 40 MB into the standalone house.
-		if file.begins_with("res://sounds/organ_"):
+		if file.begins_with("res://sounds/organ_") or file.begins_with("res://sounds/band_"):
 			continue
 		if ResourceLoader.load_threaded_request(file) == OK:
 			_asked.append(file)

@@ -9,12 +9,24 @@ func install(street: Node, lot: Dictionary) -> void:
 	_street = street
 	_origin = lot.entry
 	if lot.id == "school":
-		# The school spec supports the risers. Block the seated sections above
-		# them and the conductor's desk, leaving the centre aisle clear.
-		_origin = preload("res://town/opening/music.gd").ROOM.origin
-		for side: int in [-1,1]:
-			_box(side*2.105,.735,8.07,2.96,1.47,4.91)
-		_box(0,.639,4.33,1.04,1.278,.58)
+		# Leave an aisle to the playable drums even without a concert book.
+		var seats := StaticBody3D.new()
+		seats.name = "Rehearsal furniture"
+		seats.transform = preload("res://town/opening/music.gd").ROOM
+		seats.collision_layer = Layers.WORLD | Layers.HAND_WORLD
+		seats.collision_mask = 0
+		street.add_child(seats)
+		for side: int in [-1, 1]:
+			for row in 3:
+				var middle := Vector3(side * 2.105, .098 + row * .218, -6.40 - row * 1.67)
+				fit(seats, Transform3D(Basis.IDENTITY, middle), Vector3(2.96, .038, 1.659))
+				for col in 3:
+					var at := preload("res://town/opening/band.gd").place(side, row, col)
+					if row == 2 and ((side < 0 and col == 1) or (side > 0 and col == 2)):
+						fit(seats, at.translated_local(Vector3(0, .15, 0)), Vector3(.34, .30, .34))
+						continue
+					fit(seats, at.translated_local(Vector3(0, .47, 0)), Vector3(.46, .94, .44))
+		fit(seats, Transform3D(Basis.IDENTITY, Vector3(0, .639, -4.33)), Vector3(1.04, 1.278, .58))
 		return
 	var r: Rect2 = lot.rect
 	if lot.id == "row-03":
@@ -33,6 +45,15 @@ func install(street: Node, lot: Dictionary) -> void:
 	_box(0, (h+y)/2, -t/2, 2, h-y, t)
 	_box(-w/2+t/2, h/2, -d/2, t, h, d)
 	_market()
+
+
+static func fit(body: StaticBody3D, frame: Transform3D, size: Vector3) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var part := CollisionShape3D.new()
+	part.transform = frame
+	part.shape = shape
+	body.add_child(part)
 
 
 func _box(x: float, y: float, z: float, w: float, h: float, d: float) -> void:

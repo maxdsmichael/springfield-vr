@@ -16,6 +16,7 @@ var accents := preload("res://town/lights/fixtures.gd").new()
 var shells := preload("res://town/exteriors/exteriors.gd").new()
 var _cells := {}
 var travel := preload("res://town/travel/travel.gd").new()
+var band := preload("res://town/band/concert.gd").new()
 var organ := preload("res://town/organ/organ.gd").new()
 var car := preload("res://town/vehicle/car.gd").new()
 var console := preload("res://town/console/console.gd").new()
@@ -244,6 +245,8 @@ func _build_city() -> void:
 	seasons.setup(self)
 	_attach(organ, "Pipe organ")
 	organ.setup(self)
+	_attach(band, "School concert")
+	band.setup(self)
 	light.setup(self)
 	house.daylight_changed.connect(_daylight)
 	# The house app moves the sun for its own rooms when cloud or lightning passes. These come after it.
@@ -372,6 +375,11 @@ func _rain() -> void:
 	var rate := weather._rate()
 	grid.set_rain(rate)
 	channels.set_rain(rate)
+
+
+func tidy() -> void:
+	band.stop()
+	super.tidy()
 
 
 func _input(event: InputEvent) -> void:

@@ -75,6 +75,10 @@ Move the mail at the entrance. Try the chalk eraser, teacher’s ruler and locke
 - **Corridor:** take a coat by its collar and hang it up again. Look through the lost property box. Sit on the bench. The switch by the doors turns the school’s lights.
 - **Classroom:** lift the saxophone out of its cradle and let go of it over the cradle to put it back.
 
+## Concert
+
+The two banks of risers and the centre aisle stay in place. A private MIDI score brings the conductor’s pages to life. The band takes its places on the steps. Read a part over a player’s shoulder, then find its line on the conductor’s stand. Both books turn with the music. Take the baton by its handle to conduct along. Grip the gold CONDUCT tab to lead instead. Hold the tip up until the instruments rise. Give a lift and a downbeat, then beat four. The other hand can bring a section forward or hush it. If the band loses its place, raise the baton for another try. Follow the bow changes, look down the trombone slides, then stand by the mallets. [Play the concert](../../docs/town-pc.md) on desktop or in PC VR.
+
 ## Checks
 
 The room has 13 inspection views in [the spec](spec.json). Model sources and licences are in the [catalogue](../../models/models.json).
