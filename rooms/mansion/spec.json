@@ -104,7 +104,7 @@
     {"name": "berry pie", "tag": "grabbable", "material": "ceramic", "mass": 1.2,
      "source": {"model": "berry_pie"}, "fit": {"x": 0.29}, "at": {"x": 4.42, "y": 8.1, "z": {"bottom": 0.46}}},
     {"name": "mantel flowers", "tag": "grabbable", "material": "ceramic", "mass": 0.85,
-     "source": {"model": "buffet_flowers"}, "fit": {"x": 0.26, "y": 0.27, "z": 0.4}, "rot": 15, "at": {"x": 0.725, "y": 7.6, "z": {"bottom": 1.5}}},
+     "source": {"model": "buffet_flowers"}, "fit": {"x": 0.234, "y": 0.243, "z": 0.36}, "rot": 15, "at": {"x": 0.714, "y": 7.6, "z": {"bottom": 1.5}}},
     {"name": "plate rack", "tag": "fixed", "note": "Arched china rack over the sideboard; its backboard curves over the display plate.",
      "source": {"model": "plate_rack"}, "fit": {"y": 1.0}, "rot": 90, "at": {"x": 2.2, "flush": "south", "z": {"bottom": 1.55}}},
     {"name": "display plate", "tag": "grabbable", "material": "ceramic", "has_place": true, "rot": 90,
