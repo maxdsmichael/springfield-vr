@@ -28,6 +28,15 @@ static func collision_hand(c: XRController3D) -> XRToolsCollisionHand:
 	return null
 
 
+# Local pinch for a 38 mm dial. The fingers sit on opposing edges of
+# the rim. Let the wrist roll around it without changing their contact.
+static func dial_grip(left: bool, roll: float, rise := 0.) -> Transform3D:
+	var side := -1. if left else 1.
+	var clock := Basis(Vector3.FORWARD, roll)
+	var wrist := Basis(Vector3.UP, .0453 * side) * Basis(Vector3.RIGHT, -.7692)
+	return Transform3D(clock * wrist, clock * Vector3(.03897 * side, .00493, rise + .08939 + (.0004 if left else 0.)))
+
+
 # The skeleton of the hand model, and its bones by name. Buttons, the Grabber and the fingers ask for
 # bones many times a frame, so the skeleton is found once and kept, with each bone's number.
 static func skeleton(c: XRController3D) -> Skeleton3D:

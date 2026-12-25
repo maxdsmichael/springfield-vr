@@ -58,7 +58,7 @@ func _at_kerb(x: float) -> bool:
 			and (-sedan.global_basis.z).x > .999
 
 
-# Sit, pull: the sedan is gone, the door goes up, the card says what to do. Pull again, and out onto the street, the nose to
+# Sit, pull: the sedan is gone, the door goes up, feedback reports what to do. Pull again, and out onto the street, the nose to
 # the west or to the east.
 func _by_trigger() -> void:
 	for west: float in [1.0, -1.0]:
@@ -82,13 +82,13 @@ func _out_by_trigger(west: float) -> void:
 	var began := Engine.get_physics_frames()
 	for i in 72 * 10:
 		await _frames(1)
-		said = said or wagon._line == wagon._lines[&"garage"]
+		said = said or wagon.feedback == &"garage"
 		if opener.heading == 0:
 			break
 	var took := float(Engine.get_physics_frames() - began) / Engine.physics_ticks_per_second
 	await _wait(1)
-	_check(said and opener.opening == 1.0 and took < 8.3 and wagon._line == wagon._lines[&"ready"] and wagon.global_position == from,
-			"%s: up after %.1f s. The card said so, and says now that it is ready. The trigger is still held, and the wagon stands" % [how, took])
+	_check(said and opener.opening == 1.0 and took < 8.3 and wagon.feedback == &"ready" and wagon.global_position == from,
+			"%s: up after %.1f s. The wagon now reports ready. The trigger is still held, and the wagon stands" % [how, took])
 	_press_pedals(0.0)
 	await _frames(6)
 	_met = 0
@@ -186,7 +186,7 @@ func _says_so() -> void:
 	moves = 0
 	opener.opening = .5
 	opener._place()
-	_check(moves == 1, "put half open it says so once (%d)" % moves)
+	_check(moves == 1, "put half open it indicates this once (%d)" % moves)
 	opener.tidy()
 	_check(moves == 2 and opener.shut(), "and tidied once (%d)" % moves)
 
@@ -251,7 +251,7 @@ func _no_power() -> void:
 	_press_pedals(1.0)
 	await _wait(1)
 	await _wait(1)
-	_check(opener.shut() and opener.heading == 0 and wagon.speed == 0 and wagon._line == wagon._lines[&"power"], "no power: the door stays shut, and the card says so")
+	_check(opener.shut() and opener.heading == 0 and wagon.speed == 0 and wagon.feedback == &"power", "no power: the door stays shut, and feedback reports so")
 	_press_pedals(0.0)
 	await _frames(20)
 	for what in 2:                           # by trigger, and by the button on the visor

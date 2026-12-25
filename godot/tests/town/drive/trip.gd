@@ -613,16 +613,16 @@ func _pull_lever(car: Node3D, teeth: int, c := right) -> void:
 	await _frames(8)
 
 
-# The trigger from P: it does all that is missing, says so, and stands. The next pull goes.
+# The trigger from P: it does all that is missing, indicates this, and stands. The next pull goes.
 func _wake(car: Node3D) -> void:
 	var from := car.global_position
 	_press_pedals(1.0)
 	for i in 72 * 4:
 		await _frames(1)
-		if car._line == car._lines[&"ready"]:
+		if car.feedback == &"ready":
 			break
 	await _frames(40)
-	_check(car.state == car.READY and car.gear != 0 and car._line == car._lines[&"ready"] and car.global_position == from, "the trigger from P: it starts, chooses %s, says so and stands" % ["R", "P", "D"][car.gear + 1])
+	_check(car.state == car.READY and car.gear != 0 and car.feedback == &"ready" and car.global_position == from, "the trigger from P: it starts, chooses %s, reports ready and stands" % ["R", "P", "D"][car.gear + 1])
 	_press_pedals(0.0)
 	await _frames(4)
 
@@ -693,7 +693,7 @@ func _wall_ahead(car: Node3D) -> void:
 	var from := car.global_position
 	_key(KEY_W, true)
 	await _frames(START + 20)
-	_check(car.global_position == from and car.speed == 0 and car._line == car._lines[&"wall"], "%s: W before the shut garage moves nothing, and the card says why" % title)
+	_check(car.global_position == from and car.speed == 0 and car.feedback == &"wall", "%s: W before the shut garage moves nothing, and feedback reports why" % title)
 	_key(KEY_W, false)
 	await _frames(10)
 	_key(KEY_W, true)
@@ -918,7 +918,7 @@ func _held_open() -> void:
 	driver.car.opened_inside = false         # as if it had stood open before
 	_stick(right, Vector2(0, 1))
 	await _frames(72)
-	_check(sedan.global_position == from and sedan._line == sedan._lines[&"door"], "the car waits, and the card says a door is open")
+	_check(sedan.global_position == from and sedan.feedback == &"door", "the car waits, and feedback reports a door is open")
 	_stick(right, Vector2.ZERO)
 	await _grip(left, false)
 	await _frames(20)
@@ -1075,7 +1075,7 @@ func _slid() -> void:
 	await _out_home(sedan)
 
 
-# No place to stand on either side: you get out behind it. Walls behind and before it, too: you stay in it, and the card says so.
+# No place to stand on either side: you get out behind it. Walls behind and before it, too: you stay in it, and feedback reports so.
 func _no_room() -> void:
 	await _beside(sedan)
 	await _in(sedan)
@@ -1108,7 +1108,7 @@ func _no_room() -> void:
 	await _frames(4)
 	await _x()
 	await _frames(40)
-	_check(driver.car == sedan and player.seated and player.ride_on and sedan.stuck and sedan._line == sedan._lines[&"street"], "no room anywhere: you stay, and the card says how you get to the street")
+	_check(driver.car == sedan and player.seated and player.ride_on and sedan.stuck and sedan.feedback == &"street", "no room anywhere: you stay, and feedback reports how you get to the street")
 	for wall in walls:
 		wall.queue_free()
 	await _frames(4)
@@ -1483,8 +1483,8 @@ func _forgotten() -> void:
 				shut = i
 			if ready < 0 and sedan.state == sedan.READY:
 				ready = i
-		_check(shut > 0 and ready > shut and sedan.gear == -1 and sedan._line == sedan._lines[&"ready"] and sedan.global_position == from and sedan.speed == 0,
-				"forgotten: shut after %.2f s, started after %.2f s, R, and it says so and stands" % [shut / 72.0, ready / 72.0])
+		_check(shut > 0 and ready > shut and sedan.gear == -1 and sedan.feedback == &"ready" and sedan.global_position == from and sedan.speed == 0,
+				"forgotten: shut after %.2f s, started after %.2f s, R, and it reports ready and stands" % [shut / 72.0, ready / 72.0])
 		if held:
 			await _frames(72 * 6)
 			_check(sedan.global_position == from and sedan.speed == 0 and not sedan.rolling, "the trigger held for ten seconds: it still stands")
@@ -1513,7 +1513,7 @@ func _forgotten() -> void:
 	await _frames(72 * 2)
 	Haptics.recording = false
 	var ticks := [left, right].map(func(c: XRController3D) -> int: return Haptics.recorded.filter(func(p: Dictionary) -> bool: return p.hand == c).size())
-	_check(sedan.global_position == stood and sedan._line == sedan._lines[&"door"] and ticks[0] in [3, 4] and ticks[1] == 0, "a door in your hand: the car waits, %s ticks in 2 s in left and right" % [ticks])
+	_check(sedan.global_position == stood and sedan.feedback == &"door" and ticks[0] in [3, 4] and ticks[1] == 0, "a door in your hand: the car waits, %s ticks in 2 s in left and right" % [ticks])
 	await _swing(left, door, left.global_position, -rad_to_deg(door.angle()))
 	await _grip(left, false)
 	await _frames(START + 60)
@@ -1539,7 +1539,7 @@ func _short_pulls() -> void:
 			_press_pedals(0.0)
 			await _frames(72 * (4 if open else 2))
 			var how := "a first pull of %.1f s, the doors %s" % [pull, "open" if open else "shut"]
-			_check(sedan.state == sedan.READY and sedan.gear == -1 and sedan._line == sedan._lines[&"ready"] and sedan.global_position == from, "%s: it starts, chooses R, says so and stands" % how)
+			_check(sedan.state == sedan.READY and sedan.gear == -1 and sedan.feedback == &"ready" and sedan.global_position == from, "%s: it starts, chooses R, reports ready and stands" % how)
 			_press_pedals(1.0)
 			await _frames(36)
 			_check(sedan.speed < -.3, "%s: the second one goes, %.1f m/s" % [how, sedan.speed])
@@ -1579,22 +1579,22 @@ func _tall_box() -> void:
 	await _hold(sedan, [right])
 	var from := sedan.global_position
 	var told := 0
-	var line: Label3D = null
+	var line := &""
 	_press_pedals(1.0)
 	for i in 72 * 6:
 		await _frames(1)
-		if sedan._line != line and sedan._line == sedan._lines[&"trunk"]:
+		if sedan.feedback != line and sedan.feedback == &"trunk":
 			told += 1
-		line = sedan._line
+		line = sedan.feedback
 	_check(sedan.global_position == from and sedan.state == sedan.PARKED and sedan._key.angle == 0.0 and told == 1 and absf(rad_to_deg(lid.angle())) > 15,
-			"%.2f m tall in the trunk: no start, the card says it once (%d), the lid stands at %.0f degrees" % [box.box.size.y, told, rad_to_deg(lid.angle())])
+			"%.2f m tall in the trunk: no start, feedback reports it once (%d), the lid stands at %.0f degrees" % [box.box.size.y, told, rad_to_deg(lid.angle())])
 	_press_pedals(0.0)
 	await _frames(6)
 	_press_pedals(1.0)
 	await _frames(10)
 	_press_pedals(0.0)
 	await _frames(72 * 3)
-	_check(sedan.state == sedan.PARKED and sedan._line == sedan._lines[&"trunk"] and not sedan._called, "a short pull ends there as well, and the card says why")
+	_check(sedan.state == sedan.PARKED and sedan.feedback == &"trunk" and not sedan._called, "a short pull ends there as well, and feedback reports why")
 	box.tidy()
 	await _frames(6)
 	await _wake(sedan)

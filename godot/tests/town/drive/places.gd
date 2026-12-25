@@ -74,7 +74,7 @@ func _everywhere() -> void:
 		var took := await _leave()
 		if took == INF and not car.stuck:
 			how = "after a little drive"
-			_stick(left, Vector2(0, -1 if car._line == car._lines[&"pull"] else 1))
+			_stick(left, Vector2(0, -1 if car.feedback == &"pull" else 1))
 			for k in 72 * 4:
 				await _frames(1)
 				if car.global_position.distance_to(stands.origin) > 1.5:
@@ -172,9 +172,9 @@ func _hold_b() -> void:
 	await _frames(90)
 
 
-# Gas that way, until a card comes. Its name, and the seconds that took.
+# Drive until blocked. Return the reason and the time it took.
 func _push(way: float) -> Array:
-	sedan._put_card_down()
+	sedan._clear_feedback()
 	await _frames(20)
 	_ask(sedan, 0.0, way)
 	var took := 0
@@ -184,10 +184,10 @@ func _push(way: float) -> Array:
 		if sedan._refused:
 			break
 	await _frames(12)
-	var card: Variant = sedan._lines.find_key(sedan._line)
+	var reason: StringName = sedan.feedback
 	await _nothing(sedan)
 	await _frames(4)
-	return [card, took / 72.0]
+	return [reason, took / 72.0]
 
 
 func _shut_in(how: String) -> void:
@@ -200,10 +200,10 @@ func _shut_in(how: String) -> void:
 	_stand_at(sedan, at, -PI / 2)
 	var walls: Array[StaticBody3D] = [_wall(sedan.to_global(Vector3(0, 0, sedan._bumper(1.0) - .6)))]
 	await _frames(4)
-	# One wall ahead. The first push says so, the second creeps up to it, and after 2 s there you are told to go back.
+	# One wall ahead. The first push indicates this, the second creeps up to it, and after 2 s there you are told to go back.
 	await _push(1.0)
 	var got := await _push(1.0)
-	_check(got[0] == &"room" and got[1] > 2.0 and got[1] < 4.0 and not sedan.stuck, "%s: gas at a wall, and after %.1f s the card says how to get back: %s" % [how, got[1], got[0]])
+	_check(got[0] == &"room" and got[1] > 2.0 and got[1] < 4.0 and not sedan.stuck, "%s: gas at a wall, and after %.1f s feedback reports how to get back: %s" % [how, got[1], got[0]])
 	var from := sedan.global_position
 	if how == "hands":
 		await _change_gear()
@@ -222,7 +222,7 @@ func _shut_in(how: String) -> void:
 	sedan.stuck = false
 	await _x()
 	await _frames(40)
-	_check(driver.car == sedan and player.seated and player.ride_on and sedan.stuck and sedan._line == sedan._lines[&"street"], "%s: walls on all sides, X, and the card says that B leads to the street" % how)
+	_check(driver.car == sedan and player.seated and player.ride_on and sedan.stuck and sedan.feedback == &"street", "%s: walls on all sides, X, and feedback reports that B leads to the street" % how)
 	sedan.stuck = false
 	got = await _push(1.0)
 	_check(got[0] == &"street" and sedan.stuck, "%s: gas says the same, after %.1f s" % [how, got[1]])
@@ -253,8 +253,8 @@ func _shut_in(how: String) -> void:
 	await _frames(6)
 
 
-# A little room before it and a little behind it, metres. Every card names the other way, and somebody does just that. One push
-# may do nothing, the first. From then on each one goes, and when it has been at both ends the card leads to the street.
+# A little room before it and a little behind it, metres. Each result names the other way, and somebody does just that. One push
+# may do nothing, the first. From then on each one goes, and when it has been at both ends the street fallback becomes available.
 func _to_and_fro() -> void:
 	var at := Vector3(FREE, 0, land.zs[3] + LANE)
 	for how: String in ["stick", "hands", "keys"]:
@@ -326,7 +326,7 @@ func _both_pedals() -> void:
 		for i in 72 * 5:
 			await _frames(1)
 			told = told or sedan._refused
-		_check(not told and not sedan.stuck and sedan.global_position == from, "%s: gas and brake together for 5 s, it stands and no card speaks of a wall" % how)
+		_check(not told and not sedan.stuck and sedan.global_position == from, "%s: gas and brake together for 5 s, it stands and no wall is reported" % how)
 		if how == "hands":
 			(trackers[left] as XRControllerTracker).set_input("trigger", 0.0)
 		else:

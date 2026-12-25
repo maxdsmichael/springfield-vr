@@ -6,6 +6,7 @@
 # It works only while you sit in a family car, one still rocks or its engine runs, or something is asked.
 extends Node
 
+const Indicators := preload("res://town/vehicle/hazards.gd")
 const Controls := preload("res://town/vehicle/controls.gd")
 const WAY_OUT := .8       # seconds A is held to get out, when the left hand is full
 const HOLD_HOME := 1.0    # seconds B is held to go home
@@ -32,6 +33,8 @@ var car: Node3D           # the family car you sit in, or null
 var wagon: Node3D
 var _pink: Node3D         # the other one of the family
 var ask := Controls.new()
+var desktop_grip := preload("res://town/vehicle/desktop_grip.gd").new()
+var _swing := preload("res://town/vehicle/door_assist.gd").new()
 var _flat: bool           # on a screen
 var _asked := &""
 var _thumb := -1.0        # seconds A has been held, or -1
@@ -151,11 +154,18 @@ func _input(event: InputEvent) -> void:
 			request(&"door")
 		elif event.keycode == KEY_R:
 			request(&"home")
+		elif car and car.has_meta("hazards") and not player._changing and not player.pointer.enabled:
+			var lights: Indicators = car.get_meta("hazards")
+			match event.keycode:
+				KEY_V:
+					lights.toggle()
+				KEY_COMMA, KEY_PERIOD:
+					var side := -1 if event.keycode == KEY_COMMA else 1
+					lights.signal_turn(0 if lights.turn == side else side)
 
 
 # &"door": in or out. &"gear": forward or back. &"home": the car goes back to its place. &"street": to the nearest lane,
-# which is what "home" means while the car is stuck: its card has said so. Answered in the next physics step, where the
-# walls can be asked.
+# which is what "home" means while the car is stuck. Answered in the next physics step, where the walls can be asked.
 func request(what: StringName) -> void:
 	if player.pointer.enabled or player._changing or app.opening.active or app.organ.at_bench():
 		return
@@ -175,6 +185,7 @@ func _answer(what: StringName) -> void:
 				if one == red:
 					red.request_toggle()
 				elif one:
+					_swing.start(one, -1.)
 					one.sit()
 		&"gear":
 			if car:
@@ -240,10 +251,13 @@ func _physics_process(dt: float) -> void:
 		if car.moved:                      # only then: ride() tells what you hold that you were moved, and it passes walls
 			carry()
 		_rules(dt)
+		if _flat and car:
+			desktop_grip.step(car, player)
+	_swing.step(dt)
 	var rocks := false
 	for one in family:
 		rocks = one != car and one.settle(dt) or rocks
-	if not car and not rocks and _asked == &"" and _home_held < 0.0:
+	if not car and not rocks and not _swing.door and _asked == &"" and _home_held < 0.0:
 		set_physics_process(false)
 
 
@@ -315,6 +329,9 @@ func _can_stand() -> bool:
 
 func _get_out() -> void:
 	if _can_stand():
+		var outside := car.to_local(player._seat_stand)
+		if absf(outside.z) < 1. and absf(outside.x) > 1.:
+			_swing.start(car, outside.x)
 		player.stand()
 	else:
 		car.no_way(1.0, ask.by_hand)
@@ -375,6 +392,7 @@ func _land() -> void:
 # Tidy, before any part of the house goes back by itself. All cars stand in their morning places when the garage door
 # looks for one in its way, and you are on your feet beside yours, the panel you pressed Tidy on still before you.
 func _tidy() -> void:
+	_swing.cancel()
 	var was := player.global_transform
 	var yours := car
 	if red.driving:
@@ -430,6 +448,8 @@ func _begin(one: Node3D) -> void:
 	if app.mirrors:
 		app.mirrors.sit(car)
 	_tell_travel(true)
+	if _flat:
+		desktop_grip.enter(car, player)
 	set_physics_process(true)
 
 
@@ -444,6 +464,8 @@ func _end() -> void:
 	player.ride_on = false
 	ask.by_hand = false
 	_thumb = -1.0
+	if _flat:
+		desktop_grip.leave(car, player)
 	car.quit()
 	car = null
 	_tell_travel(false)

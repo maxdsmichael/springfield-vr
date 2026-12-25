@@ -7,6 +7,20 @@ const Trim := preload("res://lib/car_trim.gd")
 const SWITCH := Vector3(-674, 750, -492)
 const WASH := Vector3(-674, 684, -492)
 const LOW := Vector3(-619, 688, -492)
+const HEAT := Vector3(-55, 670, -461)
+const MODE := Vector3(19, 670, -461)
+const AIR := Vector3(97, 670, -461)
+enum { PANEL, BI_LEVEL, FLOOR, MIX, DEFROST }
+const MODE_STEP := .45 * Knob.FOLLOW    # one wheel notch
+# Where the cable sends the air: dash registers, footwells, windscreen.
+const DUCTS := [Vector3.RIGHT, Vector3(.5,.5,0), Vector3.UP, Vector3(0,.5,.5), Vector3.BACK]
+const COOL := -1.05
+const HEAT_LIMIT := 1.6
+const HEAT_BANDS := [
+	Color("#123BCE"), Color("#0057F5"), Color("#007DFF"), Color("#00A6FF"),
+	Color("#36CFFF"), Color("#99E9FF"), CREAM, Color("#FFD172"),
+	Color("#FFAD30"), Color("#FF801D"), Color("#FF5619"), Color("#FF301A"), Color("#E51328")
+]
 const WASH_LIGHT := Vector3(-498, 911, -468)
 const BEAM_LIGHT := Vector3(-350, 911, -468)
 const GLOVE_BOX := Vector3(443, 717, -443)
@@ -36,6 +50,8 @@ var pad: Color
 var trim: Color
 var enamel: Color
 var vent: Knob
+var heat: Knob
+var mode: Knob
 var glove_box: Hinge
 var _louvers: MeshInstance3D
 var _door_lamps: Array[MeshInstance3D] = []
@@ -80,6 +96,7 @@ func build(frame: Node3D) -> void:
 	_solid(fixed, Vector3(-661,716,-510), Vector3(136,140,24))
 	_compartment(frame)
 	_vents(frame)
+	_heater(frame, fixed)
 
 
 func _solid(body: StaticBody3D, at: Vector3, size: Vector3) -> void:
@@ -444,20 +461,222 @@ func _console() -> void:
 	panel(Vector3(-30,747.5,-487), 368,251,16,8, INK, 3)
 	panel(Vector3(-30,670,-481), 345,78,10,9, SLATE, 4)
 	panel(Vector3(-30,670,-478), 334,68,8,8, BLACK, 2)
-	# Speaker grille and the mechanical thumb dial for the linked vents.
-	for i in 11:
-		for slot in 3:
-			var p := Vector3(-140+slot*61,645+5*i,-477)
-			line(p, Vector2(-27,0), Vector2(27,0), 2.5, SLATE)
-	var dial := Vector3(69,670,-475)
-	disc(dial, 31, 4, INK)
+	# Leave the hazard bay (-187.5 to -110.5) clear. The speaker has a
+	# narrow slatted opening just left of the three controls.
+	panel(Vector3(-99,670,-476.5), 15,56,5,2, SLATE)
+	panel(Vector3(-99,670,-476), 12,53,4,1, INK)
+	for i in 10:
+		var slot := Vector3(-99,647.5+5*i,-475)
+		panel(slot, 9,3,1.4,2, BLACK)
+		line(slot + Vector3(0,1.2,.2), Vector2(-3,0), Vector2(3,0), .8, SLATE)
+	_heat_scale()
+	_mode_scale()
+	var dial := _bezel(AIR)
 	for i in 9:
 		var dir := Vector2(0,1).rotated(-1.95 + i*.4875)
-		line(dial + Vector3.BACK, dir*24, dir*(30 if i%2 == 0 else 27), 2, CREAM, .62)
+		line(dial, dir*23, dir*(29 if i%2 == 0 else 27), 2, CREAM, .62)
 	for side in [-1,1]:
-		var centre := dial + Vector3(45*side,-8,0)
-		var y: float = side*6
-		stroke(centre, [Vector2(-6,-y), Vector2(0,0), Vector2(6,-y)], 2, MINT, .65)
+		var centre := dial + Vector3(19*side,-17,0)
+		var y: float = side*1.65
+		stroke(centre, [Vector2(-3,-y), Vector2(0,y), Vector2(3,-y)], 1.5, MINT, .8)
+	var text := dial + Vector3.DOWN*24.5
+	stroke(text, [Vector2(-8,-2.8), Vector2(-5.7,2.8), Vector2(-3.4,-2.8)], 1.35, CREAM, .93)
+	line(text, Vector2(-7,-.9), Vector2(-4.4,-.9), 1.2, CREAM, .93)
+	line(text, Vector2(-1,-3.1), Vector2(-1,3.1), 1.25, CREAM, .93)
+	stroke(text, [Vector2(2,-2.8), Vector2(2,2.5), Vector2(5.5,2.5), Vector2(6.6,1.3),
+			Vector2(5.5,0), Vector2(2,0)], 1.25, CREAM, .93)
+	line(text, Vector2(4.3,0), Vector2(7,-2.9), 1.25, CREAM, .93)
+
+
+# Put the scale almost flush with the cap. Looking down from the driver's
+# seat, a scale printed on the flat dash would disappear behind the knob.
+func _bezel(at: Vector3) -> Vector3:
+	var face := at + Vector3.BACK*10
+	ring(face - Vector3.BACK*27, 32,32, SLATE, 25)
+	ring(face - Vector3.BACK*2, 32,31.2, trim, 2)
+	ring(face, 31.2,30.4, trim)
+	ring(face, 30.4,20.8, BLACK)
+	ring(face, 20.8,20.8, INK, -27)
+	return face + Vector3.BACK*.35
+
+
+func _mode_scale() -> void:
+	var printed := _bezel(MODE)
+	for i in DUCTS.size():
+		var dir := Vector3.UP.rotated(Vector3.FORWARD, (i-FLOOR)*MODE_STEP)
+		var icon := printed + dir*25.5
+		if i == DEFROST:
+			_windscreen(icon, HEAT_BANDS[7], 3)
+		elif i == MIX:
+			_windscreen(icon + Vector3(-2,1.6,0), CREAM, 1)
+			_arrow(icon + Vector3(2.8,-2.2,0), Vector2(0,-1), MINT)
+		else:
+			# Seated passenger with arrows at the chest, the feet or both.
+			disc(icon + Vector3(-2.35,2.5,0), 1.13, 0, CREAM, .94)
+			stroke(icon, [Vector2(-2.9,1.1), Vector2(-2.2,-1.5),
+					Vector2(-.4,-1.5), Vector2(.5,-3.5)], 1.35, CREAM, .94)
+			if DUCTS[i].x > 0.0:
+				_arrow(icon + Vector3(1.2,1.6,0), Vector2.LEFT, MINT)
+			if DUCTS[i].y > 0.0:
+				_arrow(icon + Vector3(2.35,-1.4,0), Vector2(0,-1), MINT)
+	var text := printed + Vector3.DOWN*24.5
+	stroke(text, [Vector2(-11.7,-2.8), Vector2(-11.7,2.5), Vector2(-9.5,-.5),
+			Vector2(-7.3,2.5), Vector2(-7.3,-2.8)], 1.2, CREAM, .93)
+	stroke(text, [Vector2(-4,2.5), Vector2(-2,2.5), Vector2(-1,1.5), Vector2(-1,-1.5),
+			Vector2(-2,-2.5), Vector2(-4,-2.5), Vector2(-5,-1.5), Vector2(-5,1.5), Vector2(-4,2.5)], 1.2, CREAM, .93)
+	stroke(text, [Vector2(1,2.5), Vector2(4,2.5), Vector2(5,1.5),
+			Vector2(5,-1.5), Vector2(4,-2.5), Vector2(1,-2.5), Vector2(1,2.5)], 1.2, CREAM, .93)
+	line(text, Vector2(7,-3.1), Vector2(7,3.1), 1.25, CREAM, .93)
+	for y in [-2.5, 0., 2.5]:
+		line(text, Vector2(7,y), Vector2(11,y), 1.2, CREAM, .93)
+
+
+func _arrow(at: Vector3, dir: Vector2, colour: Color) -> void:
+	var wing := dir.orthogonal()*1.15
+	line(at, -dir*2, dir*1.65, 1.0, colour, .95)
+	stroke(at, [-wing, dir*1.7, wing], 1.0, colour, .95)
+
+
+func _windscreen(at: Vector3, colour: Color, streams: int) -> void:
+	var w := 3.8 if streams == 3 else 2.6
+	var h := 3.7 if streams == 3 else 2.8
+	stroke(at, [Vector2(-w,h-1.1), Vector2(-w*.45,h), Vector2(w*.45,h), Vector2(w,h-1.1),
+			Vector2(w*.7,-h), Vector2(0,-h+.6), Vector2(-w*.7,-h), Vector2(-w,h-1.1)], .85, colour, .95)
+	for i in streams:
+		var shaft := at + Vector3((i-(streams-1)*.5)*1.95,0,0)
+		stroke(shaft, [Vector2(.1,-1.85), Vector2(.14,-.8), Vector2(-.14,.15), Vector2(0,1.62)], .7, colour, .95)
+		stroke(shaft, [Vector2(-.59,.65), Vector2(0,1.65), Vector2(.59,.65)], .65, colour, .95)
+
+
+func _heat_scale() -> void:
+	var printed := _bezel(HEAT)
+	# One illuminated sector per tactile step. Positive turns about
+	# FORWARD go clockwise from cold on the left to hot on the right.
+	var pitch := 2.0 * HEAT_LIMIT / (HEAT_BANDS.size() - 1)
+	for i in HEAT_BANDS.size():
+		var centre := -HEAT_LIMIT + i*pitch
+		var start := centre - pitch*.43
+		_ink(HEAT_BANDS[i], .79, .18)
+		for j in 3:
+			var a := Vector3.UP.rotated(Vector3.FORWARD, start + j*pitch*.86/3)
+			var b := Vector3.UP.rotated(Vector3.FORWARD, start + (j+1)*pitch*.86/3)
+			_quad(printed + a*21.5, printed + a*29.9, printed + b*29.9, printed + b*21.5)
+	# The HEAT lettering and the snowflake and sun are printed in the
+	# same light-transmitting paint as the instruments. No extra surface.
+	var text := printed + Vector3.DOWN*24.5
+	for x in [-11., -7., -4.4, 9.6]:
+		line(text, Vector2(x,-3.1), Vector2(x,3.1), 1.25, CREAM, .93)
+	line(text, Vector2(-11,0), Vector2(-7,0), 1.25, CREAM, .93)
+	for y in [-2.5, 0., 2.5]:
+		line(text, Vector2(-4.4,y), Vector2(-.8,y), 1.2, CREAM, .93)
+	stroke(text, [Vector2(.6,-2.8), Vector2(3,2.8), Vector2(5.4,-2.8)], 1.35, CREAM, .93)
+	line(text, Vector2(1.5,-.9), Vector2(4.5,-.9), 1.2, CREAM, .93)
+	line(text, Vector2(7,2.5), Vector2(12.2,2.5), 1.25, CREAM, .93)
+	var cold := printed + Vector3(-22,-13,0)
+	var hot := printed + Vector3(22,-13,0)
+	for i in 3:
+		var spoke := Vector2(0,4.3).rotated(i*PI/3)
+		line(cold, -spoke, spoke, 1.25, HEAT_BANDS[5], .9)
+	disc(hot, 2.5, 0, HEAT_BANDS[8], .9)
+	for i in 8:
+		var ray := Vector2.RIGHT.rotated(i*TAU/8)
+		line(hot, ray*3.2, ray*4.6, 1, HEAT_BANDS[8], .9)
+
+
+# The scale sits only 3 mm below the cap. Pinch the two opposing edges
+# of the nickel lip, with the other fingers folded back away from the panel.
+# The fit lives on the rotating part. Real controller motion still drives Knob.
+static func heater_grip(left: bool, dial_angle := NAN) -> Transform3D:
+	var side := -1. if left else 1.
+	# Come up from below the radio with the cuff in line with the forearm.
+	# The wiper switch by the door has its own fixed approach.
+	var angle := 1.74 * side if is_nan(dial_angle) else 2.76 * side - dial_angle
+	return Hands.dial_grip(left, angle)
+
+
+func hold_heat(hand: XRController3D, grabber: HandGrabber) -> void:
+	# On a headset GripDrawn already fitted the pinch to the arriving hand.
+	# Only the desktop driver approaches from a fixed wrist pose.
+	if hand.get_has_tracking_data():
+		return
+	var anchor := grabber.anchor_of(hand)
+	var fingers := Hands.fingers(hand)
+	if not anchor or not fingers:
+		return
+	# The desktop pose uses curls measured from the open fingers. Clear
+	# the previous fit so these are not read as fractions of a fitted pinch.
+	# Release at this cap before gliding back to the simulated controller.
+	fingers.open()
+	anchor.set_meta("came", Transform3D.IDENTITY)
+	# Each new pinch starts with a relaxed wrist, even at the hot stop.
+	var left := Hands.side(hand) == "left"
+	var dial := grabber.held(hand) as Knob
+	if dial == heat or dial == mode:
+		anchor.transform = heater_grip(left, dial.angle)
+		fingers.curl.assign({"Thumb":.2163, "Index":.299, "Middle":.49, "Ring":.60})
+	else:
+		anchor.transform = heater_grip(left)
+		fingers.curl.assign({"Thumb":.2163, "Index":.299, "Middle":.738, "Ring":.7965})
+
+
+func _heater(frame: Node3D, fixed: StaticBody3D) -> void:
+	heat = _dial(frame, fixed, HEAT, "moving heater", HEAT_LIMIT, HEAT_BANDS.size()-1)
+	heat.turn_to(COOL)
+	mode = _dial(frame, fixed, MODE, "moving air mode", 2*MODE_STEP, DEFROST)
+	mode.released.connect(_snap_mode)
+	for dial: Knob in [heat, mode, vent]:
+		dial.allowed = _on_dial.bind(dial)
+
+
+# An open index can brush the next knob while the palm is squarely
+# over this one. Only a palm within normal reach and over a cap gets
+# first choice. A pinch from farther back still uses fingertip contact.
+func _on_dial(hand: XRController3D, wanted: Knob) -> bool:
+	for dial: Knob in [heat, mode, vent]:
+		var palm := dial.part.to_local(hand.global_position)
+		if palm.z >= 0.0 and palm.length() < dial.within and Vector2(palm.x,palm.y).length() <= .019:
+			return dial == wanted
+	return true
+
+
+func air_mode() -> int:
+	return roundi(mode.share() * DEFROST)
+
+
+func screen_share() -> float:
+	return DUCTS[air_mode()].z
+
+
+func _snap_mode(_hand: XRController3D) -> void:
+	mode.turn_to((air_mode()-FLOOR)*MODE_STEP)
+
+
+func _dial(frame: Node3D, fixed: StaticBody3D, at: Vector3, title: String, limit: float, steps: int) -> Knob:
+	# A finger meets the bezel even where it misses the moving centre.
+	var collar := CollisionShape3D.new()
+	var barrel := CylinderShape3D.new()
+	barrel.radius = .032
+	barrel.height = .027
+	collar.shape = barrel
+	collar.rotation.x = PI/2
+	collar.position = (at - Vector3.BACK*3.5)*.001
+	fixed.add_child(collar)
+	take(_shapes.knob(made, trim, 19))
+	disc(Vector3.BACK*12, 14.5, .25, BLACK)
+	# A thick ivory index with a dark keyline across the silver rim.
+	line(Vector3.BACK*13.3, Vector2(0,-2), Vector2(0,17), 6, BLACK)
+	line(Vector3.BACK*13.7, Vector2(0,-1), Vector2(0,16.5), 3.9, CREAM, .98)
+	var dial := finish(frame, title, at)
+	dial.mesh.generate_triangle_mesh()  # prepare the drawn grip at setup
+	Trim.solid(dial)
+	var knob := Knob.new()
+	knob.axis = Vector3.FORWARD
+	knob.low = -limit
+	knob.high = limit
+	knob.ticks = steps
+	dial.add_child(knob)
+	knob.within = .047
+	return knob
 
 
 # All three passenger grilles share one linkage and one moving mesh.
@@ -468,9 +687,9 @@ func _vents(frame: Node3D) -> void:
 	_louvers = finish(frame, "vent vanes", Vector3(443,834,-491))
 	take(_shapes.knob(made, trim, 19))
 	line(Vector3.BACK*12.4, Vector2(0,4),Vector2(0,14), 3.2, MINT, .8)
-	var dial := finish(frame, "moving air direction", Vector3(69,670,-461))
+	var dial := finish(frame, "moving air direction", AIR)
+	dial.mesh.generate_triangle_mesh()
 	Trim.solid(dial)
-	Trim.letter(frame, "AIR", Vector3(.024,.686,-.473), .0085)
 	vent = Knob.new()
 	vent.axis = Vector3.FORWARD
 	vent.low = -1.95
@@ -486,6 +705,8 @@ func _aim(_way: int) -> void:
 
 
 func tidy() -> void:
+	heat.turn_to(COOL)
+	mode.turn_to(0)
 	vent.turn_to(0)
 	_aim(0)
 	glove_box.tidy()

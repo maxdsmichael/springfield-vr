@@ -18,10 +18,11 @@ const HORN_LOCAL := Vector3(-0.42, 0.827, -0.43)
 const HORN_LOUD := -2.0     # dB, in the house app: with Sounds.REACH that is as loud as in the town (family_car.gd)
 const GATE_SWEEP := AABB(Vector3(-.69, .41, 1.96), Vector3(1.38, 1.39, .99))   # shut, open and on its way, the liftgate stays in there
 const REMOTE_REACH := 25.0   # metres from the garage door
+const STROKE := CarWash.STROKE
 # At these moments of _wipe_time a stroke begins. Each recording rubs for .6 s at the pitch it is played with, and thumps as the blades turn.
 const STROKES := {2.4: "out", 1.8: "back", 1.2: "out", .6: "back"}
-const WIPES := {"rain": 2.4, "storm": 0.0, "hurricane": 0.0}     # in this weather they sweep by themselves, and rest so many seconds after each pair of strokes
-const HELD_ON := .5         # seconds: WASH in for so long, and the wipers of a car in the town stay on
+const WET_WEATHER := ["rain", "storm", "hurricane"]
+const HELD_ON := .5         # seconds holding WASH to leave the motor on in town
 const SOAKS := .4           # a second: a car of the town that comes out into the rain is wet all over in 2.5 s,
 const DRIES := .02          # and under a roof it dries in 50
 const SWITCH_LOCAL := Vector3(-0.626, 0.751, -0.496)
@@ -48,11 +49,13 @@ var car: Node3D             # what drives it. None in the house app
 var _horn: AudioStreamPlayer3D     # only there. In the town that one has it
 var washer_button: PushButton
 var washer_tank: Node
+var _wipers: Node3D         # the town cars have a separate switch below WASH
+var wiper_switch: Knob
+var wipers_on: bool:
+	get: return _stay_on or _wipers != null and _wipers.running != _wipers.OFF
 var _blades: Array[Node3D] = []
 var _wipe_time := 0.0
-var _wipe_rest := 0.0
-var _for_rain := false      # these strokes began by themselves,
-var _wash_next := false     # and WASH was pressed in the middle of them
+var _wipe_rate := 1.0
 var _stay_on := false       # they sweep until it is pressed again
 var _held := Timer.new()    # and this waits while it is in,
 var _presses: XRController3D     # by this hand
@@ -98,6 +101,12 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		car = load("res://town/vehicle/family_car.gd").new()   # the house app has no such file
 		add_child(car)
 		car.fit(self)
+		if dashboard:
+			_connect_heater()
+		_wipers = load("res://town/vehicle/wiper_switch.gd").new()
+		wiper_switch = _wipers.install(self)
+		if dashboard:
+			wiper_switch.taken.connect(dashboard.hold_heat.bind(app.grabber))
 	else:
 		_horn = AudioStreamPlayer3D.new()
 		_horn.name = "horn"
@@ -481,9 +490,9 @@ func _build_washers() -> void:
 	add_child(_held)
 	for i in 2:
 		var parts := Trim.new()
-		parts.bar(Vector3(.235,0,0),Vector3(.47,.012,.013),Color("#342737"))
-		parts.bar(Vector3(.297,.008,0),Vector3(.337,.009,.021),Color("#564951"))
-		parts.bar(Vector3(.28,.017,0),Vector3(.127,.013,.018),Color("#BBB5B0"))
+		parts.bar(Vector3(.34,0,0),Vector3(.50,.012,.013),Color("#342737"))
+		parts.bar(Vector3(.17,.012,0),Vector3(.34,.012,.021),Color("#564951"))
+		parts.bar(Vector3(.34,.009,0),Vector3(.348,.009,.018),Color("#BBB5B0"))
 		_blades.append(parts.finish(frame, "wiper %d" % i))
 		if dashboard:
 			load("res://lib/pc_shapes/cabins.gd").wiper(_blades[i])
@@ -580,14 +589,17 @@ func _leave_on() -> void:
 
 func wipers_off() -> void:
 	_stay_on = false
+	_held.stop()
+	_presses = null
 
 
 func _wash_glass(hand: XRController3D) -> void:
-	if washer_tank and _wipe_time > 0.0:
-		_wash_next = _for_rain
+	if (washer_tank or _wipers) and _wipe_time > 0.0:
+		if _wipers:
+			_wipers.request_wash()
 		return   # the switch starts one complete pair of strokes
-	_for_rain = false
-	_wipe_time = 2.4
+	_wipe_time = 2 * STROKE
+	_wipe_rate = 1.0
 	set_process(true)
 	if washer_tank:
 		wash.washer(washer_tank.pump(hand))
@@ -597,54 +609,71 @@ func _wash_glass(hand: XRController3D) -> void:
 
 
 func _blade_angle(t: float) -> void:
+	# Front glass slopes the same way in both cars. Use its own plane for
+	# the arm and the wipe mask, with the rubber 10 mm below the arm.
+	var a := t + CarWash.ARC.x
+	var along := Vector3(-cos(a), .657*sin(a), .754*sin(a)).normalized()
+	var across := along.cross(Vector3(0,.754,-.657)).normalized()
+	var pose := Basis(along, across.cross(along), across)
 	for i in _blades.size():
-		var pivot := -.116 + i*.612
-		var base := _screen(pivot, 0)
-		var tip := _screen(pivot - .47*cos(t+.055), .47*sin(t+.055))
-		var x := (tip-base).normalized()
-		var z := x.cross(Vector3(0,.77,-.64)).normalized()
-		_blades[i].transform = Transform3D(Basis((tip-base)/.47,z.cross(x),z),base)
-	wash.wipe(t)
+		_blades[i].transform = Transform3D(pose, _screen(CarWash.BLADES[i], 0.0))
+	wash.wipe(t, _wipe_time)
 
 
 func _screen(x: float, up: float) -> Vector3:
-	return Vector3(x, .852 + up*.657, -1.017 + up*.754)
+	return Vector3(x, .85354 + up*.657, -1.01557 + up*.754)
 
 
-# The sky has changed, the garage door starts or stops, or another roof is over the car (family_car.gd). They call
-# this, so a parked car never has to ask.
+# The weather, the roof over the car or the ignition changed. A parked car never has to ask.
 func look_out() -> void:
 	_meet_weather()
+	if car and dashboard:
+		_demist()
 	set_process(_busy())
 
 
-# What takes longer than one look: the wipers move or wait for the next stroke, the car gets wet or dries, the garage
+func _connect_heater() -> void:
+	car.wheel.others.append(dashboard.mode.part)
+	dashboard.mode.taken.connect(dashboard.hold_heat.bind(app.grabber))
+	dashboard.mode.turned.connect(_demist.unbind(1))
+	dashboard.heat.turned.connect(_demist.unbind(1))
+	_demist()
+
+
+func _demist() -> void:
+	var mode: String = _weather.mode if _weather else _mode
+	var warm: float = dashboard.heat.share() * dashboard.screen_share() if car.state == car.READY else 0.0
+	wash.demister(mode in Settings.SNOW_LEVELS, warm)
+
+
+# What takes longer than one look: the wipers move, the car gets wet or dries, the garage
 # door runs over the wagon's tail.
 func _busy() -> bool:
 	if _wipe_time > 0.0 or not sedan and _opener != null and _opener.heading != 0:
 		return true
-	return car != null and (_wet != float(car.open) or _sweeps())
-
-
-# The wipers were left on, or its engine runs and nothing is over it: then they sweep by themselves in the rain.
-func _sweeps() -> bool:
-	return _stay_on or car.state == car.READY and car.open and _weather.mode in WIPES
+	return car != null and _wet != float(car.open)
 
 
 # Off as soon as nothing of that goes on (_busy).
 func _process(dt: float) -> void:
 	if _wipe_time > 0:
 		var was := _wipe_time
-		_wipe_time = maxf(0, _wipe_time - dt)
+		_wipe_time = maxf(0, _wipe_time - dt * _wipe_rate)
 		if car:
 			for at: float in STROKES:
 				if was >= at and _wipe_time < at:
-					car.say(_stroke_sound(STROKES[at]), -7.5, 1.1)
-			if _wash_next and _wipe_time > 1.2 and _wipe_time - dt <= 1.2:
-				_wipe_time = 0.0         # the blades lie down after the first of the two strokes, too
-		_blade_angle(1.49 * (.5 - .5*cos(TAU * _wipe_time / 1.2)))
+					car.say(_stroke_sound(STROKES[at]), -7.5, 1.1 * _wipe_rate)
+		_blade_angle(CarWash.ARC.y * (.5 - .5*cos(TAU * _wipe_time / STROKE)))
+		if _wipe_time == 0.0:
+			if _wipers:
+				_wipers.parked()
+			# A held WASH can keep the motor running even with the ignition
+			# off. Let a queued wash or the dial take the next sweep first.
+			if _stay_on and _wipe_time == 0.0:
+				_wipe_time = STROKE
+				_wipe_rate = 1.0
+				wash.sweep()
 	if car:
-		_wipe_rain(dt)
 		if _wet != float(car.open):
 			_wet = move_toward(_wet, float(car.open), dt * (SOAKS if car.open else DRIES))
 			if car.open:
@@ -664,31 +693,18 @@ func _stroke_sound(way: String) -> String:
 
 func _meet_weather() -> void:
 	var mode: String = _weather.mode if _weather else _mode
-	if car and not mode in WIPES:             # it gets wet and dries slowly, but only where one can see it
+	if car and not mode in WET_WEATHER:       # it gets wet and dries slowly, but only where one can see it
 		_wet = float(car.open)
 	# Only the tail of the wagon catches windblown rain under the raised shutter.
 	var gap := float(_opener.opening) if _opener else 0.0
 	# In the town every car carries the same snow, and gets it from town/seasons/landscape.gd.
 	wash.weather("" if app.has_meta("town") and mode in Settings.SNOW_LEVELS else mode, _wet if car else 1.0 if sedan else gap, \
 			2.0 if (car.open if car else sedan) else gap)
+	if _wipers:
+		_wipers.weather(mode)
 	radio.set_storm(mode == "storm" or mode == "hurricane")
 	if _yard:
 		_yard.set_snow(mode in Settings.SNOW_LEVELS, gap)
-
-
-# In a storm one pair of strokes runs into the next.
-func _wipe_rain(dt: float) -> void:
-	if _wipe_time > 0.0:
-		return
-	_wipe_rest = _wipe_rest - dt if _sweeps() else 0.0
-	if _wash_next:
-		_wash_next = false
-		_wash_glass(null)
-	elif _sweeps() and _wipe_rest <= 0.0:
-		_for_rain = true
-		_wipe_time = 2.4
-		_wipe_rest = 0.0 if _stay_on else WIPES[_weather.mode]
-		wash.sweep()
 
 
 func _build_lights() -> void:
@@ -874,8 +890,10 @@ func tidy() -> void:
 		dashboard.tidy()
 	radio.tidy()
 	_wipe_time = 0
-	_wash_next = false
 	wipers_off()
+	_wipe_rate = 1.0
+	if _wipers:
+		_wipers.tidy()
 	_blade_angle(0.0)
 	if car:                                      # it is at home again (house.gd tells the Driver first)
 		_wet = float(car.open)

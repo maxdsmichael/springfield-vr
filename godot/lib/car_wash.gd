@@ -18,8 +18,12 @@ const WINDOW := "9cddea"    # the one colour of all glass in both car models
 # The light model shows its colours paler than they are written. Under lacquer these two meet that half way.
 const PALER := ["ff8fba", "453c4c"]
 const PAINT_STEP := 0.04   # seconds of spray on one spot painted as one brush (see Stroke)
-const SWEPT := 2.5                # seconds after a wash or a stroke began: the clean arcs still show
+const STROKE := 1.2   # seconds for one pass out and back while washing
+const BLADES := Vector4(-.144, .480, .090, .590)   # pivot X on each side, then heel and tip along the arm
+const ARC := Vector2(.090, 1.745)                 # parked angle and travel, in the plane of the glass
 const GLASS_DRY := 1.0 / 0.18   # after the wipers park, give the last rivulets time to drain
+const FROST_STEP := 1.0 / 64.0
+const WINTER_STEP := Vector2.ONE * FROST_STEP
 
 class Coat:
 	var mesh: MeshInstance3D
@@ -73,6 +77,13 @@ var _weather := Vector2.ZERO
 var _wash_water := 0.0
 var _swept := 0.0
 var _windshield: Array[ShaderMaterial] = []
+var _frost := 0.0
+var _frost_goal := 0.0
+var _fall := 0.0
+var _winter := Vector2.ZERO    # powder on the outside, water still draining off
+var _winter_goal := Vector2.ZERO
+var _timing := Vector4(STROKE, 2.0, GLASS_DRY, STROKE)
+var _motor_tick := false
 var _dose := 0.0
 var _wash_age := GLASS_DRY
 var _blade := 0.0
@@ -177,6 +188,12 @@ func _washable(coat: Coat, shader: Shader) -> ShaderMaterial:
 		paint.render_priority = 1
 		if coat.mesh == _car:
 			_windshield.append(paint)
+			paint.set_shader_parameter("blades", BLADES)
+			paint.set_shader_parameter("arc", ARC)
+			paint.set_shader_parameter("stroke_clock", _timing)
+			paint.set_shader_parameter("winter", _winter.snapped(WINTER_STEP))
+			if _frost > 0.0:
+				paint.set_shader_parameter("inside_frost", snappedf(_frost, FROST_STEP))
 	coat.materials.append(paint)
 	return paint
 
@@ -711,6 +728,8 @@ func weather(mode: String, exposure: float, open_air := exposure) -> void:
 	var next := Vector2(rain, frost) * exposure
 	if _weather.is_equal_approx(next):
 		return
+	if roams and next.x == 0.0 and _weather.x > 0.0:
+		_leave_water(_weather.x * .65)
 	_weather = next
 	for coat: Coat in _coats.values():
 		for m in coat.materials:
@@ -722,14 +741,65 @@ func _glass(parameter: StringName, value: Variant) -> void:
 		paint.set_shader_parameter(parameter, value)
 
 
-# A new press starts another stroke, even on an empty tank. Keep the
-# clean part of the previous pass when the pump runs dry midway through.
+# The blue end of HEAT blows cold air. Dry weather clears the inside at once.
+func demister(snow: bool, heat: float) -> void:
+	_frost_goal = 1.0 - smoothstep(.18, .90, heat) if snow else 0.0
+	_thaw()
+	if _frost == _frost_goal:
+		return
+	if snow:
+		set_process(true)
+	else:
+		_frost = 0.0
+		_glass(&"inside_frost", 0.0)
+
+
+# Driven by the sky and the garage roof. Snow settles on cold glass. On
+# hot glass the same flakes feed the little streams under the wipers.
+func snowfall(amount: float) -> void:
+	_fall = amount
+	_thaw()
+
+
+func _thaw() -> void:
+	var cold := .08 + .92 * _frost_goal
+	_winter_goal = Vector2(_fall * cold, _fall * (1.0 - cold))
+	if _winter != _winter_goal:
+		set_process(true)
+
+
+# The washer and the last of the rain can leave a thin wet film. Like
+# meltwater it drains away, even if the next sweep is a dry one.
+func _leave_water(amount: float) -> void:
+	if amount > _winter.y:
+		_winter.y = amount
+		_glass(&"winter", _winter.snapped(WINTER_STEP))
+		set_process(true)
+
+
+# A new press starts a pair, even on an empty tank. The switch can also
+# call for one sweep without running the pump.
 func washer(strength: float = 1.0) -> void:
 	_dose = clampf(strength, 0.0, 1.0) if Settings.pc_detail else 1.0
+	_begin_pass(STROKE, 2)
+
+
+func sweep(period: float = STROKE) -> void:
+	_dose = 0.0
+	_begin_pass(period, 1)
+
+
+func _begin_pass(period: float, count: int) -> void:
 	_wash_water = _dose
 	_swept = 0.0
 	if Settings.pc_detail:
+		# Until the next blade arrives a point is still drying from the
+		# previous pass, even if the driver has changed speed.
+		var pause := maxf(0.0, _wash_age - _timing.x * _timing.y)
+		_timing = Vector4(period, count, pause, _timing.x)
+		_glass(&"stroke_clock", _timing)
 		_wash_age = 0.0
+		_motor_tick = true
 		_blade = 0.0
 		_previous_clean = _clean_strength
 		_glass(&"previous_clean", _previous_clean)
@@ -739,27 +809,20 @@ func washer(strength: float = 1.0) -> void:
 	set_process(true)
 
 
-# The wipers sweep for the rain alone. Right after the last strokes the clean arcs stay, and the rain goes on coming back into them.
-func sweep() -> void:
-	if _wash_age > SWEPT:
-		washer(0.0)
-		return
-	_dose = 0.0
-	_wash_water = 0.0
-	_glass(&"spritz", 0.0)
-	_wash_age = 0.0
-	_blade = 0.0
-	_send_wiper()
-	set_process(true)
-
-
-# What the rubber finds on the windscreen: the rain, or what WASH sprayed for these strokes. An empty tank sprays none.
+# Include melted slush and the water from WASH when choosing the rubber sound.
 func wetness() -> float:
-	return maxf(_dose, _weather.x if _outside or roams else 0.0)
+	return maxf(_dose, maxf(_weather.x, minf(_winter.y, _winter_goal.y)) if _outside or roams else 0.0)
 
 
-func wipe(angle: float) -> void:
+func wipe(angle: float, remaining := -1.0) -> void:
 	if Settings.pc_detail and _wash_age < GLASS_DRY:
+		# While the motor runs its position is the clock. In particular a
+		# pass begun on the last one's return is still at zero this frame.
+		if remaining >= 0.0:
+			_wash_age = _timing.x * (_timing.y - remaining / STROKE)
+			_motor_tick = true
+			if roams and remaining == 0.0 and _dose > 0.0:
+				_leave_water(.24 * _dose)
 		_blade = angle
 		# Rain reaches the wagon's tail only while it stays parked. An empty pump on
 		# dry glass moves the rubber without lifting any more dust.
@@ -780,15 +843,20 @@ func _send_wiper() -> void:
 
 func reset() -> void:
 	_masks_ready()
+	_winter = _winter_goal
+	_glass(&"winter", _winter.snapped(WINTER_STEP))
 	_wash_water = 0.0
 	_swept = 0.0
 	if Settings.pc_detail:
 		_dose = 0.0
 		_wash_age = GLASS_DRY
+		_motor_tick = false
 		_blade = 0.0
 		_clean_sweep = 0.0
 		_clean_strength = 0.0
 		_previous_clean = 0.0
+		_timing = Vector4(STROKE, 2.0, GLASS_DRY, STROKE)
+		_glass(&"stroke_clock", _timing)
 		_glass(&"previous_clean", 0.0)
 		_send_wiper()
 	_glass("spritz", 0.0)
@@ -837,8 +905,27 @@ func _process(dt: float) -> void:
 		keep_awake = not WorkerThreadPool.is_task_completed(_masks_task)
 		if not keep_awake:
 			_masks_ready()   # done: this only frees the task
+	if _frost != _frost_goal:
+		# Four seconds to clear, twelve to cool again. Only send visible changes.
+		var old_step := snappedf(_frost, FROST_STEP)
+		_frost = move_toward(_frost, _frost_goal, dt / (4.0 if _frost > _frost_goal else 12.0))
+		var new_step := snappedf(_frost, FROST_STEP)
+		if new_step != old_step:
+			_glass(&"inside_frost", new_step)
+		keep_awake = keep_awake or _frost != _frost_goal
+	if _winter != _winter_goal:
+		var old := _winter
+		_winter.x = move_toward(old.x, _winter_goal.x, dt * (.25 if old.x > _winter_goal.x else .14))
+		var melt := maxf(0.0, old.x - _winter.x)
+		var drain := .35 if old.y < _winter_goal.y else .075
+		_winter.y = minf(1.0, move_toward(old.y, _winter_goal.y, dt * drain) + .7 * melt)
+		if _winter.snapped(WINTER_STEP) != old.snapped(WINTER_STEP):
+			_glass(&"winter", _winter.snapped(WINTER_STEP))
+		keep_awake = keep_awake or _winter != _winter_goal
 	if _wash_age < GLASS_DRY:
-		_wash_age = minf(GLASS_DRY, _wash_age + dt)
+		if not _motor_tick:
+			_wash_age = minf(GLASS_DRY, _wash_age + dt)
+		_motor_tick = false
 		if _wash_water > 0.0:
 			_wash_water = _dose * (1.0 - _wash_age / GLASS_DRY)
 			_glass("spritz", _wash_water)
@@ -848,7 +935,8 @@ func _process(dt: float) -> void:
 		_wash_water = maxf(0, _wash_water-dt*.18)
 		_glass("spritz", _wash_water)
 		keep_awake = true
-	for coat: Coat in _coats.values():
+	for mesh: MeshInstance3D in _coats:
+		var coat: Coat = _coats[mesh]
 		if coat.wet > 0:
 			var before := ceili(coat.wet*40)
 			coat.wet = maxf(0, coat.wet - dt/17.0)

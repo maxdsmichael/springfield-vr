@@ -5,6 +5,10 @@
 shader_type spatial;
 #ifdef STUFF
 render_mode cull_disabled;
+// One small picture of the player for both eyes. xy points from the
+// player towards the car in xz, z is the centre below eye level, w the span.
+uniform sampler2D player_picture : source_color, filter_linear, repeat_disable;
+uniform vec4 player_plane = vec4(0.0);
 #else
 render_mode cull_disabled, specular_disabled;
 #endif
@@ -25,9 +29,14 @@ varying vec3 car_normal;
 uniform float spritz = 0.0;
 uniform float swept = 0.0;
 // Seconds since WASH, actual blade angle, wet sweep and how much dirt it lifted.
-// The standard profile keeps its original sweep and broad spray.
+// The standard profile keeps its broad spray.
 uniform vec4 washer_motion = vec4(-1.0, 0.0, 0.0, 0.0);
 uniform float previous_clean = 0.0;
+uniform float inside_frost = 0.0;
+uniform vec2 winter = vec2(0.0);  // powder, meltwater
+uniform vec4 blades;              // two pivots, rubber heel and tip
+uniform vec2 arc;                 // parked angle, travel
+uniform vec4 stroke_clock;        // period, count, pause since prior pass, prior period
 
 void vertex() {
 	car_point = (rest_pose * vec4(VERTEX, 1.0)).xyz;
@@ -38,23 +47,21 @@ vec2 mask_pixel(vec3 p, float slice) {
 	return vec2(mod(slice, columns) * cells.x + p.x, floor(slice / columns) * cells.z + p.z) + vec2(0.5);
 }
 
-// Time since this bit of the screen was last crossed. Both strokes take
-// 1.2 seconds out and back. Rain returns first where the blade left first.
-float rain_return(float angle, float age, float rain) {
-	// Invert the same cosine that drives the two physical blades.
-	float up = acos(clamp(1.0 - 2.0 * angle / 1.49, -1.0, 1.0)) * (0.6 / PI);
-	float phase = age - 1.2 * step(1.2, age);
-	float crossing = phase < up ? -up : up;
-	if (phase >= 1.2 - up) {
-		crossing = 1.2 - up;
+// Invert the motor's cosine to find when the rubber last crossed this
+// point. Until it comes back, keep the trail from the preceding sweep.
+float since_blade(float angle, float age) {
+	float turn = acos(clamp(1.0 - 2.0 * angle / arc.y, -1.0, 1.0)) / TAU;
+	float period = stroke_clock.x;
+	float pass = min(floor(age / period), stroke_clock.y - 1.0);
+	float phase = age - period * pass;
+	if (phase < period * turn) {
+		return phase + (pass == 0.0 ? stroke_clock.z + stroke_clock.w * turn : period * turn);
 	}
-	return smoothstep(0.13, mix(1.85, 0.86, rain), phase - crossing);
+	return phase - period * (phase >= period * (1.0 - turn) ? 1.0 - turn : turn);
 }
 
-// Each jet lands 25.2 cm left and 22.7 cm up from its own pivot. Keep the
-// little streams in glass space so both eyes see them in the same place.
-vec2 washer_hit(vec2 arm, float age, float grain_value) {
-	vec2 offset = arm - vec2(0.252, 0.227);
+// The nozzles in car_washer.gd stay put even when a pivot moves.
+vec2 washer_hit(vec2 offset, float age, float grain_value) {
 	float force = sqrt(spritz);
 	float spread = (0.38 + 0.62 * force) * smoothstep(0.03, 0.21, age);
 	float distance_to_hit = length(offset * vec2(5.6, 8.2)) + (grain_value - 0.5) * 0.28;
@@ -92,42 +99,59 @@ void fragment() {
 	float clear = 0.0;
 	float spray = 0.0;
 	float crest = 0.0;
+	float powder = 0.0;
 	float water = max(wet, sky.x);
-	if (car_point.z < -0.48 && n.z > n.x) {
-		float pivot = car_point.x < -0.08 ? -0.116 : 0.496;
-		vec2 arm = vec2(pivot - car_point.x, (car_point.y - 0.852) / 0.657);
-		float theta = atan(arm.y, arm.x);
+	bool screen = bodywork && car_point.z > -1.12 && car_point.z < -0.48 && n.z > n.x;
+	if (screen) {
+		// Measure up the tilted pane. The inboard edge of the driver sweep
+		// leans past vertical, so a fixed split down the middle cuts it off.
+		float up = dot(car_point.yz - vec2(0.846, -1.009), vec2(0.657, 0.754));
+		float stop = arc.x + arc.y;
+		float pivot = (car_point.x - blades.x) * sin(stop) <= -up * cos(stop) ? blades.x : blades.y;
+		vec2 arm = vec2(pivot - car_point.x, up);
+		float radius = length(arm);
+		float angle = atan(arm.y, arm.x) - arc.x;
+		float path = step(0.0, angle) * step(angle, arc.y);
+		path *= smoothstep(blades.z, blades.z + 0.004, radius) * (1.0 - smoothstep(blades.w - 0.004, blades.w, radius));
+		float passed = path * step(angle, swept);
 		float age = washer_motion.x;
+		float snow = winter.x;
 		if (age < 0.0) {
 			spray = spritz;
-			clear = step(0.055, theta) * step(theta, swept + 0.055) * step(0.12,length(arm)) * step(length(arm),0.47);
+			clear = passed;
+			snow *= 1.0 - passed;
 			water = max(water, spray) * (1.0 - clear * max(spray, 0.95 - sky.x));
 		} else {
-			// Only the strip of rubber touches the pane. The hinge and
-			// the short arm at its base leave the original dirt intact.
-			float radius = length(arm);
-			float angle = theta - 0.055;
-			float path = step(0.0, angle) * smoothstep(0.124, 0.133, radius) * (1.0 - smoothstep(0.462, 0.47, radius));
-			float passed = path * step(angle, swept);
 			float lifted = mix(previous_clean, washer_motion.w, step(angle, swept));
 			clear = path * step(angle, washer_motion.z) * lifted;
-			if (spritz > 0.0 && passed < 1.0 && abs(arm.x - 0.252) < 0.23) {
-				vec2 hit = washer_hit(arm, age, fine.r) * (1.0 - passed);
+			if (spritz > 0.0 && passed < 1.0) {
+				vec2 jet = vec2(car_point.x < -0.062 ? -0.368 : 0.244, 0.227);
+				vec2 hit = washer_hit(vec2(car_point.x, up) - jet, age, fine.r) * (1.0 - passed);
 				spray = hit.x;
 				crest = hit.y;
 			}
-			float rain = sky.x;
-			if (rain > 0.0 && age < 4.4 && passed > 0.0) {
-				rain *= mix(1.0, rain_return(angle, age, sky.x), passed);
+			water = max(water, winter.y);
+			float load = max(water, spritz * smoothstep(0.07, 0.2, age));
+			if (path > 0.0 && age < 5.5 && max(load, snow) > 0.0) {
+				float last = since_blade(angle, age);
+				float trail = path * (1.0 - smoothstep(0.08, mix(1.85, 0.86, sky.x), last));
+				snow *= 1.0 - path * (1.0 - smoothstep(0.24, mix(3.0, 1.18, snow), last));
+				// An uneven arc of moisture lingers behind the blade. The
+				// original grain supplies the little gaps in the streaks.
+				float smear = smoothstep(0.58, 0.99, sin(radius * 341.0 + fine.g * 1.3));
+				crest += trail * load * (0.015 + 0.075 * smear * marks.r);
+				water *= 1.0 - trail * (0.98 - 0.09 * smear);
+				if (age < stroke_clock.x * stroke_clock.y) {
+					float gap = abs(angle - washer_motion.y) * radius;
+					crest += path * (1.0 - smoothstep(0.005, 0.015, gap)) * max(load, winter.x) * 0.58;
+				}
 			}
-			// A later garden hose pass can wet the clean arcs again.
-			float film = wet * mix(1.0, smoothstep(2.4, 3.8, age), passed);
-			water = max(max(film, rain), spray);
-			if (age < 2.4) {
-				float gap = abs(angle - washer_motion.y) * radius;
-				float pushed = max(spritz * smoothstep(0.07, 0.2, age), max(wet, sky.x));
-				crest += path * (1.0 - smoothstep(0.006, 0.019, gap)) * pushed * 0.76;
-			}
+			water = max(water, spray);
+		}
+		if (snow > 0.0) {
+			float edge = 1.0 - smoothstep(0.0, 0.16, min(up, 0.80 - 0.208 * up - abs(car_point.x)));
+			float specks = smoothstep(0.49, 0.74, fine.g * 0.65 + marks.r * 0.35);
+			powder = snow * (0.035 + edge * 0.22 + specks * 0.23);
 		}
 	}
 	float dust = (1.0 - clear * 0.95) * smoothstep(0.05, 0.65, residual) * clamp(0.055 + marks.r * 0.20 + fine.g * 0.07, 0.0, 0.70);
@@ -145,7 +169,15 @@ void fragment() {
 		vec2 bead = (fract(cell) - 0.5) * vec2(1.0, 2.4);
 		drops = water * (1.0 - smoothstep(0.09, 0.2, length(bead))) * step(0.25, phase);
 	}
-	float frost = sky.y * (1.0 - clear) * residual * smoothstep(.22,.63, marks.r + (1.0-car_point.y));
+	float frost = powder + sky.y * (1.0 - clear) * residual * smoothstep(.22,.63, marks.r + (1.0-car_point.y));
+	// The wipers cannot reach the inside. Follow the sloping pillars and lower seal
+	// of both windscreens, never more than 9 cm into the glass.
+	if (inside_frost > 0.0 && screen) {
+		float side = 0.800 - 0.316 * (car_point.y - 0.846) - abs(car_point.x);
+		float edge = min(side, car_point.y - 0.864);
+		float width = inside_frost * (0.050 + 0.027 * marks.r + 0.012 * fine.g);
+		frost += (1.0 - smoothstep(width * 0.25, width, edge)) * (0.18 + 0.20 * fine.g) * inside_frost;
+	}
 	float stripe = 1.0 - smoothstep(.014, .019, abs(fract(panel.x - panel.y * .63) - .53));
 #ifdef STUFF
 	stripe = 0.0;                // it mirrors the real sky here, and needs no painted sign for glass
@@ -186,6 +218,27 @@ void fragment() {
 	} else {                     // from a seat: a little of the dark cabin lies in the pane, and one looks through it
 		mirror = (0.025 + 0.35 * pow(flat_look, 5.0)) * (1.0 - dust) * (1.0 - white);
 		seen = mix(vec3(0.045, 0.038, 0.042), vec3(0.17, 0.15, 0.15), smoothstep(-0.2, 0.9, ray.y)) * mix(0.10, 1.0, daylight);
+	}
+	if (FRONT_FACING && !lamp && player_plane.w > 0.0) {
+		// Each eye follows its own ray off the curved glass. Keep the picture
+		// centred on the tracked head between updates, even during a turn.
+		vec3 towards = vec3(player_plane.x, 0.0, player_plane.y);
+		vec3 across = vec3(towards.z, 0.0, -towards.x);
+		vec3 offset = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD;
+		float back = -dot(ray, towards);
+		float gap = dot(offset, towards);
+		if (back > 0.1 && gap > 0.0) {
+			vec3 hit = offset + ray * (gap / back);
+			vec2 uv = 0.5 + vec2(dot(hit, across), player_plane.z - hit.y) / player_plane.w;
+			vec2 edge = abs(uv - 0.5);
+			float fade = (1.0 - smoothstep(0.43, 0.5, max(edge.x, edge.y))) * (1.0 - smoothstep(1.7, 2.25, gap));
+			if (fade > 0.0) {
+				vec4 player = textureLod(player_picture, uv, 0.0);
+				float image = player.a * fade;
+				seen = mix(seen, player.rgb * mix(vec3(0.14, 0.17, 0.27), vec3(0.92), daylight), image);
+				mirror += image * 0.30 * (1.0 - pow(flat_look, 5.0)) * (1.0 - dust) * (1.0 - white);
+			}
+		}
 	}
 	// The image lies over what is behind the pane: it counts by how much of it there is, not by the tint of the glass.
 	float whole = ALPHA + mirror * (1.0 - ALPHA);

@@ -53,12 +53,12 @@ static func _files(group: String) -> Array:
 	return names.map(func(f: String) -> String: return folder.path_join(f))
 
 
-func _init(files: Array, silence := 0.0) -> void:
+func _init(files: Array, silence := 0.0, trim_db := 0.0) -> void:
 	_quiet = silence
 	for part: Array in files:
 		_parts.append(part.map(func(file: String) -> Array: return [file, 0.0, 0.0]))
 	if has_clips():
-		_task = WorkerThreadPool.add_task(_measure.bind(_parts.duplicate()))
+		_task = WorkerThreadPool.add_task(_measure.bind(_parts.duplicate(), trim_db))
 
 
 func has_clips() -> bool:
@@ -138,10 +138,10 @@ static func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-static func _measure(parts: Array) -> void:   # on a worker thread
+static func _measure(parts: Array, trim_db: float) -> void:   # on a worker thread
 	for part: Array in parts:
 		for p: Array in part:
 			var recording := Media.audio(p[0])
 			if recording:
 				p[1] = recording.get_length()
-				p[2] = clampf(LEVEL - Media.loudness(recording), -TRIM, TRIM)
+				p[2] = clampf(LEVEL - Media.loudness(recording), -TRIM, TRIM) + trim_db

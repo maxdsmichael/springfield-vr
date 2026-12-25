@@ -1,5 +1,5 @@
 # The pink sedan or the wagon, as the town drives it: its wheels, its base, its doors and lids on that, its key, its
-# lever, its card, and its place at home. How it rolls is chassis.gd. Its controls, lamps and wash are behaviours/marges_car.gd,
+# lever and its place at home. How it rolls is chassis.gd. Its controls, lamps and wash are behaviours/marges_car.gd,
 # which makes this in the town only. Who sits in it, and what he asks for, is driver.gd: that calls step().
 #
 # This node stands on the road, in the middle between the axles. The car you see (`prop`) hangs over it on its springs.
@@ -101,11 +101,7 @@ const ONE_TICK := [[195., .5, .03]]
 const TWO_TICKS := [[195., .5, .03], [0., 0., .09], [195., .5, .03]]
 const AT_KERB := Vector3(26, 0, 15)      # before our house, nose to the east,
 const NEXT_PLACE := 6.0                  # and so far on, if something stands there
-const CARD := Vector3(-.42, .94, -.62)   # its foot, on the dash
-const CARD_SIZE := Vector3(.14, .08, .002)
-const CARD_UP := deg_to_rad(-12.0)       # it leans back to your eyes. Down, it lies on the dash
-const CARD_DOWN := deg_to_rad(-90.0)
-# What the card can say: with controllers, and on a screen. Only why the car stands and does not go. How to drive it is on the
+# Driver feedback: with controllers, and on a screen. Only why the car stands and does not go. How to drive it is on the
 # page "Driving" of the settings panel: nothing tells you unasked.
 const LINES := {
 	&"gear": ["A: forward or back.", "Stop, then hold S: back."],
@@ -141,7 +137,7 @@ var gear := 0                            # -1 back, 0 parked, 1 forward
 var rolling := false                     # it is on its way: its doors stay shut
 var moved := false                       # in the last step(), or your eye in it
 var opened_inside := false               # a door, by you in the seat
-var stuck := false                       # no way on and none back, and the card says that B leads to the street
+var stuck := false                       # no way on and none back, so the street fallback is available
 var _one: Node                           # its behaviour
 var _view: Node                          # the house's room view, which knows it as a room called
 var _room := ""
@@ -202,11 +198,61 @@ var _balked := false                     # it was pushed on the way, and stays
 var _pointer: Node3D
 var _tooth := 0.0                        # where the lever is: 0 P, 1 R, 2 D
 var _shifting: Tween
-var _card := Node3D.new()
-var _lines := {}                         # a name of LINES -> its label
-var _line: Label3D
+# Driver feedback for accessibility and diagnostics, never a prop on the dash.
+var feedback := &""
+var _lines := {}
+var _line: Variant:
+	get: return _lines.get(feedback)
 var _telling: Tween
 var toys: Toys                           # what else there is for a hand. None without the dashboard
+var _indicators: FamilyIndicators
+
+
+# The dashboard already fitted the lamps for the stalk. Reuse them for
+# the battery-powered warning switch, even after the driver has left.
+class FamilyIndicators extends "res://town/vehicle/hazards.gd":
+	func setup(one: Node3D) -> void:
+		name = "Hazard lights"
+		_car = one
+		one.set_meta("hazards", self)
+		_switch()
+		var cabin: Toys = one.toys
+		_sides = {-1: cabin._plates[0], 1: cabin._plates[1]}
+		cabin.stalk.allowed = func(_hand: XRController3D) -> bool: return one.driven and not active
+		cabin.stalk.moved.connect(follow_stalk.unbind(1))
+		cabin._blink.timeout.connect(follow_stalk)
+		add_child(_relay)
+		_relay.wait_time = BEAT
+		_relay.timeout.connect(func() -> void: _show(not lit))
+		one._one.app.house.tidying.connect(tidy)
+		set_physics_process(false)
+
+	func toggle(hand: XRController3D = null) -> void:
+		if not active and (_car.toys.blinks or _car.toys.stalk.holder):
+			_car.toys._center()
+		super.toggle(hand)
+
+	# The keyboard operates the same stalk as a hand. It keeps its original
+	# cadence, click and automatic return after a turn.
+	func signal_turn(side: int) -> void:
+		var cabin: Toys = _car.toys
+		if active or not _car.driven or cabin.stalk.holder:
+			return
+		if cabin._back:
+			cabin._back.kill()
+		cabin._signal(signi(side))
+		cabin.stalk.show_at(cabin.blinks * Toys.SIGNALS)
+		follow_stalk()
+
+	func follow_stalk() -> void:
+		if not active:
+			turn = _car.toys.blinks
+			lit = _car.toys.lit
+
+	func _show(on: bool, quiet := false) -> void:
+		super._show(on, quiet)
+		for i in 2:
+			_car.toys._arrows[i].visible = _car.toys._plates[i].visible
 
 
 # ---------- at load ----------
@@ -220,12 +266,17 @@ func fit(one: Node) -> void:
 	top_level = true
 	_shade = prop.get_node("shade under car")
 	if one.dashboard:
+		var device := 0 if get_viewport().use_xr else 1
+		for key: StringName in LINES:
+			if LINES[key][device] != "":
+				_lines[key] = LINES[key][device]
 		var rim := prop.get_node("steering wheel") as MeshInstance3D
 		for body in rim.find_children("*", "StaticBody3D", false, false):
 			body.free()                  # here the hand closes round the rim. A solid one would keep it off
 		wheel = Turner.new()
 		rim.add_child(wheel)
 		wheel.make_wheel(RIM, one.app.grabber)
+		one.dashboard.heat.taken.connect(one.dashboard.hold_heat.bind(one.app.grabber))
 		wheel.low = -WHEEL_LOCK
 		wheel.high = WHEEL_LOCK
 		wheel.middle_tick = true
@@ -239,7 +290,7 @@ func fit(one: Node) -> void:
 			_steer = -angle / WHEEL_LOCK
 			_show(0))
 		wheel.others = [one.headlight_button.part, one.washer_button.part, one.garage_button.part, one.radio.volume.part, one.radio.tuning.part,
-				one.dashboard.vent.part, one.dashboard.glove_box.part]
+				one.dashboard.vent.part, one.dashboard.heat.part, one.dashboard.glove_box.part]
 		for key: PushButton in one.radio.keys:
 			wheel.others.append(key.part)
 		_needle = prop.get_node("speed needle")
@@ -251,7 +302,6 @@ func fit(one: Node) -> void:
 			grip.allowed = _means.bind(grip)
 		wheel.others.append(_key.part)
 		wheel.others.append(_lever.part)
-		_make_card()
 		toys = Toys.new()
 		add_child(toys)
 		toys.fit(self)
@@ -359,11 +409,13 @@ func _make_lever() -> void:
 # The volume, the key and the end of the sedan's lever lie within a few centimetres of each other. A hand means the one that
 # its palm is at, and if it is at none of them, the one that its finger points at.
 func _means(c: XRController3D, grip: Holdable) -> bool:
-	if not c.get_has_tracking_data():    # a click on a screen
-		return true
 	var volume: Knob = _one.radio.volume
 	var at := c.global_position
-	if minf(volume.reach(at), minf(_key.reach(at), _from_lever(at))) > AT_PALM:
+	if not c.get_has_tracking_data():
+		# Travel positions the desktop controller just short of the surface.
+		# Use the point under the cursor, even if the wrist is by the lever.
+		at -= c.global_basis.z * .045
+	elif minf(volume.reach(at), minf(_key.reach(at), _from_lever(at))) > AT_PALM:
 		at = Hands.fingertip(c)
 	var nearest := minf(volume.reach(at), minf(_key.reach(at), _from_lever(at)))
 	return nearest == (_from_lever(at) if grip == _lever else grip.reach(at))
@@ -374,27 +426,6 @@ func _from_lever(point: Vector3) -> float:
 		return _lever.reach(point)
 	var p := _lever.part.global_transform.affine_inverse() * point
 	return p.distance_to(Vector3(clampf(p.x, 0.0, STALK), 0, 0))
-
-
-# It lies on the dash until it has something to say. All its lines are made here, and one of them is seen.
-func _make_card() -> void:
-	_card.name = "dash card"
-	_card.position = CARD
-	_card.rotation.x = CARD_DOWN
-	_card.hide()
-	prop.add_child(_card)
-	var middle := Vector3(0, CARD_SIZE.y * .5, 0)
-	_one.app.house.outline(Trim.block(_card, "card", middle, CARD_SIZE, Menu.CREAM.to_html(false)))
-	var which := 0 if get_viewport().use_xr else 1
-	for title: StringName in LINES:
-		if LINES[title][which] == "":
-			continue
-		var label := Trim.letter(_card, LINES[title][which], middle + Vector3(0, .004, CARD_SIZE.z * .5 + .0005), .01, Menu.INK)
-		label.font = Menu.font()
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.width = (CARD_SIZE.x - .012) / label.pixel_size
-		label.hide()
-		_lines[title] = label
 
 
 # When the town around it stands, before its weather and its light: they look for what there is to paint.
@@ -411,6 +442,14 @@ func start(town: Node) -> void:
 	if not _one.sedan:                   # it stands indoors
 		town.house.untint(prop)
 	_hang(town.house._solids)
+	if _one.sedan and Stuff.on():
+		for lid: Hinge in _one.lids:
+			if lid.part.name == &"moving car trunk":
+				load("res://town/vehicle/trunk_liner.gd").new().fit(prop, lid)
+	if wheel:
+		_indicators = FamilyIndicators.new()
+		add_child(_indicators)
+		_indicators.setup(self)
 	_make_sounds()
 
 	lamp = Motoring.pool()
@@ -641,6 +680,7 @@ func go_home(loaded := false) -> void:
 		_show_lever(0)
 		_press_pedals(Vector2.ZERO)
 		toys.tidy()
+		_indicators.tidy()
 		_one.wipers_off()
 	_hush()
 	_called = false
@@ -697,7 +737,7 @@ func to_street() -> void:
 	_put(stands)
 	level_eye(true)
 	_forget_walls()
-	_put_card_down()
+	_clear_feedback()
 
 
 # Out of the wagon's way, while nobody can see it. All shut, and with what lies in it. With four places taken it stays.
@@ -796,9 +836,9 @@ func _feel_kerb(distance: float) -> void:
 				Haptics.thud(c, clampf(.35 + absf(speed) * .05, .35, .8))
 
 
-func _dials() -> void:
+func _dials(move_wheel := true) -> void:
 	if wheel:
-		if wheel.hands_on() == 0:
+		if move_wheel and wheel.hands_on() == 0:
 			wheel.show_at(-_steer * WHEEL_LOCK)
 		_needle.rotation.z = 2.16 - _flick - 4.32 * minf(absf(speed) * 2.237 / 80.0, 1.0)     # miles an hour, up to 80
 
@@ -874,6 +914,7 @@ func quit() -> void:
 	_turn_key(false)
 	_press_pedals(Vector2.ZERO)
 	toys.leave()
+	_indicators.follow_stalk()
 	_one.wipers_off()
 	driven = false
 	_one.washer_tank.show()
@@ -886,7 +927,7 @@ func quit() -> void:
 	_refused = false
 	_called = false
 	_forget_walls()
-	_put_card_down()
+	_clear_feedback()
 
 
 func home_is_free() -> bool:
@@ -1034,7 +1075,7 @@ func _may_go(way: float, by_hand: bool, dt: float) -> bool:
 		return true
 	var closed := _shut(way) and _shut(-way)
 	var other := ROOM if _one.way_out() == int(-way) else _room_for(-way, ROOM)
-	# Asked again it is meant so. And a card sends you only to where there is more room, or two of them would send you to and fro.
+	# Asked again it is meant so. Only suggest a way out if it has more room.
 	if _warned == way or other <= room and not closed:
 		_creeps = true
 		return true
@@ -1116,7 +1157,7 @@ func no_way(way: float, by_hand: bool) -> void:
 	if stuck:
 		refuse(&"street")
 	elif way > 0.0:
-		refuse(&"room" if by_hand or not &"pull" in _lines else &"pull")
+		refuse(&"room" if by_hand or not get_viewport().use_xr else &"pull")
 	else:
 		refuse(&"gear" if by_hand else &"behind")
 
@@ -1231,7 +1272,7 @@ func _crank() -> void:
 # The engine fires. Its needle jumps, the body rocks once, and by night its lamps go on.
 func _catch() -> void:
 	state = READY
-	_one.look_out()                      # in the rain the wipers set off
+	_one.look_out()
 	if _one.app._night and not _one.headlights_on:
 		_lit = true
 		_one.toggle_headlights()
@@ -1244,7 +1285,8 @@ func _catch() -> void:
 
 func _flick_needle(by: float) -> void:
 	_flick = by
-	_dials()
+	# This idle tween runs after the hands are posed for the physics frame.
+	_dials(false)
 
 
 # The key has reached OFF. On the way the car rolls out: the next pull starts it again.
@@ -1254,6 +1296,7 @@ func _die() -> void:
 	_flick = 0
 	_refused = state != PARKED
 	state = PARKED
+	_one.look_out()  # stop heating the windscreen when the ignition goes off
 	if _lit and _one.headlights_on:
 		_one.toggle_headlights()
 	_lit = false
@@ -1440,40 +1483,26 @@ func _show_lever(tooth: float) -> void:
 	_pointer.position.x = lerpf(LETTERS[0], LETTERS[1], tooth) if tooth < 1.0 else lerpf(LETTERS[1], LETTERS[2], tooth - 1.0)
 
 
-# ---------- its card ----------
-
-# It stands up, says one of its LINES, and lies down again.
+# Only the reason the car stands still. Keep the dash clear.
 func tell(line: StringName, seconds := 4.0) -> void:
-	var next: Label3D = _lines.get(line)
-	if next == null:
+	if not _lines.has(line):
 		return
-	if _telling:
-		_telling.kill()
+	_clear_feedback()
+	feedback = line
 	_telling = create_tween()
-	if _line and _line != next:
-		_telling.tween_property(_card, "rotation:x", CARD_DOWN, .12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	_telling.tween_callback(func() -> void:
-		if _line:
-			_line.hide()
-		_line = next
-		_line.show()
-		_card.show())
-	_telling.tween_property(_card, "rotation:x", CARD_UP, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_telling.tween_interval(seconds)
-	_telling.tween_callback(_put_card_down)
+	_telling.tween_callback(_clear_feedback)
 
 
 func _put_card_down() -> void:
-	if _line == null:
-		return
+	_clear_feedback()
+
+
+func _clear_feedback() -> void:
 	if _telling:
 		_telling.kill()
-	_telling = create_tween()
-	_telling.tween_property(_card, "rotation:x", CARD_DOWN, .2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	_telling.tween_callback(func() -> void:
-		_line.hide()
-		_line = null
-		_card.hide())
+		_telling = null
+	feedback = &""
 
 
 # ---------- the road under it ----------

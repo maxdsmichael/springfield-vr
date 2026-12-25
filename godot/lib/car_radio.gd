@@ -36,6 +36,7 @@ var station := -1          # what the needle is on: a place in `sent`, or -1
 var sent: Array = []       # the three stations, then the two weak voices
 var _signal := 0.0
 var _power := false
+var _bulletin: Node      # a temporary live report on the tuned station
 var _storm := false
 var _ahead := ReadAhead.new()
 var _waiting := false      # for the next piece of `station`
@@ -143,7 +144,7 @@ func _standard_dial(title: String, x: float) -> MeshInstance3D:
 
 
 func _preset(_hand: XRController3D, index: int) -> void:
-	Sounds.play("knob_chunk", keys[index].part.global_position, -11.0)
+	Sounds.play("alarm_clock_click", keys[index].part.global_position, -28.0, 1.08)
 	if station == index and is_equal_approx(frequency, MHZ[index]):   # already on it: the next piece
 		if sent[index].ready():
 			sent[index].skip()
@@ -157,6 +158,29 @@ func _preset(_hand: XRController3D, index: int) -> void:
 
 func _on_scale(f: float) -> float:
 	return TRACK * ((f - 88.0) / 20.0 - .5)
+
+
+# A short announcement can cut into the broadcast. Keep the music running
+# quietly underneath so it never has to seek back to the beginning.
+func bulletin(voice: Node, number: int) -> bool:
+	if _bulletin or not voice or station < 0 or not voice.say(.18, number):
+		return false
+	_bulletin = voice
+	voice.ended.connect(_back_on_air, CONNECT_ONE_SHOT)
+	_set_report_level()
+	set_process(true)
+	return true
+
+
+func _set_report_level() -> void:
+	if _bulletin:
+		_bulletin.loud = linear_to_db(maxf(SOFTEST, volume.share() * .87 * _signal))
+		_bulletin.player.volume_db = _bulletin.loud
+
+
+func _back_on_air(_whole: bool) -> void:
+	_bulletin = null
+	set_process(true)
 
 
 func set_storm(active: bool) -> void:
@@ -195,8 +219,11 @@ func _update() -> void:
 				found = CALLS.size() + i
 				_signal = WEAK * (1.0 - smoothstep(.15, WEAK_WIDTH, delta))
 	if station != found:
+		if _bulletin:
+			_bulletin.stop()
 		station = found
 		_tune()
+	_set_report_level()
 	set_process(true)
 
 
@@ -229,6 +256,9 @@ func _mix() -> Vector2:
 	if _weak() and clear > 0.0:   # it comes and goes, as far stations do
 		var time := Time.get_ticks_msec() * .001
 		clear *= .8 + .2 * sin(time * 1.9) * sin(time * .7)
+	if _bulletin:
+		_lamp.visible = true
+		return Vector2(gain * clear * .055, 0.)
 	_lamp.visible = clear > .82
 	return Vector2(gain * clear, .26 * gain * (1.0 - clear))
 

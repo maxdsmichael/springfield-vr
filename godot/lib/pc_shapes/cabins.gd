@@ -778,19 +778,19 @@ static func _draw_wiper() -> ArrayMesh:
 	var metal := Color("#BBB5B0")
 	var d := _drawing({rubber: "rubber", arm: "painted_metal", metal: "steel"})
 	d.turn(Vector3(0, -.012, 0), Vector3.UP, [arm, Vector2(.0165, 0), Vector2(.0163, .0150), Vector2(.0125, .0215), Vector2(0, .0240)], 20)
-	d.sweep(PackedVector3Array([Vector3(-.004, .002, 0), Vector3(.030, .010, 0), Vector3(.070, .0185, 0), Vector3(.170, .0250, 0), Vector3(.292, .0225, 0)]),
-			[arm, Vector2(.0100, 0), Vector2(.0110, .030), Vector2(.0085, .078), Vector2(.0055, .180), Vector2(.0050, .298)], 8, Vector2(1, .42), Vector3.BACK)
+	d.sweep(PackedVector3Array([Vector3(-.004, .002, 0), Vector3(.030, .010, 0), Vector3(.070, .0185, 0), Vector3(.195, .0250, 0), Vector3(.347, .0225, 0)]),
+			[arm, Vector2(.0100, 0), Vector2(.0110, .030), Vector2(.0085, .078), Vector2(.0055, .205), Vector2(.0050, .353)], 8, Vector2(1, .42), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:          # the two heads of the pin in its hinge
 		d.turn(Vector3(.066, .0172, .0070 * side), Vector3(0, 0, side), [metal, Vector2(.0056, 0), Vector2(.0053, .0034), Vector2(.0036, .0048), Vector2(0, .0053)], 14)
 	# A steel saddle goes round the arm and holds the bow.
-	d.body(Vector3(.268, .0192, 0), Vector3.RIGHT, Vector3.UP, [metal, [.0, Vector2(.0125, .0108), .0035], [.0016, Vector2(.0150, .0132), .0046], [.0324, Vector2(.0150, .0132), .0046],
+	d.body(Vector3(.323, .0192, 0), Vector3.RIGHT, Vector3.UP, [metal, [.0, Vector2(.0125, .0108), .0035], [.0016, Vector2(.0150, .0132), .0046], [.0324, Vector2(.0150, .0132), .0046],
 			[.034, Vector2(.0125, .0108), .0035]], 3)
-	d.sweep(Drawn.flow([Vector3(.150, .0030, 0), Vector3(.185, .0100, 0), Vector3(.285, .0155, 0), Vector3(.385, .0100, 0), Vector3(.420, .0030, 0)], 2),
-			[arm, Vector2(.0055, 0), Vector2(.0068, .135), Vector2(.0055, .272)], 6, Vector2(1, .5), Vector3.BACK)
-	for x: float in [.150, .420]:
-		d.pipe(PackedVector3Array([Vector3(x - .045, -.0015, 0), Vector3(x - .020, .0040, 0), Vector3(x + .020, .0040, 0), Vector3(x + .045, -.0015, 0)]), .0042, .0042, arm, 5)
+	d.sweep(Drawn.flow([Vector3(.156, .0030, 0), Vector3(.216, .0100, 0), Vector3(.340, .0155, 0), Vector3(.464, .0100, 0), Vector3(.524, .0030, 0)], 2),
+			[arm, Vector2(.0055, 0), Vector2(.0068, .184), Vector2(.0055, .370)], 6, Vector2(1, .5), Vector3.BACK)
+	for x: float in [.156, .524]:
+		d.pipe(PackedVector3Array([Vector3(x - .058, -.0015, 0), Vector3(x - .027, .0040, 0), Vector3(x + .027, .0040, 0), Vector3(x + .058, -.0015, 0)]), .0042, .0042, arm, 5)
 	var rings: Array[PackedVector3Array] = []
-	for x: float in [.088, .470]:
+	for x: float in [.090, .590]:  # CarWash.BLADES: the half-metre rubber, from heel to tip
 		var ring := PackedVector3Array()
 		for p: Vector2 in [Vector2(-.0005, -.0050), Vector2(-.0005, .0050), Vector2(-.0040, .0050), Vector2(-.0050, .0014), Vector2(-.0100, .0006), Vector2(-.0100, -.0006),
 				Vector2(-.0050, -.0014), Vector2(-.0040, -.0050)]:

@@ -562,7 +562,22 @@ func _soaked() -> void:
 	await _frames(72 * 5)
 
 
-# The wipers go by themselves while it rains and the engine runs, and WASH still washes.
+func _turn_wipers(one: Node, choice: int) -> void:
+	var knob: Knob = one.wiper_switch
+	var axis := (knob.part.global_basis * knob.axis).normalized()
+	var twist: float = (knob.low + choice * one._wipers.PITCH - knob.angle) / knob.FOLLOW
+	await _go(left, knob.part.global_position, 6)
+	await _grip(left, true)
+	_check(knob.holder == left, "driver takes the wiper dial")
+	var start := left.global_basis
+	for i in 12:
+		left.global_basis = Basis(axis, twist * (i + 1) / 12.0) * start
+		await _frames(1)
+	await _grip(left, false)
+	_check(one._wipers.mode == choice, "wiper dial clicks to %d" % choice)
+
+
+# Weather wets the glass. Only the driver can choose to run the motor.
 func _sweeps() -> void:
 	for mode: String in ["storm", "rain"]:
 		app.weather.configure(mode, "summer")
@@ -575,36 +590,50 @@ func _sweeps() -> void:
 		_stick(left, Vector2(0, 1))
 		await _frames(START + 30)
 		await _nothing(sedan)
+		var home: Transform3D = one._blades[0].transform
+		_check(not one.wipers_on and one._wipe_time == 0.0, "%s: starting the engine leaves the wipers off" % mode)
+		var fast := mode == "storm"
+		var choice: int = one._wipers.HIGH if fast else one._wipers.LOW
+		await _turn_wipers(one, choice)
+		_check(one.wipers_on and one.wiper_switch.part in sedan.wheel.others, "the dial is within reach of a hand on the rim")
 		var sweeps := 0
-		var rest := 0
 		var jump := 0.0
 		var was: Transform3D = one._blades[0].transform
 		var before: float = one._wipe_time
-		for i in 72 * 12:
+		for i in 72 * 4:
 			await _frames(1)
 			sweeps += int(one._wipe_time > before)
 			before = one._wipe_time
-			rest += int(one._wipe_time == 0.0)
 			jump = maxf(jump, was.basis.x.angle_to(one._blades[0].transform.basis.x))
 			was = one._blades[0].transform
-		_check(sweeps == (5 if mode == "storm" else 3 if rest > 0 else 0) or sweeps == (4 if mode == "storm" else 2), "%s: they sweep by themselves, %d times out and back twice in 12 s, and rest %.1f s of it" % [mode, sweeps, rest / 72.0])
-		_check((rest < 8) == (mode == "storm") and jump < deg_to_rad(4.5), "%s: no blade jumps, %.1f degrees a picture at most" % [mode, rad_to_deg(jump)])
+		_check((sweeps in [4, 5] if fast else sweeps in [2, 3]) and jump < deg_to_rad(5.), "%s: %d smooth strokes in four seconds, %.1f degrees a picture at most" % [mode, sweeps, rad_to_deg(jump)])
 		_check(one.wash._wash_water == 0.0, "and no water of its own goes on the glass")
 		_check(one._stroke_sound("out") == "car_wiper_wet_out", "in the rain the rubber is heard on wet glass")
-		while one._wipe_time < 2.0:
-			await _frames(1)
-		one._wash_glass(null)
+		one.washer_button.press(null)
 		var waits := 0
 		while one.wash._wash_water == 0.0 and waits < 72 * 3:
 			waits += 1
 			await _frames(1)
-		_check(waits > 0 and waits <= 72 * 1.25, "WASH in the middle of it: that stroke ends, and it washes after %.1f s" % (waits / 72.0))
+		_check(waits > 0 and waits <= 72 * 1.5, "WASH in the middle of it: that stroke ends, and it washes after %.1f s" % (waits / 72.0))
 		sedan.open = false
-		await _frames(72 * 5)
-		_check(one._wipe_time == 0.0, "under a roof they stop, after the whole stroke")
+		await _frames(72 * 3)
+		_check(one.wipers_on and one._wipe_time > 0.0, "after WASH the switch keeps the blades going even under a roof")
+		sedan.open = true
+		for i in 110:
+			if one._wipe_time > .99:
+				break
+			await _frames(1)
+		await _turn_wipers(one, one._wipers.OFF)
+		_check(not one.wipers_on and one._wipe_time > 0.0 and not home.is_equal_approx(one._blades[0].transform), "turning off doesn't snap the blades down")
+		await _frames(110)
+		_check(one._wipe_time == 0.0 and home.is_equal_approx(one._blades[0].transform) and _both_rest(), "after the return the blades lie down and both cars rest")
+		await _turn_wipers(one, one._wipers.AUTO)
+		_check(one._wipers.running == choice, "AUTO chooses the right speed in " + mode)
 		await _out()
 		await _frames(72 * 5)
-		_check(one._wipe_time == 0.0 and not driver.is_physics_processing(), "out of it all rests")
+		_check(not one.wipers_on and one._wipe_time == 0.0 and not driver.is_physics_processing(), "getting out parks the blades")
+		_check(one._wipers.mode == one._wipers.AUTO, "the unpowered dial stays where it was left")
+		one._wipers.tidy()
 		_go_home(sedan)
 		await _frames(72 * 4)
 		_check(_both_rest() and one.wash._weather.x > .6, "%s: home again it gets wet, and then both cars rest" % mode)
