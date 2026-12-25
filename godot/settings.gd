@@ -5,8 +5,10 @@ class_name Settings
 extends RefCounted
 
 # The house tests change and reload settings. Give each worker its own file.
+# A script that runs in the game (main.gd: tests, probes, pictures) starts from the defaults and never touches the player's own.
 static var pc_detail := OS.get_name() in ["Windows", "Linux", "macOS"] and "--pc-detail" in OS.get_cmdline_user_args()
-static var file := "user://pc-detail.cfg" if pc_detail else "user://settings.cfg"
+static var file := OS.get_temp_dir().path_join("springfield-%d.cfg" % OS.get_process_id()) if "--run-shot-script" in OS.get_cmdline_user_args() \
+		else "user://pc-detail.cfg" if pc_detail else "user://settings.cfg"
 const SNOW_LEVELS := {"flurries": 1, "snow": 2, "blizzard": 3, "snowed_in": 4}
 var welcomed := false
 var boarded := false       # you have ridden the skateboard, so its label does not come again

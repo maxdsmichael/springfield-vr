@@ -549,6 +549,7 @@ func _ride() -> void:
 	await _frames(3)
 	_play.cinema = false
 	_app.settings.ride = kept
+	_check(not Settings.file.begins_with("user://"), "a test leaves the player's own settings alone (%s)" % Settings.file.get_file())
 	_app.settings.save()
 
 
