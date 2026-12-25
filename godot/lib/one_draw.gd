@@ -1,5 +1,5 @@
 # What never moves against each other is drawn at once. The renderer draws each surface of a mesh by itself, in the picture and
-# again in every map of the sun's shadow. Nothing here changes what you see.
+# again in every map of the sun's shadow, and each label by itself too. Nothing here changes what you see.
 extends RefCounted
 
 const STEP := 1.5      # two of the lighter copies for a distance are at least so far apart
@@ -111,3 +111,40 @@ static func _whole(data: PackedByteArray, corners: int) -> PackedInt32Array:
 	for i in ids.size():
 		ids[i] = data.decode_u16(i * 2)
 	return ids
+
+
+# Words that stand still beside each other become one drawing, on `sheet`: labels of CarTrim.letter, which differ only in what
+# they say. They stay, but are not seen. A label has no corners before it has been in the tree for a frame. It makes its paint
+# anew whenever the window changes its size, so the drawing has a paint of its own with the same picture of the letters.
+static func words(labels: Array, sheet: MeshInstance3D) -> void:
+	var pages := {}                       # the picture some letters are in -> all their corners
+	var from := sheet.global_transform.affine_inverse()
+	for label: Label3D in labels:
+		var drawn := label.get_base()
+		if RenderingServer.mesh_get_surface_count(drawn) != 1:
+			continue
+		var page: Variant = RenderingServer.material_get_param(RenderingServer.mesh_surface_get_material(drawn, 0), "texture_albedo")
+		var data := RenderingServer.mesh_surface_get_arrays(drawn, 0)
+		data[Mesh.ARRAY_VERTEX] = from * label.global_transform * (data[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		if not pages.has(page):
+			pages[page] = data
+		else:
+			var all: Array = pages[page]
+			data[Mesh.ARRAY_INDEX] = _moved(data[Mesh.ARRAY_INDEX], all[Mesh.ARRAY_VERTEX].size())
+			for kind in Mesh.ARRAY_MAX:
+				if all[kind] != null:
+					var longer: Variant = all[kind]
+					longer.append_array(data[kind])
+					all[kind] = longer
+		label.hide()
+	var mesh := ArrayMesh.new()
+	for page: Variant in pages:
+		var paint := StandardMaterial3D.new()          # a label's own settings, so its shader is there already
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
+		RenderingServer.material_set_param(paint.get_rid(), "texture_albedo", page)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pages[page])
+		mesh.surface_set_material(mesh.get_surface_count() - 1, paint)
+	sheet.mesh = mesh

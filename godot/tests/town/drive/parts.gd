@@ -146,6 +146,10 @@ func _paints(car: Node3D) -> void:
 		for i in tyre.mesh.get_surface_count():
 			_check(_washes(tyre.get_surface_override_material(i) as ShaderMaterial, wash._coats[car.prop], CarWash.PAINT),
 					"%s: %s wears the body's dirt" % [title, tyre.get_parent().name])
+	var printed: MeshInstance3D = car.prop.get_node("printed words")
+	var words: Array = (car.prop.find_children("*", "Label3D", false, false) + car._one.radio.find_children("*", "Label3D", false, false)).filter(
+			func(label: Label3D) -> bool: return not label.visible)
+	_check(words.size() >= 14 and printed.mesh.get_surface_count() == 1, "%s: the %d words on its dash are one draw" % [title, words.size()])
 
 
 func _washes(paint: ShaderMaterial, coat: RefCounted, shader: Shader) -> bool:

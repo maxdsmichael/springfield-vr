@@ -218,6 +218,8 @@ Run `python tools/test_godot.py --room weather,umbrella,rain-runoff,menu` to che
 
 The car reads the ground under each wheel and leans to match. It feels the hills that way and not by collision. Everything else it bumps into as before.
 
+From the driver's seat a family car may cost at most 60 draw calls. Every surface of a mesh is a draw of its own, once in the picture and once in each map of the sun's shadow. So `lib/one_draw.gd` joins what never moves against each other when the game starts: all paints of a panel but the glass (`CarWash._join`), and the words printed on the dash (`family_car.gd`). A body may still be drawn with a surface for each paint, up to 16 on a panel. After the joining, UV.x says which paint a corner has, and there are no tangents. `tests/town/drive/town.gd` counts the draws. It needs a window for that.
+
 ### Autumn leaves
 
 Select Autumn under Season. The five trees change colour. Each has a finite supply of leaves. Most start on the ground. The rest tumble down in the wind. A gust lifts a few loose leaves near you. Walking through them kicks some up with a rustle at your feet. Rain makes them darker, quieter and harder to lift.

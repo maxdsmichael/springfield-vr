@@ -14,6 +14,7 @@ const Trim := preload("res://lib/car_trim.gd")
 const EngineVoice := preload("res://town/vehicle/engine_voice.gd")
 const Motoring := preload("res://town/seasons/motoring.gd")
 const Toys := preload("res://town/vehicle/cabin_toys.gd")
+const OneDraw := preload("res://lib/one_draw.gd")
 const RADIUS := .322                     # metres, of a tyre
 const SEAT := Transform3D(Basis(), Vector3(0, 0, -.0635))     # the prop's own middle, seen from the middle of the axles
 # Each wheel and its middle in the prop, in the order of the chassis's _heights.
@@ -419,6 +420,10 @@ func start(town: Node) -> void:
 	lamp.spot_range = 30.0
 	lamp.hide()
 	prop.add_child(lamp)
+	var printed := MeshInstance3D.new()
+	printed.name = "printed words"
+	printed.set_meta("no_ink", true)
+	prop.add_child(printed)
 	# What is in the body stands in its shadow, and throws none of its own: that is drawn once then, and not three times.
 	# Only the dash keeps the sun off the door beside it.
 	for part: GeometryInstance3D in prop.find_children("*", "GeometryInstance3D", true, false):
@@ -450,6 +455,11 @@ func start(town: Node) -> void:
 	await get_tree().physics_frame       # the drive is not solid before
 	_feel(global_position.x, global_position.z, global_basis, _heights)
 	_look_up()
+	# What is printed on the dash and the radio. The words on a key go in with it, and the plate is at the other end.
+	var words: Array = prop.find_children("*", "Label3D", false, false) + _one.radio.find_children("*", "Label3D", false, false)
+	if toys:
+		words += prop.get_node("ignition lock").find_children("*", "Label3D", false, false)
+	OneDraw.words(words.filter(func(label: Label3D) -> bool: return prop.to_local(label.global_position).z < 0.0), printed)
 
 
 # What is solid of it hangs on one base from now on: its hull, the box that you walk against, its lamps, and the seven
