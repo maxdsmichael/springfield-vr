@@ -148,6 +148,9 @@ func _test_notice() -> void:
 	data.weather = "blizzard"
 	screen.present(data)
 	_check(screen._reading and not banner.visible, "the storm updates the open warning")
+	var bulletin: String = screen._bulletin()
+	_check("Springfield" in bulletin and "hood" not in bulletin, "the active warning describes conditions across town")
+	_check(screen._body.get_multiline_string_size(bulletin, HORIZONTAL_ALIGNMENT_LEFT, 321, 22).y <= 104, "the warning fits at full size")
 	await _inspect("storm")
 	_tap(Vector2(170,557))
 	_tap(Vector2(350,670))

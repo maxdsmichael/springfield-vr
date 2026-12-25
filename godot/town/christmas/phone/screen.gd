@@ -617,6 +617,10 @@ func _warning() -> bool:
 	return _forecast or _data.get("weather","") in ["blizzard","snowed_in"]
 
 
+func _bulletin() -> String:
+	return "Heavy snow is moving in. Gusts could cut visibility to zero." if _forecast else "Blowing snow is causing whiteouts across Springfield."
+
+
 func _weather_detail(y: float) -> void:
 	var low := "−24°C" if units.metric else "−11°F"
 	var sky := "Flurries now" if _forecast else "Blowing snow"
@@ -625,8 +629,7 @@ func _weather_detail(y: float) -> void:
 	_label("Blizzard Warning",Rect2(109,y+15,253,39),25,Color("922736"))
 	_label("Springfield  ·  Tonight",Rect2(109,y+51,250,28),19,MUTED)
 	draw_line(Vector2(39,y+95), Vector2(361,y+95),Color("d5d7df"),2.)
-	var text := "Heavy snow is moving in. Gusts could cut visibility to zero." if _forecast else "Heavy snow and gusts are making it hard to see past the hood."
-	_paragraph(text,Rect2(40,y+100,321,104),22)
+	_paragraph(_bulletin(),Rect2(40,y+100,321,104),22)
 	_label(sky,Rect2(40,y+209,183,37),21)
 	_label("Low " + low,Rect2(210,y+209,150,37),21,BLUE,HORIZONTAL_ALIGNMENT_RIGHT)
 
