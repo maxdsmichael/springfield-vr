@@ -250,7 +250,7 @@ Sit in the pink sedan or the orange wagon, and its three mirrors show what is be
 
 A picture costs by what is in it, not by its size. So a mirror leaves out what is too small to miss: sparrows, goods in shop windows, street signs and flower beds. Window frames, fences and street furniture end at about 100 metres. The sun in the mirrors throws no shadows. With them a picture would cost a third more.
 
-Measured from the driver's seat of the sedan in five streets, on a desktop PC with an RTX 5070 Ti in a window of 1,280 × 720 pixels, in seven rounds with and without. High takes 0.5 to 0.7 ms of the card and 0.3 ms of the main thread in each frame. Medium takes 0.3 ms and 0.1 ms. Low takes nothing. Nobody has tried the mirrors in a headset.
+Measured twice from the driver's seat, in the sedan in five streets and in both cars in two streets by day, at night, in rain and in snow, on a desktop PC with an RTX 5070 Ti in a window of 1,280 × 720 pixels, in six or seven rounds with and without. High takes 0.5 to 0.8 ms of the card and 0.2 to 0.5 ms of the main thread in each frame. Medium takes 0.3 to 0.4 ms and 0.1 to 0.2 ms. Low takes nothing. Nobody has tried the mirrors in a headset.
 
 ## The hills
 
