@@ -520,7 +520,7 @@ func _curtains(t: Node) -> void:
 	var hem := cloth._corner + cloth._across * 0.9 + cloth._down * 0.8   # near its inner edge
 	var hand: XRController3D = t.left
 	await t._go(hand, hem + cloth._out * 0.3, 30)
-	await t._go(hand, hem + cloth._out * 0.03, 20)
+	await t._go(hand, hem, 20)   # right up to it: 3 cm short, only every second place on the cloth is near enough to take
 	await t._grip(hand, true)
 	t.check("a hand takes the west front curtain by its hem", cloth.holder == hand)
 	var rings_before: Array = cloth._rings.duplicate()

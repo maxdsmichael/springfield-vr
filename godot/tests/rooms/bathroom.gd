@@ -363,9 +363,16 @@ func _curtain(t: Node) -> void:
 	t.check("and so is the scrape (%.0f against %.0f dB)" % [scrape.volume_db, softly], scrape.volume_db > softly + 6.0)
 	t.check("no player is made for them: they share the room's %d" % curtain.VOICES, curtain.voices.size() == curtain.VOICES
 			and not heard.slice(since).any(func(sound: String) -> bool: return sound.begins_with("curtain_ring")))
+	await t._frames(72)
+	var pace := await _pace(t, cloth)
+	t.check("a second after the hand stops, the gathered curtain hangs nearly still in it (its points move %.0f mm a second)" % pace, pace < 60.0)
 	await t._grip(t.left, false)
 	await t._go(t.left, t.left.global_position + cloth._out * 0.5, 20)
 	await t._frames(144)
+	pace = await _pace(t, cloth)
+	t.check("let go, it is quite still two seconds later (its points move %.1f mm a second)" % pace, pace < 0.1)
+	var cuts := _cuts(cloth)
+	t.check("it hangs in folds that do not cut through each other (%d places)" % cuts, cuts < 15)
 	var moved := 0.0
 	for i in rings_before.size():
 		moved = maxf(moved, absf(cloth._rings[i] - rings_before[i]))
@@ -390,6 +397,35 @@ func _curtain(t: Node) -> void:
 	t.check("drawn aside, its rings are gathered off the taps' end (from %.2f m along)" % cloth._rings.min(), cloth._rings.min() > 0.4)
 	reach = await _reach(t, cloth, spot)
 	t.check("and now a hand reaches into the tub where it hung (%.2f m past it)" % -reach, reach < -0.08)
+
+
+# How fast the points of a cloth move, in millimetres a second: all of them on average, over a tenth of a second.
+func _pace(t: Node, cloth: Cloth) -> float:
+	var way := 0.0
+	var was := cloth._points().duplicate()
+	var began := Engine.get_physics_frames()
+	for look in 7:
+		await t._frames(1)
+		var now := cloth._points()
+		for i in now.size():
+			way += now[i].distance_to(was[i])
+		was = now.duplicate()
+	return way / was.size() * 1000.0 * Engine.physics_ticks_per_second / (Engine.get_physics_frames() - began)
+
+
+# How often a curtain cuts through itself: where one of the rows of its net, seen from above, crosses its own line.
+func _cuts(cloth: Cloth) -> int:
+	var count := 0
+	for row in range(1, cloth._rows):
+		var line := PackedVector2Array()
+		for column in cloth._columns:
+			var at := cloth._pt(row * cloth._columns + column)
+			line.append(Vector2(at.dot(cloth._across.normalized()), at.dot(cloth._out)))
+		for a in line.size() - 1:
+			for b in range(a + 2, line.size() - 1):
+				if Geometry2D.segment_intersects_segment(line[a], line[a + 1], line[b], line[b + 1]) != null:
+					count += 1
+	return count
 
 
 # A hand reaches into the tub, flat, toward the back wall, through `spot` on the curtain. Where the
