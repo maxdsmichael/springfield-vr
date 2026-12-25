@@ -311,7 +311,7 @@ func _candlestick(t: Node) -> void:
 		south_candle.tidy()
 
 
-# The chandelier: a hand batting it sets it swinging, with a knock and then a rattle, and so does a candlestick thrown
+# The chandelier: a hand batting it sets it swinging, with a knock, and so does a candlestick thrown
 # at it. It is the room's light, and hangs at a real size: arms half a metre across, its foot about 0.9 m
 # over the cloth, out of the way of heads by the table.
 func _chandelier(t: Node) -> void:
@@ -347,24 +347,19 @@ func _chandelier(t: Node) -> void:
 	lamp.knock(middle, 1.0)
 	await t._frames(40)
 	t.check("struck too lightly to swing, it only knocks (%s)" % [heard], lamp.knocks == before + 1 and heard.size() == 1 and heard[0][0] == "chandelier_knock")
-	var rattles := func() -> Array: return heard.filter(func(sound: Array) -> bool: return sound[0] == "chandelier_sway").map(func(sound: Array) -> float: return sound[2])
 	var struck := {}   # how fast the hand went -> how loud the knock was
 	for speed: float in [0.1, 0.55, 1.7]:   # a brush, a tap and a hard blow, in metres a second
 		heard.clear()
 		var turned: float = await _strike_lamp(t, lamp, west, speed)
 		var knocked := heard.filter(func(sound: Array) -> bool: return sound[0] == "chandelier_knock")
-		t.check("struck at %.2f m/s it knocks once (%s), and turns %.0f degrees" % [speed, knocked, rad_to_deg(turned)], knocked.size() == 1)
+		t.check("struck at %.2f m/s it knocks once, swings on without a sound (%s), and turns %.0f degrees" % [speed, heard, rad_to_deg(turned)], knocked.size() == 1 and heard.size() == 1)
 		if knocked.is_empty():
 			return
 		struck[speed] = knocked[0][2]
 		var soft: bool = knocked[0][3] in ["chandelier_knock_1.ogg", "chandelier_knock_2.ogg"]
 		t.check("with a recording of a %s" % ("blow" if speed > 1.0 else "tap"), soft == (speed < 1.0))
-		var loud: Array = rattles.call()
 		if speed == 0.1:
-			t.check("a brush doesn't make it rattle", loud.is_empty() and turned < deg_to_rad(1.0))
-		elif speed == 1.7:
-			var softer := range(1, loud.size()).all(func(i: int) -> bool: return loud[i] < loud[i - 1] - 1.0)
-			t.check("after a hard blow it rattles as it swings, each time softer (%s dB)" % [loud], loud.size() >= 2 and loud.size() <= 4 and softer)
+			t.check("a brush hardly moves it", turned < deg_to_rad(1.0))
 		t.check("hanging still it does no work each frame (asleep %s, working %s)" % [body.sleeping, lamp.is_physics_processing()], body.sleeping and not lamp.is_physics_processing())
 	t.check("a tap is much softer than a hard blow, and a brush softer still (%s dB)" % [struck], struck[1.7] - struck[0.55] >= 6.0 and struck[1.7] - struck[0.55] <= 14.0 and struck[0.55] - struck[0.1] >= 3.0)
 	heard.clear()
@@ -375,8 +370,9 @@ func _chandelier(t: Node) -> void:
 	t.check("batted by a hand, the chandelier swings (%.0f degrees)" % rad_to_deg(swung), swung > deg_to_rad(2.0))
 	t.check("and knocks where the hand strikes it (%s)" % [heard], lamp.knocks > before and heard[0][0] == "chandelier_knock" and heard[0][1] < 0.4)
 	await t._go(t.right, Vector3(middle.x + 0.6, 1.2, middle.z + 0.6))
+	heard.clear()
 	await t._frames(72 * 10)
-	t.check("then rattles, but not on and on (%s dB)" % [rattles.call()], rattles.call().size() >= 2 and rattles.call().size() <= 5)
+	t.check("then swings without a sound (%s)" % [heard], heard.is_empty())
 	var off := body.global_basis.y.angle_to(rest.basis.y)
 	t.check("then settles back (%.1f degrees off)" % rad_to_deg(off), off < deg_to_rad(3.0))
 
@@ -392,24 +388,13 @@ func _chandelier(t: Node) -> void:
 	for side: float in [0.3, -0.3, 0.25]:
 		await t._go(t.right, under + Vector3(side, 0.08, 0), 25)
 	await t._frames(20)
-	var held: Array = rattles.call()
-	t.check("swung to and fro it rattles (%s dB)" % [held], held.size() >= 1 and held.size() <= 3)
 	await t._grip(t.right, false)
 	await t._frames(15)   # it swings away from the hand
 	await t._go(t.right, t.right.global_position + Vector3(0, -0.6, 0))
-	await t._frames(72 * 10)
-	var free: Array = rattles.call().slice(held.size())
-	t.check("let go it rattles on as it swings (%s dB)" % [free], free.size() >= 2 and free.size() <= 5 and free[-1] < free[0])
-	t.check("and it does no work each frame when it hangs still", body.sleeping and not lamp.is_physics_processing())
-
-	# Its room rests while it swings wide. When the room wakes it has long settled, and must not rattle.
-	await _swing_lamp(t, lamp)
 	heard.clear()
-	lamp.process_mode = Node.PROCESS_MODE_DISABLED
-	await t._frames(72 * 8)
-	lamp.process_mode = Node.PROCESS_MODE_INHERIT
-	await t._frames(20)
-	t.check("settled while its room rested, it is silent when the room wakes (%s)" % [heard], heard.is_empty())
+	await t._frames(72 * 10)
+	t.check("let go it swings without a sound (%s)" % [heard], heard.is_empty())
+	t.check("and it does no work each frame when it hangs still", body.sleeping and not lamp.is_physics_processing())
 
 	# A candlestick thrown at it from the south-west, between two arms, strikes it and sets it swinging.
 	var stick: Carried = t._holdable("Loose dining candlestick north", ROOM)
@@ -481,19 +466,6 @@ func _chandelier(t: Node) -> void:
 	await t._frames(72 * 10)
 
 
-# Pushed so that it swings on its way out, more than 17 degrees from rest.
-func _swing_lamp(t: Node, lamp: Node) -> void:
-	var body: RigidBody3D = lamp._swinging.body
-	lamp._swinging._wake()
-	lamp.set_physics_process(true)   # as a knock does
-	body.angular_velocity = Vector3(0, 0, 8)
-	for i in 72:
-		if body.global_basis.y.angle_to(lamp._swinging._rest.basis.y) > 0.3:
-			return
-		await t.get_tree().physics_frame
-	t.check("the chandelier can be pushed", false)
-
-
 # The hand goes east from beside the lamp at that speed until it knocks, a little further, and back. Then the lamp
 # settles. How far it swung.
 func _strike_lamp(t: Node, lamp: Node, from: Vector3, speed: float) -> float:
@@ -519,7 +491,7 @@ func _strike_lamp(t: Node, lamp: Node, from: Vector3, speed: float) -> float:
 		if out > 0.03 and not lamp.is_physics_processing():
 			unwatched += 1
 		await t.get_tree().physics_frame
-	t.check("it is watched for its rattles until it hangs still (%d steps not)" % unwatched, unwatched == 0)
+	t.check("it is watched until it hangs still (%d steps not)" % unwatched, unwatched == 0)
 	return most
 
 
@@ -570,17 +542,8 @@ func _tidy(t: Node) -> void:
 	var door: Hinge = t._holdable("moving hutch door west", ROOM)
 	var dimmer: Node = t._behaviour("dimmer (dimmer)")
 	var lamp: Node = t._behaviour("chandelier (ceiling chandelier)")
-	var rattles := [0]
-	var listen := func(node: Node) -> void:
-		if node is AudioStreamPlayer3D and node.stream and "chandelier_sway" in node.stream.resource_path:
-			rattles[0] += 1
-	if lamp:
-		await _swing_lamp(t, lamp)
-	t.get_tree().node_added.connect(listen)
 	t.app.house.tidy()
 	await t._frames(20)
-	t.get_tree().node_added.disconnect(listen)
-	t.check("tidied while it swings, the chandelier hangs still without a rattle", rattles[0] == 0)
 	if chair:
 		t.check("tidying puts the chair back at the table", chair.body.global_transform.origin.distance_to(chair._home.origin) < 0.01)
 	if plate:

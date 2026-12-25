@@ -191,10 +191,6 @@ CUTS = [
     ('chandelier_knock_2.ogg', 434331, 12.9530, 13.65, -7.7, 0, .35),
     ('chandelier_knock_3.ogg', 434331, 11.4042, 12.15, -12.9, 0, .35),
     ('chandelier_knock_4.ogg', 434331, 2.1025, 2.90, -9.0, 0, .35),
-    # The rattle after the knock: a few small ticks of a lamp between two silences, no scraping.
-    ('chandelier_sway_1.ogg', 280249, 41.6960, 42.220, -20.6, 0, .12),
-    ('chandelier_sway_2.ogg', 280249, 47.7286, 48.420, -21.2, 0, .10),
-    ('chandelier_sway_3.ogg', 280249, 12.0094, 12.450, -22.7, 0, .10),
     # The wood lands and the door settles against it, with a small rattle.
     ('hutch_glass_shut_1.ogg', 452214, 6.6856, 7.16, -11, 0, .16),
     ('hutch_glass_shut_2.ogg', 452214, 14.4896, 15.0, -13, 0, .16),
@@ -216,7 +212,7 @@ CUTS = [
 CLEAN = {
     528280: (40, ''), 683413: (80, ''), 740460: (300, 'highpass=f=300,pan=mono|c0=c0'),
     # The lamp hums at 50 Hz. The brass lies under it, so its highs are taken away.
-    434331: (180, ''), 280249: (180, ''), 617601: (250, 'lowpass=f=2200,lowpass=f=2200'),
+    434331: (180, ''), 617601: (250, 'lowpass=f=2200,lowpass=f=2200'),
     452214: (45, ''), 119843: (90, ''), 417637: (250, 'highpass=f=250'),
     646411: (180, 'pan=mono|c0=c1'),
 }
@@ -263,7 +259,7 @@ BOOK_CATCHES = {5: (.470, .545), 20: (.680, .740), 27: (.288, .340)}
 BOOK_PIECES = 36
 
 # Semitones, for the size of the chandelier.
-TRANSPOSE = {434331: -3, 280249: -3, 617601: -3}
+TRANSPOSE = {434331: -3, 617601: -3}
 
 # A mallet on a real brass lamp (617601), laid under a knock on the chandelier 6 dB softer than it: first and last second.
 BRASS = {

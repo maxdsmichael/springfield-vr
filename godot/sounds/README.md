@@ -178,7 +178,6 @@ The [weather credits](CREDITS.md#weather-and-the-neighbourhood) link to the orig
 | `curtain_ring_scrape` | The soft scrape under those ticks, as long as rings slide. A loop | FOSSarts, CC0 ([CREDITS.md](CREDITS.md)) |
 | `dimmer_click`, `hutch_door_shut` | The dining room: the dimmer, the hutch's lower doors shutting ([sheet](../../rooms/dining-room/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `chandelier_knock_1`, `chandelier_knock_2`, `chandelier_knock_3`, `chandelier_knock_4` | The dining room's brass chandelier struck | draftcraft over sweet_niche, CC0 ([CREDITS.md](CREDITS.md)) |
-| `chandelier_sway_1`, `chandelier_sway_2`, `chandelier_sway_3` | The same lamp rattling as it swings | toefur, CC0 ([CREDITS.md](CREDITS.md)) |
 | `hutch_glass_shut_1`, `hutch_glass_shut_2`, `hutch_glass_shut_3` | The hutch's glass doors shutting | kyles, CC0 ([CREDITS.md](CREDITS.md)) |
 | `garage_door_clunk`, `garage_door_thud`, `tape_chunk`, `tape_tick`, `tape_zip`, `hose_rewind`, `vice_grip` | The garage door stopping at the top and landing on the floor; the tape measure ticking out, zipping back, and chunking home; the garden hose winding back onto its bracket and the bench vice clamping a workpiece ([sheet](../../rooms/garage/sheet.md)) | Kenney, RPG Audio and Impact Sounds |
 | `vcr_insert`, `vcr_eject`, `vcr_latch` | The TV room's slot-loading VCR drawing a VHS cassette in, seating it on the reel spindles, and ejecting it ([behaviours/vcr.gd](../behaviours/vcr.gd)) | Kenney, RPG Audio and Impact Sounds |
