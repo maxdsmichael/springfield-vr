@@ -77,6 +77,18 @@ func run(town: Node) -> void:
 				"back-yard/treehouse deck", "garage/garage door opener/moving garage door section 1"]:
 			var film: ShaderMaterial = town.house.get_node(thing).material_overlay
 			_check(film != null and film.get_shader_parameter("snow") == previous, "snow on 742's " + thing)
+		# By distance alone it would change with the view which of them lies on top: the snow or the window that carries it.
+		for title: String in ["front-porch/homers car", "garage/marges car", "garage/marges car/moving car liftgate"]:
+			var car: MeshInstance3D = town.house.get_node(title)
+			for pane: int in car.get_meta("glass_surfaces"):
+				var glass := car.get_active_material(pane)
+				var over := glass.next_pass as ShaderMaterial
+				var under := over.next_pass as ShaderMaterial if over else null
+				_check(over and over.render_priority > glass.render_priority and over.get_shader_parameter("snow") == previous,
+						"the snow on a window lies on the glass: " + title)
+				_check(under and under.render_priority < glass.render_priority and under.get_shader_parameter("snow") == previous
+						and "cull_front" in under.shader.code, "and from inside it is seen through the glass: " + title)
+				_check(car.material_overlay.render_priority < glass.render_priority, "the snow on its paint lies behind its windows: " + title)
 	town.weather.configure("clear", "autumn")
 	_check(maple.visible and not bulbs.visible, "autumn litter on dry ground")
 	town.weather.configure("clear", "spring")
@@ -90,6 +102,8 @@ func run(town: Node) -> void:
 		for thing: GeometryInstance3D in [town.house.get_node("front-porch/homers car"), town.house.get_node("garage/marges car"),
 				town.car.find_child("Coachwork", true, false)]:
 			_check(thing.material_overlay == null, "no film of rain on " + thing.name)
+			_check(range(thing.mesh.get_surface_count()).all(func(i: int) -> bool: return thing.get_active_material(i).next_pass == null),
+					"and no snow left on its windows")
 		_check(town.house.get_node("front-porch/roof").material_overlay != null, "but on the roof of 742")
 	town.weather.configure("clear", "summer")
 	_check(scene.outdoors.get_shader_parameter("wind") == Vector2.ZERO, "wind stops")

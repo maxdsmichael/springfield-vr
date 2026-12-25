@@ -466,6 +466,9 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 			var paint := ShaderMaterial.new()
 			paint.shader = Stuff.version(load("res://town/" + path + ".gdshader"))
 			out.append(paint)
+		var snow := ShaderMaterial.new()
+		snow.shader = load("res://town/seasons/landscape.gd").behind()
+		out.append(snow)
 	out.append(Water.drain_paint())
 	out.append(Water.puddle_paint())
 	if Settings.pc_detail:

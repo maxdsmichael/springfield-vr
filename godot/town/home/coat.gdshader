@@ -2,6 +2,7 @@
 // car in its drive. They keep their own materials, which the house app shares, and this film lies on top.
 // The marks are the ones that landscape/outdoors.gdshader draws on every other house and car in town, so
 // whoever tunes one there has to tune it here. landscape.gd takes the film off when all is dry.
+// Its other version, BEHIND, is the snow on a pane as one sees it through that pane (landscape.gd, behind).
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back;
 #include "res://shaders/film_clock.gdshaderinc"
@@ -97,4 +98,9 @@ void fragment() {
 	ALPHA = film;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.32 * cover;
+#ifdef BEHIND
+	NORMAL = normalize(mat3(VIEW_MATRIX) * up);   // the sky lights its other side, and some of that comes through
+	ALBEDO *= 0.80;
+	ALPHA *= 0.86;
+#endif
 }

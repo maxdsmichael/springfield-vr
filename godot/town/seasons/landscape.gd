@@ -8,6 +8,7 @@ extends Node3D
 const UNDERSTORY := preload("res://town/seasons/landscape/understory.gd")
 const FLORA := preload("res://town/flora/flora.gd")
 const OUTDOORS := preload("res://town/seasons/landscape/outdoors.gdshader")
+const COAT := preload("res://town/home/coat.gdshader")
 const GroundState := preload("res://town/weather/ground_state.gd")
 const Winter := preload("res://town/weather/winter.gd")
 const Air := preload("res://town/weather/air.gd")
@@ -57,6 +58,8 @@ var garden := Garden.new()    # 742's own trees and hedges
 var easing := false     # calendar.gd sets this around a change that should take its time
 var props := {}         # each plain paint that was replaced -> its weatherproof twin
 var _coated := {}       # what stands at 742 with a paint of its own -> the film of weather for it
+var _on_glass := {}     # the paint of a car's windows -> the snow that lies on them
+static var _behind: Shader
 var _beads := ShaderMaterial.new()
 var _glazing: ShaderMaterial
 var _paints: Array[ShaderMaterial] = []
@@ -142,6 +145,9 @@ func setup(town: Node) -> void:
 		for part: String in ["moving car hood", "moving car trunk", "moving car liftgate"]:
 			if parked.has_node(part):
 				_coated[parked.get_node(part)] = lid
+		for part: MeshInstance3D in parked.find_children("moving car *", "MeshInstance3D", false, false) + [parked]:
+			for pane: int in part.get_meta("glass_surfaces", []) if part in _coated else []:
+				_on_glass[part.get_active_material(pane)] = _over_glass(_coated[part])
 	_coated[town.get_node("Family sedan").find_child("Coachwork", true, false)] = _film(.80, Vector4(.95, -1.05, 1.05, 1.43))
 
 	garden.plant(town)
@@ -160,6 +166,9 @@ func setup(town: Node) -> void:
 	for film: ShaderMaterial in _coated.values():
 		if not film in _paints:
 			_paints.append(film)
+	for snow: ShaderMaterial in _on_glass.values():
+		_paints.append(snow)
+		_paints.append(snow.next_pass)
 	for paint: ShaderMaterial in props.values():
 		_paints.append(paint)
 	var cover: RefCounted = town.weather.cover
@@ -197,14 +206,34 @@ func setup(town: Node) -> void:
 
 func _film(belt := INF, cabin := Vector4.ZERO) -> ShaderMaterial:
 	var film := ShaderMaterial.new()
-	film.shader = preload("res://town/home/coat.gdshader")
-	film.render_priority = 1    # over a car's own windows
+	film.shader = COAT
+	film.render_priority = 1
 	if belt != INF:
+		film.render_priority = -1   # what lies on the paint of a car is behind its windows. See _over_glass for those
 		film.set_shader_parameter("car", true)
 		film.set_shader_parameter("snow_only", Stuff.on())
 		film.set_shader_parameter("belt", belt)
 		film.set_shader_parameter("cabin", cabin)
 	return film
+
+
+# A car's window is drawn after all that is seen through it, so the snow that lies on it comes last. From the other side it
+# is one of the things seen through it, and comes before. By distance alone the two would change places with your view.
+func _over_glass(film: ShaderMaterial) -> ShaderMaterial:
+	var over: ShaderMaterial = film.duplicate()
+	over.render_priority = 2
+	var under: ShaderMaterial = film.duplicate()
+	under.shader = behind()
+	over.next_pass = under
+	return over
+
+
+# Made once. The warm-up in house.gd draws it, too.
+static func behind() -> Shader:
+	if _behind == null:
+		_behind = Shader.new()
+		_behind.code = COAT.code.replace("shader_type spatial;", "shader_type spatial;\n#define BEHIND").replace("cull_back", "cull_front")
+	return _behind
 
 
 # Smooth noise at one scale gives round shores. The house's drift pattern has fine octaves and
@@ -571,6 +600,8 @@ func _apply() -> void:
 		for thing: GeometryInstance3D in _coated:
 			var film: ShaderMaterial = _coated[thing]
 			thing.material_overlay = null if bare or not snowed and film.get_shader_parameter("snow_only") else film
+		for pane: Material in _on_glass:
+			pane.next_pass = _on_glass[pane] if snowed else null
 		_town.get_node("Parks").picnic()
 	understory.set_climate(_season, ground.rain)
 	var damp := maxf(ground.rain, ground.wet * .5)
