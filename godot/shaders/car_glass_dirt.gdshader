@@ -50,6 +50,7 @@ uniform vec4 ice_formed = vec4(0.0);
 // A brush clears a patch of snow the same way: `patches` holds in R how much snow had come down by then.
 uniform vec4 snow_fell = vec4(0.0);       // m of snow come down in all: the lower screen, the rest of it, the back glass
 uniform sampler2D patches : filter_nearest, repeat_disable;
+uniform sampler2D blade_passes : filter_nearest, repeat_disable;
 uniform vec4 patch_frame = vec4(0.0);     // the corner of that picture on the car, then one over its size
 const float SLOTS_END = -0.80;            // m along the car: where the lower screen ends (lib/car_snow.gd, `ends`)
 uniform vec4 blades;              // two pivots, rubber heel and tip
@@ -169,7 +170,13 @@ void fragment() {
 		if (snow > 0.0 && patch_frame.z > 0.0) {
 			// Nothing where a brush or a glove has cleared it since the last snow fell on it.
 			float fell = car_point.z < SLOTS_END ? snow_fell.x : snow_fell.y;
-			snow *= 1.0 - step(0.0005, fell) * step(fell - 0.0001, texture(patches, (car_point.xz - patch_frame.xy) * patch_frame.zw).r);
+			float cut = texture(patches, (car_point.xz - patch_frame.xy) * patch_frame.zw).r;
+			if (path > 0.0) {
+				// Even after the wet streak has dried the dusting only returns with new snow.
+				float row = car_point.z < SLOTS_END ? 0.25 : 0.75;
+				cut = max(cut, textureLod(blade_passes, vec2(angle / arc.y, row), 0.0).r);
+			}
+			if (cut > 0.0) { snow *= smoothstep(0.0, 0.001, fell - cut); }
 		}
 		if (snow > 0.0) {
 			float edge = 1.0 - smoothstep(0.0, 0.16, min(up, 0.80 - 0.208 * up - abs(car_point.x)));

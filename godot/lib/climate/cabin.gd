@@ -287,7 +287,7 @@ func _step(dt: float) -> bool:
 	var moving := _dry_mats(dt, ducts.y * push)
 	# What lies on the outside, with the glass as warm as the last step left it.
 	var weathered := shell != null and shell.step(dt, out_temp, out_ratio, _car.open, maxf(speed, CRUISE) if _journey else speed,
-			engine, air.temp, _one.wipers_on or _journey)
+			engine, air.temp, _journey or (not shell.look and _one.wipers_on))
 
 	var film := STILL + STIRRED * minf(push, 1.5)
 	for glass in _glass:

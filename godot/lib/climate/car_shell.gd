@@ -59,10 +59,8 @@ var _kind := 0               # 0 a saloon, 1 an estate car
 var _panes: Array = []       # for each part, the panes of glass it is the outside of
 var _film := PackedFloat32Array()
 var _air := 0.0
-var _patch := PackedInt32Array()    # the cells of the sheet that the wiper blades pass over
 var _ice := {}               # what each mesh's glass paint was last told
 var _screen := Vector2(-1, -1)
-var _wiped := -1.0           # m of snow that had come down on the screen when the blades last passed
 # Glass in the doors stands upright, and all of it has one weather. A scraper clears one pane at a
 # time: for each door, how much of the ice is still on its glass, and how much had formed by then.
 var _left := {}
@@ -91,7 +89,7 @@ func fit(one: Node, the_sky: RefCounted) -> void:
 	if sheet.fit(panels, PackedFloat32Array(WAGON_ENDS) if _kind == 1 else PackedFloat32Array()):
 		look = sheet
 		one.prop.add_child(look)
-		_patch = look.cells_of(_swept())
+		_wash.inside(one.prop, &"blade_passes", look.fit_wipers(_wash.BLADES, _wash.ARC))
 		for mesh: MeshInstance3D in panels:
 			_wash.inside(mesh, &"patches", look.patches())
 			_wash.inside(mesh, &"patch_frame", look.frame())
@@ -105,22 +103,18 @@ func bind(part: int, panes: Array) -> void:
 	tops[part].owned = false
 
 
-# Points on the glass that the two blades pass over, in the car's own frame. The paint draws the same
-# sector (shaders/car_glass_dirt.gdshader).
-func _swept() -> PackedVector3Array:
-	var points := PackedVector3Array()
-	var blades: Vector4 = _wash.BLADES      # the two pivots across the car, then the blade's near and far end
-	var arc: Vector2 = _wash.ARC            # where a stroke begins, and how far it turns
-	for pivot: float in [blades.x, blades.y]:
-		var reach := blades.z
-		while reach <= blades.w:
-			var angle := arc.x
-			while angle <= arc.x + arc.y:
-				var up := reach * sin(angle)
-				points.append(Vector3(pivot - reach * cos(angle), .846 + up * .657, -1.009 + up * .754))
-				angle += .04
-			reach += .025
-	return points
+## The motor calls this even for one press of WASH. Work out how many metres of the
+## snow on each part the blades can move. Wet, packed snow is heavier than fresh powder.
+func wipe(start: float, finish: float) -> void:
+	if not look or start == finish:
+		return
+	var limits := Vector2.ZERO
+	for part in range(SCREEN_LOW, SCREEN + 1):
+		var top := tops[part]
+		if top.snow > 0.0:
+			limits[part - SCREEN_LOW] = BLADES_PUSH * top.bulk / top.snow
+	if limits != Vector2.ZERO:
+		look.wipe(start, finish, limits)
 
 
 ## One step of the weather on every part. out_temp, out_ratio: the air round the car. open: under the
@@ -176,17 +170,15 @@ func step(dt: float, out_temp: float, out_ratio: float, open: bool, speed: float
 		if speed > HOLDS_TO and top.snow > 0.0:
 			top.sweep(minf(1.0, dt * BLOWN * (speed - HOLDS_TO) * (1.0 - minf(1.0, 8.0 * top.wet()))))
 		busy = busy or top.moved > RESTS
-	# The blades push what has come down since they last passed, if it is light enough. Blades that
-	# never stop are never beaten. Blades that start under a night's snow are. They do not move ice.
-	var screen := tops[SCREEN]
-	if wipers and screen.snow > 0.0 and screen.fallen != _wiped:
-		var since := screen.bulk if _wiped < 0.0 else minf(screen.bulk, screen.fallen - _wiped)
-		if since * screen.snow / screen.bulk < BLADES_PUSH:
-			_wiped = screen.fallen
-			if look:
-				look.wipe(_patch)
-			else:
-				screen.sweep(BLADES_REACH)      # a car with no body to draw: the same share, off the whole screen
+	# A step with whole sweeps is for a journey being advanced without pictures.
+	# On a live car only the motor calls wipe(), including as it coasts to park.
+	if wipers:
+		if look:
+			wipe(0.0, _wash.ARC.y)
+		else:
+			var screen := tops[SCREEN]
+			if screen.snow < BLADES_PUSH:
+				screen.sweep(BLADES_REACH)
 	# A part that a brush has cleared, or a scraper, is clear: what the look knows, the weather now knows.
 	if look:
 		for part in SIDES:
@@ -238,7 +230,7 @@ func advance(dt: float) -> bool:
 		if room:
 			out_temp = room.temp
 			out_ratio = room.ratio
-	return step(dt, out_temp, out_ratio, open, absf(_one.car.speed) if _one.car else 0.0, out_temp, out_temp, _one.wipers_on)
+	return step(dt, out_temp, out_ratio, open, absf(_one.car.speed) if _one.car else 0.0, out_temp, out_temp, not look and _one.wipers_on)
 
 
 ## As it stands when a scene begins in this weather, parked and cold: under the snow that the days
@@ -258,7 +250,6 @@ func settle(open := _under_sky()) -> void:
 
 ## The car as it stands after a long time like this, with nothing on it: a new day, or Tidy.
 func reset(out_temp: float) -> void:
-	_wiped = -1.0
 	_left.clear()
 	for part in PARTS:
 		tops[part].clear()
@@ -274,17 +265,16 @@ func keep() -> Array:
 	var lying := []
 	for top: Surface in tops:
 		lying.append(top.keep())
-	return [lying, _wiped, _left.duplicate(), _left_at.duplicate(), look.keep() if look else []]
+	return [lying, _left.duplicate(), _left_at.duplicate(), look.keep() if look else []]
 
 
 func restore(kept: Array) -> void:
 	for part in PARTS:
 		tops[part].restore(kept[0][part])
-	_wiped = kept[1]
-	_left = kept[2].duplicate()
-	_left_at = kept[3].duplicate()
+	_left = kept[1].duplicate()
+	_left_at = kept[2].duplicate()
 	if look:
-		look.restore(kept[4])
+		look.restore(kept[3])
 	_show()
 
 

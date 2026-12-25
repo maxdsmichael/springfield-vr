@@ -149,6 +149,8 @@ A car parked outdoors in a scene that begins in snowy weather is under that weat
 
 `lib/car_snow.gd` draws the snow as one sheet over the car, as deep as each part's snow. It remembers where a brush has been, so snow that falls later fills a brushed stripe slowly, as in life.
 
+The motor sends each interval the rubber crosses on the way up and back, including both stops between frames. The sheet and the dusting on the glass share a strip of 512 angles, about 2 mm apart at the blade tip. Each angle remembers how much snow had fallen at contact. The lower and upper glass have separate rows because the vents warm the lower glass first. A small roll of loose snow moves ahead of the blade and leaves a ridge at the tip. The ridge is an estimate of the displaced powder. Heat and ice still come from the car's own surfaces.
+
 Where the snow lies comes from the shape of the car, measured once when the house loads:
 
 - Snow lies on what is level, and on a slope that runs along the car as far as 56 degrees. So it lies on the screen and the back glass, which lean on the body under them.

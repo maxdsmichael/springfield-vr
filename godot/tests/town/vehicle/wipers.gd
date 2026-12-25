@@ -2,6 +2,16 @@
 # Real family dashboard, grabber, motor and glass on a stand, without a town.
 extends SceneTree
 
+# Listen at the other end of the motor, where the snow receives each strip of glass.
+class Trail extends "res://lib/climate/car_shell.gd":
+	var travel := 0.0
+	var position := 0.0
+
+	func wipe(start: float, finish: float) -> void:
+		travel += absf(finish - start)
+		position = finish
+
+
 class Stand extends Node3D:
 	enum {PARKED, READY}
 	var state := PARKED
@@ -16,7 +26,7 @@ class Stand extends Node3D:
 	var strokes := 0
 
 	func say(sound: String, _loud: float, _pitch: float) -> void:
-		if sound == "car_wiper_out":
+		if sound in ["car_wiper_wet_out", "car_wiper_dry_out"]:
 			strokes += 1
 
 	func pump(_hand: XRController3D) -> float:
@@ -216,8 +226,12 @@ func _exercise(sedan: bool) -> void:
 	_check(wash._winter.y > .5, "the rain stops before the glass dries")
 	_advance(one, 10.)
 	_check(not wash.is_processing() and wash._winter.y == 0.0, "residual rain drains away")
+	var trail := Trail.new()
+	one.shell = trail
 	one.washer_button.press(null)
 	_advance(one, 2.5)
+	_check(is_equal_approx(trail.travel, 4.0 * wash.ARC.y) and is_zero_approx(trail.position), "WASH crosses every angle twice each way even between frames")
+	one.shell = null
 	_check(not one.wipers_on and wash._winter.y > .03 and stand.shots == 2, "WASH in OFF leaves moisture behind the parked blades")
 	_advance(one, 4.)
 	_check(not wash.is_processing() and wash._winter.y == 0.0, "washer film dries and sleeps")

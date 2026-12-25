@@ -277,9 +277,50 @@ func _run() -> void:
 
 	# The wipers.
 	_check(screen.snow < Shell.BLADES_PUSH, "An hour's snow on the screen is light enough for the blades")
+	_check(one.wash.told.get(&"blade_passes") != null and one.wash.told[&"blade_passes"] == look.material_override.get_shader_parameter("blade_passes"),
+			"Loose powder on the glass and the thick blanket read the same passes")
+	var early := Vector3(-.50, 1.0, -.88)
+	var late := Vector3(-.30, 1.2, -.62)
+	var other := Vector3(.12, 1.0, -.88)
+	var loose := look.depth_at(late)
+	one.wipers_on = true
+	shell.advance(.2)
+	_check(look.depth_at(early) > .003 and look.depth_at(late) >= loose * .99, "A switch alone cannot clear snow ahead of the rubber")
+	one.wipers_on = false
+	shell.wipe(0.0, .65)
+	_check(look.depth_at(early) < .0005 and look.depth_at(other) < .0005, "Both blades clear the lower screen on the way up")
+	_check(look.depth_at(late) > .003, "The far end of a stroke is untouched until the rubber reaches it")
+	var ahead := Vector3(-.144 - .45 * cos(.76), 1.05, -1.009 + .45 * sin(.76) * .754)
+	_check(look.depth_at(ahead) > loose * 1.2, "Powder builds up just in front of the moving rubber")
+	var partial := shell.keep()
+	shell.wipe(.65, Paint.ARC.y)
+	var tip := Vector3(-.144, 1.23, -1.009 + .590 * .754)
+	_check(look.depth_at(tip - Vector3(0, 0, .004)) < .0005 and look.depth_at(tip + Vector3(0, 0, .004)) > .003,
+			"Only the inside of a blade tip clears, even within one brush cell")
+	_check(look.depth_at(tip + Vector3(0, 0, .004)) > loose * 1.2, "Powder stays at the outer edge")
+	_check(look.depth_at(ahead) < .0005, "The moving roll leaves clear glass behind")
+	_park(shell, 480.0)
+	var filled := look.depth_at(early)
+	_check(filled > .0005 and filled < loose, "Fresh snow refills the path from zero")
+	shell.wipe(Paint.ARC.y, .65)
+	_check(look.depth_at(late) < .0005 and is_equal_approx(look.depth_at(early), filled), "Return stroke catches only snow it has crossed")
+	shell.wipe(.65, 0.0)
+	_check(look.depth_at(early) < .0005, "The rubber clears all the way to park")
+	shell.restore(partial)
+	_check(look.depth_at(early) < .0005 and look.depth_at(late) > .003, "Restoring the car brings back a partial sweep")
 	_park(shell, 8.0, NAN, 0.0, true)
 	_check(look.cleared(Shell.SCREEN) > .3 and look.depth_at(Vector3(-.3, 1.2, -.62)) < .0005, "The blades clear the patch they sweep")
 	_check(look.depth_at(Vector3(.74, 1.2, -.62)) > .003, "and not the corner they cannot reach")
+
+	sky.aim("summer", "clear", 14.0, .1)
+	sky.settle()
+	_park(shell, 1800.0)
+	_check(screen.snow == 0.0 and look.cleared(Shell.SCREEN) == 0.0, "A thaw leaves no old pass on the pane")
+	sky.aim("winter", "snow", 15.0, .9)
+	sky.settle()
+	_park(shell, 5400.0)
+	_check(look.depth_at(late) > .003 and is_equal_approx(look.depth_at(tip + Vector3(0, 0, .004)), screen.bulk),
+			"Snow after a thaw has no ridge from yesterday's wipers")
 
 	# A night of it: the scene begins under what the days before left.
 	sky.aim("winter", "snowed_in", 7.0, .9)

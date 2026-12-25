@@ -61,6 +61,7 @@ var wiper_switch: Knob
 var wipers_on: bool:
 	get: return _stay_on or _wipers != null and _wipers.running != _wipers.OFF
 var _blades: Array[Node3D] = []
+var _blade_position := 0.0
 var _wipe_time := 0.0
 var _wipe_rate := 1.0
 var _stay_on := false       # they sweep until it is pressed again
@@ -624,6 +625,12 @@ func _wash_glass(hand: XRController3D) -> void:
 	Sounds.play("hose_rewind", frame.to_global(Vector3(0,.86,-1)), -16, 1.5)
 
 
+func _sweep_snow(t: float) -> void:
+	if shell and t != _blade_position:
+		shell.wipe(_blade_position, t)
+	_blade_position = t
+
+
 func _blade_angle(t: float) -> void:
 	# Front glass slopes the same way in both cars. Use its own plane for
 	# the arm and the wipe mask, with the rubber 10 mm below the arm.
@@ -633,6 +640,7 @@ func _blade_angle(t: float) -> void:
 	var pose := Basis(along, across.cross(along), across)
 	for i in _blades.size():
 		_blades[i].transform = Transform3D(pose, _screen(CarWash.BLADES[i], 0.0))
+	_sweep_snow(t)
 	wash.wipe(t, _wipe_time)
 
 
@@ -672,9 +680,12 @@ func _process(dt: float) -> void:
 	if _wipe_time > 0:
 		var was := _wipe_time
 		_wipe_time = maxf(0, _wipe_time - dt * _wipe_rate)
-		if car:
-			for at: float in STROKES:
-				if was >= at and _wipe_time < at:
+		for at: float in STROKES:
+			if was >= at and _wipe_time < at:
+				# A picture can straddle either stop, including the return to
+				# park between the two sweeps of WASH.
+				_sweep_snow(CarWash.ARC.y if STROKES[at] == "back" else 0.0)
+				if car:
 					car.say(_stroke_sound(STROKES[at]), -7.5, 1.1 * _wipe_rate)
 		_blade_angle(CarWash.ARC.y * (.5 - .5*cos(TAU * _wipe_time / STROKE)))
 		if _wipe_time == 0.0:

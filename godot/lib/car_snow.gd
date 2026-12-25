@@ -30,10 +30,13 @@ const SMALLEST := 5          # cells: a surface smaller than this is a door hand
 const REACH := .07           # m: a brush this near over the surface, or in the snow, sweeps it
 const SEND := 1.0 / 15.0     # seconds between sending the cleared patches to the picture
 const SHOWN := .0005         # m: the picture is told when a part's snow has changed by half a millimetre
-# m: what the wiper blades leave where they pass. It is too little to draw. It tells the glass paint
-# that a blade cleared this patch and not a brush: the paint draws the blades' arcs itself, and finer
-# than these patches can (shaders/car_glass_dirt.gdshader).
-const SMEAR := .0002
+# Between two samples at the tip of a wiper there are 2 mm. Only two rows are needed:
+# the two parts of the windscreen can carry different amounts of snow (the vents warm the foot).
+const BINS := 512
+const LOW := 1
+const HIGH := 2
+const PANE := Vector4(.846, -1.009, .657, .754)   # foot (y, z) and direction up the glass
+const LIP := .025            # m: the narrow roll of powder in front of the rubber
 
 ## Where along the car one part ends and the next begins, front to back, in the car's own frame. The
 ## parts are the ones lib/climate/car_shell.gd keeps: bonnet, lower screen, screen, roof, back glass, boot.
@@ -58,6 +61,15 @@ var _stale := false
 var _clock := Timer.new()
 var _job: Array = []                 # what the survey of the car found, until the sheet is built from it
 var _sent := PackedFloat32Array()
+var _sent_fall := PackedFloat32Array()
+var _blades: Vector4
+var _arc: Vector2
+var _passes: Image                 # metres fallen at last contact, indexed by blade angle and part
+var _tracks: ImageTexture
+var _bank := Vector4.ZERO          # angle, direction, snow being pushed on the lower and upper glass
+var _covered := PackedInt32Array() # cells of the weather grid first reached at each angle
+var _wiped := Vector2i.ZERO        # how many are still clear in each row
+var _since := Vector2.ZERO         # passes before this much snowfall are buried again
 
 
 ## panels: each mesh of the car, with its place in the car's own frame when every lid is shut.
@@ -75,7 +87,7 @@ func fit(panels: Dictionary, back_edges: PackedFloat32Array = PackedFloat32Array
 			faces.append(place * point)
 	if faces.is_empty():
 		return false
-	for list: PackedFloat32Array in [fallen, glazed, deep, _bare_at, _sent]:
+	for list: PackedFloat32Array in [fallen, glazed, deep, _bare_at, _sent, _sent_fall]:
 		list.resize(ends.size() + 1)
 		list.fill(0.0)
 	counts.resize(ends.size() + 1)
@@ -530,17 +542,31 @@ func part_at(along: float) -> int:
 ## What lies on one part now, from the car's weather: m deep where nobody has cleared it, m come down
 ## in all, and kg/m2 of ice formed in all. Shown when it has changed enough to see.
 func lie(part: int, metres: float, come_down: float, ice_formed: float) -> void:
+	# A complete thaw takes the bank at the blade tips with it.
+	if _passes and (part == LOW or part == HIGH) and metres == 0.0 and deep[part] > 0.0:
+		_passes.fill_rect(Rect2i(0, part - LOW, BINS, 1), Color.BLACK)
+		_tracks.update(_passes)
+		_wiped[part - LOW] = 0
+		_bank[part + 1] = 0.0
+		_paint.set_shader_parameter("bank", _bank)
 	deep[part] = metres
 	fallen[part] = come_down
 	glazed[part] = ice_formed
-	# New snow has covered the cleared patches again.
-	if bare[part] > 0 and come_down - _bare_at[part] > .003:
+	# The layer is gone, or new snow has buried the cleared patches.
+	if bare[part] > 0 and (metres == 0.0 or come_down - _bare_at[part] > .003):
 		bare[part] = 0
+	if _passes and (part == LOW or part == HIGH) and come_down - _bare_at[part] > .003:
+		# Count only freshly cleared cells for heat transfer. The picture and the brush
+		# always use the exact depth, even when a storm refills old arcs.
+		_since[part - LOW] = fallen[part]
+		_wiped[part - LOW] = 0
 	if scraped[part] > 0 and ice_formed - _scraped_at[part] > .002:
 		scraped[part] = 0
-	if absf(metres - _sent[part]) < SHOWN and (metres > 0.0) == (_sent[part] > 0.0):
+	if absf(metres - _sent[part]) < SHOWN and (metres > 0.0) == (_sent[part] > 0.0) \
+			and absf(come_down - _sent_fall[part]) < SHOWN:
 		return
 	_sent[part] = metres
+	_sent_fall[part] = come_down
 	_ready_now()
 	var lying := PackedVector2Array()
 	var any := false
@@ -553,7 +579,10 @@ func lie(part: int, metres: float, come_down: float, ice_formed: float) -> void:
 
 ## 0 to 1: how much of this part a brush has cleared, and no snow has covered again.
 func cleared(part: int) -> float:
-	return minf(1.0, float(bare[part]) / maxi(counts[part], 1))
+	var clean := bare[part]
+	if part == LOW or part == HIGH:
+		clean = maxi(clean, _wiped[part - LOW])
+	return minf(1.0, float(clean) / maxi(counts[part], 1))
 
 
 ## 0 to 1: how much of this part a scraper has cleared, and no ice has covered again.
@@ -569,7 +598,7 @@ func depth_at(point: Vector3) -> float:
 	if x < 0 or z < 0 or x >= cells.x or z >= cells.y or is_nan(heights[z * cells.x + x]):
 		return -1.0
 	var part := part_at(point.z)
-	return clampf(fallen[part] - _cuts.get_pixel(x, z).r, 0.0, deep[part])
+	return _depth(part, point.x, point.z, _cuts.get_pixel(x, z).r)
 
 
 ## A brush, a glove or a blade at this point of the car's own frame clears the snow within `radius`.
@@ -589,7 +618,7 @@ func clear_at(point: Vector3, radius: float, ice := false) -> float:
 			if is_nan(top) or Vector2(origin.x + (x + .5) * CELL - point.x, along - point.z).length() > radius:
 				continue
 			var was := _cuts.get_pixel(x, z)
-			var lies := clampf(fallen[part] - was.r, 0.0, deep[part])
+			var lies := _depth(part, origin.x + (x + .5) * CELL, along, was.r)
 			# The brush has to be in the snow, or on the paint under it.
 			if point.y < top - REACH or point.y > top + lies + REACH:
 				continue
@@ -621,34 +650,112 @@ func shed(part: int) -> void:
 	_mark()
 
 
-## The cells that a list of points in the car's frame covers: for the wipers, which clear the same
-## patch every time. Give the answer to `wipe`.
-func cells_of(points: PackedVector3Array) -> PackedInt32Array:
+## Fit the blades once. The brush still uses the grid of the whole car. The blades travel
+## together, so a single strip of angles records both arcs without cutting steps into their rims.
+func fit_wipers(blades: Vector4, arc: Vector2) -> ImageTexture:
 	_ready_now()
-	var found := {}
-	for point in points:
-		var x := floori((point.x - origin.x) / CELL)
-		var z := floori((point.z - origin.y) / CELL)
-		if x >= 0 and z >= 0 and x < cells.x and z < cells.y and not is_nan(heights[z * cells.x + x]):
-			found[z * cells.x + x] = true
-	return PackedInt32Array(found.keys())
+	_blades = blades
+	_arc = arc
+	_passes = Image.create_empty(BINS, 2, false, Image.FORMAT_RGF)
+	_tracks = ImageTexture.create_from_image(_passes)
+	_paint.set_shader_parameter("blade_passes", _tracks)
+	_paint.set_shader_parameter("blades", blades)
+	_paint.set_shader_parameter("arc", arc)
+	_paint.set_shader_parameter("lip", LIP)
+	_paint.set_shader_parameter("glass", PANE)
+	_covered.resize(2 * BINS)
+	for z in cells.y:
+		var along := origin.y + (z + .5) * CELL
+		var part := part_at(along)
+		if part != LOW and part != HIGH:
+			continue
+		for x in cells.x:
+			if is_nan(heights[z * cells.x + x]):
+				continue
+			var across := origin.x + (x + .5) * CELL
+			var bin := _contact(across, along, blades.x)
+			if bin < 0:
+				bin = _contact(across, along, blades.y)
+			if bin >= 0:
+				_covered[(part - LOW) * BINS + bin] += 1
+	return _tracks
 
 
-func wipe(patch: PackedInt32Array) -> void:
-	var swept := PackedInt32Array()
-	swept.resize(bare.size())
-	for cell in patch:
-		var x := cell % cells.x
-		@warning_ignore("integer_division")
-		var z := cell / cells.x
-		var part := part_at(origin.y + (z + .5) * CELL)
-		swept[part] += 1
-		_cuts.set_pixel(x, z, Color(maxf(0.0, fallen[part] - SMEAR), _cuts.get_pixel(x, z).g, 0.0))
-	for part in swept.size():
-		if swept[part] > 0:
-			bare[part] = maxi(bare[part], swept[part])
-			_bare_at[part] = fallen[part]
-	_mark()
+func _bin(angle: float) -> int:
+	return clampi(floori(angle * BINS / _arc.y), 0, BINS - 1)
+
+
+# Project down onto the glass under the snow, as in car_snow.gdshader. The surface of
+# a thick blanket may be several centimetres above the rubber.
+func _contact(x: float, z: float, pivot: float) -> int:
+	var arm := Vector2(pivot - x, (z - PANE.y) / PANE.w)
+	var radius := arm.length()
+	if radius < _blades.z or radius > _blades.w:
+		return -1
+	var angle := arm.angle() - _arc.x
+	return _bin(angle) if angle >= 0.0 and angle <= _arc.y else -1
+
+
+func _depth(part: int, x: float, z: float, cut: float) -> float:
+	var ridge := 0.0
+	if _passes and (part == LOW or part == HIGH):
+		for side in 2:
+			var arm := Vector2(_blades[side] - x, (z - PANE.y) / PANE.w)
+			var radius := arm.length()
+			if radius < _blades.z or radius > _blades.w + LIP:
+				continue
+			var angle := arm.angle() - _arc.x
+			if angle < 0.0 or angle > _arc.y:
+				continue
+			var mark := _passes.get_pixel(_bin(angle), part - LOW)
+			if radius > _blades.w:
+				ridge = maxf(ridge, mark.g * (1.0 - smoothstep(0.0, LIP, radius - _blades.w)))
+			else:
+				cut = maxf(cut, mark.r)
+				var ahead := (angle - _bank.x) * _bank.y * radius
+				if ahead > 0.0:
+					ridge = maxf(ridge, _bank[part + 1] * (1.0 - smoothstep(0.0, LIP, ahead)))
+	var depth := clampf(fallen[part] - cut, 0.0, deep[part])
+	return depth + minf(depth, ridge)
+
+
+## Mark only the angles the rubber crossed since the previous picture, in either direction.
+## Each strip records when it was cleared (R) and the loose snow shed at the tip (G).
+## The scraper's ice marks stay in the separate brush texture.
+func wipe(start: float, finish: float, limits: Vector2) -> void:
+	var first := _bin(minf(start, finish))
+	var last := _bin(maxf(start, finish))
+	var direction := signf(finish - start)
+	if direction != _bank.y:
+		_bank = Vector4.ZERO
+	_bank.x = finish
+	_bank.y = direction
+	var changed := false
+	var travel := absf(finish - start) * .5 * (_blades.z + _blades.w)
+	var spill := 1.0 - exp(-travel / LIP)
+	for row in 2:
+		var part := row + LOW
+		var now := fallen[part]
+		var moved := 0.0
+		if deep[part] > 0.0 and limits[row] > 0.0:
+			for bin in range(first, last + 1):
+				var was := _passes.get_pixel(bin, row)
+				var loose := minf(deep[part], now - was.r)
+				if loose <= 0.0 or loose >= limits[row]:
+					continue
+				if was.r == 0.0 or was.r < _since[row]:
+					_wiped[row] += _covered[row * BINS + bin]
+				moved += loose
+				_passes.set_pixel(bin, row, Color(now, maxf(loose, was.g), 0))
+				changed = true
+		# The rubber rolls a little snow ahead of it. It spills off over about one
+		# lip width of travel, so the return stroke through clean glass carries none.
+		_bank[row + 2] = lerpf(_bank[row + 2], moved / (last - first + 1), spill)
+		if moved > 0.0:
+			_bare_at[part] = now
+	if changed:
+		_tracks.update(_passes)
+	_paint.set_shader_parameter("bank", _bank)
 
 
 ## Nothing was ever cleared: a new day.
@@ -656,13 +763,21 @@ func reset() -> void:
 	if _cuts:
 		_cuts.fill(Color(0, 0, 0))
 		_mark()
+	if _passes:
+		_passes.fill(Color.BLACK)
+		_tracks.update(_passes)
+		_bank = Vector4.ZERO
+		_paint.set_shader_parameter("bank", _bank)
+		_wiped = Vector2i.ZERO
+		_since = Vector2.ZERO
 	bare.fill(0)
 	scraped.fill(0)
 
 
 ## Where a brush and a scraper have been, for somebody who will put it back (car_shell.gd).
 func keep() -> Array:
-	return [_cuts.duplicate() if _cuts else null, bare.duplicate(), _bare_at.duplicate(), scraped.duplicate(), _scraped_at.duplicate()]
+	return [_cuts.duplicate() if _cuts else null, bare.duplicate(), _bare_at.duplicate(), scraped.duplicate(), _scraped_at.duplicate(),
+			_passes.duplicate() if _passes else null, _wiped, _since, _bank]
 
 
 func restore(kept: Array) -> void:
@@ -673,6 +788,13 @@ func restore(kept: Array) -> void:
 	_bare_at = kept[2].duplicate()
 	scraped = kept[3].duplicate()
 	_scraped_at = kept[4].duplicate()
+	if _passes and kept[5]:
+		_passes.copy_from(kept[5])
+		_tracks.update(_passes)
+		_wiped = kept[6]
+		_since = kept[7]
+		_bank = kept[8]
+		_paint.set_shader_parameter("bank", _bank)
 
 
 ## The picture of cleared patches, and where it lies on the car: its corner, then one over its size.
