@@ -110,6 +110,14 @@ func run(app: Node) -> void:
 	app.weather.configure("clear", "summer")
 	app.house.set_time_of_day("day")
 	await _frames(30)
+	# You sink the last half millimetre to the floor at first, and the comparisons would see it.
+	var stood := [Vector3.INF, 0]
+	await _wait(func() -> bool:
+		var feet: Vector3 = app.player.body.global_position
+		stood[1] = stood[1] + 1 if feet == stood[0] else 0
+		stood[0] = feet
+		return stood[1] > 20)
+	_check(stood[1] > 20, "you stand still before the film")
 	_check(not _play.get_children().any(func(n: Node) -> bool: return n is SubViewport),
 			"the desktop driveway preview is gone before playback")
 	await _window()
