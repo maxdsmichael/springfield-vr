@@ -3,6 +3,12 @@
 extends Node3D
 
 const Landing := preload("res://town/travel/landing.gd")
+const Cue := preload("res://lib/pool/cue.gd")
+const BRIDGE_REACH := .38
+# Keep the palms turned in and fingers down when the hands are free.
+# The pool reach and the driving rehearsal start from this same pose.
+const REST_LEFT := Transform3D(Basis(Vector3.UP,-.44)*Basis(Vector3.RIGHT,-1.08),Vector3(-.302,.72,-.055))
+const REST_RIGHT := Transform3D(Basis(Vector3.UP,.44)*Basis(Vector3.RIGHT,-1.08),Vector3(.302,.72,-.055))
 const KEYS := ["home", "flanders", "milhouse", "school", "kwik", "moes", "plant", "mansion",
 		"square", "row-03", "music", "E3-s2", "roof", "cooler"]
 const NAMES := ["742 Evergreen Terrace", "Flanders", "Milhouse", "Springfield Elementary",
@@ -58,6 +64,7 @@ var _last_pos := Vector3.INF
 var _hidden := false
 var _reaching := false
 var _bridge := false
+var _reach_fraction := 0.
 var _plant := Vector3.INF
 var _cue_yaw := 0.0
 var _draw := 0.0
@@ -81,7 +88,7 @@ func setup(app: Node, destinations: Dictionary) -> void:
 		_keyboard = Keyboard.new()
 		_player.body._movement_providers.append(_keyboard)
 		_player.stick = func() -> Vector2: return _keyboard.push.normalized()
-		_player.grabber.squeeze = func(c: XRController3D, _threshold: float) -> bool: return (_grab if c == _player.right else _bridge and _plant.is_finite())
+		_player.grabber.squeeze = _squeeze
 		_player.grabber.trigger = func(c: XRController3D) -> bool: return c == _player.right and _use
 		_tip[2] = _player.right
 		_rest()
@@ -427,7 +434,8 @@ func _input(event: InputEvent) -> void:
 				if _driving:
 					_poke = false
 				_wrist = 0.0
-				_draw = 0.0
+				if not _bridge and _reach_fraction == 0.:
+					_draw = 0.0
 			MOUSE_BUTTON_RIGHT:
 				if event.pressed:
 					_begin()
@@ -445,19 +453,28 @@ func _input(event: InputEvent) -> void:
 
 # Keep the front controller planted. The cue's own bridge, grip and stroke
 # logic measures the back controller, including its real displacement per tick.
+func _squeeze(c: XRController3D, _threshold: float) -> bool:
+	# Neither hand can pick up a ball on the way across the rail.
+	if _bridge:
+		return _reach_fraction >= 1. and (c == _player.left or _grab)
+	return c == _player.right and _grab and _reach_fraction == 0.
+
+
 func _set_bridge(on: bool) -> void:
 	if on == _bridge or (on and (_grab or _poke or _use or _blocked())):
 		return
 	_bridge = on
 	_grab = false
-	_plant = Vector3.INF
-	_draw = 0.0
+	if _reach_fraction == 0.:
+		_plant = Vector3.INF
+		_draw = 0.
 	_fit_guide()
 
 
 func _two_hands(space: PhysicsDirectSpaceState3D) -> void:
 	_reaching = true
-	_keyboard.push = Vector2.ZERO
+	if _bridge:
+		_keyboard.push = Vector2.ZERO
 	if not _plant.is_finite():
 		var eye := _player.head.global_transform
 		var hit := _landing.cast(space, eye.origin, eye.origin - eye.basis.z * 1.55, REACH)
@@ -467,16 +484,29 @@ func _two_hands(space: PhysicsDirectSpaceState3D) -> void:
 		_plant = hit.position + Vector3.UP * 0.055
 		_cue_yaw = atan2(eye.basis.z.x, eye.basis.z.z)
 	var orientation := Basis(Vector3.UP, _cue_yaw)
+	var dt := get_physics_process_delta_time()
+	if not _grab and not _player.grabber.held(_player.right):
+		_draw = move_toward(_draw, 0., dt)
 	var rear := _plant + orientation.z * (0.48 + _draw) + Vector3.UP * 0.07
-	_player.left.global_transform = Transform3D(orientation, _plant)
-	_player.right.global_transform = Transform3D(orientation, rear)
+	var shaft := orientation * Basis(Vector3.RIGHT, -atan(Cue.PITCH))
+	var left := Transform3D(shaft * Cue.palm_down(1.), _plant)
+	var right := Transform3D(shaft * Cue.GRASP, rear)
+	_reach_fraction = move_toward(_reach_fraction, 1. if _bridge else 0., dt / BRIDGE_REACH)
+	if _reach_fraction == 0.:
+		_rest()
+		return
+	var t := smoothstep(0., 1., _reach_fraction)
+	var arc := Vector3.UP * (.15 * sin(PI * t))
+	_player.left.global_transform = (_player.global_transform * REST_LEFT).interpolate_with(left, t).translated(arc)
+	_player.right.global_transform = (_player.global_transform * REST_RIGHT).interpolate_with(right, t).translated(arc)
 
 
 func _rest() -> void:
 	_reaching = false
+	_reach_fraction = 0.
 	PushButton.fake_tips.erase(_tip)
-	_player.right.transform = Transform3D(Basis.IDENTITY, Vector3(0.29, 0.94, -0.1))
-	_player.left.transform = Transform3D(Basis.IDENTITY, Vector3(-0.29, 0.94, -0.1))
+	_player.right.transform = REST_RIGHT
+	_player.left.transform = REST_LEFT
 
 
 func _has_button(body: Node) -> bool:
@@ -488,7 +518,7 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 			int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S)))
 	_keyboard.push = Vector2.ZERO if _driving else move.normalized() * (4.8 if Input.is_key_pressed(KEY_SHIFT) else 2.1)
 	_update_area()
-	if _bridge:
+	if _bridge or _reach_fraction > 0.:
 		_two_hands(space)
 		return
 	if not _grab and not _poke and not _use and not _pick:
@@ -623,5 +653,5 @@ func _physics_process(dt: float) -> void:
 			_returning = false
 		return
 	if _choice < 0 and (not _flat or (_keyboard.push == Vector2.ZERO and not _grab and not _use and not _poke and not _pick
-			and not _bridge and _player.grabber.holding.is_empty())):
+			and not _bridge and _reach_fraction == 0. and _player.grabber.holding.is_empty())):
 		set_physics_process(false)

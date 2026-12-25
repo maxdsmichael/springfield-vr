@@ -35,13 +35,34 @@ func press(key: String) -> void:
 	await frames(12)
 
 
+func _felt() -> void:
+	var top: MeshInstance3D = pool.furniture.get_node("Walnut and cloth")
+	check(top.mesh.get_surface_count() == 2, "cloth and lamp share one draw")
+	var lit: StandardMaterial3D = top.get_active_material(1)
+	check(lit.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED, "no screen-space streaks on the bed")
+	var bed := top.mesh.surface_get_arrays(1)
+	var points: PackedVector3Array = bed[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = bed[Mesh.ARRAY_COLOR]
+	var centre := 0.
+	var edge := 0.
+	for i in points.size():
+		if points[i].length_squared() < .0001:
+			centre = colours[i].g
+		if points[i].distance_squared_to(Vector3(0, 0, .41)) < .0001:
+			edge = colours[i].g
+	check(centre > edge and edge > .2, "lamp falls off towards the rail")
+
+
 func stroke(a: XRController3D, b: XRController3D, lane := 0.0) -> void:
 	hand(a, -0.82, lane)
 	hand(b, -1.36, lane)
 	await frames(15)
+	var seen := Hands.collision_hand(a)
+	var wrist := seen.global_basis.get_rotation_quaternion()
 	down[a] = true
 	await frames(4)
 	check(pool.bridge.holder == a, "planted on felt")
+	check(wrist.angle_to(seen.global_basis.get_rotation_quaternion()) < .8, "bridge wrist rolls down gradually")
 	down[b] = true
 	await frames(4)
 	check(pool.butt.holder == b, "back hand takes shaft")
@@ -49,6 +70,8 @@ func stroke(a: XRController3D, b: XRController3D, lane := 0.0) -> void:
 		hand(b, -1.36 - (j + 1) * 0.012, lane)
 		await frames(1)
 	check(pool.cue.locked and not pool.table.moving, "no premature stroke")
+	var planted := seen.global_basis.get_rotation_quaternion()
+	check(planted.angle_to(wrist) > 1., "bridge settles into position")
 	for j in 5:
 		hand(b, -1.504 + (j + 1) * 0.047, lane)
 		await frames(1)
@@ -56,6 +79,11 @@ func stroke(a: XRController3D, b: XRController3D, lane := 0.0) -> void:
 	down.clear()
 	await frames(4)
 	check(not pool.bridge.holder and not pool.butt.holder, "grips cleared")
+	check(pool.cue.visible and not pool.cue.guide.visible, "cue follows through after contact")
+	check(planted.angle_to(seen.global_basis.get_rotation_quaternion()) < 1.2, "wrist eases out of the bridge")
+	await frames(12)
+	check(not pool._front.is_physics_processing() and not pool._back.is_physics_processing(), "both wrists released")
+	check(wrist.angle_to(seen.global_basis.get_rotation_quaternion()) < .03, "free hand follows the controller again")
 
 
 func run(main: Node) -> void:
@@ -65,6 +93,8 @@ func run(main: Node) -> void:
 	var left: XRController3D = app.player.left
 	var right: XRController3D = app.player.right
 	check(not app.house.has_node("kitchen"), "isolated room")
+	if Settings.pc_detail:
+		_felt()
 	await acoustics()
 	await mirrors()
 	check_urinals()
@@ -88,7 +118,9 @@ func run(main: Node) -> void:
 	await stroke(left, right)
 	await frames(5)
 	check(pool.audio._cloth.playing, "roll follows the white")
-	await frames(1100)
+	await frames(36)
+	check(not pool.cue.visible, "shaft withdrawn while the balls roll")
+	await frames(1064)
 	check(not pool.audio._cloth.playing, "cloth quiet at rest")
 	check(pool.game.in_hand and pool.game.left() == 10 and not pool.is_physics_processing(), "settled break with ball in hand")
 	pool.tidy()

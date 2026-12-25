@@ -2,6 +2,8 @@
 extends Node3D
 
 const Table := preload("res://lib/pool/table.gd")
+const PITCH := .075
+const GRASP := Basis(Vector3.RIGHT, -PI * .46)
 const HAND := "res://addons/godot-xr-tools/hands/scenes/lowpoly/%s_hand_low.tscn"
 const SPINS := [Vector2.ZERO, Vector2(0, 0.43), Vector2(0, -0.43), Vector2(-0.37, 0), Vector2(0.37, 0)]
 const NAMES := ["Centre", "Follow", "Draw", "Left", "Right"]
@@ -150,7 +152,7 @@ func pose(way: Vector2, distance: float, machine: bool) -> void:
 	var across := Vector3(-way.y, 0, way.x)
 	var ball := Vector3(centre.x, Table.R, centre.y)
 	var tip := ball + Table.R * (across * offset.x + Vector3.UP * offset.y)
-	var angle := 0.075
+	var angle := PITCH
 	if absf(centre.x) > 0.98 or absf(centre.y) > 0.42:
 		angle = 0.16
 	var axis := (line - Vector3.UP * angle).normalized()
@@ -167,8 +169,12 @@ func pose(way: Vector2, distance: float, machine: bool) -> void:
 		_guide(centre, way)
 
 
+static func palm_down(side: float) -> Basis:
+	return Basis(Vector3.BACK, -side * PI / 2)
+
+
 func bridge_pose(side: float, reach: float) -> Transform3D:
-	var angle := shaft.basis * Basis(Vector3.BACK, -side * PI / 2)
+	var angle := shaft.basis * palm_down(side)
 	var at := shaft.position + shaft.basis.z * (reach - Table.R - gap)
 	at -= shaft.basis.x * 0.038 * side
 	at.y = maxf(0.045, at.y - 0.006)
@@ -176,22 +182,25 @@ func bridge_pose(side: float, reach: float) -> Transform3D:
 
 
 func grip_pose(reach: float) -> Transform3D:
-	var angle := shaft.basis * Basis(Vector3.RIGHT, -PI * 0.46)
+	var angle := shaft.basis * GRASP
 	return Transform3D(angle, shaft.position + shaft.basis.z * reach)
 
 
 func follow_through(time: float) -> void:
 	# The white has left the tip. Finish along the original line with the
-	# bridge planted, then withdraw the shaft and lift both hands.
-	if time >= 0.48:
+	# bridge planted, then withdraw the shaft. In first person draw it
+	# back over the near rail, out of the player's line of sight.
+	var end := .48 if back.visible else .74
+	if time >= end:
 		hide()
 		return
-	var lift := smoothstep(0.16, 0.48, time)
+	var lift := smoothstep(.16, end, time)
 	position = Vector3.UP * (lift * 0.09)
-	var next := -0.085 * (1.0 - pow(1.0 - minf(1, time / 0.125), 2)) + lift * 0.23
+	var next := -0.085 * (1.0 - pow(1.0 - minf(1, time / 0.125), 2)) + lift * (.23 if back.visible else .72)
 	shaft.position += shaft.basis.z * (next - gap)
 	gap = next
-	back.transform = grip_pose(1.06)
+	if back.visible:
+		back.transform = grip_pose(1.06)
 
 
 func _guide(centre: Vector2, way: Vector2) -> void:

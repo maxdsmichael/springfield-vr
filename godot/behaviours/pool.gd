@@ -29,6 +29,69 @@ var _busy := false
 var _drag_offset := Vector2.ZERO
 var _tip_rest := Vector3.ZERO
 var _notice := ""
+var _front := CueHand.new()
+var _back := CueHand.new()
+
+
+# A player can plant a palm at any angle. Ease the whole wrist onto the
+# moving shaft, including its cuff. Only the grip offset gets eased back
+# on release, so the real hand can move or take something else immediately.
+class CueHand extends Node3D:
+	const SEAT := .18
+	var _from: Transform3D
+	var _age := 0.
+	var _real: XRController3D
+	var _seen: XRToolsCollisionHand
+
+	func _ready() -> void:
+		# Finish releasing even if a jump puts the room to sleep.
+		process_mode = PROCESS_MODE_PAUSABLE
+		process_physics_priority = -95  # before the collision hand
+		set_physics_process(false)
+
+	func begin(hand: XRController3D) -> void:
+		clear()
+		var seen := Hands.collision_hand(hand)
+		_from = seen.global_transform if seen else hand.global_transform
+		_age = 0. if seen else SEAT
+		# Use the authored bridge and shaft poses. The default squeeze
+		# would close every finger around the box of the entire table.
+		var wrap := Hands.fingers(hand)
+		if wrap:
+			wrap.open()
+
+	func seat(anchor: Node3D, goal: Transform3D, dt: float) -> void:
+		_age += dt
+		anchor.global_transform = _from.interpolate_with(goal, smoothstep(0., SEAT, _age)) if _age < SEAT else goal
+
+	func withdraw(hand: XRController3D) -> void:
+		_seen = Hands.collision_hand(hand)
+		if not _seen:
+			return
+		_real = hand
+		global_transform = _seen.global_transform
+		_from = hand.global_transform.affine_inverse() * global_transform
+		_age = 0.
+		_seen.add_target_override(self, 1)
+		set_physics_process(true)
+
+	func _physics_process(dt: float) -> void:
+		_age += dt
+		if _age >= SEAT or not is_instance_valid(_real) or not is_instance_valid(_seen) \
+				or _seen.mode != XRToolsCollisionHand.CollisionHandMode.COLLIDE:
+			clear()
+			return
+		global_transform = _real.global_transform * _from.interpolate_with(Transform3D.IDENTITY, smoothstep(0., SEAT, _age))
+
+	func clear() -> void:
+		if is_instance_valid(_seen):
+			_seen.remove_target_override(self)
+		_seen = null
+		_real = null
+		set_physics_process(false)
+
+	func _exit_tree() -> void:
+		clear()
 
 
 func setup(the_prop: Node3D, main: Node) -> void:
@@ -52,6 +115,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 
 
 func _controls() -> void:
+	add_child(_front)
+	add_child(_back)
 	# A grip on the cloth plants either hand. Only then can the other take
 	# the back of the cue. The normal Grabber handles grip and trigger edges.
 	bridge.part = prop
@@ -120,6 +185,7 @@ func _plant(hand: XRController3D) -> void:
 	_tip_rest = hand.global_position
 	cue.begin(_point(hand))
 	butt.part.position = to_local(hand.global_position)
+	_front.begin(hand)
 	Hands.set_pose(hand, app.grabber, "Grip 5")
 	_align_hands()
 	_refresh()
@@ -127,33 +193,37 @@ func _plant(hand: XRController3D) -> void:
 
 func _grip(hand: XRController3D) -> void:
 	cue.grip(_point(hand))
+	_back.begin(hand)
 	Hands.set_pose(hand, app.grabber, "Grip Shaft")
 	_align_hands()
 	_refresh()
 
 
-func _align_hands() -> void:
+func _align_hands(dt := 0.) -> void:
 	var planted: Node3D = app.grabber.anchor_of(bridge.holder)
 	if planted:
 		var left := 1.0 if Hands.side(bridge.holder) == "left" else -1.0
-		planted.global_transform = global_transform * cue.bridge_pose(left, cue.bridge_distance)
+		_front.seat(planted, global_transform * cue.bridge_pose(left, cue.bridge_distance), dt)
 	if butt.holder:
 		var handle: Node3D = app.grabber.anchor_of(butt.holder)
 		if handle:
-			handle.global_transform = global_transform * cue.grip_pose(cue.handle_distance)
+			_back.seat(handle, global_transform * cue.grip_pose(cue.handle_distance), dt)
 
 
-func _loosen(_hand: XRController3D) -> void:
+func _loosen(hand: XRController3D) -> void:
+	_back.withdraw(hand)
 	if bridge.holder:
 		cue.begin(cue.plant)
 		_align_hands()
 		_refresh()
 
 
-func _lift(_hand: XRController3D) -> void:
+func _lift(hand: XRController3D) -> void:
+	_front.withdraw(hand)
 	if butt.holder:
 		app.grabber.finish_action(butt.holder)
-	cue.hide()
+	if not _busy:
+		cue.hide()
 	_refresh()
 
 
@@ -227,6 +297,8 @@ func _start(mode: int) -> void:
 			app.grabber.finish_action(item.holder)
 	if bridge.holder:
 		app.grabber.finish_action(bridge.holder)
+	_front.clear()
+	_back.clear()
 	cue.hide()
 	cue.spin = 0
 	_ai_time = 0
@@ -304,8 +376,8 @@ func strike(way: Vector2, speed: float, spin: Vector2) -> bool:
 	_started = true
 	_notice = ""
 	_ai_time = 0
-	if not game.ai:
-		cue.hide()
+	cue.guide.hide()
+	cue.contact.hide()
 	if bridge.holder:
 		Haptics.clack(bridge.holder, clampf(speed * 0.08, 0.16, 0.45))
 		if butt.holder:
@@ -317,7 +389,7 @@ func strike(way: Vector2, speed: float, spin: Vector2) -> bool:
 
 func _physics_process(dt: float) -> void:
 	if _busy:
-		if cue.visible and game.ai:
+		if cue.visible:
 			_ai_time += dt
 			cue.follow_through(_ai_time)
 		audio.step(dt)
@@ -343,9 +415,11 @@ func _physics_process(dt: float) -> void:
 			app.grabber.finish_action(bridge.holder)
 		elif butt.holder:
 			var speed := cue.stroke(_point(butt.holder), dt)
-			_align_hands()
+			_align_hands(dt)
 			if speed > 0:
 				strike(cue.direction, speed, Cue.SPINS[cue.spin])
+		elif _front._age < CueHand.SEAT:
+			_align_hands(dt)
 
 
 func _opponent(dt: float) -> void:

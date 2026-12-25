@@ -51,13 +51,19 @@ static func _wear(part: MeshInstance3D, d: Drawn, light: Drawn = null) -> void:
 # `top` is the still part of the table and its lamp in one mesh. `furniture`: lib/pool/furniture.gd, with the buttons.
 static func table(furniture: Node3D, top: MeshInstance3D) -> void:
 	var d := Drawn.new()
-	_cloth(d)
 	_rails(d)
 	_leather(d)
 	_holes(d)
 	_plates(d)
 	_lamp(d)
-	_wear(top, d, _pane())
+	# The bed already has soft contact shadows under the balls, around
+	# the pockets and under the rails. Bake the falloff from the long
+	# lamp into its own lit surface too, so the screen-space shadows
+	# don't drag dark trails across the cloth at a shallow angle.
+	var lit := Drawn.new()
+	_cloth(lit)
+	_pane(lit)
+	_wear(top, d, lit)
 	for i in 6:
 		_collar(furniture.rings[i], Table.POCKETS[i])
 	for look: Array in [[BRASS, "brass"], [INK, "leather"]]:
@@ -154,12 +160,13 @@ static func _cloth_shade(at: Vector3) -> float:
 	var end := Vector2(maxf(Table.X - p.x, 0), maxf(p.y - Table.Z + Table.CORNER, 0)).length()
 	var hole := minf(p.distance_to(Vector2(Table.X, Table.Z)), p.distance_to(Vector2(0, Table.Z))) - HOLE
 	var near := minf(side, end)
-	return .25 * exp(-near / .018) + .16 * exp(-near / .12) + .30 * exp(-maxf(hole, 0) / .010)
+	var lamp := .13 * pow(p.x / Table.X, 2) + .11 * pow(p.y / Table.Z, 2)
+	return lamp + .25 * exp(-near / .018) + .16 * exp(-near / .12) + .30 * exp(-maxf(hole, 0) / .010)
 
 
 static func _cloth(d: Drawn) -> void:
-	var spot := SPOT.lerp(CLOTH, .55)
-	d.made = {CLOTH: "velvet", spot: "paper"}
+	var felt := CLOTH * Color(.68, .84, .64)
+	var spot := SPOT.lerp(felt, .55).darkened(.12)
 	var under := .034           # it runs on below the cushions, as far as the wood
 	var half := Vector2(Table.X, Table.Z) + Vector2.ONE * under
 	var places := PackedVector2Array()
@@ -202,7 +209,7 @@ static func _cloth(d: Drawn) -> void:
 	for p in places:
 		d._points.push_back(Vector3(p.x, 0, p.y))
 		d._normals.push_back(Vector3.UP)
-		d._colors.push_back(CLOTH)
+		d._colors.push_back(felt)
 	var joined := Geometry2D.triangulate_delaunay(places)
 	for i in range(0, joined.size(), 3):
 		var a := places[joined[i]]
@@ -223,13 +230,11 @@ static func _cloth(d: Drawn) -> void:
 				var at: Vector2 = pocket + out * (HOLE - [0.0, .0020, .0034][k])
 				d._points.push_back(Vector3(at.x, [0.0, -.0022, -.0130][k], at.y))
 				d._normals.push_back(Vector3.UP.slerp(Vector3(-out.x, 0, -out.y), [0.0, .6, 1.0][k]))
-				d._colors.push_back(CLOTH)
+				d._colors.push_back(felt)
 			for k in 2 if i else 0:
 				var j := d._points.size() - 3 + k
 				d._triangle(j, j - 2, j + 1)
 				d._triangle(j, j - 3, j - 2)
-	if d.made:
-		d._piece(0, Vector3.RIGHT, true)
 	_shade(d, 0, _cloth_shade)
 	for end: float in [-.56, .56]:
 		d.turn(Vector3(end, 0, 0), Vector3.UP, [spot, Vector2(.0120, .0003), Vector2(0, .0003)], 20)
@@ -511,8 +516,8 @@ static func _lamp(d: Drawn) -> void:
 
 
 # The three opal panes under the lamp. Each is brightest in the middle, below its bulb.
-static func _pane() -> Drawn:
-	var d := Drawn.new()
+static func _pane(d: Drawn) -> void:
+	var first := d._points.size()
 	var along := [0.0, .10, .20, .28, .30, .38, .48, .58, .68, .78, .835, .860, .872]
 	var across := [0.0, .10, .20, .30, .39, .435, .455, .466]
 	for way: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
@@ -526,13 +531,12 @@ static func _pane() -> Drawn:
 					corners.reverse()
 				d.face(corners[0], corners[1], corners[2], IVORY, corners[3])
 	var colours := d._colors
-	for i in colours.size():
+	for i in range(first, colours.size()):
 		var p := d._points[i].abs()
 		var bulb := minf(p.x, absf(p.x - .58))
 		var bright := exp(-bulb * bulb / .045 - p.z * p.z / .11) * (1.0 - .45 * exp(-minf(.872 - p.x, .466 - p.z) / .030))
 		colours[i] = Color(lerpf(.90, 1, bright), lerpf(.62, .97, bright), lerpf(.30, .86, bright))
 	d._colors = colours
-	return d
 
 
 # The boxes below the rails are parts of the room (rooms/moes/spec.json). Each keeps its place, its size and its colour.

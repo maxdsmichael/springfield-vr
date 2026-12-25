@@ -295,8 +295,11 @@ func _pool() -> bool:
 	await _frames(12)
 	head.look_at(pool.to_global(Vector3(-0.82, 0, 0)), Vector3.UP)
 	await _frames(3)
+	var rest: Vector3 = player.left.position
 	_key(KEY_C, true)
 	await _frames(12)
+	var reaching: bool = not pool.bridge.holder and player.left.position.distance_to(rest) > .12
+	await _frames(22)
 	var front: bool = pool.bridge.holder == player.left
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
@@ -320,5 +323,8 @@ func _pool() -> bool:
 	_key(KEY_C, false)
 	Input.mouse_mode = previous
 	await _frames(6)
-	why = "bridge=%s rear=%s locked=%s fired=%s" % [front, rear, locked, fired]
-	return front and rear and locked and fired
+	var lifting: bool = player.left.position.distance_to(rest) > .12
+	await _frames(26)
+	var free: bool = player.left.position.is_equal_approx(rest)
+	why = "reaching=%s bridge=%s rear=%s locked=%s fired=%s lifting=%s free=%s" % [reaching, front, rear, locked, fired, lifting, free]
+	return reaching and front and rear and locked and fired and lifting and free
