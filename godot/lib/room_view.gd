@@ -133,7 +133,7 @@ const SHADE_PER_FRAME := 40
 # sunbeam may reach them through a window or a door. Eyes, lamps and lightning see them as ever. A thing that was moved
 # casts again at every hour.
 const INDOORS := 1 << 2
-const DAY_PARTS := 11
+const DAY_PARTS := 11          # no more: the next layer is taken (town/home/home.gd, SUNLESS)
 const SUNNY := (1 << DAY_PARTS) - 1 << 3     # the layers of the parts of the day
 const SWING := .5              # metres a drawer may move out of its place, and a beam between two looks
 var _unshaded := {}         # town room -> indices of its things that cast no shadow because the eye is far
@@ -960,8 +960,8 @@ func look(camera: Camera3D) -> void:
 
 
 # Finds out when the things in the rooms can stand in the sun. `suns` says where it is in each part of the day: the way
-# to it, a few times. Every opening counts, also a shut door, and one into the next room too: a room that is not drawn
-# has no walls to keep the sun out.
+# to it, a few times. Every opening counts, also a shut door, and one into the next room too: the sun may come in
+# through that room's window.
 func find_shade(suns: Array) -> void:
 	if not on or not hidden_layer:
 		return

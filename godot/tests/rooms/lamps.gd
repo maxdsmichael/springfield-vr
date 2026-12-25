@@ -4,10 +4,11 @@ extends RefCounted
 const LAMP := preload("res://behaviours/lamp.gd")
 const MIRROR := preload("res://behaviours/mirror.gd")
 const Detail := preload("res://lib/pc_detail.gd")
-# The other drawing layers that have a name: the yards, what is put away, the picture cars, the cinema, the swing
-# and what the sun leaves out.
+# The other drawing layers that have a name: the yards, what is put away, the picture cars, the cinema, the swing,
+# what the sun leaves out, and what stands in the shade indoors with its parts of the day.
 const TAKEN := [1, House.YARD_SURFACE, RoomView.PARKED, preload("res://town/opening/cues.gd").CABIN,
-		preload("res://town/opening/screen.gd").LAYER, preload("res://town/fronts/swing.gd").EYE, preload("res://town/home/home.gd").SUNLESS]
+		preload("res://town/opening/screen.gd").LAYER, preload("res://town/fronts/swing.gd").EYE, preload("res://town/home/home.gd").SUNLESS,
+		RoomView.INDOORS, RoomView.SUNNY]
 
 
 func run(t: Node) -> void:
@@ -147,7 +148,10 @@ func _stays_in(t: Node) -> void:
 	t.check("and leaves no gap over the door %s" % [low.map(func(way: Dictionary) -> Array: return way.rooms)], low.is_empty())
 	var others: Array = t.app.find_children("*", "GeometryInstance3D", true, false).filter(func(part: GeometryInstance3D) -> bool:
 		return part.layers & Detail.PARTY_WALL and part.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and not part.name.begins_with("Lamp wall"))
-	t.check("on the layer of the unseen walls nothing else throws a shadow %s" % [others], not Detail.PARTY_WALL in TAKEN and others.is_empty())
+	t.check("on the layer of the unseen walls nothing else throws a shadow %s" % [others], others.is_empty())
+	var named := TAKEN + [Detail.PARTY_WALL]     # of numbers without a bit in common the sum is all their bits
+	t.check("no two of the named drawing layers share a bit", named.reduce(func(all: int, one: int) -> int: return all + one)
+			== named.reduce(func(all: int, one: int) -> int: return all | one))
 	t.check("the camera lets the unseen walls into the shadow maps", t.get_viewport().get_camera_3d().cull_mask & Detail.PARTY_WALL)
 	var mirrors: Array = t.app.find_children("*", "Node3D", true, false).filter(func(node: Node) -> bool: return node is MIRROR and not node._pair_src.is_empty())
 	var shown: Array = mirrors.filter(func(mirror: Node) -> bool:

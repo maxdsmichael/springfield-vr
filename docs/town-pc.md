@@ -188,21 +188,21 @@ The PC profile requests the highest supported rate among 90, 80 and 72 Hz when t
 
 The settings panel has one more row in the town, under **Picture & sound**: **Picture detail**. Everybody starts with High, which is the town as it was made. The change comes at once, with one long frame of about a tenth of a second. The choice is saved.
 
-- **Medium** draws each eye at 85 % of its width and height, reads the sun's shadow with fewer samples and leaves out the contact shade. Outdoors it is hard to tell from High. Indoors the dark corners of the rooms are gone.
+- **Medium** draws each eye at 85 % of its width and height, reads the sun's shadow with fewer samples and leaves out the contact shade. Outdoors it is hard to tell from High. Indoors the thin dark edges in the corners and round the furniture are gone.
 - **Low** draws each eye at 70 %. The sun has two shadow maps in half the size instead of four, and they end at 62 m instead of 110 m. In a headset at 72, 80 or 90 Hz the physics takes one step to a frame instead of two, as on the Quest. If the runtime does not say its rate, it stays at two.
 
-Measured on a desktop PC with an RTX 5070 Ti at 4,032 × 2,112 pixels, the three steps in turns. Other programs used the PC too. So the card's time is the lowest tenth of what was measured, and the main thread's is the middle one. The main thread is the scripts, the physics and the drawing's own work on the processor.
+Measured on a desktop PC with an RTX 5070 Ti at 4,032 × 2,112 pixels, the three steps in turns. Other programs used the PC too. So the card's time is the lowest tenth of what was measured, and the main thread's is the middle one. The main thread is the scripts, the physics and the drawing's own work on the processor. In another run the card's times were within 7 % of these, and the main thread took up to 2 ms longer.
 
 | | Card: High | Medium | Low | Main thread: High | Medium | Low |
 | --- | --- | --- | --- | --- | --- | --- |
-| Front lawn | 6.7 ms | 4.0 ms | 3.4 ms | 6.5 ms | 6.3 ms | 5.1 ms |
-| Kitchen | 7.8 ms | 5.2 ms | 3.9 ms | 6.8 ms | 6.5 ms | 5.1 ms |
-| Living room | 7.8 ms | 4.9 ms | 3.7 ms | 4.5 ms | 4.6 ms | 4.0 ms |
-| Back yard | 6.6 ms | 4.5 ms | 3.8 ms | 7.0 ms | 7.0 ms | 5.9 ms |
-| Shop street | 5.6 ms | 3.9 ms | 3.2 ms | 3.1 ms | 3.0 ms | 2.7 ms |
-| Inside the shop | 7.5 ms | 4.9 ms | 3.8 ms | 3.5 ms | 3.4 ms | 2.7 ms |
-| Tavern | 7.3 ms | 4.7 ms | 3.7 ms | 3.6 ms | 3.5 ms | 2.8 ms |
-| Night storm | 5.1 ms | 3.1 ms | 2.8 ms | 4.1 ms | 4.7 ms | 3.3 ms |
+| Front lawn | 6.6 ms | 4.2 ms | 3.3 ms | 4.8 ms | 4.8 ms | 3.9 ms |
+| Kitchen | 8.3 ms | 5.5 ms | 4.1 ms | 5.7 ms | 5.4 ms | 4.7 ms |
+| Living room | 7.8 ms | 5.1 ms | 3.9 ms | 4.0 ms | 3.9 ms | 3.4 ms |
+| Back yard | 6.9 ms | 4.6 ms | 3.8 ms | 5.2 ms | 5.6 ms | 5.2 ms |
+| Shop street | 5.9 ms | 3.8 ms | 3.2 ms | 3.3 ms | 3.0 ms | 2.8 ms |
+| Inside the shop | 8.2 ms | 5.4 ms | 4.0 ms | 3.5 ms | 3.3 ms | 2.7 ms |
+| Tavern | 7.7 ms | 4.9 ms | 3.9 ms | 3.6 ms | 3.2 ms | 2.8 ms |
+| Night storm | 4.5 ms | 3.2 ms | 2.8 ms | 3.4 ms | 3.8 ms | 3.2 ms |
 
 Medium helps only the card. Low also spares the processor: one physics step instead of two, and up to three in ten of the draw calls, because the sun draws two shadow maps instead of four.
 
@@ -278,7 +278,7 @@ Under rain cloud and at night there is no shadow map at all. That saves about a 
 
 By day, the things inside a town room cast a shadow only while you are near: they stop 12.5 m from the room and start again at 10 m, a few in each frame. The walls and floor always cast. Before, the shadows of the school's chairs and books made up half of all draw calls at the street corner beside it, and nobody could see them there.
 
-What stands indoors where the sun cannot reach it is left out of the sun's shadow maps, however near you are. It is in the shade already, so its shadow would change nothing. The town works this out once at the start, for eleven parts of the day, from the openings of each room. Walls, the doors to the outside, cars, curtains and anything you have moved always cast. Lamps and lightning still see everything.
+What stands indoors where the sun cannot reach it is left out of the sun's shadow maps, however near you are. It is in the shade already, so its shadow would change nothing. The town works this out once at the start, for eleven parts of the day, from the openings of each room. Walls, the doors to the outside, cars, curtains and anything you have moved always cast. The light of the lamps does not change by it, and lightning still sees everything.
 
 ## Local checks
 
