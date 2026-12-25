@@ -235,14 +235,14 @@ func _blocked() -> bool:
 	return _app.get_meta("town_driving", false) or _busy()
 
 
-# You drive or ride, or no longer. `hint`: its keys, shown where the walking keys were. Without one
-# everything is hidden.
+# You drive or ride, or no longer. `hint`: its keys, shown where the walking keys were. Without one, as in the
+# cars, everything is hidden until you ask with /.
 func driving_changed(on: bool, hint := "") -> void:
 	_driving = on
 	_ride_hint = hint if on else ""
 	_cancel()
 	if _flat:
-		if _ride_hint:
+		if on:
 			_help_open = false
 		_fit_guide()
 		for item: Control in [_area, _intro, _seasons]:   # no street name and no film while you drive
@@ -255,7 +255,7 @@ func driving_changed(on: bool, hint := "") -> void:
 
 
 func _show_hud() -> void:
-	_hud.visible = not _hidden and (not _driving or _ride_hint != "")
+	_hud.visible = not _hidden and (not _driving or _ride_hint != "" or _help_open)
 
 
 func _pressed(button: String) -> void:
@@ -376,6 +376,7 @@ func _input(event: InputEvent) -> void:
 		if key == KEY_SLASH and event.pressed:
 			_help_open = not _help_open
 			_fit_guide()
+			_show_hud()
 			return
 		if key == KEY_H and event.pressed:
 			_hidden = not _hidden

@@ -485,8 +485,8 @@ func _mouse_while_driving() -> void:
 	button.pressed.connect(func(_hand: XRController3D) -> void: pressed.append(1))
 
 	app.set_meta("town_driving", true)
-	travel.driving_changed(true, "W A S D  Drive")
-	_check(travel._hud.visible and travel._hint.text == "W A S D  Drive" and not travel._area.visible, "the hint line shows the car's keys")
+	travel.driving_changed(true, "W  Push")
+	_check(travel._hud.visible and travel._hint.text == "W  Push" and not travel._area.visible, "the hint line shows the keys of what you ride")
 	var feet := player.body.global_position
 	for code: Key in [KEY_W, KEY_1, KEY_SPACE, KEY_C]:
 		_key(code, true)
@@ -538,7 +538,11 @@ func _mouse_while_driving() -> void:
 	_check(travel._hud.visible and travel._area.visible and travel._hint.text == travel.GUIDE, "out of the car, the walking keys are back")
 	app.set_meta("town_driving", true)
 	travel.driving_changed(true)
-	_check(not travel._hud.visible, "without a hint everything is hidden")
+	_check(not travel._hud.visible, "without a hint, as in a car, everything is hidden")
+	_key(KEY_SLASH, true)
+	_check(travel._hud.visible and travel._hint.text == travel.HELP, "until you ask with /")
+	_key(KEY_SLASH, true)
+	_check(not travel._hud.visible, "and / hides it again")
 	app.set_meta("town_driving", false)
 	travel.driving_changed(false)
 	front.free()
@@ -552,7 +556,7 @@ func _mouse_at_speed() -> void:
 	var pressed := []
 	button.pressed.connect(func(_hand: XRController3D) -> void: pressed.append(1))
 	app.set_meta("town_driving", true)
-	app.travel.driving_changed(true, "W A S D  Drive")
+	app.travel.driving_changed(true)
 	player.ride_on = true
 	_cart.set_physics_process(true)
 	for hz: int in [72, 86, 144]:

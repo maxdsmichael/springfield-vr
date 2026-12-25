@@ -104,12 +104,10 @@ const CARD := Vector3(-.42, .94, -.62)   # its foot, on the dash
 const CARD_SIZE := Vector3(.14, .08, .002)
 const CARD_UP := deg_to_rad(-12.0)       # it leans back to your eyes. Down, it lies on the dash
 const CARD_DOWN := deg_to_rad(-90.0)
-# What the card can say: with controllers, and on a screen.
+# What the card can say: with controllers, and on a screen. Only why the car stands and does not go. How to drive it is on the
+# page "Driving" of the settings panel: nothing tells you unasked.
 const LINES := {
-	&"place": ["Clear a place before you, or drive with a stick.", ""],
-	&"go": ["Hold the wheel. Right trigger: go. Left: brake.", "W A S D: drive. Space: brake."],
 	&"gear": ["A: forward or back.", "Stop, then hold S: back."],
-	&"out": ["X: get out.", "E: get out."],
 	&"ready": ["Ready. Let go, then pull again.", "Ready. Let go, then press again."],
 	&"wall": ["Wall ahead. Pull the stick back.", "Wall ahead. Hold S."],
 	&"behind": ["Wall behind. Push the stick forward.", "Wall behind. Hold W."],
@@ -122,8 +120,6 @@ const LINES := {
 	&"pull": ["No room here. Pull the stick back a little.", ""],
 	&"street": ["Hold B: back on the street.", "R: back on the street."],
 }
-const LEARNS: Array[StringName] = [&"place", &"go", &"out"]      # once you have done it, the card does not explain it again,
-const IN_VAIN := 10.0                    # unless you have pulled a trigger in vain, and the car still stands so many seconds later
 
 var prop: MeshInstance3D
 var base := RigidBody3D.new()
@@ -209,7 +205,6 @@ var _card := Node3D.new()
 var _lines := {}                         # a name of LINES -> its label
 var _line: Label3D
 var _telling: Tween
-var _vain := 0.0                         # seconds
 var toys: Toys                           # what else there is for a hand. None without the dashboard
 
 
@@ -857,7 +852,6 @@ func begin() -> void:
 
 func quit() -> void:
 	speed = 0
-	_vain = 0
 	_push = 0
 	_gas = 0
 	horn(false)                          # your finger may still be on it
@@ -940,7 +934,6 @@ func step(ask: Controls, dt: float) -> void:
 	_try(wish if ask.brake == 0.0 else 0.0, ask.by_hand, dt)      # held by the brake, it is not in front of a wall
 	if rolling != (speed != 0.0 or wish != 0.0):
 		_set_off(not rolling)
-	_explain(dt)
 	_settle(pace, dt)
 	moved = _ease_eye(dt) or global_transform != was
 
@@ -1154,9 +1147,6 @@ func _tap(ticks: Array) -> void:
 # On the road nothing opens, and what lies in it comes along.
 func _set_off(on: bool) -> void:
 	rolling = on
-	if on and driven:
-		learn(&"place")
-		learn(&"go")
 	if toys:
 		toys.look_at_doors()
 	_look_up()
@@ -1451,12 +1441,10 @@ func _show_lever(tooth: float) -> void:
 
 # ---------- its card ----------
 
-# It stands up, says one of its LINES, and lies down again. `then`: and another one after it. `again`: whatever you know already.
-func tell(line: StringName, seconds := 4.0, then := &"", again := false) -> void:
+# It stands up, says one of its LINES, and lies down again.
+func tell(line: StringName, seconds := 4.0) -> void:
 	var next: Label3D = _lines.get(line)
-	if next == null or not again and line in LEARNS and line in _one.app.settings.learned:
-		if then:
-			tell(then, seconds, &"", again)
+	if next == null:
 		return
 	if _telling:
 		_telling.kill()
@@ -1471,34 +1459,7 @@ func tell(line: StringName, seconds := 4.0, then := &"", again := false) -> void
 		_card.show())
 	_telling.tween_property(_card, "rotation:x", CARD_UP, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_telling.tween_interval(seconds)
-	if then:
-		_telling.tween_callback(tell.bind(then, 4.0, &"", again))
-	else:
-		_telling.tween_callback(_put_card_down)
-
-
-# You have done it: from now on you know it, after a restart, too.
-func learn(line: StringName) -> void:
-	var settings: Settings = _one.app.settings
-	if not line in settings.learned:
-		settings.learned.append(line)
-		settings.save()
-
-
-# A trigger does nothing without a hand on the wheel. Who has forgotten that is told again.
-func _explain(dt: float) -> void:
-	if rolling or wheel.hands_on() > 0:
-		_vain = 0.0
-		return
-	if _vain > 0.0:
-		_vain += dt
-	else:
-		for c: XRController3D in _one.app.player.hands:
-			if c.get_has_tracking_data() and _one.app.grabber.held(c) == null and _one.app.grabber.trigger_analog(c) > Controls.PEDAL:
-				_vain = dt
-	if _vain > IN_VAIN:
-		_vain = 0.0
-		tell(&"go", 8.0, &"out", true)
+	_telling.tween_callback(_put_card_down)
 
 
 func _put_card_down() -> void:

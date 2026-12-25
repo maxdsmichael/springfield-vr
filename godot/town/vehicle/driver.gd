@@ -301,8 +301,6 @@ func _rules(dt: float) -> void:
 		_can_stand()
 		if off > SLID:
 			player.reseat(true)
-		if not car._refused:               # or the card has just said why it stands
-			car.tell(&"out")
 	_rolled = car.rolling
 
 
@@ -317,7 +315,6 @@ func _can_stand() -> bool:
 
 func _get_out() -> void:
 	if _can_stand():
-		car.learn(&"out")
 		player.stand()
 	else:
 		car.no_way(1.0, ask.by_hand)
@@ -431,10 +428,6 @@ func _begin(one: Node3D) -> void:
 	_thumb = -1.0
 	car.begin()
 	_tell_travel(true)
-	if _flat:
-		car.tell(&"go", 8.0)
-	else:
-		car.tell(&"place", 4.0, &"go")
 	set_physics_process(true)
 
 
@@ -455,4 +448,4 @@ func _end() -> void:
 
 func _tell_travel(on: bool) -> void:
 	app.set_meta("town_driving", on)
-	app.travel.driving_changed(on, Controls.KEYS)
+	app.travel.driving_changed(on)

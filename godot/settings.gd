@@ -14,7 +14,6 @@ var welcomed := false
 var boarded := false       # you have ridden the skateboard, so its label does not come again
 var ride := true           # in a headset, Play Intro flies you through the film. Off: a flat screen
 var gentle := false        # the calmer way to be driven. Switched in the car, so it is no row on the panel
-var learned := PackedStringArray()   # what you have done in a car: its card does not explain that again
 const OPTIONS := [
 	{"key": "turn", "group": "Comfort", "label": "Turning", "help": "Use the right stick to turn.",
 	 "values": ["snap30", "snap45", "smooth"],
@@ -101,8 +100,6 @@ func _init() -> void:
 	boarded = f.get_value("settings", "boarded", false) == true
 	ride = f.get_value("settings", "ride", true) == true
 	gentle = f.get_value("settings", "gentle", false) == true
-	var knows: Variant = f.get_value("settings", "learned", [])
-	learned = knows if knows is PackedStringArray else PackedStringArray()
 	for o: Dictionary in OPTIONS:
 		chosen[o.key] = clampi(f.get_value("settings", o.key, chosen[o.key]), 0, o.values.size() - 1)
 	if not pc_detail and value("weather") == "hurricane":
@@ -119,7 +116,6 @@ func save() -> void:
 	f.set_value("settings", "boarded", boarded)
 	f.set_value("settings", "ride", ride)
 	f.set_value("settings", "gentle", gentle)
-	f.set_value("settings", "learned", learned)
 	f.save(file)
 
 

@@ -2,8 +2,6 @@
 # filled again in each step. It knows nothing of cars.
 extends RefCounted
 
-# What a screen says in every car.
-const KEYS := "W A S D  Drive     Space  Brake     E  Out     R  Home     Mouse  Look     Click  Press, turn"
 const PEDAL := .08        # a trigger pulled less than this is a finger lying on it
 const STICK := .14        # dead zone of a stick that drives,
 const AT_WHEEL := .35     # and of the one under the thumb of a hand that holds the wheel

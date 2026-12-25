@@ -1,5 +1,5 @@
 # What else a hand finds in the cabin of a family car: the visors with the remote and the map, the stalk of the indicators, the
-# windows with their cranks, the wipers that stay on, the lamp in the roof, and a card that says nothing twice.
+# windows with their cranks, the wipers that stay on, the lamp in the roof, and no card that tells you how to drive.
 # --xr-mode off --fixed-fps 72 -- --pc-detail --run-shot-script res://tests/town/drive/toys.gd
 # PART=_windows: only what is called so.
 extends "res://tests/town/drive/trip.gd"
@@ -16,7 +16,8 @@ func run(the_app: Node) -> void:
 		toys = car.toys
 		await _beside(car)
 		await _in(car)
-		for part: String in OS.get_environment("PART").split(",") if OS.get_environment("PART") else ["_visors", "_indicators", "_gears", "_windows", "_wipers", "_lamp", "_card"]:
+		_check(car._line == null and not car._card.visible, "%s: you sit down, and nothing pops up" % _title(car))
+		for part: String in OS.get_environment("PART").split(",") if OS.get_environment("PART") else ["_visors", "_indicators", "_gears", "_windows", "_wipers", "_lamp", "_untold"]:
 			await call(part, car)
 		await _hold_in(car._one.washer_button)
 		_check(car._one._stay_on, "%s: the wipers are left on," % _title(car))
@@ -248,29 +249,13 @@ func _lamp(car: Node3D) -> void:
 	_check(not toys._glows.visible, "then off")
 
 
-# What you have done it does not tell you again, not after a restart either. But it does if you pull and pull in vain.
-func _card(car: Node3D) -> void:
-	var title := _title(car)
-	var settings: Settings = app.settings
-	settings.learned.clear()
-	car._put_card_down()
-	await _frames(30)
-	car.tell(&"go", 1.0)
-	await _frames(20)
-	_check(car._line == car._lines[&"go"], "%s: it says how to go" % title)
-	car.learn(&"go")
-	await _frames(100)
-	car.tell(&"go", 1.0)
-	await _frames(20)
-	_check(car._line == null, "once you know that, it does not")
-	_check(&"go" in Settings.new().learned, "and it is still known after a restart (%s)" % Settings.new().learned)
+# Nothing tells you unasked how to drive: no card as you sit down, none when a trigger is pulled in vain.
+func _untold(car: Node3D) -> void:
 	await _control(right, "trigger", 1.0)
-	await _frames(int(car.IN_VAIN * 72) + 30)
+	await _frames(72 * 11)
 	await _control(right, "trigger", 0.0)
-	_check(car._line == car._lines[&"go"], "%s: a trigger pulled in vain for %.0f s, and it says so again" % [title, car.IN_VAIN])
-	settings.learned.clear()
-	car._put_card_down()
-	await _frames(30)
+	_check(car._line == null and not car._card.visible, "%s: no card says how to drive" % _title(car))
+	_check(not app.travel._hud.visible, "and no line at the bottom of the screen")
 
 
 func _all_rest(car: Node3D) -> void:

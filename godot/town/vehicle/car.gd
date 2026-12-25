@@ -242,7 +242,7 @@ func _notify_travel() -> void:
 	driving_changed.emit(driving)
 	_app.set_meta("town_driving", driving)
 	if _app.has_meta("town_travel"):
-		_app.get_meta("town_travel").driving_changed(driving, Controls.KEYS)
+		_app.get_meta("town_travel").driving_changed(driving)
 
 
 # Metres from there to its nearer door. INF: too far to get in.

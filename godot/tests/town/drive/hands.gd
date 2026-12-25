@@ -27,8 +27,7 @@ var _worst := {}
 
 func _begin(the_app: Node) -> void:
 	app = the_app
-	Settings.file = "user://drive-check-%d.cfg" % OS.get_process_id()      # what a test drives and learns is not saved in your own settings
-	app.settings.learned.clear()
+	Settings.file = "user://drive-check-%d.cfg" % OS.get_process_id()      # what a test drives is not saved in your own settings
 	player = app.player
 	left = player.left
 	right = player.right
