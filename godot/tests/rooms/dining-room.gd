@@ -332,6 +332,7 @@ func _chandelier(t: Node) -> void:
 	else:
 		t.check("the chandelier has its arms and foot", false)
 	var middle := (lamp.prop.find_child("chandelier body", true, false) as Node3D).global_position
+	await t._go(t.left, middle + Vector3(0, -0.4, 0.9))   # out from under it, where an earlier test left it
 	var west := middle + Vector3(-0.6, 0, 0)   # level with its brass ball, clear of the west candle
 	await t._go(t.right, Vector3(west.x, 1.2, west.z))   # in under it, low, then up beside it
 	await t._go(t.right, west)
@@ -415,21 +416,22 @@ func _chandelier(t: Node) -> void:
 	await t._go(t.left, low)
 	await t._grip(t.left, true)
 	t.check("a hand takes the other candlestick near its foot", stick.holder == t.left)
-	var beside := middle + Vector3(-stick.box.size.y * 0.8, 0.0, 0.0)
+	var beside := middle + Vector3(-0.25, 0.0, 0.25)   # south of the west cup, clear of all four: only the candle reaches it
 	await t._go(t.left, beside + Vector3(0, 0, 0.6), 30)
-	var lying := Basis(Vector3.BACK, -PI / 2)   # the candle points east, at the lamp's middle,
+	var lying := Basis(Vector3.BACK, -PI / 2)   # the candle points east,
 	for i in 30:
-		t.left.global_basis = Basis(Vector3.UP, -1.2 * (i + 1) / 30.0) * Basis.IDENTITY.slerp(lying, (i + 1) / 30.0)   # and then south, clear of it
+		t.left.global_basis = Basis(Vector3.UP, 2.7 * (i + 1) / 30.0) * Basis.IDENTITY.slerp(lying, (i + 1) / 30.0)   # and then west, away from the cup
 		await t.get_tree().physics_frame
 	await t._go(t.left, beside, 30)
 	await t._frames(72 * 4)
+	t.check("nothing leans on the chandelier before the blow (%s)" % [body.get_colliding_bodies()], body.get_colliding_bodies().is_empty())
 	before = lamp.knocks
 	heard.clear()
 	struck_at.clear()
 	for i in 30:
 		if lamp.knocks > before:
 			break
-		t.left.global_basis = Basis(Vector3.UP, -1.2 + 7.0 * (i + 1) / 72.0) * lying
+		t.left.global_basis = Basis(Vector3.UP, 2.7 - 9.0 * (i + 1) / 72.0) * lying
 		await t.get_tree().physics_frame
 	await t._frames(2)
 	t.check("struck with the end of a held candlestick (%s)" % [struck_at], struck_at.size() >= 1 and struck_at[0][1] >= 2.0)
