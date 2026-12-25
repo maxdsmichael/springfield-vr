@@ -45,10 +45,14 @@ const SLACK := 0.02          # metres: a curtain's ring slides once the cloth un
 const GATHERS := 0.02        # metres: how close together its rings bunch up
 const RUBS := 5.0            # how quickly a curtain comes to rest with all its rings bunched up, as "settles" in Matter.KINDS: its
                              # folds rub on each other. Much more, and it falls asleep before its folds hang straight
+const HELD := 8.0            # the same while a hand holds it still. Not while its rings slide: the hem would trail far behind the hand
+const STANDS := 0.0005       # metres a step: a ring slower than this stands still
+const GIVES := 0.04          # metres: how far the bit of cloth in a hand slips there, to hang in its own fold (_in_its_fold)
 const BACKSTOP := 0.4        # metres: how thick the block behind a curtain is. Thick, so no point swings through in one step
 const HANGS_OFF := 0.05      # metres: how far a curtain hangs in front of what is behind it: its room to be knocked back
 const GAP := 0.01            # metres: the room a hand's ball leaves the cloth, between itself and what is behind a curtain.
                              # With a ball's size it must come to more than HANGS_OFF + PLEAT, or a fast hand's ball gets behind the cloth
+const CLEARS := 0.006        # metres: the room between what is behind a gathered curtain and the folds that its rings hold (_hang_by_rings)
 const IN_WALL := 0.2         # metres: a ball this far behind a curtain is not a hand pressing on it: it is out of the window
 const BACKING := 0.1         # metres: how thick the slab behind a curtain that stops hands is
 
@@ -73,7 +77,8 @@ var _next_burn := 0
 var _colour := Color.WHITE
 var _pattern: MeshInstance3D
 var _point := -1             # the point a hand holds
-var _in_hand: Vector3        # where that point is, in the hand's own frame
+var _in_hand: Vector3        # where that point was taken, in the hand's own frame
+var _hand_at: Vector3        # and where that is now, in the world
 var _foot := 0               # a point on the bottom edge, to notice a rag being knocked
 var _flap := 0               # rows of a rag that hang behind its rail
 var _fold := 0.03            # metres: how far apart the two sides of a folded rag hang
@@ -88,6 +93,9 @@ var _wall: Vector3           # a point on the back of the pattern: a curtain goe
 var _pushed := {}            # a hand's ball near a curtain, by id -> where it was last step
 var _rings: Array[float] = []   # how far along the rail each of a curtain's pins is, metres
 var _slid := false           # a ring has moved this step
+var _went := 0.0             # and how far a hand slid one, metres
+var _settles := 0.0          # RUBS, HELD, or 0 while its rings slide: what its damping was last set for (_rub)
+var _folds := PackedFloat32Array()   # metres: how far to the room (+) or to the wall (-) each ring's fold stands out
 var _rehang := Vector3.INF    # a coat can be returned by putting its collar over the peg
 var _shirt := false
 var _garment := false
@@ -423,6 +431,7 @@ func _hang() -> void:
 			_pins.append(pinned_row * _columns + column)
 			soft.set_point_pinned(_pins.back(), true)
 	_rings.assign(range(_columns).map(func(column: int) -> float: return _across.length() * column / (_columns - 1.0)))
+	_folds.resize(_columns)
 	_back()
 	_on_part = _pins.map(func(pin): return _on.global_transform.affine_inverse() * soft.get_point_transform(pin)) if _on else []
 	_foot = (rows - 1) * _columns + _columns / 2
@@ -619,7 +628,8 @@ func _on_taken(c: XRController3D) -> void:
 	_point = _nearest(c.global_position)
 	if not rag and _point < 2 * _columns:   # the rings hold that row (_hang_by_rings): a hand gets the cloth under it
 		_point += _columns
-	_in_hand = c.global_transform.affine_inverse() * _pt(_point)
+	_hand_at = _pt(_point)
+	_in_hand = c.global_transform.affine_inverse() * _hand_at
 	soft.set_point_pinned(_point, true)
 
 
@@ -749,7 +759,8 @@ func _physics_process(_dt: float) -> void:
 	if _draft and soft.can_process():
 		_billow(_dt)
 	if _point >= 0 and holder:   # the held point goes where the hand goes; the rest of the cloth follows it
-		PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _point, holder.global_transform * _in_hand)
+		_hand_at = holder.global_transform * _in_hand
+		PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _point, _hand_at if rag else _in_its_fold(_hand_at))
 	elif loose and is_instance_valid(soft) and _point < 0:
 		_loose_age += _dt
 		if rag and _loose_age >= DROPS and (soft.collision_mask & Layers.PUSHERS) == 0:
@@ -793,6 +804,9 @@ func _physics_process(_dt: float) -> void:
 		drawn.emit()
 		_back()
 		_hang_by_rings()
+		_rub()
+	elif not rag and _settles != (HELD if _point >= 0 else RUBS):   # its rings stand now, or a hand took it or let go
+		_rub()
 	if rag and not loose and (_on == null or _swung > SWINGS):
 		var active_check := _point >= 0 or (_on != null and _swung <= SWINGS + 0.5) or _any_pusher_near(0.08)
 		if (active_check or ((Engine.get_physics_frames() + get_instance_id()) & 15) == 0) and out_of_place() > KNOCKED:
@@ -837,27 +851,54 @@ func _keep_off() -> void:
 # A curtain's pins go where its rings went. Where two rings come close, the cloth between them is wider than their gap and has
 # to fold. Pinned by its top edge alone, in one line, it found no shape that fits: it pulled at its pins for ever, twitched
 # and cut through itself. So the row under the edge is pinned too, and steps out of that line, to the room and to the wall in
-# turn, by as much as the cloth between needs. Below it the folds hang straight by their own weight.
+# turn, by as much as the cloth between needs. Below it the folds hang straight by their own weight. That row cannot give way
+# to a hand, so it goes back toward the wall as far as there is room, and stands out no further than the middle of a hand's
+# ball that is pressed on it (_keep_off): any further, and the folds would lie in front of the hand.
 func _hang_by_rings() -> void:
 	var rid := soft.get_physics_rid()
 	var along := _across.normalized()
 	var spread := _across.length() / (_columns - 1.0)
-	var weave := spread * spread + 4.0 * PLEAT * PLEAT   # from one point of that row to the next, metres squared
 	var before := 0.0
 	for column in _columns:
 		var pair := mini(column, _columns - 2)
 		var gap := _rings[pair + 1] - _rings[pair]
-		var after := sqrt(maxf(0.0, weave - gap * gap))   # how far the pair must stand apart, from the room to the wall
+		var after := maxf(2.0 * PLEAT, sqrt(maxf(0.0, spread * spread - gap * gap)))   # how far the pair must stand apart, from the room to the wall
 		if column == 0:
 			before = after
-		var fold := (before + after) * (0.25 if column % 2 == 0 else -0.25)   # half of that, evened out between its two pairs
+		var deep := (before + after) / 2.0   # evened out between its two pairs
 		before = after
+		var back := minf(deep - PLEAT, HANGS_OFF - CLEARS)
+		_folds[column] = minf(deep - back, Hands.PUSH + GAP - HANGS_OFF) if column % 2 == 0 else -back
 		var at := _corner + along * _rings[column]
 		PhysicsServer3D.soft_body_move_point(rid, _pins[column], at)
-		PhysicsServer3D.soft_body_move_point(rid, _pins[_columns + column], at + _down / (_rows - 1.0) + _out * fold)
+		PhysicsServer3D.soft_body_move_point(rid, _pins[_columns + column], at + _down / (_rows - 1.0) + _out * _folds[column])
+
+
+# How soon a curtain comes to rest. While its rings slide it swings as freely as ever. Bunched up and standing still, its folds
+# rub on each other, and a hand that holds it stops the folds round it sooner still.
+func _rub() -> void:
+	var settles := 0.0 if _went > STANDS else HELD if _point >= 0 else RUBS
+	_went = 0.0
+	if settles == _settles:
+		return
+	_settles = settles
 	var full := _across.length()
-	var bunched := (full - _rings[-1] + _rings[0]) / (full - GATHERS * (_columns - 1))
-	soft.damping_coefficient = lerpf(Matter.KINDS.cloth.settles, RUBS, clampf(bunched, 0.0, 1.0))
+	var bunched := clampf((full - _rings[-1] + _rings[0]) / (full - GATHERS * (_columns - 1)), 0.0, 1.0)
+	soft.damping_coefficient = lerpf(Matter.KINDS.cloth.settles, settles, bunched) if settles else Matter.KINDS.cloth.settles
+
+
+# Where the bit of cloth that a hand holds goes: where the hand has it, or, as the rings beside it come close, up to GIVES from
+# there toward the place where its own fold hangs, under its ring. The hand leads its ring by SLACK and has the cloth at any
+# depth; kept there, it pushed the folds beside the hand out of turn, and they cut through each other for as long as it held on.
+func _in_its_fold(at: Vector3) -> Vector3:
+	var column := _point % _columns
+	var one := maxi(column - 1, 0)
+	var other := mini(column + 1, _columns - 1)
+	var spread := _across.length() / (_columns - 1.0)
+	var share := clampf(inverse_lerp(spread, GATHERS, (_rings[other] - _rings[one]) / (other - one)), 0.0, 1.0)
+	var off := _corner + _across.normalized() * _rings[column] + _out * _folds[column] - at
+	off.y = 0.0
+	return at + off.limit_length(GIVES) * share
 
 
 # What stops a hand behind a curtain reaches as far along the rail as the curtain's rings do.
@@ -874,7 +915,7 @@ func _back() -> void:
 # shoves or draws the others as it goes.
 func _follow() -> void:
 	var column := _point % _columns
-	var hangs := (soft.get_point_transform(_point) - _corner).dot(_across.normalized()) - _rings[column]
+	var hangs := (_hand_at - _corner).dot(_across.normalized()) - _rings[column]
 	if absf(hangs) > SLACK:
 		_shove(column, _rings[column] + (hangs - signf(hangs) * SLACK) * 0.5)
 
@@ -887,7 +928,9 @@ func _shove(column: int, to: float) -> void:
 	var spread := _across.length() / (_columns - 1.0)
 	var last := _columns - 1 if way > 0 else 0
 	var stop := (_across.length() if way > 0 else 0.0) - GATHERS * (last - column)   # with every ring ahead bunched at the end
+	var was := _rings[column]
 	_rings[column] = minf(to, stop) if way > 0 else maxf(to, stop)
+	_went = maxf(_went, absf(_rings[column] - was))
 	_slid = true
 	_dirty = true
 	for ahead in range(column + way, last + way, way):

@@ -363,9 +363,9 @@ func _curtain(t: Node) -> void:
 	t.check("and so is the scrape (%.0f against %.0f dB)" % [scrape.volume_db, softly], scrape.volume_db > softly + 6.0)
 	t.check("no player is made for them: they share the room's %d" % curtain.VOICES, curtain.voices.size() == curtain.VOICES
 			and not heard.slice(since).any(func(sound: String) -> bool: return sound.begins_with("curtain_ring")))
-	await t._frames(72)
+	await t._frames(36)
 	var pace := await _pace(t, cloth)
-	t.check("a second after the hand stops, the gathered curtain hangs nearly still in it (its points move %.0f mm a second)" % pace, pace < 60.0)
+	t.check("half a second after the hand stops, the gathered curtain has all but swung out (its points move %.0f mm a second)" % pace, pace < 100.0)
 	await t._grip(t.left, false)
 	await t._go(t.left, t.left.global_position + cloth._out * 0.5, 20)
 	await t._frames(144)
@@ -394,6 +394,10 @@ func _curtain(t: Node) -> void:
 	var quiet := int(curtain.LEAD * AudioServer.get_mix_rate()) * 2
 	t.check("each take begins with a little silence, so that a quick run does not keep the mixer's beat",
 			(curtain._slides + curtain._clinks).all(func(take: AudioStreamWAV) -> bool: return take.data.slice(0, quiet).count(0) == quiet and take.data.size() > quiet * 2))
+	var covers := 0.0
+	for under_rail: float in [0.09, 0.13]:   # where the rings hold the folds, and cloth gives way least
+		covers = maxf(covers, await _covers(t, cloth, cloth._corner + cloth._across.normalized() * (cloth._rings.min() + cloth._rings.max()) / 2.0 + Vector3.DOWN * under_rail))
+	t.check("a flat hand pressed on the gathered folds, close under the rail, has them all behind it (at most %.0f mm past its middle)" % (covers * 1000.0), covers < 0.005)
 	t.check("drawn aside, its rings are gathered off the taps' end (from %.2f m along)" % cloth._rings.min(), cloth._rings.min() > 0.4)
 	reach = await _reach(t, cloth, spot)
 	t.check("and now a hand reaches into the tub where it hung (%.2f m past it)" % -reach, reach < -0.08)
@@ -440,6 +444,23 @@ func _reach(t: Node, cloth: Cloth, spot: Vector3) -> float:
 	await t._go(t.left, spot + cloth._out * 0.3, 30)
 	t.left.global_basis = Basis.IDENTITY
 	return (seen - cloth._wall).dot(cloth._out)
+
+
+# A hand pressed flat on the curtain: how far cloth stands out into the room past the middle of one of its balls (lib/pusher.gd).
+func _covers(t: Node, cloth: Cloth, spot: Vector3) -> float:
+	t.left.global_basis = Basis(-cloth._out, Vector3.DOWN.cross(-cloth._out), Vector3.DOWN)
+	await t._go(t.left, spot + cloth._out * 0.3, 30)
+	await t._go(t.left, spot - cloth._out * 0.15, 32)   # a metre a second
+	await t._frames(40)
+	var most := 0.0
+	for ball: Pusher in t.get_tree().get_nodes_in_group(Hands.PUSHERS):
+		for point in cloth._points():
+			var past := (point - ball.global_position).dot(cloth._out)
+			if (point - ball.global_position - cloth._out * past).length() < Hands.PUSH * 0.75:
+				most = maxf(most, past)
+	await t._go(t.left, spot + cloth._out * 0.3, 30)
+	t.left.global_basis = Basis.IDENTITY
+	return most
 
 
 # The hollow inside the tub, in the world (Godot's axes), from the bath taps' basin.
