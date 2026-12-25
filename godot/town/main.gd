@@ -333,7 +333,7 @@ func _sun_shadows() -> void:
 	sun.directional_shadow_max_distance = 110.0
 	sun.directional_shadow_split_1 = .05
 	sun.directional_shadow_split_2 = .135
-	sun.directional_shadow_split_3 = .36
+	sun.directional_shadow_split_3 = .29   # 32 m: the way to the school is still in the fine part
 	sun.directional_shadow_blend_splits = true
 	# Keep the shadow attached to the sill even in the coarser street view.
 	sun.shadow_bias = .05
