@@ -43,4 +43,6 @@ func apply() -> void:
 		sun.directional_shadow_split_1 = .15
 		sun.directional_shadow_max_distance = 62.0
 		RenderingServer.directional_shadow_atlas_set_size(4096, true)
+	if _town.mirrors:
+		_town.mirrors.use(step)
 	_town.light._reach = 0.0   # after a flash of lightning it puts back these shadow maps, not the last ones

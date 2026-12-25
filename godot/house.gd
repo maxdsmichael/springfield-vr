@@ -459,7 +459,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		out.append(load("res://town/opening/cart.tres"))
 		out.append(load("res://town/opening/music_prints.tres"))
 		for path: String in ["opening/cloud_card", "opening/title_sky", "seasons/landscape/outdoors",
-				"flora/foliage", "asphalt", "seasons/festivals/fireworks", "seasons/windshield",
+				"flora/foliage", "asphalt", "seasons/festivals/fireworks", "seasons/windshield", "vehicle/rear_view",
 				"runoff/stream", "weather/beads", "home/coat", "parks/lively",
 				"valley/river", "valley/country", "valley/spill",
 				"lights/night", "life/sway", "life/critter"]:

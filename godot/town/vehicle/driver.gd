@@ -427,6 +427,8 @@ func _begin(one: Node3D) -> void:
 	_leaving = false
 	_thumb = -1.0
 	car.begin()
+	if app.mirrors:
+		app.mirrors.sit(car)
 	_tell_travel(true)
 	set_physics_process(true)
 
@@ -436,6 +438,8 @@ func _end() -> void:
 		if car.wheel.held_by(c):
 			app.grabber.release(c)
 		player.reserve_stick(c, false)
+	if app.mirrors:
+		app.mirrors.leave()
 	Player.carrier = null
 	player.ride_on = false
 	ask.by_hand = false

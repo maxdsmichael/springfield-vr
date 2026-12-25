@@ -19,6 +19,7 @@ var travel := preload("res://town/travel/travel.gd").new()
 var organ := preload("res://town/organ/organ.gd").new()
 var car := preload("res://town/vehicle/car.gd").new()
 var family: Array[Node3D] = []      # cars: the pink sedan and the wagon (town/vehicle/family_car.gd)
+var mirrors: Node3D                 # cars: of the one you sit in, on the PC look (town/vehicle/rear_view.gd)
 # board
 var board_ride := preload("res://lib/interact/board_ride.gd").new()
 # board end
@@ -276,6 +277,12 @@ func _build_city() -> void:
 	weather.supply_changed.connect(_supply)
 	weather.climate_changed.connect(_climate)
 	_climate()
+	# cars: their mirrors show the town with the light it has now
+	if Settings.pc_detail and family:
+		mirrors = preload("res://town/vehicle/rear_view.gd").new()
+		_attach(mirrors, "Car mirrors")
+		mirrors.setup(self, family[0]._one.DRIVER_EYE_LOCAL)
+	# cars end
 	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms, hills ",terrain.spent," ms")
 
 

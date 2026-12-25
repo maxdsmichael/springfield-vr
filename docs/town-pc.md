@@ -188,8 +188,8 @@ The PC profile requests the highest supported rate among 90, 80 and 72 Hz when t
 
 The settings panel has one more row in the town, under **Picture & sound**: **Picture detail**. Everybody starts with High, which is the town as it was made. The change comes at once, with one long frame of about a tenth of a second. The choice is saved.
 
-- **Medium** draws each eye at 85 % of its width and height, reads the sun's shadow with fewer samples and leaves out the contact shade. Outdoors it is hard to tell from High. Indoors the thin dark edges in the corners and round the furniture are gone.
-- **Low** draws each eye at 70 %. The sun has two shadow maps in half the size instead of four, and they end at 62 m instead of 110 m. In a headset at 72, 80 or 90 Hz the physics takes one step to a frame instead of two, as on the Quest. If the runtime does not say its rate, it stays at two.
+- **Medium** draws each eye at 85 % of its width and height, reads the sun's shadow with fewer samples and leaves out the contact shade. Outdoors it is hard to tell from High. Indoors the thin dark edges in the corners and round the furniture are gone. The mirrors of a family car are drawn half as often.
+- **Low** draws each eye at 70 %. The sun has two shadow maps in half the size instead of four, and they end at 62 m instead of 110 m. In a headset at 72, 80 or 90 Hz the physics takes one step to a frame instead of two, as on the Quest. If the runtime does not say its rate, it stays at two. The mirrors of a family car are still grey glass.
 
 Measured on a desktop PC with an RTX 5070 Ti at 4,032 × 2,112 pixels, the three steps in turns. Other programs used the PC too. So the card's time is the lowest tenth of what was measured, and the main thread's is the middle one. The main thread is the scripts, the physics and the drawing's own work on the processor. In another run the card's times were within 7 % of these, and the main thread took up to 2 ms longer.
 
@@ -241,6 +241,16 @@ Rain and snow lie on the roofs, the doors, the letter box, the treehouse and the
 Walls get wet from the rain that hits them. The wind drives it at one side of a house, and the far side stays dry until the wind turns. The water runs down from the eaves in drips. The longer it rains, the more drips there are and the longer they get. Every shower draws its own. A light rain never soaks a wall through.
 
 The puddles are not random. `puddle_at()` in `godot/town/seasons/landscape.gd` tells you how deep the water is at any spot, so a splash can land where a puddle is drawn. Its numbers have to match the ones in the street and pavement shaders. The film uses it too. Each puddle a wheel hits there is seen and heard, in every showing at the same moment. The crown of a road, the middle of a crossing and iron lids stay clear of them.
+
+## The mirrors of the family cars
+
+Sit in the pink sedan or the orange wagon, and its three mirrors show what is behind it. They work by day, at night, in rain and in snow. The two outside are a little round, so they show more, as on a real car. Nobody in the car: they are still, grey glass. The Quest always has the still glass.
+
+`godot/town/vehicle/rear_view.gd` takes a small picture for each mirror, from where the mirror has your eye. It takes one picture a frame at the most, in turns, and only for mirrors you can see. The shader lays the picture on the glass for each eye, flat and 12 metres away.
+
+A picture costs by what is in it, not by its size. So a mirror leaves out what is too small to miss: sparrows, goods in shop windows, street signs and flower beds. Window frames, fences and street furniture end at about 100 metres. The sun in the mirrors throws no shadows. With them a picture would cost a third more.
+
+Measured from the driver's seat of the sedan in five streets, on a desktop PC with an RTX 5070 Ti in a window of 1,280 × 720 pixels, in seven rounds with and without. High takes 0.5 to 0.7 ms of the card and 0.3 ms of the main thread in each frame. Medium takes 0.3 ms and 0.1 ms. Low takes nothing. Nobody has tried the mirrors in a headset.
 
 ## The hills
 
@@ -320,6 +330,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `squalls.gd` | | Storms, shelter, repeatability, pausing and restoration |
 | `play_intro.gd` | `--media "<empty folder outside the repository>"` | Starting, pausing, starting over, leaving and being refused, with everything put back. The frame at 16:9, 21:9 and 32:9, and each half frame of the headset's ride. Needs a window, so leave out `--headless`. Without `--media` it skips the sound |
 | `mirror_steps.gd` | | Moves the eye by a tenth of a millimetre before all nine mirrors, by day and at night: nothing in the glass may change places. Needs a window, so leave out `--headless` |
+| `drive/mirrors.gd` | | What stands behind a family car is in its mirrors on the right side and upright. They take turns, Medium takes half as many pictures and Low none, and nothing runs when you are out of the car. In a window it reads the glass itself |
 | `register.gd` | | Keypad, display limits, power loss, release, closing and reset |
 | `shop.gd` | | Door bell and doors, till sounds, machine hum and power loss |
 | `show_voices.gd` | | The till, the plant console, the monument, the pulpit and the hymn sheet with a borrowed test clip: the real sound first, one voice at a time, turns, stopping, power loss and tidying. Without clips nobody speaks, but the monument is still heard under a hand. Add `--media "<empty folder>"` to leave out your own |

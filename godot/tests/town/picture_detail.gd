@@ -23,7 +23,7 @@ func _press() -> void:
 # cannot be asked for.
 func _picture() -> Dictionary:
 	var sun: DirectionalLight3D = app.sun
-	return {"size": get_viewport().scaling_3d_scale, "shade": app._env.ssao_enabled, "glow": app._env.glow_enabled,
+	return {"size": get_viewport().scaling_3d_scale, "shade": app._env.ssao_enabled, "glow": app._env.glow_enabled, "mirrors": app.mirrors._every,
 		"sun": [sun.shadow_enabled, sun.directional_shadow_mode, sun.directional_shadow_split_1, sun.directional_shadow_split_2,
 			sun.directional_shadow_split_3, sun.directional_shadow_max_distance, sun.directional_shadow_blend_splits,
 			sun.shadow_bias, sun.shadow_normal_bias, sun.shadow_blur]}
@@ -56,10 +56,12 @@ func run(the_app: Node) -> void:
 	var medium := _picture()
 	_check(panel.values.detail.text == "Medium" and is_equal_approx(medium.size, .85) and not medium.shade, "Medium draws a smaller picture without contact shade")
 	_check(medium.sun == made.sun and medium.glow == made.glow, "and leaves the sun's shadow maps and the glow alone")
+	_check(made.mirrors == 1 and medium.mirrors == 2, "a car's mirrors take a picture in every second frame")
 
 	_press()
 	var low := _picture()
 	var sun: DirectionalLight3D = app.sun
+	_check(low.mirrors == 0, "a car has still mirrors")
 	_check(panel.values.detail.text == "Low" and is_equal_approx(low.size, .7) and not low.shade, "Low draws a smaller one still")
 	_check(sun.shadow_enabled and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			and is_equal_approx(sun.directional_shadow_max_distance, 62.0) and is_equal_approx(sun.directional_shadow_split_1, .15), "its sun has two shadow maps up to 62 m")

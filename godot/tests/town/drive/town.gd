@@ -698,10 +698,12 @@ func _draw_calls() -> void:
 		return
 	for car: Node3D in [sedan, wagon]:
 		await _in_and_awake(car)
+		app.mirrors.set_process(false)     # their small pictures are not the car, and two are never alike. drive/mirrors.gd counts them
 		var with: int = await _draws()
 		car.prop.hide()
 		var without: int = await _draws()
 		car.prop.show()
+		app.mirrors.set_process(true)
 		_check(with - without <= 60, "%s: from the seat %d draw calls, from there without a car %d" % [_title(car), with, without])
 		await _out_home(car)
 
