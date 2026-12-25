@@ -230,7 +230,8 @@ func _build_city() -> void:
 	_attach(net, "Safety net")
 	net.setup(self, destinations)
 	_attach(car, "Family sedan")
-	car.setup(self, Vector3(7,-.34,15))
+	var christmas := Settings.pc_detail and "--christmas" in OS.get_cmdline_user_args()
+	car.setup(self, Vector3(-11 if christmas else 7,-.34,15))
 	# cars: the two family cars can drive
 	for b: Node in house.behaviours:
 		if "car" in b and b.car:
@@ -288,6 +289,16 @@ func _build_city() -> void:
 	# Air of its own for every building with windows, and what it leaves on them (lib/climate/town_air.gd).
 	indoors = preload("res://lib/climate/town_air.gd").new()
 	indoors.setup(self, weather.climate)
+	var parcels := []
+	if christmas and driver._pink:
+		var route: Node = load("res://town/christmas/delivery.gd").new()
+		_attach(route, "Santa's Route")
+		route.setup(self, driver._pink)
+		parcels = route.parcels.values()
+	if Stuff.on() and not family.is_empty():
+		var reflection := preload("res://town/vehicle/window_reflection.gd").new()
+		_attach(reflection, "Car window reflection")
+		reflection.setup(self, parcels)
 	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms, hills ",terrain.spent," ms")
 
 

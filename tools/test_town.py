@@ -139,6 +139,11 @@ class TownTest(unittest.TestCase):
             self.assertIn('--pc-detail', args)
             self.assertEqual('--require-xr' in args, vr)
             self.assertNotIn('--perf-log', args)
+            self.assertNotIn('--christmas', args)
+            with patch.object(play_town, 'godot', return_value='godot'):
+                holiday = play_town.command(vr, christmas=True)
+            self.assertIn('--christmas', holiday[holiday.index('--') + 1:])
+            self.assertEqual('--require-xr' in holiday, vr)
 
     def test_store_fixtures_do_not_share_space(self):
         # The room build only tests loose things. The store has a lot of fixed ones.

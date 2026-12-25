@@ -16,6 +16,9 @@ const NAMES := ["742 Evergreen Terrace", "Flanders", "Milhouse", "Springfield El
 		"Town Square", "First Church", "School music room", "Springfield Grocery", "Roof garden", "Beer cooler"]
 const SHORTCUTS := ["1","2","3","4","5","6","7","8","9","0","[","]","G","G"]
 const REACH := Layers.HAND_WORLD | Layers.ITEMS | Layers.MOVING | Layers.HINGED | Layers.WORLD | Layers.DOORS
+const ARM := 1.1
+const LEAN := 1.40
+const CARRY := .775  # .73 from eye to wrist, plus .045 from wrist to the ray hit
 const FADE := 0.12
 
 class Keyboard extends XRToolsMovementProvider:
@@ -58,6 +61,7 @@ var _poke := false
 var _tap_pending := false
 var _pick := false       # a click while you drive: a button is pushed, anything else is taken (_desktop looks which)
 var _distance := 0.65
+var _leaning := false
 var _wrist := 0.0
 var _tip := [Vector3.ZERO, Vector3.ZERO, null]
 var _last_pos := Vector3.INF
@@ -380,6 +384,10 @@ func _input(event: InputEvent) -> void:
 		if event.echo:
 			return
 		var key: int = event.physical_keycode if event.physical_keycode else event.keycode
+		# The vehicle handles E. Waking idle walking controls during the
+		# seat fade would cancel the reach and rest both hands at the hip.
+		if key == KEY_E:
+			return
 		if key == KEY_SLASH and event.pressed:
 			_help_open = not _help_open
 			_fit_guide()
@@ -447,7 +455,8 @@ func _input(event: InputEvent) -> void:
 					if _player.grabber.held(_player.right) is Knob:
 						_wrist += 0.45 * turn
 					else:
-						_distance = clampf(_distance + .06 * turn, .22, 1.1)
+						_leaning = false
+						_distance = clampf(_distance + .06 * turn, .22, ARM)
 		set_physics_process(true)
 
 
@@ -504,6 +513,8 @@ func _two_hands(space: PhysicsDirectSpaceState3D) -> void:
 func _rest() -> void:
 	_reaching = false
 	_reach_fraction = 0.
+	_leaning = false
+	_distance = minf(_distance, ARM)
 	PushButton.fake_tips.erase(_tip)
 	_player.right.transform = REST_RIGHT
 	_player.left.transform = REST_LEFT
@@ -511,6 +522,17 @@ func _rest() -> void:
 
 func _has_button(body: Node) -> bool:
 	return body.has_meta("prop") and not (body.get_meta("prop") as Node).find_children("*", "PushButton", false, false).is_empty()
+
+
+# A mouse user has a fixed standing eye and cannot bend at the waist. Allow
+# a little lean over the bumper only if the first thing hit is the actual
+# parcel. The lid, other gifts and ordinary hand reach still block the ray.
+func desktop_hit(space: PhysicsDirectSpaceState3D, eye: Transform3D) -> Dictionary:
+	var hit := _landing.cast(space, eye.origin, eye.origin - eye.basis.z * LEAN, REACH)
+	if not hit.is_empty() and eye.origin.distance_squared_to(hit.position) > ARM * ARM \
+			and not (hit.collider and hit.collider.has_meta(&"desktop_lean")):
+		return {}
+	return hit
 
 
 func _desktop(space: PhysicsDirectSpaceState3D) -> void:
@@ -529,11 +551,20 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 	_reaching = true
 	var eye := _player.head.global_transform
 	var ray := -eye.basis.z
+	var hand := _player.right
+	var held := _player.grabber.held(hand)
+	# Straighten up after taking a parcel. Turning the wheel always gives
+	# direct control of reach back to the player.
+	if _leaning and held is Carried and held.body.has_meta(&"desktop_lean"):
+		_distance = move_toward(_distance, CARRY, get_physics_process_delta_time() * 1.8)
+		_leaning = _distance > CARRY
+	elif not held:
+		_distance = minf(_distance, ARM)
 	var stop := eye.origin + ray * _distance
 	var into := ray
-	var hand := _player.right
-	if not _player.grabber.held(hand):
-		var hit := _landing.cast(space, eye.origin, eye.origin + ray * 1.1, REACH)
+	if not held:
+		var hit := desktop_hit(space, eye) if _grab else _landing.cast(space, eye.origin, eye.origin + ray * ARM, REACH)
+		_leaning = false
 		if _pick:
 			_pick = false
 			_poke = not hit.is_empty() and _has_button(hit.collider)
@@ -544,7 +575,8 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 			# view ray can put the fingertip a whole key beyond the one under the cursor.
 			if not hit.normal.is_zero_approx():
 				into = -hit.normal
-			_distance = clampf(eye.origin.distance_to(stop), 0.22, 1.1)
+			_distance = clampf(eye.origin.distance_to(stop), 0.22, LEAN)
+			_leaning = _grab and _distance > CARRY and hit.collider and hit.collider.has_meta(&"desktop_lean")
 			# One knuckle tap at the crosshair. Holding Q still presses a button.
 			if _tap_pending and not _grab and hit.collider.has_meta(&"contact_voice"):
 				var cue := Matter.knock_on(hit.collider, hit.shape, "", stop)
@@ -552,7 +584,7 @@ func _desktop(space: PhysicsDirectSpaceState3D) -> void:
 					Matter.play_contact(cue, hit.collider, hand, stop, stop - into * .015, -9.0)
 	_tap_pending = false
 	var palm := eye.basis
-	var grip := _player.grabber.held(hand) as Knob
+	var grip := held as Knob
 	if grip:
 		palm = Basis((grip.part.global_basis * grip.axis).normalized(), _wrist) * palm
 	hand.global_transform = Transform3D(palm, stop - ray * 0.045)

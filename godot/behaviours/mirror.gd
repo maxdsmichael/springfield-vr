@@ -39,7 +39,10 @@ uniform float singe : hint_range(0.0, 1.0) = 0.0;
 uniform float is_outline = 0.0;
 uniform float ink_push = 0.0042;
 uniform vec2 eye_center = vec2(0.0);
+// Optional painted portrait. Eye vertices carry a mask in UV.x.
+uniform vec4 expression = vec4(0.0);
 uniform vec4 scalp = vec4(0.0);
+uniform bool portrait = false;
 // The glass: columns are its across (u), up (v) and out (normal) directions and its middle. One
 // matrix instead of four vectors, so a swinging cabinet door sets one value per material a frame.
 uniform mat4 mirror_frame = mat4(1.0);
@@ -89,7 +92,7 @@ void vertex() {
 	vec3 ray = world - eye;
 	float e = max(dot(eye - mirror_origin, mirror_normal), 0.015);
 	float d = dot(mirror_origin - world, mirror_normal);
-	v_clip = d - skin;
+	v_clip = portrait ? 1.0 : d - skin;
 	// The glass compresses depth. Clip buried hair against the rounded
 	// scalp too, so a distant mirror never draws it over the forehead.
 	if (scalp.w > 0.0) {
@@ -121,6 +124,10 @@ void vertex() {
 	float inv_t = e / (e - 0.0096) + d / (e - 0.0035);
 	inv_t -= is_outline * 0.000014 / (e * e);
 #endif
+	if (portrait) {
+		v_glass = vec3(0.0, 0.0, 1.0);
+		inv_t = 1.0;
+	}
 	POSITION = PROJECTION_MATRIX * vec4(EYE_OFFSET * inv_t + mat3(VIEW_MATRIX) * ray, inv_t);
 }
 
@@ -152,6 +159,18 @@ void fragment() {
 			col = mix(col, vec3(0.13, 0.10, 0.09), blotch * 0.88);
 		}
 		ALBEDO = mix(col, wash, 0.07);
+		if (expression.w > 0.5 && UV.x > .48) {
+			vec2 p = v_local_pos.xy - vec2(sign(v_local_pos.x)*.053, .009);
+			float aa = max(.00035, .54 * fwidth(p.x));
+			vec3 ink = vec3(.043,.028,.031);
+			float pupil = length(p - expression.xy);
+			vec3 white = mix(ink, vec3(.97,.96,.92), smoothstep(.007-aa,.007+aa,pupil));
+			float seam = p.y - mix(.062,-.035,expression.z) - 2.7 * p.x*p.x;
+			vec3 eyelid = OUTPUT_IS_SRGB ? vec3(1.,.84,.135) : vec3(1.,.68,.017);
+			vec3 colour = mix(white, eyelid, smoothstep(-aa,aa,seam));
+			float rim = smoothstep(.001-aa,.001+aa,abs(seam));
+			ALBEDO = mix(mix(ink, colour, rim), wash, .07);
+		}
 		if (eye_center.x > 0.0 && v_local_pos.z < 0.0) {
 			// Paint the eyes on the front of the head. The pupils, whites and
 			// ink share one surface even in profile and at the glass.
@@ -1578,6 +1597,19 @@ func _sync_dynamic_props(refl: Transform3D) -> void:
 		_dyn_proxies[i].visible = false
 
 
+# The tracked pose is between the eyes. Put the face behind that point
+# so leaning right up to the glass cannot slice through the eyes.
+static func head_pose(eye: Transform3D) -> Transform3D:
+	return eye.translated_local(Vector3(0.0, -EYE_CENTER.y, FACE_DEPTH))
+
+
+static func torso_pose(head: Transform3D) -> Transform3D:
+	var forward := Vector3(-head.basis.z.x, 0.0, -head.basis.z.z)
+	if forward.length_squared() < 0.001:
+		forward = Vector3.FORWARD
+	return Transform3D(Basis.looking_at(forward.normalized(), Vector3.UP), head.origin - Vector3.UP * .237)
+
+
 func _sync_reflection_poses() -> void:
 	if glass_mesh == null or app == null or app.head == null:
 		return
@@ -1640,17 +1672,10 @@ func _sync_reflection_poses() -> void:
 				var mid := box.get_center()
 				copy.visible = _in_view(Vector4(mid.x, mid.y, mid.z, box.size.length() * 0.5))
 
-	var head_xf: Transform3D = (app.head as Node3D).global_transform
-	# The tracked pose is between the eyes. Put the face behind that point
-	# so leaning right up to the glass cannot slice through the eyes.
-	head_xf = head_xf.translated_local(Vector3(0.0, -EYE_CENTER.y, FACE_DEPTH))
+	var head_xf := head_pose((app.head as Node3D).global_transform)
 	_refl_head.global_transform = refl * head_xf
 	if _refl_torso != null:
-		var flat_fwd := Vector3(-head_xf.basis.z.x, 0.0, -head_xf.basis.z.z)
-		if flat_fwd.length_squared() < 0.001:
-			flat_fwd = Vector3.FORWARD
-		var torso_basis := Basis.looking_at(flat_fwd.normalized(), Vector3.UP)
-		_refl_torso.global_transform = refl * Transform3D(torso_basis, head_xf.origin - Vector3(0.0, 0.237, 0.0))
+		_refl_torso.global_transform = refl * torso_pose(head_xf)
 
 	for entry: Dictionary in _refl_hands:
 		var c: XRController3D = entry.controller

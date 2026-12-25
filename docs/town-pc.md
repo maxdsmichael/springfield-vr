@@ -6,7 +6,9 @@ This branch holds the separate Windows town. The standalone house stays in its o
 
 Run `python tools/play_town.py --desktop`. For PC VR, connect the headset to the PC, start the OpenXR runtime and run `python tools/play_town.py --vr`. The launchers accept `--check` to check the files without starting Godot. Only the VR launcher requests OpenXR. If the headset fails to initialize, the VR session exits. The desktop launcher works without a headset.
 
-The first load builds the city and prepares the room materials. Start outside number 742. Walk along Evergreen Terrace or take the sedan from the street. Approach a public entrance to open the door. At the plant follow the yellow line to the opening in the rail. Turn left for 7G. Return to the aisle and turn east for the red carpet to the office.
+The first load builds the city and prepares the room materials. Start outside number 742. Walk along Evergreen Terrace or take the sedan from the street. Approach a public entrance to open the door. The power plant is on the north side of Summit Drive, between Industrial Way and Foundry Road. Look for the yellow sign on the fence to the left of the guard booth. At Christmas the sign moves overhead and the gate gets a red bow. Inside, pass the time clock and visitor desk. Turn left through the gap in the yellow railing, then right towards the striped doors of Sector 7G.
+
+At the console, match the three green lights to the yellow ones. Core and Coolant click into position. Roll Flow until the last row lines up, then press Start. The scope follows your wrist. Press Vent for another round. Return through the gap in the rail and follow the red runner to Burns’ office. Look left between the two pairs of columns for the monitor wall. The nine pictures are static. The desk phones and donut box are fixed, but you can take the lunch pail, lift the mugs and open the drawers.
 
 | Destination key | Stop | Something to try |
 | --- | --- | --- |
@@ -169,6 +171,8 @@ For a different recording on a particular preset, put a file such as `halloween.
 
 ## Desktop
 
+For a winter delivery run with the pink sedan, see [Santa’s Route](santas-route.md). Start it with `python tools/play_town.py --desktop --christmas` or use `--vr` for a headset.
+
 Press **/** for the control guide. Press it again to tuck it away. Press **H** to hide or restore the entire display.
 
 - Look with the mouse and walk with WASD. Shift runs. H hides the hints. Esc frees the pointer. Click the window to take it back.
@@ -176,6 +180,8 @@ Press **/** for the control guide. Press it again to tuck it away. Press **H** t
 - Hold the left mouse button to grab. Scroll for reach or to turn a held dial. F uses a held item. Q presses a button.
 - At the table, hold C on the cloth behind the white ball. Hold the left button for the back hand. Move sideways to aim, draw back and stroke forward. Release both to reset the stance.
 - Press E by the sedan to enter. Steer with A and D, accelerate with W and brake or reverse with S. Stop before using E to leave. R returns the car to the start. The body squats, dips and leans on its springs. Your seat stays level.
+- In the family cars, hold the **WIPERS** dial and scroll to **OFF**, **AUTO**, **LOW** or **HIGH**. AUTO waits through flurries, starts in steady snow or rain and speeds up in a blizzard or storm. **WASH** runs two sweeps and returns to your setting. Use **,** or **.** for the indicators. Use the red triangle under the radio or **V** for the hazards.
+- In the detailed family cars, start the engine, turn **HEAT** toward red and move **MODE** clockwise to the windshield symbol for defrost. The previous position splits airflow between the floor and glass. **AIR** still aims the dash vents.
 - Tab shows the meters. F1 clears the sky. F2 brings rain, F3 a storm, F4 snow and F7 a hurricane. F5 switches day and night. F6 selects twilight. F8 toggles the nearest building’s district power.
 
 ## Headset
@@ -230,7 +236,7 @@ Every site has a supply meter, a sanitary connection, power and a route from roo
 
 At home, watch the gauge above the laundry sink as a shower ends. The blue needle shows rainfall in millimetres per hour. It drops to zero while the red needle still shows water coming down the gutters in litres per second. Melting snow moves only the red needle. The green light goes out when the power fails. At the plant, look above the red wheel by the tanks for the same gauge with a larger runoff scale. On desktop, press Tab for exact figures at the nearest building.
 
-Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys and most of the estate and industrial works are scenery. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
+Background buildings have closed exteriors. Their connections do not imply equipped rooms. The school has offices, a classroom, a music room, a cubby corridor and a commons wing with a stage and a kitchen. The houses along the street share their porches, roofs and trim with 742. The upper storeys, most of the estate and the industrial works beyond the rear fence are scenery. The two red reactor buildings and the cooling towers stand beyond 7G and the executive office. Snow builds up on the tower rims and melts with the icicles in town. The plant console is a lunch puzzle. There is one drivable car and no moving traffic.
 
 ## Number 742 in the town
 
@@ -292,6 +298,14 @@ What stands indoors where the sun cannot reach it is left out of the sun's shado
 
 ## Local checks
 
+For the plant alone, run these scripts with the desktop Godot executable. The site check needs the town build. It checks the valley surface under both floors, the window linings in daylight and at night, the entrance, the perimeter and runoff. The bench tests check the instrument states, hand clearance, desk access and office geometry.
+
+```
+--headless --xr-mode off --path godot --script res://tests/town/works_site.gd
+--headless --xr-mode off --path godot --script res://tests/town/console/console.gd
+--headless --xr-mode off --path godot --script res://tests/town/office/office.gd
+```
+
 Use the normal validation and unit tests. For a town check run the desktop Godot executable from the repository root with these arguments, replacing the last script and option for each row.
 
 ```
@@ -314,7 +328,7 @@ Use the normal validation and unit tests. For a town check run the desktop Godot
 | `drains.gd` | | Every gutter runs downhill to an inlet, inlets keep clear of crossings, drives and walks, crossings meet a dropped kerb, and no rain goes missing |
 | `wetness.gd` | | Streets get wet and dry in their own time, a thaw runs off through the gutters, puddles keep off crowns, crossings and gutters, the wind picks the walls that get wet, the clock stops, and rain is heard all over town |
 | `hills.gd` | | Landing, standing, sitting, driving and dropping things on slopes |
-| `interact.gd` | `--walk-plant` | Simulated grips, console, plant walk, sedan and street furniture |
+| `interact.gd` | `--walk-plant` | Walk from the kerb through the booth to the office, turn a dial, match the panel, test its power supply and reach the desk. Also tests grips, the sedan and street furniture. |
 | `services.gd` | | Hookups, local outages, storm runoff and water balance |
 | `shelter.gd` | | Walk from 744 to the shelter and back, open the door from each side, sit, try the supplies, lights and TV, and walk on the roof. In a window, add `--views` and an existing private folder for six inspection views. |
 | `marquees.gd` | | Glass covers, sightlines, mouse and two-hand lettering, spare type, seasonal changes, church lights and pews |
