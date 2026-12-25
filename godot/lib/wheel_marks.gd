@@ -108,6 +108,10 @@ func setup(app: Node, film := false) -> void:
 		_drive.cut.connect(_dug)
 		_drive.fell.connect(func(deep: float) -> void: _track_paint.set_shader_parameter("fallen", deep))
 		_weather(app.weather)
+		if _town:
+			var steps := preload("res://lib/snow_steps.gd").new()
+			add_child(steps)
+			steps.setup(app, self)
 
 
 func _draws() -> void:
@@ -387,9 +391,9 @@ func roll(wheel: int, at: Vector3, width: float, speed: float, slip := 0.0, brak
 		_now = Time.get_ticks_msec() * .001 - _base
 	var rise := Vector3.UP * (_surface(at, snow) - at.y) if snow > .02 or rain > 0 else Vector3.ZERO
 	if snow > .02:
-		_mark(trail, from + rise, at + rise, width, snow)
+		_mark(trail.metres, from + rise, at + rise, width, snow)
 	elif rain > 0:
-		_mark(trail, from + rise, at + rise, width, -minf(1.0, rain * (.45 + pool)))
+		_mark(trail.metres, from + rise, at + rise, width, -minf(1.0, rain * (.45 + pool)))
 	trail.metres += gap
 	var slush: bool = _town and _town.ground.slush > .5   # old snow that melts flies as water
 	if slush or snow <= .02:
@@ -420,7 +424,14 @@ func _covered(at: Vector3) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(_sky).is_empty()
 
 
-func _mark(trail: Trail, from: Vector3, to: Vector3, width: float, depth: float) -> void:
+# Wheels count metres from zero. Negative values leave the same space for
+# the side of a boot and the snow level below which this patch is bare.
+func footprint(heel: Vector3, toe: Vector3, depth: float, side: float, threshold: float) -> void:
+	_now = Time.get_ticks_msec() * .001 - _base
+	_mark((-1.0 if side > 0 else -2.0) - threshold, heel, toe, .105, depth)
+
+
+func _mark(metres: float, from: Vector3, to: Vector3, width: float, depth: float) -> void:
 	var along := to - from
 	var across := along.cross(Vector3.UP).normalized() * width * .82   # the bed is as wide as the tyre: the rest is shoulder
 	var middle := (from + to) * .5 + Vector3.UP * .006
@@ -444,7 +455,8 @@ func _mark(trail: Trail, from: Vector3, to: Vector3, width: float, depth: float)
 		for i in range(_top - batch.instance_count + 1, _top - batch.instance_count + SHED + 1):
 			_forget_cell(i)
 		_top += SHED
-	batch.set_instance_transform(_top - laid, Transform3D(across, Vector3(_filled() if depth > 0 else _now, depth, trail.metres + along.length() * .5), along, middle))
+	var phase := metres + along.length() * .5 if metres >= 0 else metres
+	batch.set_instance_transform(_top - laid, Transform3D(across, Vector3(_filled() if depth > 0 else _now, depth, phase), along, middle))
 	if not _film and depth > 0:
 		if _at_home(middle):
 			var spot := Vector2(middle.x, middle.z)
