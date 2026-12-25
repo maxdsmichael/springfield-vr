@@ -208,7 +208,7 @@ func cabin(prop: Node3D, sedan: bool) -> MeshInstance3D:
 	# Thin rear-view mirror, stem, sun visors and a small overhead map light.
 	cushion(Vector3(0,1.206,-.471),Vector3(.032,.124,.036),charcoal)
 	cushion(Vector3(0,1.153,-.46),Vector3(.242,.078,.039),charcoal)
-	cushion(Vector3(0,1.153,-.438),Vector3(.223,.06,.009),Color("#A5BCC7"))
+	cushion(Vector3(0,1.153,-.438),Vector3(.223,.06,.009),Color("#A9B1B4"))
 	if not Settings.pc_detail:   # nor do these stand still there
 		for x in [-.366,.366]:
 			cushion(Vector3(x,1.237,-.337),Vector3(.38,.03,.169),Color("#B98271"),.1)
@@ -268,7 +268,7 @@ func liner(prop: Node3D, panel: MeshInstance3D, side: float, rear: bool) -> Mesh
 		# A short stalk and a dark rubber gasket set the glass back inside the wing mirror.
 		cushion(Vector3(side * 0.88, 0.875, -0.68), Vector3(0.15, 0.045, 0.075), Color("#493F47"))
 		cushion(Vector3(side * 0.975, 0.90, -0.68), Vector3(0.16, 0.099, 0.12), Color("#624754"))
-		cushion(Vector3(side * 0.975, 0.90, -0.618), Vector3(0.139, 0.076, 0.009), Color("#A3B8C2"))
+		cushion(Vector3(side * 0.975, 0.90, -0.618), Vector3(0.139, 0.076, 0.009), Color("#A7AFB2"))
 	var trim := finish(prop, "wagon inner door trim")
 	trim.reparent(panel, true)
 	return trim
