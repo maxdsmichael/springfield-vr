@@ -115,10 +115,12 @@ The Santa hat, pointed beard and fur collar follow the supplied winter model she
 Run from the project root using an imported town and the local guest scenes. Substitute the path to your Godot executable if needed.
 
 ```sh
-godot --xr-mode off --fixed-fps 36 --path godot res://town/main.tscn -- --pc-detail --christmas --run-shot-script res://tests/town/santa_play.gd
+godot --xr-mode off --fixed-fps 36 --path godot res://town/main.tscn -- --pc-detail --christmas --run-shot-script res://tests/town/santa_longplay.gd
 ```
 
 This desktop run starts a fresh in-memory round. It uses simulated head and hand poses, replies to the texts, opens their actual addresses in Maps, takes each labelled box and releases it over a waiting palm. The driver uses the left door and drives every stretch of road. From the Kwik-E-Mart the car goes north on Industrial Way to Summit Drive. After visiting the plant it continues east to Foundry Road and turns south toward Moe’s. He glances at SpringBell’s warning, then lets the banner slide away. Once the storm hits, the left hand steers while the right turns up the heat and selects defrost. Both hands return to the wheel before the bulletin. A second, smaller turn takes the temperature to hot. There are short cuts between the street and the activities. The route starts in daylight, heads west at sunset and ends at the church after dark. Homer replies to Marge from outside the church.
+
+The longer route brushes the sedan’s windshield before the first drive. After the handoff at the gate it visits security, works the three dials in Sector 7G and climbs to the office. The accelerated clock holds on the walk to the console so the next drive still catches sunset. The climate continues to run. To use the short console visit instead, change the script to `res://tests/town/santa_play.gd`.
 
 Keep the fixed rate so every frame has two physics steps. Add `--rehearse` after the script path to shorten pauses and foot travel during tests. Add `--uhd` to render at 3840 × 2160 with larger phone and dialogue textures even on a smaller display. The script prints chapter frames and stops if a grip, handoff, drive, arrival or star fails. It never reads or writes the player’s route.
 
