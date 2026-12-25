@@ -8,6 +8,8 @@ const NOTES := [0, 2, 4, 5, 7, 9, 12, 14, 16]
 const PAINT := preload("res://shaders/car_dirt.gdshader")
 const GLASS_PAINT := preload("res://shaders/car_glass_dirt.gdshader")
 const GRAIN := preload("res://shaders/road_grime.png")
+const OneDraw := preload("res://lib/one_draw.gd")
+const COLOURS := 16         # of one panel: car_dirt.gdshader has room for so many
 const DENSITY := 34.0       # ~2.9 cm wash resolution across body panels and windows
 const COLUMNS := 8
 const UPLOAD_INTERVAL := 1.0 / 22.0
@@ -213,10 +215,45 @@ func dress_drawing() -> void:
 			var plain := mesh.get_surface_override_material(i) as BaseMaterial3D
 			if plain and plain.vertex_color_use_as_albedo:
 				mesh.set_surface_override_material(i, _glossy(_coats[mesh], plain))
+		_join(mesh)
+		for i in mesh.mesh.get_surface_count():
 			var paint := mesh.get_surface_override_material(i) as ShaderMaterial
 			if paint and paint.shader in [GLASS_PAINT, Stuff.version(GLASS_PAINT)]:
 				panes.append(i)
 		mesh.set_meta("glass_surfaces", panes)
+
+
+# A drawn panel has a surface for each of its paints, up to fourteen, and each was a draw of its own, in the picture and again
+# in every map of the sun's shadow. All but the glass is one now. The first paint stays, and knows the colours of the others.
+func _join(mesh: MeshInstance3D) -> void:
+	var skins := []
+	var worn: Array[ShaderMaterial] = []
+	var colours := PackedColorArray()
+	for i in mesh.mesh.get_surface_count():
+		var paint := mesh.get_surface_override_material(i) as ShaderMaterial
+		if paint == null:
+			return
+		if paint.shader != Stuff.version(PAINT):
+			worn.append(paint)
+			continue
+		if skins.is_empty():
+			worn.push_front(paint)
+		skins.append(i)
+		colours.append(paint.get_shader_parameter("colour"))
+	if skins.size() < 2 or skins.size() > COLOURS:
+		return
+	var was := mesh.mesh
+	mesh.mesh = OneDraw.surfaces(was, skins, not (roams and mesh == _car))    # the town cuts the wheels out of it, and no copy stays
+	for child in mesh.get_children():
+		if child is MeshInstance3D and child.mesh == was:       # its outline
+			child.mesh = mesh.mesh
+	for i in worn.size():
+		mesh.set_surface_override_material(i, worn[i])
+	worn[0].set_shader_parameter("many", true)
+	worn[0].set_shader_parameter("colours", colours)
+	worn[0].set_shader_parameter("colour", Color.WHITE)
+	var coat: Coat = _coats[mesh]
+	coat.materials.assign(coat.materials.filter(func(paint: ShaderMaterial) -> bool: return paint in worn))
 
 
 # The lacquer has to know how bright the sky is. A parked car rests, so the house tells it when the hour changes.

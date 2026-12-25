@@ -8,6 +8,10 @@ shader_type spatial;
 #ifdef STUFF
 #include "res://shaders/pc_stuff.gdshaderinc"
 uniform vec4 colour : source_color = vec4(1.0);
+// A whole panel in one draw: UV.x is the number of a corner's colour (CarWash._join).
+uniform bool many = false;
+uniform vec4 colours[16] : source_color;
+varying flat vec3 lacquered;
 #else
 render_mode cull_disabled, specular_disabled;
 #endif
@@ -30,6 +34,7 @@ void vertex() {
 	car_normal = mat3(rest_pose) * NORMAL;
 #ifdef STUFF
 	own = place(VERTEX, CUSTOM0);
+	lacquered = many ? colours[int(UV.x + 0.5)].rgb : colour.rgb;
 #endif
 }
 
@@ -66,7 +71,7 @@ void fragment() {
 		+ marks.r * 0.05 + low * low * (marks.g * 0.18 + fine.g * 0.06);
 	vec3 paint = COLOR.rgb;
 #ifdef STUFF
-	paint *= colour.rgb;
+	paint *= lacquered;
 	mud_density = 0.09 + low * low * (0.16 + 0.20 * arch) + low * low * low * (fine.g * 0.16 + marks.r * 0.10);
 	vec3 normal = NORMAL;
 	vec3 grained = paint;

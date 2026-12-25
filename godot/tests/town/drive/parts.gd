@@ -135,6 +135,8 @@ func _paints(car: Node3D) -> void:
 			_check(_washes(paint, wash._coats[part], CarWash.GLASS_PAINT if i in panes else CarWash.PAINT) and not paint in worn,
 					"%s: surface %d of %s wears a paint of its own that shows the dirt" % [title, i, part.name])
 			worn.append(paint)
+		if Stuff.on():
+			_check(part.mesh.get_surface_count() - panes.size() == 1, "%s: %s is one draw beside its glass" % [title, part.name])
 		var winds := "door front" in String(part.name)      # that glass is a part of its own, in the door's paint
 		_check(panes.size() == int(part == car.prop or "door rear" in String(part.name) or "liftgate" in String(part.name)), "and %d of them is glass" % panes.size())
 		if winds:
