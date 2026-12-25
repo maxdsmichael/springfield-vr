@@ -16,17 +16,20 @@ const PURPLE := Color("784f79")
 const PLUM := Color("523355")
 const INK := Color("271d30")
 const IVORY := Color("ffefd3")
+const OXBLOOD := Color("4d2029")
+const CORDOVAN := Color("921539")
+const BOTTLE := Color("13433f")
 # What each colour is painted on (docs/materials.md). One red is leather here and cloth there, so some pieces have
 # a table of their own.
-const MADE := {WOOD: "mahogany", CHESTNUT: "mahogany", WALNUT: "mahogany", SHADOW: "mahogany",
-		GILT: "brass", BRASS: "brass", IVORY: "wax"}
+const MADE := {OXBLOOD: "mahogany", WOOD: "mahogany", CHESTNUT: "mahogany", WALNUT: "mahogany", SHADOW: "mahogany",
+		GILT: "brass", BRASS: "brass", IVORY: "linen", LIGHT: "linen"}
 const MADE_BRAID := {BRASS: "carpet"}
 const MADE_DESK := {PLUM: "mahogany", PURPLE: "mahogany", INK: "mahogany", SHADOW: "mahogany", WALNUT: "mahogany",
 		BRASS: "brass", IVORY: "paper"}
 const MADE_INKWELL := {SHADOW: "mahogany", GILT: "brass", BRASS: "brass", INK: "glass"}
-const MADE_THRONE := {WINE: "leather", RUBY: "leather", SCARLET: "leather", WALNUT: "mahogany", GILT: "brass", BRASS: "brass"}
+const MADE_THRONE := {CORDOVAN: "leather", WINE: "leather", RUBY: "leather", SCARLET: "leather", WALNUT: "mahogany", GILT: "brass", BRASS: "brass"}
 const MADE_GUEST := {RUBY: "velvet", GILT: "brass", BRASS: "brass", WALNUT: "mahogany"}
-const MADE_DRAPES := {SHADOW: "velvet", WINE: "velvet", RUBY: "velvet", WALNUT: "mahogany", BRASS: "brass"}
+const MADE_DRAPES := {BOTTLE: "velvet", WALNUT: "mahogany", BRASS: "brass"}
 const OfficeSolids := preload("res://town/exteriors/solids.gd")
 const PlantWorks := preload("res://town/works/works.gd")    # its mouldings, lids and sheets of cloth and paper
 
@@ -53,7 +56,7 @@ func setup(_app: Node, lots: Array) -> void:
 		_b.made = MADE
 		_reception()
 		_drapery()
-		_b.made = MADE
+		_b.made = {SHADOW: "painted_wood"}
 		for x: float in [2.4, 6.0, 9.6]:
 			_grid(x)
 		_bake("Joinery", false)
@@ -132,14 +135,14 @@ func _panels(start: float, finish: float, count: int, low := true, high := true)
 			PlantWorks.mould(_office, Vector3(x,.568,0), Vector2(width-.1,.763), 0, [WALNUT, Vector2(0,0), Vector2(0,.031), Vector2(-.01,.0375),
 					Vector2(-.021,.0395), Vector2(-.032,.0365), Vector2(-.042,.028), Vector2(-.05,.014), Vector2(-.055,.014),
 					BRASS, Vector2(-.055,.0205), Vector2(-.063,.0225), Vector2(-.071,.0205), Vector2(-.071,.012),
-					WOOD, Vector2(-.085,.012), Vector2(-.115,.024), Vector2(-9,.024)])
+					OXBLOOD, Vector2(-.085,.012), Vector2(-.115,.024), Vector2(-9,.024)])
 		if high:
-			# A brass line with cut corners lies in the hollow, and the field inside it is cut to match.
+			# A raised fillet with cut corners lies in the hollow, and the field inside it is cut to match.
 			PlantWorks.mould(_office, Vector3(x,2.59,0), Vector2(width-.12,2.74), .0001, [WALNUT, Vector2(0,0), Vector2(0,.036), Vector2(-.011,.0435),
 					Vector2(-.024,.046), Vector2(-.037,.043), Vector2(-.049,.033), Vector2(-.058,.012),
 					WOOD, Vector3(-.11,.012,.098), Vector3(-.11,.021,.098), Vector3(-.1235,.0245,.09), Vector3(-.137,.021,.082),
-					Vector3(-.137,.006,.082), CHESTNUT, Vector2(-9,.006)], 1)
-			PlantWorks.mould(_office, Vector3(x,2.59,.004), Vector2(width-.25,2.61), .124, [BRASS, Vector2(0,0), Vector2(0,.038), Vector3(-.01,.0405,.118),
+					Vector3(-.137,.006,.082), OXBLOOD, Vector2(-9,.006)], 1)
+			PlantWorks.mould(_office, Vector3(x,2.59,.004), Vector2(width-.25,2.61), .124, [CHESTNUT, Vector2(0,0), Vector2(0,.038), Vector3(-.01,.0405,.118),
 					Vector3(-.02,.038,.112), Vector3(-.02,0,.112)], 1)
 	# The rails run on into a corner of the room, where those of the next wall meet them.
 	var from := start
@@ -172,7 +175,8 @@ func _walls() -> void:
 	_b.frame = Transform3D(Basis(Vector3.UP,PI/2),Vector3.ZERO)
 	_corners = [0.0, 3.0, 3.12, 10.0]
 	_panels(.13,2.95,2)
-	_panels(3.2,6.86,2,false)
+	_panels(3.2,6.86,2,false,false)
+	_watch_wall()
 	_panels(6.86,9.87,2)
 	_bracket(7.635,2.48)
 	_b.frame = Transform3D(Basis(Vector3.UP,-PI/2),Vector3(12,0,-10))
@@ -193,12 +197,7 @@ func _walls() -> void:
 			Vector2(-.035,.0985), Vector2(-9,.0985)])
 	PlantWorks.mould(_office, Vector3(6,2.535,0), Vector2(2.42,.035), .006, [GILT, Vector2(0,0), Vector2(0,.122), Vector2(-.004,.134), Vector2(-.012,.1395),
 			Vector2(-9,.1395)])
-	PlantWorks.mould(_office, Vector3(6,2.87,0), Vector2(1.7,.425), .02, [SHADOW, Vector2(0,0), Vector2(0,.052),
-			BRASS, Vector2(0,.071), Vector2(-.012,.0755), Vector2(-.024,.071), Vector2(-.024,.062), SHADOW, Vector2(-9,.062)], 4)
-	for x: float in [5.215,6.785]:
-		for y: float in [2.725,3.015]:
-			PlantWorks.head(_office, Vector3(x,y,.062), Vector3.BACK, .013, BRASS, 12)
-	_b.lettering("SECTOR 7G",Vector3(6,2.87,.0645),1.31,.165,LIGHT)
+	_fanlight()
 	# The approach and the reverse view of the portal use the same detailing.
 	for back: bool in [false,true]:
 		_b.frame = Transform3D(Basis(Vector3.UP,PI),Vector3(12,0,-3.12)) if back else Transform3D(Basis.IDENTITY,Vector3(0,0,-3))
@@ -208,7 +207,192 @@ func _walls() -> void:
 	_b.frame = Transform3D.IDENTITY
 
 
-# A plain paired sconce: two brass branches and ivory candles on a walnut plate.
+# The old closed-circuit sets sit in a library built out over the filing
+# chests. The channels are miniature drawings in the joinery mesh. No extra
+# cameras, render targets or per-frame updates for a room across town.
+func _watch_wall() -> void:
+	var b := _office
+	var saved := b.frame
+	var wall := saved*Transform3D(Basis.IDENTITY,Vector3(5.04,1.4,0))
+	b.frame = wall
+	_box(0,1.27,.06,3.57,2.54,.12,SHADOW)
+	for side: int in [-1,1]:
+		_box(side*1.755,1.27,.245,.082,2.54,.347,WALNUT)
+		_box(side*1.174,.976,.251,.078,1.95,.355,WOOD)
+		_box(side*1.755,1.27,.425,.039,2.53,.028,CHESTNUT)
+		for row in 4:
+			var y := .083+row*.454
+			_box(side*1.466,y,.255,.503,.044,.344,WOOD)
+			if row == 1+side:
+				_ledgers(side*1.466,y+.022,side)
+			else:
+				_spines(side*1.466,y+.022,6,row*3+side*5)
+	for y: float in [.056,1.9,2.476]:
+		_box(0,y,.276,3.62,.083,.383,WOOD)
+		_box(0,y+.02,.471,3.642,.035,.034,CHESTNUT)
+		_box(0,y-.024,.47,3.626,.016,.024,WALNUT)
+	_spines(0,1.942,41,5)
+	for row in 3:
+		for col in 3:
+			b.frame = wall*Transform3D(Basis.IDENTITY,Vector3((col-1)*.754,1.561-row*.578,.245))
+			_tube(row*3+col)
+	b.frame = saved
+	b.made = MADE
+
+
+# Slightly mixed heights and widths with grouped volumes of the same edition.
+func _spines(x: float, y: float, count: int, offset: int) -> void:
+	var jackets := [Color("4a6575"),OXBLOOD,Color("a84e30"),BOTTLE,PLUM,Color("6b3533"),Color("243451")]
+	var unit := (.496 if count == 6 else 3.39)/count
+	var edge := x-unit*count*.5
+	var editions := [1,1,1,6,0,4,3,3,3,3,5,2,0,0,4,3,2,2,1,6,6,4,2,5,5,5,5,1,2,6,3]
+	for i in count:
+		var key := absi(i+offset)
+		var right := x+unit*(i+1-count*.5)+(.01*sin(key*2.5) if i+1 < count else 0.0)
+		var series: int = editions[key%editions.size()]
+		var tint: Color = jackets[series]
+		var h := .311+.012*series+.008*sin(key)+(.061 if count > 6 else 0.0)
+		var z := .387+.009*cos(key*2.1)
+		var w := right-edge-.004
+		var mid := (right+edge)*.5
+		_box(mid,y+h*.5,z-.121,w,h,.242,tint)
+		for k: float in [.04,h-.033]:
+			_b.panel(mid,y+k,z+.003,w-.008,.009,BRASS)
+		_b.panel(mid,y+h-.096,z+.004,w-.012,.063,WALNUT)
+		_b.panel(mid,y+h-.09,z+.006,w-.021,.008,LIGHT)
+		edge = right
+
+
+# The large ledgers fit lying flat. Their pages show between the bindings.
+func _ledgers(x: float, y: float, side: int) -> void:
+	var bindings := [OXBLOOD,BOTTLE,PLUM,WOOD]
+	for i in (3 if side < 0 else 4):
+		var at := x+side*(.017 if i%2 else -.013)
+		var base := y+.082*i
+		var w := .407-.019*i
+		var tint: Color = bindings[i]
+		for height: float in [.005,.077]:
+			_box(at,base+height,.265,w,.01,.25,tint)
+		_box(at,base+.041,.265,w-.033,.072,.222,Color("e3bb82"))
+		_box(at+side*(w*.5-.006),base+.041,.265,.012,.072,.25,tint)
+
+
+func _tube(channel: int) -> void:
+	var b := _office
+	var steel := Color("505469")
+	var phosphor := [Color("337052"),Color("899ac4"),Color("2a464e"),Color("a5c1bc"),Color("c8ac66"),
+			Color("4e759f"),Color("48616d"),Color("827da0"),Color("263943")]
+	b.made = {INK:"dull_plastic",steel:"painted_metal"}
+	PlantWorks.mould(b,Vector3.ZERO,Vector2(.75,.574),.019,[INK,Vector2(0,-.13),Vector2(0,.17),steel,
+			Vector2(-.013,.183),Vector2(-.026,.183),INK,Vector2(-.035,.17),Vector2(-9,.17)],2)
+	PlantWorks.mould(b,Vector3(-.018,0,.173),Vector2(.66,.507),.098,[INK,Vector2(0,0),steel,
+			Vector2(-.009,.011),phosphor[channel],Vector2(-.024,.021),Vector2(-.045,.024),Vector2(-9,.024)],4)
+	for y: float in [-.17,-.095]:
+		b.turn(Vector3(.337,y,.173),Vector3.BACK,[steel,Vector2(.025,0),Vector2(.025,.027),INK,Vector2(.021,.032),Vector2(0,.032)],10)
+		b.panel(.337,y+.007,.208,.006,.024,IVORY)
+	b.panel(.337,.008,.178,.023,.012,SCARLET)
+	for i in 6:
+		b.panel(.337,.08+i*.02,.177,.039,.006,steel)
+	b.frame.origin += b.frame.basis*Vector3(-.018,0,.197)
+	b.made = {}
+	_channel(channel)
+	# A pair of short highlights following the bevel of the curved glass.
+	for i in 2:
+		PlantWorks.stroke(b,Vector3(-.256+i*.044,.127,.019),-.53,0,.076,.012 if i else .03,.009,Color("aad4ce"))
+
+
+func _channel(index: int) -> void:
+	var b := _office
+	var glow := Color("b9ffa3")
+	match index:
+		0: # The employee who should be monitoring the plant is playing patience.
+			for i in 6:
+				var x := -.224+i*.089
+				for j in (i%4)+1:
+					b.panel(x,-.033-j*.031,.002+j*.002,.072,.091,Color("8b343c"))
+					b.panel(x,-.033-j*.031,.003+j*.002,.055,.074,Color("dd7361"))
+				if i > 1:
+					b.panel(x,.132,.003,.074,.102,IVORY)
+					PlantWorks.stroke(b,Vector3(x,.132,.005),PI/4,-.016,.016,.032,.032,INK if i%2 else RUBY)
+		1: # A paired silhouette from the cooling pond.
+			b.panel(0,-.131,.002,.588,.09,BOTTLE)
+			for side: int in [-1,1]:
+				var axis := Vector3(side*.115,0,.004)
+				PlantWorks.stroke(b,axis,0,-.118,.03,.206,.107,SHADOW)
+				PlantWorks.stroke(b,axis,0,.03,.135,.107,.139,SHADOW)
+				PlantWorks.stroke(b,axis+Vector3.BACK*.002,0,.093,.129,.14,.15,RUBY)
+				PlantWorks.stroke(b,axis+Vector3.BACK*.002,0,-.113,.026,.09,.036,Color("ada6b6"))
+		2: # The reactor trace.
+			for i in range(-4,5):
+				b.panel(i*.057,0,.002,.003,.36,Color("4a7871"))
+			for i in range(-3,4):
+				b.panel(0,i*.055,.003,.542,.003,Color("4a7871"))
+			var trace := PackedVector3Array()
+			for i in 44:
+				trace.append(Vector3(-.267+i*.0124,.12*sin(i*.462)*cos(i*.146),.01))
+			b.pipe(trace,.006,.006,glow,4)
+		3: # Hallway camera looking into the lift.
+			b.panel(.038,-.015,.002,.272,.307,INK)
+			for s: int in [-1,1]:
+				b.panel(.038+.056*s,-.018,.004,.106,.267,Color("68848a"))
+				PlantWorks.stroke(b,Vector3(.038+.08*s,-.141,.006),s*1.09,-.098,0,.011,.011,INK)
+			b.panel(.038,.131,.005,.081,.018,LIGHT)
+			b.panel(-.139,-.026,.005,.027,.053,INK)
+		4: # Radiation warning on the center set.
+			b.turn(Vector3.BACK*.003,Vector3.BACK,[INK,Vector2(.038,0),Vector2(0,0)],12)
+			for sector in 3:
+				for i in 6:
+					var angle := sector*TAU/3+i*PI/18
+					var a := Vector3.RIGHT.rotated(Vector3.BACK,angle)
+					var c := Vector3.RIGHT.rotated(Vector3.BACK,angle+PI/18)
+					var z := Vector3.BACK*.003
+					b.face(z+a*.055,z+a*.171,z+c*.171,INK,z+c*.055)
+		5: # Stock ticker.
+			var last := Vector3(-.246,-.098,.007)
+			for i in 10:
+				var h := .038+.021*i+.021*(i%2)
+				b.panel(last.x,-.163+h*.5,.003,.036,h,Color("293960"))
+				var next := Vector3(last.x+.048,last.y+(.076 if i%2==0 else -.026),last.z)
+				b.strut(last,next,.006,LIGHT,5)
+				last = next
+		6: # Closed circuit test pattern.
+			var bars := [IVORY,LIGHT,Color("6ee0de"),glow,PURPLE,SCARLET,Color("343e87")]
+			for i in 7:
+				b.panel((i-3)*.08,.032,.003,.08,.301,bars[i])
+			b.panel(0,-.15,.003,.524,.061,INK)
+		7: # The factory clock.
+			b.turn(Vector3.BACK*.002,Vector3.BACK,[INK,Vector2(.194,0),Vector2(.173,0),IVORY,Vector2(0,0)],32)
+			for hour in 12:
+				PlantWorks.stroke(b,Vector3.BACK*.005,hour*PI/6,.131,.16,.012,.012,INK)
+			PlantWorks.stroke(b,Vector3.BACK*.006,1.12,-.02,.101,.018,.012,INK)
+			PlantWorks.stroke(b,Vector3.BACK*.008,-.56,-.026,.145,.012,.006,INK)
+		8:
+			b.panel(0,0,.005,.166,.114,INK)
+			b.lettering("7G",Vector3.BACK*.008,.124,.085,glow)
+
+
+# A semicircular glazed transom over the doors, with radial muntins.
+# The original wall and door frame take the entire load.
+func _fanlight() -> void:
+	var center := Vector3(6,2.53,.064)
+	var arch := PackedVector3Array()
+	var previous := center+Vector3.RIGHT
+	for i in 33:
+		var angle := i*PI/32
+		var ray := Vector3(cos(angle),sin(angle),0)
+		arch.push_back(center+ray*1.064)
+		if i:
+			_b.face(center,previous,center+ray,Color("598c91") if i <= 8 or i > 24 else Color("84bbbd"))
+		previous = center+ray
+		if i in [8,24]:
+			_line(center,center+ray*1.015,.052,WALNUT)
+	_office.pipe(arch,.093,.093,WALNUT,10)
+	_office.pipe(Transform3D(Basis.IDENTITY,Vector3.BACK*.091)*arch,.014,.014,CHESTNUT,6)
+	_office.turn(center,Vector3.BACK,[WALNUT,Vector2(.141,0),Vector2(.141,.058),Vector2(.125,.076),
+			BRASS,Vector2(.084,.076),Vector2(.061,.096),Vector2(0,.096)],16)
+
+
+# One pleated silk lamp on each pier.
 func _bracket(x: float, y: float) -> void:
 	if not _office_sconce:
 		_office_sconce = _draw_bracket()
@@ -218,36 +402,35 @@ func _bracket(x: float, y: float) -> void:
 func _draw_bracket() -> OfficeSolids:
 	var b := OfficeSolids.new()
 	b.made = MADE
-	var out := PackedVector3Array([Vector3.ZERO,Vector3.BACK])
-	b.sweep(out, [WALNUT, Vector2(.243,0), Vector2(.243,.062), Vector2(.238,.073), Vector2(.226,.08), Vector2(.213,.078), Vector2(.205,.07),
-			Vector2(.196,.068), Vector2(.17,.078), Vector2(0,.09)], 52, Vector2(.5,1), Vector3.RIGHT)
-	b.sweep(out, [BRASS, Vector2(.156,.07), Vector2(.156,.09), Vector2(.149,.1), Vector2(.13,.106), Vector2(.105,.106), Vector2(.088,.113),
-			Vector2(.05,.13), Vector2(0,.136)], 48, Vector2(.44,1), Vector3.RIGHT)
-	b.turn(Vector3(0,-.018,.118), Vector3.BACK, [BRASS, Vector2(.03,0), Vector2(.031,.012), Vector2(.026,.024), Vector2(.016,.032), Vector2(.012,.037),
-			Vector2(.0135,.043), Vector2(.0095,.05), Vector2(0,.052)], 20)
-	for s: int in [-1,1]:
-		b.pipe(OfficeSolids.flow([Vector3(.008*s,-.015,.12), Vector3(.05*s,-.08,.19), Vector3(.11*s,-.1,.243), Vector3(.14*s,-.055,.262),
-				Vector3(.14*s,.055,.262)], 4), .014, .0105, BRASS, 12)
-		# A drip pan with a cup in it, a stout candle whose rim has begun to melt, and the flame.
-		b.turn(Vector3(.14*s,.05,.262), Vector3.UP, [BRASS, Vector2(.011,0), Vector2(.021,.009), Vector2(.018,.015), Vector2(.034,.021), Vector2(.066,.026),
-				Vector2(.086,.036), Vector2(.092,.047), Vector2(.0895,.05), Vector2(.078,.041), Vector2(.05,.034), Vector2(.05,.056),
-				Vector2(.0525,.061), Vector2(.0505,.065), Vector2(.044,.064)], 28)
-		b.turn(Vector3(.14*s,.05,.262), Vector3.UP, [IVORY, Vector2(.044,.05), Vector2(.0432,.2), Vector2(.0465,.21), Vector2(.0465,.222),
-				Vector2(.041,.23), Vector2(.031,.226), Vector2(.014,.219), Vector2(0,.219)], 20)
-		b.turn(Vector3(.14*s,.05,.262), Vector3.UP, [INK, Vector2(.003,.215), Vector2(.003,.236), LIGHT, Vector2(.011,.234), Vector2(.02,.247),
-				Vector2(.0225,.263), Vector2(.0185,.284), Vector2(.01,.31), Vector2(.003,.33), Vector2(0,.335)], 14)
+	b.sweep(PackedVector3Array([Vector3.ZERO,Vector3.BACK]), [WALNUT, Vector2(.202,0), Vector2(.202,.06),
+			Vector2(.176,.075), BRASS, Vector2(.151,.075), Vector2(.135,.093), Vector2(.085,.088), Vector2(0,.124)], 20, Vector2(.52,1), Vector3.RIGHT)
+	b.pipe(OfficeSolids.flow([Vector3(0,-.032,.09),Vector3(0,-.094,.164),Vector3(0,-.084,.258),Vector3(0,.006,.282)],4),.02,.015,BRASS,8)
+	var stem := Vector3(0,0,.282)
+	b.turn(stem,Vector3.UP,[BRASS, Vector2(0,-.187),Vector2(.026,-.155),Vector2(.019,-.121),
+			Vector2(.016,-.06),Vector2(.061,-.021),Vector2(.063,.003),Vector2(.038,.033),Vector2(.104,.067),
+			GILT,Vector2(.157,.067),Vector2(.157,.083),Vector2(.139,.085),Vector2(0,.089)],16)
+	var folds: Array[PackedVector3Array] = []
+	for layer: Vector2 in [Vector2(.156,.08),Vector2(.118,.212),Vector2(.086,.406)]:
+		var loop := PackedVector3Array()
+		for i in 32:
+			var radius := layer.x-(i%2)*.015
+			loop.append(stem+Vector3(radius*cos(i*PI/16),layer.y,-radius*sin(i*PI/16)))
+		folds.append(loop)
+	b.skin(folds,PackedColorArray([LIGHT,LIGHT,IVORY]),Vector3.UP)
+	b.turn(stem,Vector3.UP,[GILT,Vector2(.073,.395),Vector2(.089,.4),Vector2(.09,.414),IVORY,Vector2(0,.414)],16)
 	return b
 
 
 func _processional() -> void:
+	_compass_carpet()
 	for s: int in [-1,1]:
 		# Carpet braid sits through the runner's top so neither face fights it.
 		_b.made = MADE_BRAID
 		for dx: float in [.666,.718,.751]:
-			_box(6+dx*s,.011,-3.475,.027 if dx == .718 else .009,.010,6.819,BRASS)
+			_box(6+dx*s,.011,-1.88,.027 if dx == .718 else .009,.010,3.62,BRASS)
 		# The chevrons are woven in: flat strokes that end in a point.
 		_b.frame = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(6,.0172,0))
-		for j in 17:
+		for j in 9:
 			for arm: int in [-1,1]:
 				PlantWorks.stroke(_office, Vector3(s*.65,.28+j*.39,0), s*(PI/2+arm*1.01), -.005, .108, .018, .007, BRASS)
 		_b.frame = Transform3D.IDENTITY
@@ -264,9 +447,40 @@ func _processional() -> void:
 			column.stamp(_b, Transform3D(Basis.IDENTITY,Vector3(x,0,z)))
 
 
+# One woven field between the two pairs of columns. The three-way points
+# meet along shared edges, so the needlework stays flat from across the room.
+func _compass_carpet() -> void:
+	var b := _office
+	var teal := Color("33847e")
+	var indigo := Color("3d2453")
+	var gold := Color("eeb555")
+	b.made = {teal:"carpet", indigo:"carpet", gold:"carpet", WINE:"carpet", IVORY:"carpet"}
+	PlantWorks.lay(b,Vector3(6,.002,-5.17),Vector2(2.94,3.24),0,[indigo,Vector2(0,0),Vector2(0,.02),Vector2(-.1,.02),
+			gold,Vector2(-.125,.02),WINE,Vector2(-.217,.02),indigo,Vector2(-.25,.02),teal,Vector2(-9,.02)])
+	b.frame = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(6,.026,-5.17))
+	for i in 8:
+		var axis := Vector3.UP.rotated(Vector3.BACK,i*PI/4)
+		var tip := axis*(1.11 if i%2 == 0 else .72)
+		var left := axis.rotated(Vector3.BACK,PI/8)*.308
+		var right := axis.rotated(Vector3.BACK,-PI/8)*.308
+		b.face(Vector3.ZERO,right,tip,indigo)
+		b.face(Vector3.ZERO,tip,left,PLUM)
+		var hub := Vector3.BACK*.004
+		b.face(hub,hub+right*.63,hub+axis*.392,gold)
+		b.face(hub,hub+axis*.392,hub+left*.63,IVORY if i%2 == 0 else WINE)
+	b.turn(Vector3.FORWARD*.002,Vector3.BACK,[indigo,Vector2(.844,0),Vector2(.79,0)],48)
+	b.turn(Vector3.BACK*.008,Vector3.BACK,[indigo,Vector2(.093,0),Vector2(.071,0),gold,Vector2(0,0)],16)
+	b.frame = Transform3D.IDENTITY
+
+
 # A stepped foot, a cap that flares towards the ceiling, and three reeds up every side of the shaft.
 func _dress_column() -> OfficeSolids:
 	var b := OfficeSolids.new()
+	# A satin finish under the fluting keeps the bare shaft from reflecting
+	# the whole ceiling bulb into the visitor's eyes.
+	var shaft := Color("b5865d")
+	b.made = {shaft: "stone"}
+	b.box(Vector3(0,2.124,0),Vector3(.456,3.445,.456),shaft)
 	b.made = MADE
 	PlantWorks.lay(b, Vector3.ZERO, Vector2(.56,.56), .02, [WALNUT, Vector2(0,0), Vector2(0,.236), Vector2(-.006,.251), Vector2(-.016,.259),
 			BRASS, Vector2(-.004,.261), Vector2(.004,.267), Vector2(.008,.28), Vector2(.005,.296), Vector2(-.005,.306), Vector2(-.022,.308),
@@ -335,7 +549,79 @@ func _desk() -> void:
 			for line in 6:
 				PlantWorks.printed(b, PlantWorks.block(-.012-line%2*.012,.062-line*.021,.18-line%2*.03,.0035), size, curl, .0006, INK)
 	b.frame = Transform3D.IDENTITY
+	_writing_pad()
+	_telephone()
 	_quill_and_ink(Vector3(6.998,.84,-7.52))
+
+
+# The gold corner mounts stay clear of the loose folder and the mug. A
+# folded-back corner of the deed catches the light from the windows.
+func _writing_pad() -> void:
+	var b := _office
+	b.made = {BOTTLE: "leather", BRASS: "brass", GILT: "brass", IVORY: "paper", INK: "paper", RUBY: "wax"}
+	PlantWorks.lay(b,Vector3(5.9,.84,-7.858),Vector2(.804,.596),.023,[SHADOW,Vector2(0,0),
+			Vector2(0,.008),BRASS,Vector2(-.006,.012),BOTTLE,Vector2(-.012,.012),Vector2(-9,.012)])
+	b.frame = Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(5.9,.855,-7.858))
+	for side: int in [-1,1]:
+		for end: int in [-1,1]:
+			var at := Vector3(side*.388,end*.284,0)
+			var along := at-Vector3.RIGHT*side*.083
+			var down := at-Vector3.UP*end*.083
+			b.face(at,along if side == end else down,down if side == end else along,GILT)
+	b.frame = Transform3D(Basis(Vector3.UP,PI-.154)*Basis(Vector3.RIGHT,-PI/2),Vector3(5.911,.855,-7.86))
+	var size := Vector2(.29,.39)
+	var curl := Vector2(.002,.019)
+	PlantWorks.sheet(b,size,curl,IVORY)
+	for i in 8:
+		var span := .14 if i == 0 else (.154 if i == 7 else .224)
+		var y := .151 if i == 0 else .122-i*.023
+		PlantWorks.printed(b,PlantWorks.block(0,y,span,.011 if i == 0 else .003),size,curl,.0015,INK)
+	PlantWorks.printed(b,PlantWorks.block(.038,-.123,.14,.003),size,curl,.0015,INK)
+	var wax := PlantWorks.on_sheet(Vector2(-.078,-.118),size,curl,-.0015)
+	b.turn(wax,Vector3.BACK,[RUBY,Vector2(.034,0),Vector2(.033,.007),Vector2(.029,.011),
+			Vector2(.026,.011),Vector2(.024,.008),Vector2(0,.008)],18)
+	b.lettering("B",wax+Vector3.BACK*.011,.021,.028,GILT)
+	b.frame = Transform3D.IDENTITY
+
+
+# Rotary set with the dial canted towards the chair. The cord returns to the
+# base on the desk, leaving the moving drawers completely clear.
+func _telephone() -> void:
+	var b := _office
+	var bakelite := Color("302438")
+	b.made = {bakelite:"plastic",INK:"dull_plastic",GILT:"brass",BRASS:"brass",IVORY:"paper"}
+	var base := Transform3D(Basis(Vector3.UP,PI-.68),Vector3(5.028,.84,-7.62))
+	b.frame = base
+	PlantWorks.lay(b,Vector3.ZERO,Vector2(.288,.277),.055,[INK,Vector2(-.004,0),Vector2(0,.008),Vector2(0,.024),
+			BRASS,Vector2(-.004,.028),bakelite,Vector2(-.004,.034),Vector2(-.017,.052),Vector2(-.039,.063),Vector2(-9,.063)],4)
+	PlantWorks.lay(b,Vector3(0,.039,-.066),Vector2(.184,.104),.024,[bakelite,Vector2(0,0),Vector2(-.012,.124),
+			Vector2(-.022,.137),Vector2(-9,.137)])
+	for s: int in [-1,1]:
+		b.turn(Vector3(s*.135,.19,-.068),Vector3.DOWN,[bakelite,Vector2(0,-.036),Vector2(.027,-.029),
+				Vector2(.038,-.012),Vector2(.043,.022),Vector2(.056,.046),BRASS,Vector2(.056,.053),
+				INK,Vector2(.059,.056),Vector2(.059,.067),Vector2(.046,.075),Vector2(0,.075)],16)
+		for z: float in [-.101,-.031]:
+			b.turn(Vector3(s*.066,.15,z),Vector3.UP,[bakelite,Vector2(.016,0),Vector2(.01,.055),
+					BRASS,Vector2(.013,.06),Vector2(.009,.067),Vector2(0,.07)],8)
+	b.sweep(OfficeSolids.flow([Vector3(-.144,.187,-.068),Vector3(-.098,.198,-.068),Vector3(0,.202,-.068),
+			Vector3(.098,.198,-.068),Vector3(.144,.187,-.068)],3),[bakelite,Vector2(.033,0),Vector2(.022,.07),
+			Vector2(.022,.216),Vector2(.033,.29)],12,Vector2(.93,1.2))
+	var cord := OfficeSolids.flow([Vector3(-.167,.165,-.07),Vector3(-.222,.14,-.112),Vector3(-.267,.017,-.125),
+			Vector3(-.239,.011,.023),Vector3(-.18,.011,.062),Vector3(-.123,.031,.029)],22)
+	for i in range(1,cord.size()-1):
+		cord[i] += Vector3(.006*sin(i),.006*cos(i),.004*sin(i))
+	b.pipe(cord,.0038,.0038,INK,5)
+	# Circular brass finger wheel, paper number card and the return stop.
+	b.frame = base*Transform3D(Basis(Vector3.RIGHT,-1.05),Vector3(0,.102,.04))
+	b.turn(Vector3.ZERO,Vector3.BACK,[bakelite,Vector2(.088,-.089),Vector2(.098,-.015),Vector2(.094,-.002),
+			BRASS,Vector2(.087,.004),GILT,Vector2(.082,.007),Vector2(.041,.007),INK,Vector2(.039,.01),
+			Vector2(.032,.01),IVORY,Vector2(.03,.008),Vector2(0,.008)],28)
+	for i in 10:
+		var at := Vector3(.062,0,.007).rotated(Vector3.BACK,.328+i*.52)
+		b.turn(at,Vector3.BACK,[BRASS,Vector2(.013,0),Vector2(.012,.002),INK,Vector2(0,.002)],10)
+	PlantWorks.stroke(b,Vector3.BACK*.012,-1.865,.049,.098,.009,.016,BRASS)
+	b.lettering("1",Vector3.BACK*.01,.012,.022,INK)
+	b.frame = Transform3D.IDENTITY
 
 
 # A gilt tray in a dark rim, a squat bottle with a brass collar, and the quill.
@@ -378,7 +664,6 @@ func _chairs() -> void:
 	_b.frame = Transform3D(Basis.IDENTITY,Vector3(6,0,0))
 	_throne_seat()
 	_throne_back()
-	_quilting()
 	for s: int in [-1,1]:
 		_throne_arm(s*.41)
 	_b.frame = Transform3D.IDENTITY
@@ -411,97 +696,62 @@ func _throne_seat() -> void:
 			Vector2(-.16,.154), Vector2(-9,.155)], 5)
 
 
-# Where the leather of the back ends: level above the posts, with one soft swell between them.
-func _throne_crest(x: float) -> float:
-	return 1.873+.095*(1+cos(TAU*clampf(x/.62,-.5,.5)))
-
-
-# Two walnut posts with gilt caps, the carved rail that rides over them, and a padded reverse with a row of nails.
+# The silhouette from the entrance is a shallow, curved back between two much
+# taller wings. Keep the old chair and finials inside the new upholstery.
 func _throne_back() -> void:
 	var b := _office
+	PlantWorks.mould(b,Vector3(0,1.064,-9.27),Vector2(.856,2.054),.082,[WINE,Vector2(-9,-.036),Vector2(-.082,-.034),
+			Vector2(-.02,-.021),Vector2(0,.012),Vector2(0,.138),CORDOVAN,Vector2(-.019,.167),Vector2(-.06,.192),Vector2(-9,.192)],5)
 	for s: int in [-1,1]:
-		PlantWorks.lay(b, Vector3(s*.385,0,-9.185), Vector2(.16,.19), .014, [WALNUT, Vector2(0,.03), Vector2(0,1.88)])
-		PlantWorks.lay(b, Vector3(s*.385,1.911,-9.185), Vector2(.16,.17), .014, [GILT, Vector2(-.03,0), Vector2(.012,.001), Vector2(.018,.006), Vector2(.018,.012),
-				Vector2(.012,.018), Vector2(.002,.021), Vector2(0,.026), Vector2(0,.117), Vector2(.008,.121), Vector2(.012,.127), Vector2(.012,.133),
-				Vector2(.008,.139), Vector2(-.01,.143), Vector2(-.045,.147)])
-		b.turn(Vector3(s*.385,2.053,-9.185), Vector3.UP, [GILT, Vector2(.036,0), Vector2(.036,.006), Vector2(.022,.011), Vector2(.02,.018), Vector2(.032,.024),
-				Vector2(.045,.034), Vector2(.051,.048), Vector2(.049,.062), Vector2(.039,.077), Vector2(.022,.089), Vector2(.01,.097), Vector2(.0075,.105),
-				Vector2(0,.11)], 18)
-		# The padded roll that keeps the draught off his ears.
-		b.sweep(OfficeSolids.flow([Vector3(s*.392,.57,-9.055), Vector3(s*.4,1.0,-9.05), Vector3(s*.399,1.5,-9.052), Vector3(s*.392,1.868,-9.058)], 5),
-				[RUBY, Vector2(0,0), Vector2(.03,.004), Vector2(.046,.02), Vector2(.052,.07), Vector2(.058,.4), Vector2(.06,.75), Vector2(.056,1.1),
-				Vector2(.05,1.24), Vector2(.042,1.28), Vector2(.024,1.296), Vector2(0,1.3)], 14)
-	var line := PackedVector3Array()
-	for i in 27:
-		var x := lerpf(-.31,.31,(i-1)/24.0) if i in range(1,26) else signf(i-1)*.476
-		line.push_back(Vector3(x,_throne_crest(x),-9.287))
-	PlantWorks.run(b, line, Vector3.BACK, [Vector2(0,.02), Vector2(.004,.034), Vector2(.016,.043), Vector2(.05,.047), Vector2(.175,.047), Vector2(.214,.043),
-			Vector2(.232,.034), Vector2(.24,.021), Vector2(.239,.01), Vector2(.231,.002), Vector2(.222,-.003), Vector2(.216,-.012), Vector2(.02,-.012),
-			Vector2(.008,-.008), Vector2(0,.002)], WALNUT)
-	b.pipe(Transform3D(Basis.IDENTITY,Vector3(0,-.012,.235))*line, .006, .006, GILT, 8)
-	var save := b.frame
-	b.frame = save*Transform3D(Basis(Vector3.UP,PI),Vector3(0,0,-9.27))
-	var rim := PackedVector2Array([Vector2(-.305,.06),Vector2(-.305,.06),Vector2(.305,.06),Vector2(.305,.06),Vector2(.305,1)])
-	for i in 25:
-		var x := lerpf(.305,-.305,i/24.0)
-		rim.push_back(Vector2(x,_throne_crest(x)))
-	rim.push_back(Vector2(-.305,1))
-	b.raise(rim, Vector2(.4,1.6), [WINE, Vector2(0,0), Vector2(0,.004), Vector2(.03,.014), Vector2(.1,.022), Vector2(.35,.028), Vector2(1,.03)])
-	for i in 18:
-		for s: int in [-1,1]:
-			PlantWorks.head(b, Vector3(s*.283,.13+i*.1,.0145), Vector3.BACK, .0115, GILT)
-	for i in range(-2,3):
-		PlantWorks.head(b, Vector3(i*.1,_throne_crest(i*.1)-.034,.0145), Vector3.BACK, .0115, GILT)
-	b.frame = save
+		_wing(s)
+	# Four deep pulls leave long, soft creases instead of a grid on the leather.
+	var facing := func(u: float, v: float) -> Vector3:
+		var x := .37*sin(PI*(u-.5))
+		var y := .565+1.5*(.5-.5*cos(PI*v))
+		var edge := smoothstep(0,.075,minf(2.065-y,.37-absf(x)))
+		var dx := absf(x)-.17
+		var dy := absf(y-1.31)-.274
+		var pull := .042*exp(-dx*dx/.006-dy*dy/.002)+.014*exp(-dx*dx/.00021-dy*dy/.034)
+		return Vector3(x,y,-9.081+edge*(.07-.014*cos(PI*x/.37)-pull))
+	PlantWorks.cloth(b,32,36,facing,CORDOVAN)
+	for x: float in [-.17,.17]:
+		for y: float in [1.036,1.584]:
+			b.turn(Vector3(x,y,-9.068),Vector3.BACK,[WINE,Vector2(.018,0),Vector2(.018,.013),Vector2(.012,.02),Vector2(0,.021)],12)
 
 
-# Leather pulled down to its buttons. Each diamond is a cushion with corners of its own, so the folds between them stay
-# sharp. Columns are .135 m wide and rows .143 m high; a button sits where the two add up to an even number.
-func _quilting() -> void:
-	var b := _office
-	for row in range(-1,11):
-		for column in range(-3,4):
-			if (row+column)%2 == 0:
-				continue
-			var diamond := func(u: float, v: float) -> Vector3:
-				var r := maxf(row-cos(PI*v),-.5)
-				var half := 1-absf(r-row)
-				var a := clampf(lerpf(column-half,column+half,.5-.5*cos(PI*u)),-2.74,2.74)
-				return _quilt(a,minf(r,(_throne_crest(a*.135)-.6537)/.14344))
-			var first := PlantWorks.cloth(b, 6, 8, diamond, RUBY)
-			# The folds are deep red and the crowns catch the light.
-			var hub := b.frame.affine_inverse()
-			for i in range(first,b._points.size()):
-				var p := hub*b._points[i]
-				var up := (p.z+9.085-.016*cos(PI*p.x/.812))/.036
-				b._colors[i] = WINE.lerp(RUBY,smoothstep(0,.4,up)).lerp(SCARLET,.75*smoothstep(.5,1,up))
-	for row in range(1,10):
-		for column in range(-2,3):
-			if (row+column)%2 == 0:
-				b.turn(_quilt(column,row), Vector3.BACK, [WINE, Vector2(.0175,-.002), Vector2(.016,.007), Vector2(.0095,.0115), Vector2(0,.0125)], 12)
+# Horizontal sections of the padded wing. The front edge flares both outwards
+# and towards the visitor. A continuous cord follows its rounded nose.
+func _wing(side: int) -> void:
+	var rings: Array[PackedVector3Array] = []
+	var tints := PackedColorArray()
+	var piping := PackedVector3Array()
+	# Each section gives the height, depth, half-width and outward sweep.
+	for section: Vector4 in [Vector4(.047,.24,.092,0),Vector4(.54,.252,.113,0),Vector4(.83,.302,.113,.021),
+			Vector4(1.05,.366,.118,.046),Vector4(1.56,.536,.121,.086),Vector4(1.96,.602,.122,.114),
+			Vector4(2.076,.612,.119,.124),Vector4(2.166,.571,.106,.119),Vector4(2.235,.438,.082,.104),
+			Vector4(2.266,.241,.048,.081),Vector4(2.273,0,0,.045)]:
+		var y := section.x
+		var depth := section.y
+		var half_width := section.z
+		var center := -9.30+depth*.5+maxf(0.0,.61-depth)*smoothstep(2.07,2.27,y)*.56
+		var loop := PackedVector3Array()
+		for p in OfficeSolids.plate(Vector2(half_width*2,depth),half_width*.86,4):
+			var fraction := .5-p.y/maxf(depth,.01)
+			var x := .39+section.w*fraction
+			loop.append(Vector3(side*x+p.x,y,center-p.y))
+		rings.append(loop)
+		tints.append(CORDOVAN)
+		piping.append(Vector3(side*(.39+section.w),y,center+depth*.5))
+	_office.skin(rings,tints,Vector3.UP)
+	_office.pipe(piping,.01,.007,RUBY,8)
 
 
-func _quilt(a: float, r: float) -> Vector3:
-	var x := a*.135
-	var y := .6537+.14344*r
-	var puff := pow(absf(sin(PI*(a+r)/2)*sin(PI*(a-r)/2)),.7)*smoothstep(0,.05,_throne_crest(x)-y)
-	return Vector3(x,y,-9.085+.016*cos(PI*x/.812)+.036*puff)
-
-
-# A walnut rail that ends in a scroll, on a turned brass post, with a pad to lean on.
 func _throne_arm(x: float) -> void:
 	var b := _office
-	var bar := Array(OfficeSolids.plate(Vector2(.08,.044),.014))
-	bar.reverse()
-	PlantWorks.run(b, PackedVector3Array([Vector3(x,.692,-9.11),Vector3(x,.692,-8.555)]), Vector3.LEFT, bar, WALNUT)
-	b.turn(Vector3(x,.672,-8.555), Vector3.RIGHT, [GILT, Vector2(0,-.0555), Vector2(.0065,-.0545), Vector2(.0105,-.052), Vector2(.0135,-.046), WALNUT, Vector2(.017,-.044), Vector2(.026,-.047),
-			Vector2(.036,-.044), Vector2(.0425,-.035), Vector2(.0425,.035), Vector2(.036,.044), Vector2(.026,.047), Vector2(.017,.044), GILT,
-			Vector2(.0135,.046), Vector2(.0105,.052), Vector2(.0065,.0545), Vector2(0,.0555)], 24)
-	b.turn(Vector3(x,.522,-8.606), Vector3.UP, [BRASS, Vector2(.032,0), Vector2(.032,.007), Vector2(.025,.013), Vector2(.016,.021), Vector2(.015,.029),
-			Vector2(.024,.044), Vector2(.029,.062), Vector2(.026,.082), Vector2(.017,.102), Vector2(.0135,.114), Vector2(.021,.12), Vector2(.0235,.128),
-			Vector2(.019,.136), Vector2(.015,.15)], 16)
-	PlantWorks.lay(b, Vector3(x,.712,-8.852), Vector2(.082,.41), .034, [GILT, Vector2(0,0), Vector2(.006,.001), Vector2(.008,.005), Vector2(.006,.009), Vector2(.001,.011),
-			RUBY, Vector2(.004,.013), Vector2(.009,.03), Vector2(.009,.05), Vector2(.003,.072), Vector2(-.01,.088), Vector2(-.026,.096), Vector2(-9,.099)], 5)
+	PlantWorks.lay(b,Vector3(x,.5,-8.777),Vector2(.166,.593),.065,[WINE,Vector2(0,0),CORDOVAN,
+			Vector2(.009,.073),Vector2(.008,.213),Vector2(-9,.213)],4)
+	b.turn(Vector3(x,.759,-9.081),Vector3.BACK,[CORDOVAN,Vector2(.093,0),Vector2(.109,.432),Vector2(.111,.592),
+			WINE,Vector2(.107,.613),Vector2(.112,.617),Vector2(.112,.625),CORDOVAN,Vector2(.101,.635),Vector2(.075,.644),Vector2(0,.651)],20)
 
 
 # A block with a cushion and a round-shouldered back. Seen from the door it shows a brass frame and three gilt buttons
@@ -601,22 +851,20 @@ func _curtain() -> OfficeSolids:
 		# Both sides and the hem turn back to the wall.
 		var z := -9.832+fold*lerpf(.05,.034,(y-.57)/3.4) if u > .001 and u < .999 and v > .001 else -9.985
 		return Vector3(lerpf(-.166,.166,t),y,z)
-	var first := PlantWorks.cloth(b, 56, heights.size()-1, pleats, WINE)
+	var first := PlantWorks.cloth(b, 56, heights.size()-1, pleats, BOTTLE)
 	for i in range(first,b._points.size()):
 		var p := b._points[i]
 		var fold := (p.z+9.832)/lerpf(.05,.034,(p.y-.57)/3.4)
-		b._colors[i] = SHADOW.lerp(WINE,smoothstep(0,.35,fold)).lerp(RUBY,.8*smoothstep(.3,1,fold))
+		b._colors[i] = Color("0a1721").lerp(BOTTLE,smoothstep(0,.45,fold)).lerp(Color("28705d"),.8*smoothstep(.4,1,fold))
 		if is_equal_approx(p.y,.658):
 			b._colors[i] = b._colors[i].darkened(.45)
 	return b
 
 
 func _grid(x: float) -> void:
-	_b.edge = .004
-	for dx: float in [-.39,.39]:
-		_b.box(Vector3(x+dx,2.4,-9.938),Vector3(.045,2.92,.016),SHADOW)
-	for dy: float in [1.68,3.11]:
-		for s: int in [-1,1]:
-			_b.box(Vector3(x+s*.19725,dy,-9.938),Vector3(.3405,.045,.016),SHADOW)
-			_b.box(Vector3(x+s*.60625,dy,-9.938),Vector3(.3875,.045,.016),SHADOW)
-	_b.edge = 0.0
+	# Matte painted stops cover the room's glossy centre bars. Butt the
+	# rails against the post so their exposed faces never overlap.
+	_box(x,2.4,-9.909,.072,2.925,.035,SHADOW)
+	for dy: float in [1.68,2.39,3.11]:
+		for side: int in [-1,1]:
+			_box(x+side*.396,dy,-9.909,.72,.071,.035,SHADOW)
