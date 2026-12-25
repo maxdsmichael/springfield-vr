@@ -1146,43 +1146,32 @@ func _alphabet_strip() -> void:
 
 
 func _plant() -> void:
-	_mount(16, 4.6, 3.02)
-	_hang(4.05, 0.62, 2.78, BLUE)
-	_text("SECTOR 7G", -0.33, 0, 2.95, 0.35, IVORY)
-	_arrow(1.59, 0, PI / 2, 0.35, GOLD)
-	# Suspended below the cross tray, over the split between the two bays.
-	_mount(16, 21.8, 3.02)
-	_hang(5.4, 0.64, 2.03, GREEN)
-	_arrow(-2.32, 0, PI, 0.37, GOLD)
-	_text("7G", -1.27, 0, 1.2, 0.42, IVORY)
-	stroke(_b, [Vector2(-.46, -.20), Vector2(-.46, .20)], .02, .0285, GOLD)
-	_text("MR. BURNS", 0.86, 0, 2.23, 0.27, IVORY)
-	_arrow(2.33, 0, PI * 0.25, 0.36, GOLD)
-	_mount(23.1, 7.3, 2.42, Vector3.RIGHT)
-	_plate(1.92, 0.44, RED)
-	_text("CAFETERIA CLOSED", 0, 0, 1.69, 0.18, IVORY)
-	_mount(24, 29.77, 2.55)
-	_plate(2.31, 0.28, RED, GOLD)
-	_text("22-F     MR. BURNS' OFFICE", 0, 0, 2.0, 0.167, IVORY)
-	# The backing reaches the existing sign panel. The raised face clears
-	# its three decorative blocks by 6 mm inside the original frame.
-	_mount(8.5, 29.95, 3.2)
-	_b.casing(Rect2(-1.72, -.32, 3.44, .64), [BLUE, Vector2(0, .026), Vector2(0, .0290), Vector2(-.0015, .0310), Vector2(-.005, .0320),
-			Vector2(-INF, .0320)], .03)
-	_b.box(Vector3(1.33, 0, 0.013), Vector3(0.55, 0.55, 0.026), INK)
-	_b.box(Vector3(-1.49, 0, 0.013), Vector3(0.15, 0.55, 0.026), INK)
-	for x: float in [-1.0, 1.0]:
-		for y: float in [-1.0, 1.0]:
-			screw(_b, Vector3(x * 1.675, y * .275, .0318), .011, x + y * .3)
-	_text("SECTOR", -0.57, 0, 1.96, 0.36, IVORY, 0.0345)
-	_text("7G", 1.03, 0, 1.03, 0.53, GOLD, 0.0345)
+	# Matte plate faces stay legible under the bright ceiling panels.
+	_b.made = {BLUE:"dull_plastic", GREEN:"dull_plastic", INK:"painted_metal",
+			GOLD:"painted_metal", IVORY:"painted_metal", STEEL:"steel"}
+	# One decision at the gap in the tank rail, then a name at each door.
+	_mount(16, 15.35, 2.93)
+	_hang(3.15, .45, 2.87, GREEN)
+	_arrow(-1.29, 0, PI, .232, GOLD)
+	_text("7G", -.86, 0, .52, .245, IVORY)
+	stroke(_b, [Vector2(-.45, -.13), Vector2(-.45, .13)], .014, .0285, GOLD)
+	_text("MR. BURNS", .345, 0, 1.34, .172, IVORY)
+	_arrow(1.29, 0, PI * .25, .226, GOLD)
+	_mount(24, 29.695, 2.55)
+	_plate(2.07, .258, INK, GOLD)
+	_text("C. MONTGOMERY BURNS", 0, 0, 1.88, .132, GOLD)
+	_mount(8, 23.005, 3.673)
+	_plate(3.07, .568, BLUE)
+	_text("SECTOR", -.47, 0, 1.72, .304, IVORY)
+	_text("7G", .95, 0, .788, .412, GOLD)
+	_b.made = MADE
 	_controls()
 
 
 func _controls() -> void:
 	_mount(8, 27.1, 1.9)
 	_plate(2.4, 0.17, INK, GOLD)
-	_text("SECTOR 7G", -0.57, 0, 1.02, 0.1, GOLD)
+	_text("LEX-1963", -0.57, 0, 1.02, 0.1, GOLD)
 	_text("DISTRICT", 0.31, 0, 0.5, 0.073, IVORY)
 	# Both lamps shine through the same lens, so the ring that holds it is on the plate.
 	_b.turn(Vector3(.68, 0, .0255), Vector3.BACK, [STEEL, Vector2(.0445, 0), Vector2(.0445, .0045), Vector2(.0425, .0080), Vector2(.0385, .0095),

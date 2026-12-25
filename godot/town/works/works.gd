@@ -828,8 +828,7 @@ func _gallery() -> void:
 	_structure.made = MADE_PLATES
 	for x: float in [-4.52, 4.52]:
 		_gallery_door(x)
-	_sign(Vector3(0, 4.521, 0), Vector2(5.296, 1.17), .062, IRON, IRON)
-	_structure.lettering("EAST GALLERY", Vector3(0, 4.775, 0.053), 4.43, 0.49, IVORY)
+	_vent(0, 4.746, 4.52, .858)
 	_structure.made = MADE
 	_vent(-2.32, 1.574, 2.26, 0.924)
 	_vent(0.416, 1.574, 2.26, 0.924)
@@ -1019,17 +1018,14 @@ func _corridor() -> void:
 		plate(_structure, Vector3.ZERO, Vector2(0.195, 2.849), .03, .012, .005, IRON)
 		for i in 4:
 			head(_structure, Vector3(0, (i - 1.5) * .84, .03), Vector3.BACK, .014, STEEL, 10)
-		_structure.frame = Transform3D(Basis(Vector3.UP, -side * PI / 2), Vector3(16 + side * 5.887, 0, -5.86))
-		_sign(Vector3(0, 1.573, -.013), Vector2(1.462, 0.976), .093, IRON, TEAL if side > 0 else COPPER)
-		_structure.lettering("EAST" if side > 0 else "WEST", Vector3(0, 1.76, 0.071), 1.139, 0.269, IVORY)
-		_structure.lettering("GALLERY" if side > 0 else "TANK HALL",
-				Vector3(0, 1.392, 0.071), 1.163, 0.162, IVORY)
 		_structure.frame = Transform3D.IDENTITY
-	# A continuous datum on the far wall makes the tall blue surfaces legible.
-	for y: float in [0.24, 1.055]:
-		_structure.panel(16.49, y, -29.984, 11.354, 0.105, STEEL)
-	_sign(Vector3(16.49, 1.743, -29.998), Vector2(4.853, 0.882), .055, IRON, TEAL)
-	_structure.lettering("NORTH HALL", Vector3(16.49, 1.743, -29.952), 3.988, 0.489, IVORY)
+	for y: float in [.24, 1.055]:
+		_structure.panel(16.49, y, -29.984, 11.354, .105, STEEL)
+	_security()
+	_standpipe()
+	_booth()
+	_service_doors()
+	_executive_door()
 	_structure.made = MADE
 	_vent_wall()
 	_grid_wall()
@@ -1043,25 +1039,299 @@ func _vent_wall() -> void:
 
 
 func _grid_wall() -> void:
-	# A blue service grid behind the 7G bay, with twin intake vents to its
-	# west. The chunky bars part around the hung sector sign, never across it.
-	_structure.frame = Transform3D(Basis.IDENTITY, Vector3(0, 0, -29.99))
+	# Service aisle behind the console. Broad enamel panels give the
+	# instruments a quiet background and leave the clerestory clear.
+	var b := _structure
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(0, 0, -29.993))
 	for y: float in [1.45, 3.15]:
 		_vent(2.0, y, 1.9, 1.0)
-	for i in 7:
-		var x := 3.55 + i * 1.22
-		if x > 6.5 and x < 10.5:
-			_grid_bar(x, 0.25, 2.55)
-			_grid_bar(x, 3.85, 5.3)
+	b.box(Vector3(7.16, 2.388, .014), Vector3(7.40, 4.54, .041), INK)
+	for i in 4:
+		var x := 4.412 + 1.832 * i
+		plate(b, Vector3(x, 2.38, .034), Vector2(1.814, 4.47), .018, .012, .004, TEAL)
+		for y: float in [.238, 3.949]:
+			for side: int in [-1, 1]:
+				head(b, Vector3(x + side * .81, y, .052), Vector3.BACK, .027, STEEL)
+	for y: float in [1.046, 3.764, 4.436]:
+		b.box(Vector3(7.144, y, .065), Vector3(7.44, .069, .053), IRON)
+	b.frame = Transform3D.IDENTITY
+
+
+# The entry shares the steelwork batch. Leave the centre of the counter
+# open for the loose clipboard, and the last clock slot for the player's card.
+func _security() -> void:
+	var b := _structure
+	b.edge = .003
+	for side: int in [-1, 1]:
+		b.frame = Transform3D(Basis(Vector3.UP, -side * PI/2), Vector3(16 + side * 5.9, 0, -3.40))
+		for y: float in [.17, .98, 2.87]:
+			b.box(Vector3(0, y, .013), Vector3(6.77, .092, .035), IRON)
+		b.box(Vector3(0, 1.066, .012), Vector3(6.77, .066, .026), TEAL)
+		if side < 0:
+			_clock_rack()
 		else:
-			_grid_bar(x, 0.25, 5.3)
-	for y: float in [1.35, 4.0, 4.95]:
-		_structure.box(Vector3(7.21, y, 0.018), Vector3(7.5, 0.07, 0.036), STEEL)
-	_structure.frame = Transform3D.IDENTITY
+			_passes()
+	# Rolled metal corner trim and a ribbed front below the desk.
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(20.15, 0, -3))
+	for s: int in [-1, 1]:
+		b.box(Vector3(0, .961, s * .404), Vector3(3.108, .083, .017), IRON)
+		b.box(Vector3(0, .976, s * .414), Vector3(3.112, .011, .009), SILVER)
+		b.box(Vector3(s * 1.552, .96, 0), Vector3(.02, .081, .795), IRON)
+		b.box(Vector3(s * 1.352, .504, 0), Vector3(.026, .828, .621), STEEL)
+	b.box(Vector3(0, .079, 0), Vector3(2.738, .144, .625), IRON)
+	plate(b, Vector3(0, .533, .296), Vector2(2.681, .747), .028, .014, .007, TEAL)
+	for i in range(-8, 9):
+		if absi(i) > 2:
+			b.box(Vector3(.151 * i, .534, .331), Vector3(.053, .664, .031), SILVER)
+	b.turn(Vector3(0, .542, .322), Vector3.BACK, [IRON, Vector2(.311, 0), Vector2(.311, .018),
+			GOLD, Vector2(.296, .03), INK, Vector2(.268, .034), Vector2(0, .034)], 32)
+	_trefoil(Vector3(0, .542, .354), .224, GOLD)
+	# A deep little beige CRT, angled towards the guard behind the counter.
+	b.frame = Transform3D(Basis(Vector3.UP, PI - .43), Vector3(21.046, 1, -2.986))
+	lay(b, Vector3.ZERO, Vector2(.414, .314), .04, [IRON, Vector2(0, 0), Vector2(0, .049),
+			STEEL, Vector2(-.045, .073), Vector2(-9, .073)])
+	b.box(Vector3(0, .259, -.033), Vector3(.396, .337, .348), SILVER)
+	plate(b, Vector3(0, .262, .079), Vector2(.529, .429), .172, .038, .017, IVORY)
+	plate(b, Vector3(0, .282, .252), Vector2(.443, .32), .018, .032, .007, IRON)
+	plate(b, Vector3(0, .282, .27), Vector2(.406, .287), .008, .047, .005, INK)
+	for i in 7:
+		b.panel(-.168 + i * .009, .382 - i * .021, .28, .033 + (i % 3) * .04, .006, TEAL)
+		b.panel(.096, .382 - i * .021, .28, .043, .006, SILVER)
+	b.panel(.182, .086, .254, .036, .017, TEAL)
+	for i in 8:
+		b.panel(0, .15 + i * .028, -.209, .285, .009, IRON)
+	b.frame = Transform3D.IDENTITY
+	b.edge = .008
 
 
-func _grid_bar(x: float, a: float, b: float) -> void:
-	_structure.box(Vector3(x, (a + b) / 2, 0.024), Vector3(0.075, b - a, 0.048), STEEL)
+func _passes() -> void:
+	var b := _structure
+	# Cover the pair of flat poster blocks with the visitor badge rack.
+	_sign(Vector3(.3, 1.75, .012), Vector2(2.47, 1.109), .082, IRON, STEEL)
+	b.lettering("VISITORS", Vector3(.3, 2.143, .086), 1.124, .144, IVORY)
+	for i in 8:
+		for j in 2:
+			var p := Vector3(i * .274 - .66, 1.851 - j * .354, .096)
+			head(b, p + Vector3.UP * .107, Vector3.BACK, .023, IRON)
+			if i + 2 * j in [1, 5, 6]:
+				continue
+			b.panel(p.x, p.y, p.z, .165, .224, IVORY)
+			b.panel(p.x, p.y + .058, p.z + .004, .159, .045, RED if j else TEAL)
+			b.panel(p.x, p.y + .098, p.z + .009, .047, .055, IRON)
+			b.lettering("%02d" % (1 + i + 8 * j), p + Vector3(0, -.043, .006), .121, .077, INK)
+	# The extinguisher, with a pressure dial and a hanging rubber hose.
+	var at := Vector3(-2.296, .452, .202)
+	b.turn(at, Vector3.UP, [IRON, Vector2(0, 0), Vector2(.141, 0), RED, Vector2(.16, .045),
+			Vector2(.16, .581), Vector2(.145, .637), Vector2(.077, .691),
+			IRON, Vector2(.047, .694), Vector2(.047, .792)], 18)
+	b.turn(at, Vector3.UP, [IVORY, Vector2(.163, .23), Vector2(.163, .46)], 18)
+	b.box(at + Vector3(0, .228, -.155), Vector3(.396, .1, .128), IRON)
+	b.box(at + Vector3(.11, .792, 0), Vector3(.31, .043, .054), RED)
+	b.turn(at + Vector3(0, .735, 0), Vector3.BACK, [IRON, Vector2(.056, 0), Vector2(.056, .106),
+			IVORY, Vector2(.042, .111), Vector2(0, .111)], 12)
+	stroke(b, at + Vector3(0, .735, .114), .78, 0, .034, .009, .003, INK)
+	b.pipe(Solids.bend([at + Vector3(0, .747, 0), at + Vector3(-.267, .747, 0),
+			at + Vector3(-.20, .31, .105)], .116), .021, .022, INK, 8)
+	b.turn(at + Vector3(-.201, .318, .101), Vector3(.121,-1,.2), [INK,
+			Vector2(.035, 0), Vector2(.073, .176)], 10)
+
+
+func _clock_rack() -> void:
+	var b := _structure
+	# Right on this face points north. The punch clock is at depth 3.60.
+	_sign(Vector3(-.31, 1.516, .004), Vector2(1.84, .887), .036, IRON, TEAL)
+	for i in 6:
+		var x := -1.033 + .099 * i
+		if i == 2:
+			continue
+		b.panel(x, 1.504, .089, .082, .18, IVORY)
+		b.panel(x, 1.566, .094, .077, .016, COPPER)
+		for j in 3:
+			b.panel(x, 1.462 + j * .029, .094, .061, .004, IRON)
+	for y: float in [1.42, 1.613]:
+		b.box(Vector3(-.7, y, .098), Vector3(.799, .021, .017), STEEL)
+	b.lettering("IN", Vector3(-.7, 1.728, .085), .21, .088, IVORY)
+	b.lettering("OUT", Vector3(-.7, 1.333, .085), .27, .088, IVORY)
+	# Brass edging around the live clock and rubber protection at the slot.
+	var dial := Vector3(.2, 1.61, .152)
+	b.hoop(dial, Vector3.BACK, .11, .008, SILVER, 20, 5)
+	for i in 12:
+		stroke(b, dial + Vector3.BACK * .004, i * PI/6, .084, .099, .006, .006, IRON)
+	for side: int in [-1, 1]:
+		plate(b, Vector3(.2 + side * .061, 1.4, .124), Vector2(.014,.135), .015, .006, .003, STEEL)
+
+
+# Trim the three blank sides of the riser. The live rain gauge and the
+# turning wheel on the east face still have their full contact area.
+func _standpipe() -> void:
+	var b := _structure
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(8.85, 0, -20.5))
+	for y: float in [.138, .953, 2.164, 3.31]:
+		b.box(Vector3(0, y, 0), Vector3(.546, .083, .65), IRON)
+		for s: int in [-1,1]:
+			for side: int in [-1,1]:
+				head(b, Vector3(.191 * side, y, s * .325), Vector3.BACK * s, .022, STEEL)
+	b.strut(Vector3(0, 3.395, 0), Vector3(0, 5.779, 0), .147, COPPER, 14)
+	b.turn(Vector3(0, 3.393, 0), Vector3.UP, [IRON, Vector2(.222, 0), Vector2(.222, .089),
+			STEEL, Vector2(.189, .103), Vector2(.183, .197), Vector2(.142, .201)], 14)
+	for s: int in [-1,1]:
+		b.frame = Transform3D(Basis(Vector3.UP, PI if s < 0 else 0.), Vector3(8.85, 0, -20.5 + s*.3))
+		plate(b, Vector3(0, 1.555, -.004), Vector2(.396, .919), .024, .025, .005, STEEL)
+		plate(b, Vector3(0, 1.706, .021), Vector2(.303, .306), .016, .007, .002, INK)
+		_trefoil(Vector3(0, 1.717, .039), .14, GOLD)
+		for i in 4:
+			b.panel(0, 1.234 + i * .06, .023, .271, .032, INK)
+	b.frame = Transform3D.IDENTITY
+
+
+# The two leaves are already in their pockets. The booth walls, the width
+# of the entrance and both sight lines through the sides live in the room spec.
+func _booth() -> void:
+	var b := _structure
+	b.made = MADE
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(8, 0, -23.10))
+	for y: float in [3.20, 4.36]:
+		b.box(Vector3(0, y, .012), Vector3(8.99, .113, .106), IRON)
+	b.box(Vector3(0, 3.673, .040), Vector3(3.16, .657, .092), INK)
+	for side: int in [-1, 1]:
+		b.box(Vector3(2.279 * side, 1.571, .013), Vector3(.116, 3.14, .097), IRON)
+		_shutter(3.339 * side, 2.012, 3.035, side)
+		_beacon(2.506 * side, 3.628)
+		# Opening above the return desk. The inner and outer lips meet
+		# through the wall. Nothing stands in the sight line.
+		var x := 4.4 * side
+		for d: float in [.48, 4.16]:
+			b.box(Vector3(x, 2.60, -d), Vector3(.194, 1.564, .111), IRON)
+		for y: float in [1.894, 3.30]:
+			b.box(Vector3(x, y, -2.35), Vector3(.21, .107, 3.73), IRON)
+			b.box(Vector3(x, y + .046, -2.35), Vector3(.222, .02, 3.73), STEEL)
+		for d: float in [1.72, 2.99]:
+			b.box(Vector3(x, 2.593, -d), Vector3(.144, 1.30, .061), IRON)
+		b.box(Vector3(x, 4.365, -2.30), Vector3(.204, .132, 4.52), IRON)
+		b.box(Vector3(x, .173, -2.355), Vector3(.172, .118, 4.36), IRON)
+		b.box(Vector3(x, 1.30, -2.355), Vector3(.174, .066, 4.36), SILVER)
+	# Grid over the operator, with the centre bay clear for the two tubes.
+	for i in range(-3, 4):
+		b.box(Vector3(i * 1.36, 4.392, -2.334), Vector3(.032, .021, 4.19), IRON)
+	for d: float in [.26, 1.3, 2.34, 3.39, 4.44]:
+		b.box(Vector3(0, 4.388, -d), Vector3(8.80, .024, .032), IRON)
+	for x: float in [-2.72, 2.72]:
+		b.box(Vector3(x, 4.353, -2.02), Vector3(.515, .073, 2.804), IRON)
+		for off: float in [-.11, .11]:
+			b.rod(Vector3(x + off, 4.31, -.72), Vector3(x + off, 4.31, -3.32), .052, IVORY, 8)
+	b.frame = Transform3D.IDENTITY
+
+
+# The black waist band and the three yellow vanes recur on the service
+# doors and on the two halves of the entry to the console.
+func _shutter(x: float, w: float, h: float, side: int) -> void:
+	var b := _structure
+	var save := b.frame
+	b.frame = save.translated_local(Vector3(x, .035, 0))
+	plate(b, Vector3(0, h * .5, .002), Vector2(w, h), .041, .036, .009, IRON)
+	plate(b, Vector3(0, h * .5, .041), Vector2(w - .118, h - .118), .026, .022, .006, TEAL)
+	b.panel(0, h * .385, .071, w - .119, h * .223, INK)
+	# Each painted stripe ends at the edge of the black field.
+	for i in 3:
+		var dx := w * .227
+		var p := Vector3(dx * (i - 1 - side * .369), h * .281, .075)
+		var right := Vector3.RIGHT * dx * .266
+		var up := Vector3(dx * side * .738, h * .208, 0)
+		b.face(p - right, p + right, p + right + up, GOLD, p - right + up)
+	_trefoil(Vector3(0, h * .724, .069), minf(w * .27, h * .182), GOLD)
+	for edge: int in [-1, 1]:
+		for y: float in [.123, h - .134]:
+			head(b, Vector3((w * .5 - .128) * edge, y, .067), Vector3.BACK, .02, STEEL)
+	var pull := Vector3((.245 - .5 * w) * side, h * .383, .075)
+	for s: int in [-1, 1]:
+		b.rod(pull + Vector3.UP * s * .167, pull + Vector3(0, s * .167, .078), .023, IRON)
+	b.rod(pull + Vector3(0, -.187, .078), pull + Vector3(0, .187, .078), .026, SILVER, 10)
+	b.frame = save
+
+
+func _trefoil(at: Vector3, r: float, color: Color) -> void:
+	var b := _structure
+	for layer in 2:
+		var paint := INK if layer == 0 else color
+		var centre := at + Vector3.BACK * .006 * layer
+		var delta := layer * .038
+		b.turn(centre, Vector3.BACK, [paint, Vector2(r * (.178 - delta), 0), Vector2(0, 0)], 16)
+		for k in 3:
+			var start := k * TAU / 3 + delta
+			var step := (PI / 3 - delta * 2) / 8.
+			for j in 8:
+				var a := Vector3.RIGHT.rotated(Vector3.BACK, start + j * step) * r
+				var z := a.rotated(Vector3.BACK, step)
+				var inner := .262 + delta
+				b.face(centre + a * inner, centre + a * (1 - delta), centre + z * (1 - delta), paint, centre + z * inner)
+
+
+func _beacon(x: float, y: float) -> void:
+	var b := _structure
+	plate(b, Vector3(x, y, 0), Vector2(.372, .193), .133, .036, .017, IRON)
+	var p := Vector3(x, y, .217)
+	b.turn(p, Vector3.UP, [IRON, Vector2(0, -.128), Vector2(.164, -.128), Vector2(.184, -.104),
+			Vector2(.184, -.05), SILVER, Vector2(.167, -.042), Vector2(.167, -.015),
+			RED, Vector2(.145, 0), Vector2(.14, .144), Vector2(.125, .18), Vector2(.094, .207), Vector2(0, .22)], 18)
+	b.ball(p + Vector3(-.071,.132,.119), Vector3(.022,.05,.012), IVORY, 8, 4)
+
+
+func _service_doors() -> void:
+	var b := _structure
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(16, 0, -29.992))
+	plate(b, Vector3(0, 1.234, 0), Vector2(2.944, 2.45), .046, .045, .01, INK)
+	b.frame.origin.z += .045
+	for s: int in [-1, 1]:
+		_shutter(s * .692, 1.372, 2.344, s)
+		b.box(Vector3(s * 1.492, 1.231, -.006), Vector3(.123, 2.452, .158), STEEL)
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(18.06, 0, -29.98))
+	_beacon(0, 2.04)
+	plate(b, Vector3(0, 1.37, -.025), Vector2(.227, .413), .073, .029, .008, IRON)
+	for i in 2:
+		b.turn(Vector3(0, 1.45 - i * .16, .05), Vector3.BACK, [STEEL, Vector2(.062, 0),
+				Vector2(.056, .018), RED if i else GOLD, Vector2(.041, .02), Vector2(0, .029)], 12)
+	b.frame = Transform3D.IDENTITY
+
+
+# Carry the office joinery out to the landing. A brass fan in the
+# pediment picks up the fanlight on the inside of the door.
+func _executive_door() -> void:
+	const WOOD := Color("62302a")
+	const EDGE := Color("9e5734")
+	const DARK := Color("321b24")
+	var b := _structure
+	b.made = {WOOD:"mahogany", DARK:"mahogany", EDGE:"mahogany", GOLD:"brass", INK:"painted_wood"}
+	b.frame = Transform3D(Basis.IDENTITY, Vector3(24, 0, -29.759))
+	for s: int in [-1, 1]:
+		var x := 1.25 * s
+		b.box(Vector3(x, 1.453, -.094), Vector3(.416, 2.9, .254), WOOD)
+		for i in range(-2, 3):
+			b.rod(Vector3(x + i * .065, .29, .024), Vector3(x + i * .065, 2.39, .024), .021, EDGE, 8)
+		for y: float in [.18, 2.425]:
+			b.box(Vector3(x, y, -.069), Vector3(.463, .262, .287), DARK)
+			b.box(Vector3(x, y + .102, -.066), Vector3(.481, .056, .305), EDGE)
+			b.box(Vector3(x, y - .044, -.061), Vector3(.471, .018, .299), GOLD)
+	b.box(Vector3(0, 2.634, -.04), Vector3(2.975, .50, .19), WOOD)
+	b.box(Vector3(0, 2.915, -.058), Vector3(3.19, .153, .307), DARK)
+	b.box(Vector3(0, 2.817, .072), Vector3(3.076, .051, .077), EDGE)
+	var at := Vector3(0, 2.94, -.17)
+	var foot := at + Vector3.BACK * .13
+	var arch := PackedVector3Array()
+	for i in 25:
+		var a := Vector3.RIGHT.rotated(Vector3.BACK, i * PI / 24.)
+		arch.append(foot + a * .866)
+		if i:
+			b.face(foot, arch[i-1], arch[i], DARK)
+	b.pipe(arch, .056, .056, EDGE, 8)
+	for i in range(-3, 4):
+		stroke(b, at + Vector3.BACK * .135, i * PI / 8., .05, .80, .022, .025, GOLD)
+	head(b, at + Vector3.BACK * .139, Vector3.BACK, .136, GOLD, 16)
+	# The existing runner continues through the door to the office rug.
+	for s: int in [-1, 1]:
+		for off: float in [.922, .994]:
+			b.box(Vector3(s * off, .008, 1.06), Vector3(.027, .003, 2.19), GOLD)
+	b.frame = Transform3D.IDENTITY
+	b.made = MADE
 
 
 func _windows() -> void:
