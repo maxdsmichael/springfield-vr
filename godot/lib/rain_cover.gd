@@ -24,7 +24,9 @@ func bake(house: House) -> void:
 	if house.layout.has("town_rooms"):
 		# Keep the original texel pitch at 742. Every outlying roof also
 		# shelters its occupants and any vessel carried through the door.
-		origin = Vector2(-256, -192)
+		# Shift by 512 whole rows to cover the north plant and its office.
+		# The southern lots still fit, and texel centres stay on the same grid.
+		origin = Vector2(-256, -240)
 		cells = 6144
 		span_m = cells * pitch
 		heights = Image.create_empty(cells, cells, false, Image.FORMAT_RH)

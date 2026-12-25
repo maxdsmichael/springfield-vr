@@ -357,16 +357,17 @@ func _lunch() -> void:
 
 func _plant(candidates: Array) -> void:
 	_rig.head.rotation = Vector3.ZERO
-	_rig.spawn(Vector3(177,GRADE,158), 0)
+	var lot: Dictionary = _app.lots[_app.index.plant]
+	_rig.spawn(Vector3(lot.entry.x, lot.floor, lot.street-5.7), 0)
 	await _frames(10)
-	# The tank rail at x=171.5 opens from z=140.5 to 142. Stay west of
-	# the valve pillar and operator stool, then return through the same gap.
-	var panel := Vector2(168.17,129.82)
-	var desk := Vector2(185,119.20)
-	for p: Vector2 in [Vector2(177,141.25), Vector2(168.17,141.25), panel,
-			Vector2(168.17,141.25), Vector2(177,141.25), Vector2(177,133.75),
-			Vector2(185,133.75), Vector2(185,124.8), desk]:
-		var goal := Vector3(p.x,GRADE,p.y)
+	# From the kerb through security. The gap in the tank rail is
+	# 14.75 m inside the entrance. Return through it to reach the office.
+	var panel := Vector2(-8.83,-26.18)
+	var desk := Vector2(8,-36.80)
+	for p: Vector2 in [Vector2(0,2), Vector2(0,-14.75), Vector2(-8.83,-14.75), panel,
+			Vector2(-8.83,-14.75), Vector2(0,-14.75), Vector2(0,-22.25),
+			Vector2(8,-22.25), Vector2(8,-31.2), desk]:
+		var goal: Vector3 = lot.entry + Vector3(p.x,0,p.y)
 		var body := _rig.body
 		var ticks := ceili((body.global_position.distance_to(goal)/2+1.4)*Engine.physics_ticks_per_second)
 		for i in ticks:

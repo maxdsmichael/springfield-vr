@@ -2,7 +2,7 @@
 # -- --run-shot-script res://tests/town/services.gd
 extends Node
 
-const ROOFS := 260
+const ROOFS := 263
 const EPS := 0.0001
 var _app
 var _grid
@@ -64,7 +64,7 @@ func _wait(seconds: float) -> void:
 
 func _inventory() -> bool:
 	var valid: bool = _grid.lot_count() == ROOFS and _app.lots.size() == ROOFS and _app.index.size() == ROOFS
-	_check(valid, "260 unique building meters, got %d" % _grid.lot_count())
+	_check(valid, "%d unique building meters, got %d" % [ROOFS, _grid.lot_count()])
 	if not valid:
 		return false
 	var bad := PackedStringArray()
@@ -78,7 +78,7 @@ func _inventory() -> bool:
 			_area += lot.roof_area
 	_check(bad.is_empty(), "roof, outlet and district registration mismatches %s" % [bad])
 	_check(_runoff.outlets.size() == 5 and _runoff.roof_area > 0 and absf(_grid._roof_area - _area) < EPS,
-			"742 uses five connected gutters, 259 separate roofs total %.2f m²" % _area)
+			"742 uses five connected gutters, %d separate roofs total %.2f m²" % [ROOFS-1,_area])
 	return true
 
 
@@ -90,7 +90,7 @@ func _instruments() -> void:
 	query.shape = box
 	query.collision_mask = Layers.WORLD | Layers.FURNITURE | Layers.HAND_WORLD
 	var space: PhysicsDirectSpaceState3D = _app.house.get_world_3d().direct_space_state
-	for at: Vector3 in [Vector3(3, .6, 10.73), Vector3(173.86, .6, 161)]:
+	for at: Vector3 in [Vector3(3, .6, 10.73), _app.lots[_app.index.plant].entry + Vector3(-3.14,.94,5)]:
 		query.transform = Transform3D(Basis.IDENTITY, at)
 		_check(space.intersect_shape(query, 1).is_empty(), "clear grass from shoes to hands at %s" % at)
 
@@ -212,7 +212,7 @@ func _services() -> void:
 		var returned: float = _grid.sewer(i, litres)
 		if absf(litres - 0.02) > EPS or returned != litres or not _meter_delta(i, meter, litres):
 			bad.append(_app.lots[i].id)
-	_check(bad.is_empty(), "all 260 supply and sewer hookups, mismatches %s" % [bad])
+	_check(bad.is_empty(), "all %d supply and sewer hookups, mismatches %s" % [ROOFS, bad])
 
 
 func _meter_delta(index: int, before: Dictionary, wanted: float) -> bool:
@@ -276,7 +276,7 @@ func _shower() -> void:
 	_check(tail.rain_mm_per_hour == 0 and tail.roof_rain_litres == wet.roof_rain_litres \
 			and tail.downspouts_flowing == ROOFS - 1 and tail.roof_film_litres < wet.roof_film_litres \
 			and _runoff.flow_lps > 0 and _app.channels._water.visible,
-			"rain stopped, 259 grid roofs and 742 still flowing from storage")
+			"rain stopped, %d grid roofs and 742 still flowing from storage" % (ROOFS-1))
 	_balance(tail, "tail")
 	_readings("tail")
 	await _settle()

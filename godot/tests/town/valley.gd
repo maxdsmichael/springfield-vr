@@ -95,11 +95,19 @@ func _walls(app: Node) -> int:
 	var open := []
 	var town := Shape.TOWN
 	var middle := town.get_center()
-	for i in 240:
+	var yard := Shape.Site.YARD
+	for i in 260:
 		var p := Vector2(lerpf(town.position.x + 1, town.end.x - 1, (i % 60) / 59.0), town.position.y if i < 60 else town.end.y)
 		if i >= 120:
 			p = Vector2(town.position.x if i < 180 else town.end.x, lerpf(town.position.y + 1, town.end.y - 1, (i % 60) / 59.0))
 		var inward := Vector2(0, signf(middle.y - p.y)) if i < 120 else Vector2(signf(middle.x - p.x), 0)
+		# The north edge goes round the works. Check both returns and
+		# the back of the yard instead of expecting a wall at the entrance.
+		if i < 60 and p.x > yard.position.x and p.x < yard.end.x:
+			p.y = yard.position.y
+		elif i >= 240:
+			p = Vector2(yard.position.x if i < 250 else yard.end.x, lerpf(yard.position.y+1, yard.end.y-1, (i%10)/9.))
+			inward = Vector2.RIGHT if i < 250 else Vector2.LEFT
 		var y: float = app.terrain.G + app.terrain.height(p.x, p.y) + 1.2
 		var from := p + inward * 2.0
 		var to := p - inward * 2.0

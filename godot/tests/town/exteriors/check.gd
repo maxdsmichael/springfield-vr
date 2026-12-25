@@ -1,10 +1,15 @@
 extends SceneTree
 
-const Exterior = preload("res://town/exteriors/exteriors.gd")
 const Batch = preload("res://town/exteriors/batch.gd")
 
 
-func _init() -> void:
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	# The grocery front loads the player, which needs the XR autoloads.
+	var Exterior: GDScript = load("res://town/exteriors/exteriors.gd")
 	# GDScript can abort an individual builder and still finish a street.
 	# Check each script before testing the combined batches.
 	for kind: String in Exterior.FRONTS:
@@ -17,11 +22,11 @@ func _init() -> void:
 			push_error("Missing landmark for " + key)
 			quit(1)
 			return
-	var buildings := Exterior.new()
+	var buildings: Node3D = Exterior.new()
 	var lots := []
 	for kind: String in ["school", "school-commons", "moes", "plant", "plant-office", "mansion", "kwik",
 			"milhouse", "flanders", "house", "office", "shop", "warehouse", "apartment"]:
-		var special := kind in Exterior.PAINT
+		var special: bool = kind in Exterior.PAINT
 		var x := 50.0 * lots.size()
 		lots.append({"id": kind, "kind": kind, "rect": Rect2(x, 0, 16, 12), "block": "one",
 				"height": 4.0 if special else 9.0, "floor": -0.34, "special": special,

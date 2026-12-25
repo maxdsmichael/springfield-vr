@@ -25,6 +25,7 @@ func setup(app: Node, lots: Array) -> void:
 	_lots = lots
 	_site = app.index.plant
 	var grade: float = lots[_site].floor
+	var shift: Vector3 = lots[_site].entry - Vector3(177,grade,156)
 	_trim.made = MADE
 	# Recessed flanges and hangers give the light source a real thickness
 	# when seen in stereo. Fixtures span the floor, between the cable trays.
@@ -32,7 +33,7 @@ func setup(app: Node, lots: Array) -> void:
 		for z: float in [130.5,138,145.5,152.5]:
 			if x == 169 and z > 136:
 				continue
-			var at := Vector3(x,grade+4.08,z)
+			var at := Vector3(x,grade+4.08,z) + shift
 			for side: float in [-1,1]:
 				_trim.box(at+Vector3(.78*side,.86,0),Vector3(.031,1.72,.031),Color("424156"))
 			_trim.box(at,Vector3(2.21,.13,.56),Color("464662"))
@@ -47,13 +48,13 @@ func setup(app: Node, lots: Array) -> void:
 	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tubes.bake(self, "Tube reflectors",lit,60)
 	_register(get_child(get_child_count()-1), false)
-	_light(Vector3(169,2.09,130.6),Color("ffe3b6"),3.75,1.34)
-	_light(Vector3(165.7,2.52,144),Color("8cd2ef"),6.7,2.5)
-	_light(Vector3(177,2.92,158),WARM,5.8,2.25,true)
-	_light(Vector3(184,2.0,162.72),COOL,5.2,1.85,true)      # under the lamp in the gatehouse (grounds.gd, _booth)
+	_light(shift + Vector3(169,2.09,130.6),Color("ffe3b6"),3.75,1.34)
+	_light(shift + Vector3(165.7,2.52,144),Color("8cd2ef"),6.7,2.5)
+	_light(shift + Vector3(177,2.92,158),WARM,5.8,2.25,true)
+	_light(shift + Vector3(184,2.0,162.72),COOL,5.2,1.85,true)      # under the lamp in the gatehouse (grounds.gd, _booth)
 	_site = app.index["plant-office"]
-	_light(Vector3(185,2.65,118.05), WARM,5.2,1.72)
-	_light(Vector3(185,2.25,123.35), Color("ffdfa5"),4.05,1.35)
+	_light(shift + Vector3(185,2.65,118.05), WARM,5.2,1.72)
+	_light(shift + Vector3(185,2.25,123.35), Color("ffdfa5"),4.05,1.35)
 	_site = app.index.mansion
 	_light(Vector3(-125,3.27,-91.5), WARM,6.6,3.5)
 	_light(Vector3(-125,3.4,-99.5), COOL,6.4,3.1)

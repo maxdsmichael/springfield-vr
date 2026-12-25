@@ -355,7 +355,7 @@ func _prepare_plan(roads: Dictionary, lots: Array) -> void:
 		Rect2(87.2, -36.0, 25.6, 26.0),     # the drive-in cinema behind it, fences and screen included
 		Rect2(-15.0, 70.5, 44.0, 20.5),     # Moe's Tavern, King Toot's and shop apron
 		Rect2(-16.1, 53.3, 72.2, 5.4),      # and its walk out to the pavement on both sides
-		Rect2(143.5, 102.5, 67.0, 64.5),    # Sector 7G plant, towers and utility yard
+		preload("res://town/works/site.gd").YARD,    # Sector 7G and utility yard
 		Rect2(79.5, 4.5, 6.5, 4.0),         # Shop parallel parking bay (row-10)
 		Rect2(74.8, -42.5, 11.2, 8.2),      # Apartment rear parking court (row-12)
 	]:

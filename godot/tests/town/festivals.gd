@@ -32,12 +32,25 @@ func run(town: Node) -> void:
 	var original: String = lights.holiday
 	var count := 0
 	var batches := lights.get_child_count()
+	var arch: MultiMesh = lights._greeting.get_node("Arch").multimesh
+	var gate: Vector3 = town.lots[town.index.plant].entry + Vector3.BACK * 8.04
+	var over := PhysicsRayQueryParameters3D.create(gate+Vector3(0,6,1), gate+Vector3(0,6,-1), Layers.WORLD)
+	var through := PhysicsRayQueryParameters3D.create(gate+Vector3(0,1.6,1), gate+Vector3(0,1.6,-1), Layers.WORLD)
 	_check(not lights.is_processing() and not lights.is_physics_processing(), "idle costs no ticks")
 	_check(town.streets.lamp_mounts.size() > 100, "street lights receive their own mounts")
 	_check(lights._wiring.size() > 30, "outlying districts participate")
 	lights.set_hour(23)
 	for id: String in ["christmas", "hanukkah", "holidays", "halloween", "july4", "none"]:
 		lights.set_holiday(id)
+		await get_tree().physics_frame
+		var greeting := id in ["christmas", "holidays"]
+		_check(lights._plant_name.is_visible_in_tree() != greeting and lights._greeting.is_visible_in_tree() == greeting,
+				"plant displays one sign for " + id)
+		_check(lights._greeting.get_node("Arch").multimesh == arch, "reuse the arch for " + id)
+		var space := get_viewport().world_3d.direct_space_state
+		var hit := space.intersect_ray(over)
+		_check(hit.get("collider") == lights._greeting if greeting else hit.is_empty(), "arch collision for " + id)
+		_check(space.intersect_ray(through).is_empty(), "unobstructed entrance for " + id)
 		var total := 0
 		for theme: String in lights.THEMES:
 			for i in 2:

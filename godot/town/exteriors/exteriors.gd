@@ -124,6 +124,8 @@ func setup(app: Node, lots: Array, windows: Array = []) -> void:
 		for lot: Dictionary in blocks[block]:
 			lights.lot(lot)
 			_build(lot)
+			if lot.id == "plant":
+				preload("res://town/exteriors/power_station.gd").new().build(self, lot, finish, lights)
 		if app.get("terrain"):
 			_shell.frame = Transform3D.IDENTITY
 			_shell.eave = INF
@@ -242,9 +244,6 @@ func _build(lot: Dictionary) -> void:
 	_drain(lot.outlet - center, h)
 	if _kind == "school":
 		preload("res://town/opening/music.gd").new().build(_shell, _detail, self, paint)
-	if _kind == "plant":
-		for x in [-11.0, 20.0]:
-			_tower(Vector3(x, 0, -36))
 
 
 # Every lot of a block draws into the same two batches, so _drain() takes the table off again at the end of each.
@@ -949,32 +948,3 @@ func _drain(outlet: Vector3, h: float, flush := false) -> void:
 	_shell.frame = base
 	_detail.frame = base
 	_made({})    # the drain is the last of every lot
-
-
-# A cooling tower: slanted legs in front of the dark air inlet, a smooth waisted shell and a thick rim. The mark on
-# it is painted by sky/cooling.gd, on a cone that is 6.055 wide at 29.65 and grows by .094 a metre. From 26.6 to 32.9
-# the shell keeps three centimetres inside that.
-func _tower(center: Vector3) -> void:
-	var skin := Color("#9889a1")
-	_shell.eave = INF     # smooth concrete, no tiles
-	var waist := Fittings.flow([Vector3(8.1, 3, 0), Vector3(6.51, 11, 0), Vector3(5.73, 18, 0), Vector3(5.62, 24, 0),
-			Vector3(5.735, 26.6, 0), Vector3(6.023, 29.65, 0), Vector3(6.325, 32.9, 0), Vector3(6.60, 35.8, 0)], 3)
-	var stops := [INK, Vector2(7.7, 0), Vector2(7.9, 2.1), _roof, Vector2(8.42, 2.0), Vector2(8.5, 2.08),
-			Vector2(8.5, 2.7), Vector2(8.42, 2.86), skin]
-	for p in waist:
-		stops.append(Vector2(p.x, p.y))
-	stops.append_array([_roof, Vector2(7.0, 35.8), Vector2(7.08, 35.88), Vector2(7.08, 36.52), Vector2(7.0, 36.6),
-			INK, Vector2(6.57, 36.6), Vector2(6.45, 36.4), Vector2(6.22, 31.3)])
-	_shell.turn(center, Vector3.UP, stops, 64)
-	for i in 32:
-		var foot := Vector3.BACK.rotated(Vector3.UP, TAU * (i / 2) / 16) * 8.25
-		var head := Vector3.BACK.rotated(Vector3.UP, TAU * (i / 2 + (.5 if i % 2 else -.5)) / 16) * 8.15
-		_shell.strut(center + foot, center + head + Vector3.UP * 2.05, .16, skin.darkened(.1), 10)
-	# Ribs stiffen the shell.
-	for i in 16:
-		var out := Vector3.BACK.rotated(Vector3.UP, TAU * (i + .5) / 16)
-		var side := Vector3.UP.cross(out) * .16
-		for j in waist.size() - 1:
-			var low := center + out * (waist[j].x + .015) + Vector3.UP * waist[j].y
-			var high := center + out * (waist[j + 1].x + .015) + Vector3.UP * waist[j + 1].y
-			_shell.face(low - side, low + side, high + side, skin.darkened(0.07), high - side)

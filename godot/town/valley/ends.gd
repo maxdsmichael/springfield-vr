@@ -88,6 +88,7 @@ func build(valley: Node3D, green: RefCounted) -> void:
 			if _floor._points:
 				_floor.bake(valley, "Paving %s %d" % [side[0], i], _town.landscape.outdoors, 0)
 				(valley.get_child(-1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gaps.north.append(Vector2(Shape.Site.YARD.position.x, Shape.Site.YARD.end.x))
 	_fence("north", Vector2(low.x, low.y), Vector2.RIGHT, Shape.TOWN.size.x, low.x, true)
 	_fence("east", Vector2(high.x, low.y), Vector2.DOWN, Shape.TOWN.size.y, low.y, false)
 	_fence("south", Vector2(low.x, high.y), Vector2.RIGHT, Shape.TOWN.size.x, low.x, false)

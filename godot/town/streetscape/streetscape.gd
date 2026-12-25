@@ -12,8 +12,7 @@
 #   - Enforces all road/sidewalk clearances (>= 2.0 m clear pedestrian sidewalk path, setbacks
 #     strictly in 6.0..7.5 m off road centers), lot entry walks (+-1.6 m around `entry.x`),
 #     roof drain lines (+-0.7 m around `outlet.x`), building footprints (`lot.rect`),
-#     742 Evergreen Terrace (`x: -11..21, z: -25..23`), and cooling towers (`(166,105)`,
-#     `(197,105)` r=9).
+#     742 Evergreen Terrace and the power station forecourt.
 #   - Exposes `set_night(share: float)` to fade warm emissive lantern globes in O(1) material
 #     updates with zero dynamic lights and zero scene-tree walks.
 extends Node3D
@@ -56,9 +55,6 @@ const TERRACE_TREES := {
 # What each species number above and in _build_block plants, and how wide its crown was drawn at size 1.
 const STREET_TREES: Array[StringName] = [&"oak", &"maple", &"poplar", &"birch", &"blossom"]
 const CROWNS := [2.45, 2.2, 1.22, 2.1, 2.0]
-const TOWER_A := Vector2(166.0, 105.0)
-const TOWER_B := Vector2(197.0, 105.0)
-const TOWER_RADIUS := 9.0
 
 const MAX_HERO_MAILBOXES := 8
 const MAX_HERO_DROPBOXES := 2
@@ -277,7 +273,7 @@ func _clear_previous_build() -> void:
 	# The greenway, tavern alley and loading aprons are used by pedestrians.
 	# The last two are the drives of the houses on either side of 742.
 	for bounds: Rect2 in [Rect2(-6,84.8,25,6.6), Rect2(-6,70,8.2,15), Rect2(92,4,16,7.3),
-			Rect2(4,21,4,53), Rect2(161,156,32,10.9),
+			Rect2(4,21,4,53), preload("res://town/works/site.gd").YARD.grow(5.0),
 			Rect2(-12.6,4,2.6,9.5), Rect2(44.2,4,2.6,9.5)]:
 		_keep_off_rects.append(bounds)
 	_building_rects.clear()
@@ -415,6 +411,8 @@ func _parse_lots_and_corridors(lots: Array, cols: int, rows: int) -> Array:
 				))
 
 		var ref_pt := rect.get_center() if has_rect else Vector2(entry_v.x, entry_v.z)
+		if ref_pt.y < _zs[0]:
+			continue   # no residential street furniture in the works yard
 		var ix := _find_block_index(ref_pt.x, _xs)
 		var iz := _find_block_index(ref_pt.y, _zs)
 		var b_idx := iz * cols + ix
@@ -464,7 +462,7 @@ func _floor_at(x: float, z: float) -> float:
 #   - `half_along`, `half_perp`: horizontal extents along sidewalk (+-X local) and perpendicular (+-Z local)
 #   - `roadward_ground_r`: pedestrian-height extent toward the sidewalk (must leave full 2.4m sidewalk clear!)
 #   - `outer_r`: full 3D bounding radius (including tree crown overhang / lamp arm!) tested against
-#     742 Evergreen Terrace, cooling towers, entry walks (+-1.6m), drain outlets (+-0.7m), and buildings.
+#     742 Evergreen Terrace, the works, entry walks (+-1.6m), drain outlets (+-0.7m), and buildings.
 func _is_spot_clear(
 	px: float, pz: float, to_road: Vector3,
 	own_road_coord: float, is_ew_edge: bool,
@@ -505,13 +503,7 @@ func _is_spot_clear(
 	if not beside_742 and KEEP_CLEAR_742.grow(outer_r + 0.16).has_point(p2):
 		return false
 
-	# 4. Hard exclusion: Cooling towers at (166, 105) and (197, 105) with radius 9 m.
-	if p2.distance_to(TOWER_A) < TOWER_RADIUS + outer_r + 0.28:
-		return false
-	if p2.distance_to(TOWER_B) < TOWER_RADIUS + outer_r + 0.28:
-		return false
-
-	# 5. World-aligned horizontal bounding box of the prop tested against every entry path (+-1.6m),
+	# 4. World-aligned horizontal bounding box of the prop tested against every entry path (+-1.6m),
 	#    every drain outlet (+-0.7m), and every building footprint (`lot.rect`).
 	var wx := half_along if is_ew_edge else half_perp
 	var wz := half_perp if is_ew_edge else half_along
@@ -536,7 +528,7 @@ func _is_spot_clear(
 		if outer_r > 0.9 and prop_box.grow(-0.25).intersects(br):
 			return false
 
-	# 6. Mutual spacing against previously placed props in this block.
+	# 5. Mutual spacing against previously placed props in this block.
 	var self_space := maxf(maxf(half_along, half_perp), roadward_ground_r)
 	for item: Array in placed:
 		var other_p: Vector2 = item[0]
@@ -548,7 +540,7 @@ func _is_spot_clear(
 
 
 # Verifies that an overhead wire span segment (a -> b) never crosses 742 Evergreen Terrace,
-# either cooling tower, or any building footprint.
+# the plant forecourt, or any building footprint.
 func _is_wire_span_clear(a: Vector2, b: Vector2) -> bool:
 	var span := a.distance_to(b)
 	if span < 7.0 or span > 39.0:
@@ -556,23 +548,12 @@ func _is_wire_span_clear(a: Vector2, b: Vector2) -> bool:
 	var pad_742 := KEEP_CLEAR_742.grow(0.45)
 	if _segment_hits_rect(a, b, pad_742):
 		return false
-	if _point_to_segment_dist(TOWER_A, a, b) < TOWER_RADIUS + 0.65:
-		return false
-	if _point_to_segment_dist(TOWER_B, a, b) < TOWER_RADIUS + 0.65:
+	if _segment_hits_rect(a, b, preload("res://town/works/site.gd").YARD.grow(5.0)):
 		return false
 	for br: Rect2 in _building_rects:
 		if _segment_hits_rect(a, b, br):
 			return false
 	return true
-
-
-static func _point_to_segment_dist(p: Vector2, a: Vector2, b: Vector2) -> float:
-	var ab := b - a
-	var len_sq := ab.length_squared()
-	if len_sq < 1e-6:
-		return p.distance_to(a)
-	var t := clampf((p - a).dot(ab) / len_sq, 0.0, 1.0)
-	return p.distance_to(a + ab * t)
 
 
 static func _segment_hits_rect(a: Vector2, b: Vector2, r: Rect2) -> bool:

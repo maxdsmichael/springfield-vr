@@ -1,5 +1,5 @@
 extends RefCounted
-## The two silhouettes seen through and beside the cooling towers.
+## The scrapyard and prison on the original industrial blocks.
 const Batch := preload("res://town/exteriors/batch.gd")
 const INK := Color("271f32")
 const CREAM := Color("efcf9c")

@@ -52,10 +52,7 @@ func setup(app: Node, _roads: Dictionary, lots: Array) -> void:
 		_body.collision_layer = Layers.FURNITURE | Layers.HAND_WORLD
 		_body.collision_mask = 0
 		add_child(_body)
-		_shell = Coachwork.Hull.new()
-		_detail = Coachwork.Hull.new()
-		_far = Coachwork.Hull.new()
-		_wheels.clear()
+		_new_row()
 		_ground = Batch.new()
 		match lot.id:
 			"kwik":
@@ -75,41 +72,77 @@ func setup(app: Node, _roads: Dictionary, lots: Array) -> void:
 				_pad(-1.25, rear, 8.34, 5.65, false)
 				_car(Vector3(-4.03, 0.009, rear), PI, SEDAN, Color("#bc869e"))
 				_car(Vector3(1.53, 0.009, rear), 0, VAN, Color("#e4dec8"))
-		_shell.bake(_body, "Coachwork", paint, NEAR)
-		var shell: GeometryInstance3D = _body.get_child(-1)
-		_far.bake(_body, "Far coachwork", paint, 194)
-		var far: GeometryInstance3D = _body.get_child(-1)
-		# One gives way to the other at the same step, without a margin: in between, neither would show.
-		shell.visibility_range_end_margin = 0
-		far.visibility_range_begin = shell.visibility_range_end
-		var copies := MultiMesh.new()
-		copies.transform_format = MultiMesh.TRANSFORM_3D
-		copies.mesh = wheel
-		copies.instance_count = _wheels.size()
-		for i in _wheels.size():
-			copies.set_instance_transform(i, _wheels[i])
-		var wheels := MultiMeshInstance3D.new()
-		wheels.name = "Wheels"
-		wheels.multimesh = copies
-		wheels.set_meta(&"no_ink", true)
-		wheels.visibility_range_end = shell.visibility_range_end
-		_body.add_child(wheels)
-		# bake() takes the shadow from all that is hidden far away. A car needs its own.
-		for part: GeometryInstance3D in [shell, far]:
-			part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_detail.bake(_body, "Brightwork", paint, NEAR)
-		# The bumpers stay as long as the body they are on. The far copy has bumpers of its own.
-		var bright: GeometryInstance3D = _body.get_child(-1)
-		bright.visibility_range_end = shell.visibility_range_end
-		bright.visibility_range_end_margin = 0
-		bright.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		_finish_row(_body, paint, wheel, NEAR)
+		if lot.id == "plant":
+			# A separate range keeps the employee cars in their distant
+			# model on the public road, including the stop at the booth.
+			var employees := Node3D.new()
+			employees.name = "East row"
+			_body.add_child(employees)
+			_new_row()
+			_shift_parking()
+			_finish_row(employees, paint, wheel, 17.)
 		_ground.bake(_body, "Pads", plain, 194)
 	_shell = null
 	_detail = null
 	_far = null
 	_ground = null
 	_body = null
+
+
+func _new_row() -> void:
+	_shell = Coachwork.Hull.new()
+	_detail = Coachwork.Hull.new()
+	_far = Coachwork.Hull.new()
+	_wheels.clear()
+
+
+func _finish_row(group: Node3D, paint: Material, wheel: Mesh, reach: float) -> void:
+	_shell.bake(group, "Coachwork", paint, reach)
+	var shell: GeometryInstance3D = group.get_child(-1)
+	_far.bake(group, "Far coachwork", paint, 194)
+	var far: GeometryInstance3D = group.get_child(-1)
+	# One gives way to the other at the same step, without a margin: in between, neither would show.
+	shell.visibility_range_end_margin = 0
+	far.visibility_range_begin = shell.visibility_range_end
+	var copies := MultiMesh.new()
+	copies.transform_format = MultiMesh.TRANSFORM_3D
+	copies.mesh = wheel
+	copies.instance_count = _wheels.size()
+	for i in _wheels.size():
+		copies.set_instance_transform(i, _wheels[i])
+	var wheels := MultiMeshInstance3D.new()
+	wheels.name = "Wheels"
+	wheels.multimesh = copies
+	wheels.set_meta(&"no_ink", true)
+	wheels.visibility_range_end = shell.visibility_range_end
+	group.add_child(wheels)
+	# bake() takes the shadow from all that is hidden far away. A car needs its own.
+	for part: GeometryInstance3D in [shell, far]:
+		part.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_detail.bake(group, "Brightwork", paint, reach)
+	# The bumpers stay as long as the body they are on. The far copy has bumpers of its own.
+	var bright: GeometryInstance3D = group.get_child(-1)
+	bright.visibility_range_end = shell.visibility_range_end
+	bright.visibility_range_end_margin = 0
+	bright.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
+# The office shares its asphalt with the employee lot. Leave the drive
+# through the east gate free and keep the spaces out of the delivery path.
+func _shift_parking() -> void:
+	const WIDTH := 2.84
+	const ROW := 28.65
+	const FRONT := -4.5
+	_ground.frame = Transform3D.IDENTITY
+	for i in 11:
+		var z := FRONT - i*WIDTH
+		_ground.box(Vector3(ROW,.009,z),Vector3(5.43,.004,.09),LAMP)
+		_ground.box(Vector3(ROW-2.7,.009,z),Vector3(.09,.004,.45),LAMP)
+	_ground.box(Vector3(ROW+2.7,.009,FRONT-5.*WIDTH),Vector3(.09,.004,10.*WIDTH),LAMP)
+	_car(Vector3(ROW,.003,FRONT-1.5*WIDTH), -PI/2., SEDAN, Color("#9d3e54"))
+	_car(Vector3(ROW-.06,.003,FRONT-4.5*WIDTH), PI/2., WAGON, Color("#6992ca"))
 
 
 func _pad(x: float, z: float, width: float, depth: float, parallel: bool) -> void:

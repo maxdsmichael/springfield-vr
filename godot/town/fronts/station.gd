@@ -10,8 +10,8 @@ extends RefCounted
 const Solids := preload("res://town/exteriors/solids.gd")
 const Flora := preload("res://town/flora/flora.gd")
 
-const C_WALL := Color("467c9c")
-const C_WALL2 := Color("316a8a")
+const C_WALL := Color("788fc0")
+const C_WALL2 := Color("526999")
 const C_TRIM := Color("b1d5da")
 const C_TRIM_INK := Color("203052")
 const C_PLINTH := Color("384e72")
@@ -19,8 +19,16 @@ const C_MULL: Color = Color(0.125, 0.115, 0.105)
 const C_PORT: Color = Color(0.808, 0.455, 0.153)
 const C_PORT2: Color = Color(0.722, 0.400, 0.141)
 const C_PORT_D: Color = Color(0.478, 0.235, 0.071)
-const C_SIGN_BG := Color("ffde42")
-const C_SIGN_INK := Color("b51d28")
+const C_SIGN_BG := Color("ffcd43")
+const C_SIGN_INK := Color("18152a")
+const C_SNOW := Color("edf6ff")
+const C_PINE := Color("146343")
+const C_BOW := Color("c91d28")
+const C_ROOF_GREEN := Color("23624f")
+const C_ROOF_DARK := Color("153536")
+const PLATE := Vector3(-6.87,1.31,8.365)
+const PLATE_SIZE := Vector2(3.78,1.85)
+const ARCH_HEIGHT := 2.64
 const C_BOARD_G: Color = Color(0.180, 0.361, 0.251)
 const C_CREAM_LT: Color = Color(0.949, 0.890, 0.761)
 const C_BRONZE: Color = Color(0.541, 0.349, 0.141)
@@ -47,8 +55,8 @@ const C_RUBBER := Color("46465a")
 
 # What the gateway is made of (docs/materials.md).
 const MADE_GATE := {
-	C_TRIM_INK: "painted_metal", C_PLINTH: "painted_metal", C_GALV: "galvanised", C_SIGN_BG: "painted_metal",
-	C_SIGN_INK: "dull_plastic", C_IRON: "painted_metal", C_BAND: "painted_metal", C_STEEL: "painted_metal",
+	C_TRIM_INK: "painted_metal", C_PLINTH: "painted_metal", C_GALV: "galvanised", C_ROOF_GREEN: "painted_metal",
+	C_ROOF_DARK: "painted_metal", C_IRON: "painted_metal", C_BAND: "painted_metal", C_STEEL: "painted_metal",
 	C_RED: "painted_metal", C_CREAM: "painted_metal", C_GOLD: "painted_metal", C_BLUE: "painted_metal", C_SCREEN: "glass",
 }
 const MADE_OTHER := {C_STEEL: "concrete", C_GOLD: "glass"}      # the foot of a fence post, the lens of a beacon
@@ -67,21 +75,17 @@ const MADE := {
 }
 
 
-# Outer entrance, centred over the 7.28 m opening between the existing posts.
-# Its lower corners clear 4.4 m. Both service drives remain outside the sign.
+# Permanent gate hardware. Festivals switches the two signs as a pair.
 func gateway(b: RefCounted, fine: RefCounted) -> void:
 	var gate := _solids(MADE_GATE)
-	_fascia(gate)
 	# Grounds has the lower posts, the barriers, the booth and the fence as plain blocks, which is enough from far away.
 	# This is what one sees from near, and what throws the shadows: a skin a few millimetres larger, with round corners,
 	# seams and fittings.
 	for s: float in [-1.0, 1.0]:
-		_mast(gate, s * 3.64)
 		_striped_post(gate, s * 3.64)
 		_reader(gate, s * 3.64)
 		_barrier(gate, s * 3.64)
 	_booth(gate)
-	_board(gate, "EMPLOYEES ONLY", Vector3(-8.86, 1.69, 8.33), Vector2(4.83, .82), C_IRON, C_GOLD)
 	# Same street runs as Grounds._works, with gaps at the drain and the booth. The last number is the length of
 	# one bay between two posts.
 	var wire := _solids(MADE_GATE)
@@ -94,69 +98,87 @@ func gateway(b: RefCounted, fine: RefCounted) -> void:
 	wire.stamp(fine)
 
 
-func arch(x: float) -> Vector3:
-	return Vector3(x, 5.62-.092*x*x, 8.12)
+# The office puts the greeting up between the two posts for Christmas.
+# Keep the edges above the open barriers. Each letter follows the arch.
+static func arch(x: float) -> Vector3:
+	return Vector3(x, 5.13-.055*x*x, 8.12)
 
 
-# A closed sign of sheet steel. Rolled rims hold its two painted faces.
-func _fascia(gate: Solids) -> void:
-	for height: float in [.045, 1.695]:
-		var rings: Array[PackedVector3Array] = []
-		var tints := PackedColorArray()
-		for i in range(-1, 38):
-			var x := -3.6 + .2 * clampi(i, 0, 36)
-			var middle := arch(x) + Vector3(0, height, -.08)
-			var out := Vector3(.184 * x, 1, 0).normalized()      # square to the arch
-			var ring := PackedVector3Array()
-			for q in Solids.plate(Vector2(.09, .21), .036):
-				ring.push_back(middle + (out * q.x + Vector3.BACK * q.y if i in range(37) else Vector3.ZERO))
-			rings.push_back(ring)
-			tints.push_back(C_TRIM_INK)
-		gate.skin(rings, tints)
-	var front := _solids(MADE_GATE)
-	var low := Vector3.UP * .045
-	var high := Vector3.UP * 1.695
+func greeting(paint: Material) -> ArrayMesh:
+	var gate := Solids.new()
+	var stock := Color(C_SIGN_BG,.86)
+	var enamel := Color("b62f23",.94)
+	for x in [-3.64,3.64]:
+		_mast(gate,x)
 	for i in 36:
 		var a := arch((i-18)*.2)
-		var d := arch((i-17)*.2)
-		front.face(a + low, d + low, d + high, C_SIGN_BG, a + high)
-	_bent_type(front, "SPRINGFIELD", 4.86, 1.245, .605)
-	_bent_type(front, "NUCLEAR POWER PLANT", 6.52, .49, .447)
-	var rivet := _bolt(.014, C_GALV, 8)
-	for i in 12:
-		for height: float in [.045, 1.695]:
-			rivet.stamp(front, Transform3D(Basis.IDENTITY, arch(.6 * i - 3.3) + Vector3(0, height, .024)))
-	var bolt := _bolt(.024, C_GALV)
-	for s: float in [-1.0, 1.0]:
-		for h: float in [4.69, 5.87]:
-			for side: float in [-.056, .056]:
-				bolt.stamp(front, Transform3D(Basis.IDENTITY, Vector3(s * 3.64 + side, h, 8.146)))
-	# It says the same to those who leave.
+		var b := arch((i-17)*.2)
+		var top := Vector3.UP * ARCH_HEIGHT
+		var back := Vector3.FORWARD * .16
+		gate.face(a,b,b+top,stock,a+top)
+		gate.face(b+back,a+back,a+back+top,C_GOLD,b+back+top)
+		# A few settled drifts on top of the board.
+		var u := a + top + Vector3.UP*(.142+.038*sin(i*1.4))
+		var v := b + top + Vector3.UP*(.142+.038*sin((i+1)*1.4))
+		gate.face(a+top,b+top,v,C_SNOW,u)
+		gate.face(u,v,v+back,C_SNOW,u+back)
+		gate.face(v+back,u+back,a+top+back,C_SNOW,b+top+back)
+		for y in [.015,ARCH_HEIGHT-.02]:
+			gate.strut(a+Vector3.UP*y+back*.5,b+Vector3.UP*y+back*.5,.096,C_TRIM_INK,8)
+	for x in [-3.6,3.6]:
+		gate.box(arch(x) + Vector3(0,ARCH_HEIGHT*.5,-.08),Vector3(.047,ARCH_HEIGHT,.16),C_TRIM_INK)
+	var front := Solids.new()
+	_line(front, "SEASON'S GREETINGS FROM", Vector3(0,2.21,.022), 6.88, .56, enamel)
+	_line(front, "SPRINGFIELD", Vector3(0,1.45,.022), 4.66, .74, enamel)
+	_line(front, "NUCLEAR POWER PLANT", Vector3(0,.585,.022), 6.92, .72, enamel)
+	for i in front._points.size():
+		var p := front._points[i]
+		front._points[i] = arch(p.x) + Vector3(0,p.y,p.z)
 	front.stamp(gate)
-	front.stamp(gate, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 16.08)))
+	_greenery(gate)
+	return gate.mesh_with(paint)
 
 
-# Shape whole lines first to keep the font's spacing, then bend their vertices.
-func _bent_type(b: Solids, words: String, width: float, y: float, height: float) -> void:
-	var points := _cut(words, width, height, .026, false)
-	for i in points.size():
-		points[i] = arch(points[i].x) + Vector3(0, y + points[i].y, points[i].z - .001)
-	for i in range(0, points.size(), 3):
-		b.face(points[i], points[i+1], points[i+2], C_SIGN_INK)
+func _greenery(s: Solids) -> void:
+	# Two swags meet at the bow. The small coloured bulbs share the
+	# district circuit with the Christmas lights on the roof.
+	var lamps := [Color("ffd369"),Color("fd4649"),Color("6eff92"),Color("67a8ff")]
+	for side: float in [-1.,1.]:
+		var path := PackedVector3Array()
+		for i in 25:
+			var t := i/24.
+			var p := arch(3.55*side*t) + Vector3(0,-.068-.43*sin(PI*t),.032)
+			path.append(p)
+			if i%2:
+				s.ball(p+Vector3(0,-.045,.14),Vector3.ONE*.045,Color(lamps[(i/2)%4],.24),8,4)
+		s.pipe(path,.142,.104,C_PINE,8)
+		var centre := arch(0) + Vector3(0,-.093,.161)
+		var loop := PackedVector3Array()
+		for i in 17:
+			var a := TAU*i/16.
+			loop.append(centre+Vector3(side*.206*(1.-cos(a)),.11*sin(a)+.062*(1.-cos(a)),.066*sin(a)))
+		s.pipe(loop,.086,.086,C_BOW,8)
+		var start := centre + Vector3(.04*side,-.044,-.041)
+		var tail := start + Vector3(side*.20,-.47,.048)
+		var w := Vector3(.098*side,.027,0)
+		var cut := tail + Vector3.UP*.11
+		s.face(start-w,tail-w,cut,C_BOW,start+w)
+		s.face(cut,tail+w,start+w,C_BOW)
+		s.face(start+w,cut,tail-w,C_RED,start-w)
+		s.face(start+w,tail+w,cut,C_RED)
+	s.ball(arch(0)+Vector3(0,-.075,.223),Vector3(.139,.166,.114),Color("f63938"),12,8)
 
 
 # The square post that carries the sign, with a shoe, a cap against the rain and the two clamps.
 func _mast(s: Solids, x: float) -> void:
 	var at := Vector3(x, 0, 8.04)
 	var soft := Vector2.ONE * .035
-	_form(s, at, Vector2(.18, .18), soft, [C_TRIM_INK, Vector2(0, 2.92), Vector2(0, 6.19)])
-	_form(s, at, Vector2(.26, .19), soft, [C_PLINTH, Vector2(0, 2.92), Vector2(0, 2.985), Vector2(.006, 2.997),
-			Vector2(.018, 3.002), Vector2(.044, 3.024)])
-	_form(s, at, Vector2(.226, .22), soft * 1.5, [C_GALV, Vector2(INF, 6.172), Vector2(.004, 6.172), Vector2(0, 6.176),
-			Vector2(0, 6.200), Vector2(.008, 6.209), Vector2(.055, 6.228), Vector2(.085, 6.238), Vector2(INF, 6.241)])
-	for h: float in [4.69, 5.87]:
-		_form(s, at, Vector2(.224, .214), soft * 1.5, [C_PLINTH, Vector2(.024, h-.0725), Vector2(.007, h-.0705),
-				Vector2(0, h-.063), Vector2(0, h+.063), Vector2(.007, h+.0705), Vector2(.024, h+.0725)])
+	_form(s,at,Vector2(.18,.18),soft,[C_TRIM_INK,Vector2(0,2.92),Vector2(0,7.11)])
+	_form(s,at,Vector2(.222,.215),soft,[C_GALV,Vector2(0,7.10),Vector2(0,7.15),
+			Vector2(.05,7.22),Vector2(INF,7.22)])
+	for h: float in [4.69,6.88]:
+		_form(s,at,Vector2(.226,.216),soft,[C_PLINTH,Vector2(.024,h-.072),Vector2(0,h-.064),
+				Vector2(0,h+.064),Vector2(.024,h+.072)])
 
 
 # The striped post, with a steel shoe, bands of enamelled sheet and a lamp behind an amber lens.
@@ -219,7 +241,7 @@ func _barrier(s: Solids, x: float) -> void:
 		bolt.stamp(s, Transform3D(Basis(Vector3.UP, 0.0 if side > 0 else PI), at + Vector3(0, 1.285, side * .128)))
 	var layers := []
 	for i in 10:
-		layers.append_array([C_RED if i % 2 else C_CREAM, Vector2(0, 1.07 + .32 * i), Vector2(0, 1.39 + .32 * i)])
+		layers.append_array([C_IRON if i % 2 else C_GOLD, Vector2(0, 1.07 + .32 * i), Vector2(0, 1.39 + .32 * i)])
 	layers.append_array([C_IRON, Vector2(-.007, 4.264), Vector2(-.010, 4.272), Vector2(-.010, 4.318), Vector2(-.004, 4.338),
 			Vector2(.018, 4.350), Vector2(INF, 4.353)])
 	_form(s, at, Vector2(.134, .173), Vector2.ONE * .028, layers)
@@ -269,7 +291,7 @@ func _booth(s: Solids) -> void:
 			s.box(at + Vector3(0, y, side * 1.26), Vector3(2.9, .040, .050), C_GALV)
 			s.box(at + Vector3(side * 1.5, y, 0), Vector3(.050, .040, 2.4), C_GALV)
 	s.edge = 0.0
-	_board(s, "SECURITY   /   7G", at + Vector3(0, .73, 1.30), Vector2(2.63, .56), C_BLUE, C_CREAM)
+	_roof(s,at)
 	_desk(s, at)
 	# The door looks at the plant.
 	s.frame = Transform3D(Basis(Vector3.UP, PI), at)
@@ -352,15 +374,97 @@ func _desk(s: Solids, at: Vector3) -> void:
 	s.frame = Transform3D.IDENTITY
 
 
-# A sign of enamelled sheet over one of Grounds', with a pressed rim, four bolts and letters of its own.
-func _board(s: Solids, words: String, at: Vector3, size: Vector2, paint: Color, ink: Color) -> void:
-	_form(s, at, size + Vector2.ONE * .03, Vector2.ONE * .05, [ink, Vector2(INF, -.0425), Vector2(0, -.0425), Vector2(0, .058), Vector2(.004, .064),
-			Vector2(.012, .067), Vector2(.034, .067), Vector2(.040, .064), paint, Vector2(.041, .061), Vector2(INF, .061)], true)
-	_raised(s, words, at + Vector3(0, 0, .060), size.x - .23, size.y - .18, .012, ink)
-	var bolt := _bolt(.013, C_GALV, 10)
-	for x: float in [-1.0, 1.0]:
-		for y: float in [-1.0, 1.0]:
-			bolt.stamp(s, Transform3D(Basis.IDENTITY, at + Vector3(x * (size.x * .5 - .065), y * (size.y * .5 - .065), .061)))
+# The guard booth has a dark hipped roof with overhanging eaves.
+# A few courses carry the pitch around the corners.
+func _roof(s: Solids, at: Vector3) -> void:
+	var peak := at + Vector3.UP*4.14
+	var corners := [Vector3(-1.96,2.86,1.75),Vector3(1.96,2.86,1.75),
+			Vector3(1.96,2.86,-1.75),Vector3(-1.96,2.86,-1.75)]
+	for i in 4:
+		var a: Vector3 = at + corners[i]
+		var b: Vector3 = at + corners[(i+1)%4]
+		s.face(a,b,peak,C_ROOF_GREEN if i%2==0 else C_ROOF_DARK)
+		s.face(a,at + Vector3.UP*2.86,b,C_ROOF_DARK)
+		s.strut(a,b,.075,C_ROOF_DARK)
+		s.strut(a,peak,.047,C_ROOF_DARK)
+		for j in range(1,5):
+			s.strut(a.lerp(peak,.2*j),b.lerp(peak,.2*j),.017,C_ROOF_DARK,4)
+	s.box(peak,Vector3(.13,.09,.13),C_ROOF_DARK)
+
+
+# A small pressed steel plate on the chain link. The two rails catch
+# the studs through the mesh. The painted strokes sit above the night wash.
+func nameplate(paint: Material) -> ArrayMesh:
+	var s := Solids.new()
+	var stud := _bolt(.024,C_GALV,8)
+	for side in [-1.,1.]:
+		var at := PLATE + Vector3(1.74 * side,0,0)
+		s.box(at + Vector3.FORWARD * .077,Vector3(.084,2.12,.123),C_IRON)
+		for y in [-.79,.79]:
+			stud.stamp(s,Transform3D(Basis.IDENTITY,at + Vector3(0,y,.047)))
+	_form(s,PLATE,PLATE_SIZE,Vector2(.088,.088),[C_SIGN_INK,Vector2(INF,-.034),
+			Vector2(0,-.034),Vector2(0,.039),Vector2(.012,.052),Vector2(.043,.052),
+			Color(C_SIGN_BG,.87),Vector2(.049,.037),Vector2(INF,.037)],true)
+	# A couple of different weights and a wandering baseline, like the
+	# three lines of block lettering on a cel. There is no font texture.
+	var centre := PLATE + Vector3.BACK*.043
+	_line(s, "SPRINGFIELD", centre + Vector3.UP*.535, 3.24, .44, C_SIGN_INK)
+	_line(s, "NUCLEAR", centre, 2.28, .44, C_SIGN_INK)
+	_line(s, "POWER PLANT", centre + Vector3.DOWN*.535, 3.29, .44, C_SIGN_INK)
+	return s.mesh_with(paint)
+
+
+# Centre lines of the sign painter's strokes in tenths of a cap height.
+# Each pair is a point, starting in the bottom left corner of a letter.
+const STROKES := {
+	"S":[[6,8.7, 5,9.8, 2.4,10, .6,9.1, 0,7.4, .8,6, 5.2,4.3, 6,2.9, 5.6,1.1, 4,0, 1.4,.1, 0,1.5]],
+	"P":[[0,0, 0,10, 3.9,10, 5.6,9, 6,7.3, 5.6,5.7, 4.2,4.7, 0,4.7]],
+	"R":[[0,0, 0,10, 4,10, 5.8,8.7, 6,7, 5,5.4, 3,4.8, 0,4.8], [2.6,4.8, 6,0]],
+	"I":[[0,10, 0,0]],
+	"N":[[0,0, 0,10, 6,0, 6,10]],
+	"G":[[6,8.6, 5.1,9.8, 2.2,10, .6,8.7, 0,6, .1,3.2, .8,1.2, 2.5,0, 5,.2, 6,1.1, 6,4.6, 3.5,4.6]],
+	"F":[[0,0, 0,10, 5.8,10], [0,5.5, 4.7,5.5]],
+	"E":[[5.9,10, 0,10, 0,0, 6,0], [0,5.2, 4.7,5.2]],
+	"L":[[0,10, 0,0, 5.8,0]],
+	"D":[[0,0, 0,10, 3.5,10, 5.4,8.8, 6,6, 5.9,3, 5,1, 3,0, 0,0]],
+	"U":[[0,10, 0,2.7, .6,1, 2.2,0, 4,0, 5.5,1, 6,2.7, 6,10]],
+	"C":[[6,8.4, 4.9,9.8, 2.4,10, .6,8.8, 0,6.5, 0,3.1, .7,1.1, 2.4,0, 5,.2, 6,1.8]],
+	"A":[[0,0, 2.7,10, 3.7,10, 6.4,0], [1.1,3, 5.4,3]],
+	"W":[[0,10, 1.8,0, 4.2,6.9, 6.7,0, 8.5,10]],
+	"O":[[3,10, 4.8,9.6, 5.8,8, 6,4.6, 5.7,1.9, 4.4,.3, 2.2,0, .6,1.1, 0,3.6, .1,7.1, 1,9.3, 3,10]],
+	"T":[[0,10, 6,10], [3,10, 3,0]],
+	"M":[[0,0, 0,10, 3.9,4.5, 7.8,10, 7.8,0]],
+	"'":[[.5,10, 0,7.4]]
+}
+
+
+static func _line(s: Solids, words: String, at: Vector3, width: float, h: float, tint: Color) -> void:
+	var spacing := {"I":4., "W":12.5, "M":12., "'":4.35, " ":5.}
+	var length := -1.5
+	for letter in words:
+		length += spacing.get(letter,10.)
+	var step := width / length
+	var x := -width*.5 + step*1.25
+	var weight := minf(h*.103,step*1.29)
+	var up := (h - 2.*weight)*.1
+	for i in words.length():
+		var letter := words[i]
+		var ink := at + Vector3(x, -5.*up+.15*up*sin(i*2.3+at.y), 0.)
+		for stroke: Array in STROKES.get(letter, []):
+			var last := Vector3.ZERO
+			for j in range(0,stroke.size(),2):
+				var p := ink + Vector3(step*(stroke[j]+.19*sin(i*3.)*stroke[j+1]*.1), stroke[j+1]*up,0.)
+				if j:
+					var out := Vector3.BACK.cross(p-last).normalized()*weight
+					s.face(last-out,p-out,p+out,tint,last+out)
+				# Rounded joins keep the same bold weight around the bends.
+				var a := Vector3.RIGHT*weight
+				for k in 8:
+					var b := a.rotated(Vector3.BACK,TAU/8.)
+					s.face(p,p+a,p+b,tint)
+					a = b
+				last = p
+		x += spacing.get(letter,10.)*step
 
 
 # One run of the fence: a frame of steel tube, the wire with its fittings, and a coil of barbed wire along the top.
@@ -426,7 +530,7 @@ func _fence(tubes: Solids, s: Solids, diamonds: Solids, barb: Solids, run: Vecto
 
 # The big sign is bolted to the posts, so behind it the wire has to lie back against the rails.
 static func _lean(x: float) -> float:
-	return .025 * clampf((3.06 - absf(x + 8.86)) / .5, 0, 1)
+	return .025 * clampf((PLATE_SIZE.x*.5 + .45 - absf(x-PLATE.x)) / .45, 0, 1)
 
 
 # Two strands of woven wire make a row of diamonds. Each climbs in a flat spiral: across in front, back again behind,
@@ -569,16 +673,10 @@ static func _dusk(tint: Color, more := .25) -> Color:
 	return Color(tint.lightened(more), 252 / 255.0)
 
 
-# The gateway is drawn without the lights of the town. What shines there at night hangs here, just before its surfaces:
-# the sign, the two lenses, the readers, the letters, and the lamp in the booth.
+# The sign has its own district circuit in Festivals. The permanent
+# lights on the gate posts and in the booth stay here all year.
 func _gate_lights(frame: Transform3D, lights: Node) -> void:
 	var gate := frame.translated_local(Vector3.FORWARD * .065)
-	for side: Transform3D in [gate, gate * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 16.08))]:
-		for i in 36:
-			var a := arch((i - 18) * .2) + Vector3.BACK * .006
-			var d := arch((i - 17) * .2) + Vector3.BACK * .006
-			lights.highlight(side, a + Vector3.UP * .045, d + Vector3.UP * .045, d + Vector3.UP * 1.695, a + Vector3.UP * 1.695,
-					_dusk(C_SIGN_BG, 0))
 	# Radius, height, and how bright the lens is from there on. Its ribs stay a shade deeper.
 	var lens: Array[Vector3] = [Vector3(.1335, .130, .12)]
 	for i in 3:
@@ -600,8 +698,6 @@ func _gate_lights(frame: Transform3D, lights: Node) -> void:
 	var lamp := Vector3(7, 2.0585, 6.72)
 	lights.highlight(gate, lamp + Vector3(-.48, 0, -.095), lamp + Vector3(.48, 0, -.095), lamp + Vector3(.48, 0, .095),
 			lamp + Vector3(-.48, 0, .095), _dusk(C_CREAM))
-	lights.luminous(gate, "SECURITY   /   7G", Vector3(7, .73, 7.9735), 2.40, .38, C_CREAM)
-	lights.luminous(gate, "EMPLOYEES ONLY", Vector3(-8.86, 1.69, 8.4035), 4.60, .64, C_GOLD)
 
 
 # A security camera high over the entrance (above 2.5 m), on a swivel, under its own little roof.
@@ -695,7 +791,6 @@ func _portico(shell: RefCounted, detail: RefCounted, lights: Node) -> void:
 		var high: float = step[3]
 		_form(body, Vector3(0, 0, (front - .018) * .5), Vector2(step[0], front + .018), Vector2(0, step[4]), [step[5], Vector2(INF, low), Vector2(.014, low),
 				Vector2(.004, low + .004), Vector2(0, low + .014), Vector2(0, high - .024), Vector2(.007, high - .007), Vector2(.024, high), Vector2(INF, high)], false, 6)
-	_raised(fine, "ADMINISTRATION", Vector3(0.0, 2.87, 0.779), 2.70, 0.26, .021, C_CREAM_LT)
 	_raised(fine, "100", Vector3(0.0, 3.49, 0.709), 0.42, 0.16, .017, C_CREAM_LT)
 	# Two lamps in the ceiling over the step. They come on at dusk.
 	for s: float in [-1.0, 1.0]:
@@ -708,18 +803,16 @@ func _portico(shell: RefCounted, detail: RefCounted, lights: Node) -> void:
 	# Wayfinding on the left pylon, a dark sign so its letters glow at night.
 	_form(fine, Vector3(-1.725, 2.205, 0), Vector2(.65, .66), Vector2.ONE * .05, [C_BOARD_G, Vector2(0, .742), Vector2(0, .781), Vector2(.004, .787),
 			Vector2(.012, .790), Vector2(.017, .790), C_CREAM_LT, Vector2(.026, .790), C_BOARD_G, Vector2(INF, .790)], true, 5)
-	detail.lettering("SECTOR", Vector3(-1.725, 2.36, 0.793), 0.50, 0.15, C_CREAM_LT)
-	detail.lettering("7G", Vector3(-1.725, 2.14, 0.793), 0.26, 0.20, C_CREAM_LT)
-	detail.lettering("VIA LOBBY", Vector3(-1.725, 1.97, 0.793), 0.50, 0.09, C_CREAM_LT)
+	detail.lettering("SECTOR", Vector3(-1.725, 2.36, .793), .50, .15, C_CREAM_LT)
+	detail.lettering("7G", Vector3(-1.725, 2.10, .793), .35, .25, C_CREAM_LT)
 	lights.luminous(detail.frame, "SECTOR", Vector3(-1.725, 2.36, .798), .50, .15, C_CREAM_LT)
-	lights.luminous(detail.frame, "7G", Vector3(-1.725, 2.14, .798), .26, .20, C_CREAM_LT)
-	lights.luminous(detail.frame, "VIA LOBBY", Vector3(-1.725, 1.97, .798), .50, .09, C_CREAM_LT)
-	# Bronze visitors' plaque on the right pylon, at hand height: cast, with a polished rim and letters.
+	lights.luminous(detail.frame, "7G", Vector3(-1.725, 2.10, .798), .35, .25, C_CREAM_LT)
+	# The proprietor gets his own cast bronze plaque with polished letters.
 	_form(fine, Vector3(1.725, 1.515, 0), Vector2(.63, .53), Vector2.ONE * .03, [C_BRONZE, Vector2(0, .742), Vector2(0, .778), Vector2(.004, .785),
 			Vector2(.012, .788), Vector2(.022, .787), Vector2(.028, .782), C_BRONZE.darkened(.38), Vector2(.031, .775), Vector2(INF, .775)], true)
-	_raised(fine, "VISITORS", Vector3(1.725, 1.62, 0.774), 0.50, 0.11, .011, C_CREAM_LT)
-	_raised(fine, "REPORT TO", Vector3(1.725, 1.47, 0.774), 0.44, 0.08, .011, C_CREAM_LT)
-	_raised(fine, "LOBBY", Vector3(1.725, 1.345, 0.774), 0.30, 0.08, .011, C_CREAM_LT)
+	_raised(fine, "C. MONTGOMERY", Vector3(1.725, 1.655, .774), .46, .072, .011, C_CREAM_LT)
+	_raised(fine, "BURNS", Vector3(1.725, 1.515, .774), .49, .128, .011, C_CREAM_LT)
+	_raised(fine, "PROPRIETOR", Vector3(1.725, 1.367, .774), .35, .061, .011, C_CREAM_LT)
 	var screw := _solids(MADE)
 	screw.turn(Vector3.ZERO, Vector3.BACK, [C_BRONZE, Vector2(.0135, 0), Vector2(.0135, .003), Vector2(.010, .0075), Vector2(.005, .0095), Vector2(0, .010)], 14)
 	for x: float in [-1.0, 1.0]:
@@ -763,7 +856,7 @@ func _upper(shell: RefCounted, detail: RefCounted, lights: Node, h: float) -> vo
 	_atom_sign(detail, Vector3(0.0, 7.55, -0.42 + .11), 1.05)
 	var ss: Transform3D = shell.frame
 	var sd: Transform3D = detail.frame
-	# High ventilation band. The street arch now carries the plant name.
+	# High ventilation band. The gate carries the plant name.
 	_face_front(shell, detail, lights, -1.15, 13.5, 12.6, 9.72, 10.78, 12, s2y1, s3y1)
 	shell.frame = ss * Transform3D(Basis(), Vector3(0.0, 0.0, -1.15))
 	detail.frame = sd * Transform3D(Basis(), Vector3(0.0, 0.0, -1.15))
@@ -968,18 +1061,16 @@ func _bolt(r: float, tint: Color, sides := 12) -> Solids:
 
 
 # Letters cut out of sheet, as triangles round the middle of the line. Their backs lie against the wall and are left out.
-static func _cut(words: String, width: float, height: float, depth: float, even := true) -> PackedVector3Array:
+static func _cut(words: String, width: float, height: float, depth: float) -> PackedVector3Array:
 	var text := TextMesh.new()
 	text.font = ThemeDB.fallback_font
 	text.font_size = 64
-	text.curve_step = 1.5 if even and height > .3 else 3.0      # large letters at eye level show every corner
+	text.curve_step = 3.0
 	text.depth = 1
 	text.text = words
 	var bounds := text.get_aabb()
-	var scale := Vector3(width / bounds.size.x, height / bounds.size.y, depth)
-	if even:
-		scale.x = minf(scale.x, scale.y)
-		scale.y = scale.x
+	var fit := minf(width / bounds.size.x, height / bounds.size.y)
+	var scale := Vector3(fit, fit, depth)
 	var middle := bounds.get_center() - Vector3.BACK * .5
 	var points := text.get_faces()
 	var out := PackedVector3Array()
@@ -997,6 +1088,7 @@ func _raised(b: Solids, words: String, at: Vector3, width: float, height: float,
 
 
 func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: float, y0: float, y1: float, bays: int, mids: PackedFloat32Array) -> void:
+	const POST := .14
 	var bw: float = (x1 - x0) / float(bays)
 	_slab(detail, Vector3(x0 - 0.055, y0 - 0.126, -0.045), Vector3(x1 + 0.055, y0 + .008, 0.088), C_MULL)
 	_slab(detail, Vector3(x0 - 0.055, y1 - .008, -0.045), Vector3(x1 + 0.055, y1 + 0.126, 0.088), C_MULL)
@@ -1004,11 +1096,11 @@ func _grid(shell: RefCounted, detail: RefCounted, lights: Node, x0: float, x1: f
 		_slab(detail, Vector3(x0, m - 0.07, -0.045), Vector3(x1, m + 0.07, 0.088), C_MULL)
 	for i: int in range(bays + 1):
 		var vx: float = x0 + bw * float(i)
-		_slab(detail, Vector3(vx - 0.07, y0 - 0.14, -0.06), Vector3(vx + 0.07, y1 + 0.14, 0.11), C_MULL)
+		_slab(detail, Vector3(vx - POST * .5, y0 - 0.14, -0.06), Vector3(vx + POST * .5, y1 + 0.14, 0.11), C_MULL)
 	var y := (y0 + y1) * .5
 	if y0 < 5.8:
 		lights.clear(shell.frame, (x0 + x1) * .5, y, x1 - x0, y1 - y0, -.035)
 	else:
 		for i in bays:
 			var cx := x0 + bw * (i + .5)
-			lights.recess(shell.frame, cx, y, bw, y1 - y0, .012, .71, false, false, 0.0)
+			lights.recess(shell.frame, cx, y, bw, y1 - y0, .012, .71, false, false, .21, POST)

@@ -40,7 +40,7 @@ const CLASS := Vector3(-125.62,1.22,-.68)
 const START := Vector3(-123.15,1.33,-.58)
 const AIM := Vector3(-125.62,.83,-3.58)
 const FOV := 40.
-const BAY := Vector3(169,-.34,130)
+const BAY := preload("res://town/works/site.gd").ENTRY + Vector3(-8,0,-26)
 # The hall bell outside the film.
 const Swing := preload("res://town/fronts/swing.gd")
 const COMING := 3.0       # seconds from the door until it rings: by then you stand in the hall

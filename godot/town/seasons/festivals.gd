@@ -21,6 +21,8 @@ var _square: String
 var _glow: Array[OmniLight3D] = []
 var _lanterns: Array[OmniLight3D] = []
 var _glass: MultiMeshInstance3D
+var _plant_name: MultiMeshInstance3D
+var _greeting: StaticBody3D
 var _sets := {}      # holiday -> two groups of interleaved households
 var _fireworks := preload("res://town/seasons/festivals/fireworks.gd").new()
 var _evening := -1.0
@@ -60,6 +62,7 @@ func setup(town: Node) -> void:
 				for i in 2:
 					if not sites[i].is_empty():
 						_batch(_sets[id][i], mesh, shape + " " + str(cell), sites[i])
+	_plant_gate(town.lots[town.index.plant])
 	_lights(maker)
 	_fireworks.build()
 	_fireworks.hide()
@@ -91,6 +94,38 @@ func _batch(parent: Node, mesh: ArrayMesh, label: String, sites: Array) -> Multi
 	return item
 
 
+# The usual fence plate comes down when the Christmas arch goes up.
+# Build both at boot and feed them from the same district as the office.
+func _plant_gate(lot: Dictionary) -> void:
+	var station := preload("res://town/fronts/station.gd").new()
+	var place := Transform3D(Basis.IDENTITY,lot.entry)
+	_plant_name = _batch(self,station.nameplate(_paint),"Plant name",[[place,lot.block]])
+	_greeting = StaticBody3D.new()
+	_greeting.name = "Season's greetings"
+	_greeting.transform = place
+	_greeting.collision_mask = 0
+	_greeting.collision_layer = 0
+	_greeting.hide()
+	add_child(_greeting)
+	var sign := _batch(_greeting,station.greeting(_paint),"Arch",[[Transform3D.IDENTITY,lot.block]])
+	sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# Narrow segments follow the curve so the opening is clear below it.
+	for i in 12:
+		var base := station.arch((i-5.5)*.6)
+		_support(base + Vector3(0,station.ARCH_HEIGHT*.5,-.08),Vector3(.6,station.ARCH_HEIGHT,.16))
+	for side in [-1.,1.]:
+		_support(Vector3(side*3.64,5.04,8.04),Vector3(.18,4.24,.18))
+
+
+func _support(at: Vector3, size: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	var piece := CollisionShape3D.new()
+	piece.shape = box
+	piece.position = at
+	_greeting.add_child(piece)
+
+
 func set_holiday(id: String) -> void:
 	if id == holiday:
 		return
@@ -99,6 +134,10 @@ func set_holiday(id: String) -> void:
 		var mixed := holiday == "holidays"
 		_sets[theme][0].visible = theme == holiday or (mixed and theme == "christmas")
 		_sets[theme][1].visible = theme == holiday or (mixed and theme == "hanukkah")
+	var greeting := holiday in ["christmas","holidays"]
+	_plant_name.visible = not greeting
+	_greeting.visible = greeting
+	_greeting.collision_layer = (Layers.WORLD | Layers.HAND_WORLD) if greeting else 0
 	_fireworks.visible = holiday == "july4" and _dark
 	_spill()
 

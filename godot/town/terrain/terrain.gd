@@ -9,6 +9,7 @@
 ## neighbouring meshes meet without a crack.
 extends RefCounted
 
+const Site := preload("res://town/works/site.gd")
 const G := -0.34
 const BAND := 6.2          # each side of a centre line the ground is level across the street
 const STEP := 4.0          # the longest side of a grid cell
@@ -21,8 +22,8 @@ const CORE := Rect2(-9, -20, 29, 33)
 # Heights at the crossings, north to south, each row from Reservoir Drive to the Eastern Bypass.
 # Evergreen Terrace and Walnut Street are the level valley floor. The opening is filmed on them.
 const CROSSINGS := [
-	[3.0, 2.2, 2.4, 4.6, 5.0, 5.0, 5.0, 3.0],
-	[1.0, 0.0, 0.0, 2.4, 2.2, 3.4, 6.0, 3.6],
+	[3.0, 2.2, 2.4, 4.6, 4.0, 0.0, 0.0, 3.0],
+	[1.0, 0.0, 0.0, 2.4, 2.2, 3.4, 5.7, 3.6],
 	[4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.2, 2.6],
 	[4.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.6],
 	[3.6, 6.0, 2.0, 3.2, 3.6, 0.0, 0.0, 0.0],
@@ -58,7 +59,7 @@ const PINNED := [
 	Rect2(-14, 70, 66, 17),           # Walnut Street shops and Moe's
 	Rect2(-67, 43, 24, 44),           # town square and hall
 	Rect2(88, 72, 22, 15),            # grocery
-	Rect2(143.5, 103, 67, 62),        # power plant
+	Site.YARD,                        # level from Summit Drive through the office
 	Rect2(-154.5, -121, 57, 45),      # Burns Manor
 ]
 # Level where something wide stands, at whatever height the land has there.
@@ -85,7 +86,7 @@ const LIP := 0.012
 const DROPPED := [3.6, 5.1, BAND, 6.9]
 const DROPPED_ROUND := [1.1, 1.65]
 # Crossings between corners: the school, the manor, the square, the Kwik-E-Mart and the plant.
-const MIDBLOCK := [Vector2(-128, 16.98), Vector2(100, 16.98), Vector2(-125, -68), Vector2(6, 95), Vector2(177, 173)]
+const MIDBLOCK := [Vector2(-128, 16.98), Vector2(100, 16.98), Vector2(-125, -68), Vector2(6, 95), Vector2(Site.ENTRY.x, Site.ROAD)]
 
 
 class Patch:

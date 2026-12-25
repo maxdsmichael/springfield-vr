@@ -150,7 +150,7 @@ func _never_for_nothing() -> void:
 		"tavern by Chestnut": [home, Vector2(x[3], z[2]), Vector2(x[3], z[3]), Vector2(6, z[3])],
 		"tavern by Main": [home, Vector2(x[4], z[2]), Vector2(x[4], z[3]), Vector2(6, z[3])],
 		"shop": [home, Vector2(100, z[2])],
-		"plant": [home, Vector2(x[5], z[2]), Vector2(x[5], z[4]), Vector2(177, z[4])],
+		"plant": [home, Vector2(x[5], z[2]), Vector2(x[5], z[0]), Vector2(177, z[0])],
 		"manor": [home, Vector2(x[2], z[2]), Vector2(x[2], z[1]), Vector2(-125, z[1])],
 		"Bypass and Riverfront": [home, Vector2(x[7], z[2]), Vector2(x[7], z[6] - 6)],
 		"Reservoir and Riverfront": [home, Vector2(x[0], z[2]), Vector2(x[0], z[6] - 6)],

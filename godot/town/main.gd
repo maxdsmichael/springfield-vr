@@ -51,6 +51,7 @@ func _ready() -> void:
 
 # Called while reading the manifest, before the rain shadow is baked.
 func load_plan(plan: Dictionary) -> void:
+	preload("res://town/works/site.gd").place(plan)
 	roads = plan.roads
 	lots = plan.lots
 	# The street slab is a metre thick. Leave the stairs open and bridge

@@ -6,6 +6,7 @@
 ## North of Summit Drive the meadows climb into the hills.
 extends RefCounted
 
+const Site := preload("res://town/works/site.gd")
 const TOWN := Rect2(-254, -164, 568, 506)
 const CENTRE := Vector2(30, 89)      # of the town and of the sky dome
 const RIM := 1015.0                  # the land ends here, just inside the dome
@@ -126,6 +127,13 @@ func _height(p: Vector2, rise: float, d: float) -> float:
 	var out := p.distance_to(p.clamp(TOWN.position, TOWN.end))
 	var up := smoothstep(0.0, 60.0, out)
 	var h := rise if up == 0.0 else lerpf(rise, _country(p, out, d), up)
+	if p.y < TOWN.position.y and p.x > 18 and p.x < 330:
+		# Cut one level bench into the northern hills. Leave one extra
+		# strip of triangles flat around the far, coarser yard.
+		var gate := p.distance_to(p.clamp(Site.YARD.position, Site.YARD.end)) - 5.0
+		var back := p.distance_to(p.clamp(Site.CAMPUS.position, Site.CAMPUS.end)) - 19.0
+		var cut := minf(gate, back)
+		h *= smoothstep(0.0, 35.0, cut)
 	if d < 40.0:
 		var b := WATER + bank(d, beach(p))
 		# The turf rolls over the top of the bank.

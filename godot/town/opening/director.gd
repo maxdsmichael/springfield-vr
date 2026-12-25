@@ -383,8 +383,8 @@ func pose(frame: float) -> void:
 	else:
 		match start:
 			160:
-				_move(Vector3(164,59,210),Vector3(173,44,144),Vector3(175,13,120),
-						Vector3(160,8,41),47,54,u)
+				_move(Vector3(157,39,-101),Vector3(174,43,-157),Vector3(177,52,-285),
+						Vector3(171,23,-235),41,54,u)
 			219:
 				_move(Vector3(-128,4.17,47),Vector3(-128,2.97,12.95),Vector3(-128,3.32,5),
 						Vector3(-128,2.59,5),54,51,u)

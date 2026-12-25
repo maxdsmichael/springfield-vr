@@ -346,7 +346,13 @@ func _measure(n: int) -> void:
 	c.at = at
 	for s in at:
 		var p := c.edge + c.way * s
-		c.points.push_back(Vector3(p.x, _g + shape.height_from(p, c.rise), p.y))
+		var ground := _g + shape.height_from(p, c.rise)
+		# The paved yard takes over at grade, including the two room floors.
+		# Tuck the continuous turf (and its snow) under the slab. Keep the
+		# survey height intact for collision, pipes and street drainage.
+		if c.way == Vector2.UP and Shape.Site.YARD.has_point(p):
+			ground -= .05
+		c.points.push_back(Vector3(p.x, ground, p.y))
 	if c.bank:
 		# The turf hangs a little over the bare earth.
 		c.points[NOSE].y = _g + Shape.WATER + near_beach * 0.13 + 0.5

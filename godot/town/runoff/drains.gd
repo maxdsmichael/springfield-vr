@@ -131,13 +131,15 @@ func _build(terrain: RefCounted, lots: Array) -> void:
 				runs.append(_run(side[0] + way, side[1] - way, 1.0, land.BAND, land.BAND, side[2], title))
 				runs.append(_corner(runs[-1], land.TURN))
 			at[title] = _loop(runs)
-	_outer(xs, zs)
+	var outside := _outer(xs, zs)
 	for n in lots.size():
 		var lot: Dictionary = lots[n]
 		var i := xs.bsearch(lot.rect.get_center().x) - 1
 		var j := zs.bsearch(lot.rect.get_center().y) - 1
-		var loop: Array = at[String.chr(65 + i) + str(1 + j)]
-		var run: Run = loop[0][0 if is_equal_approx(lot.street, zs[j]) else 4]
+		# Roof drains on the north side of Summit feed the outside
+		# gutter. The first runs there go west to east, one per block.
+		var loop: Array = outside if j < 0 else at[String.chr(65 + i) + str(1 + j)]
+		var run: Run = loop[0][i if j < 0 else (0 if is_equal_approx(lot.street, zs[j]) else 4)]
 		var x := _pipe(lot)
 		var arc: float = run.arc + (x - run.from.x) * run.along.x
 		spouts[n] = {"at": Vector2(x, run.from.y), "out": run.out}
@@ -194,7 +196,7 @@ func _corner(before: Run, radius: float) -> Run:
 
 
 # The far side of the streets on the edge of town. Their kerb goes straight past the side streets.
-func _outer(xs: PackedFloat32Array, zs: PackedFloat32Array) -> void:
+func _outer(xs: PackedFloat32Array, zs: PackedFloat32Array) -> Array:
 	var runs := []
 	var wide := xs.size() - 1
 	var deep := zs.size() - 1
@@ -210,7 +212,7 @@ func _outer(xs: PackedFloat32Array, zs: PackedFloat32Array) -> void:
 	for j in range(deep - 1, -1, -1):
 		runs.append(_run(Vector2(xs[0] - KERB, zs[j + 1]), Vector2(xs[0] - KERB, zs[j]), -1.0, 0.0, 0.0, 0, "A" + str(j + 1)))
 	runs.append(_corner(runs[-1], KERB))
-	_loop(runs)
+	return _loop(runs)
 
 
 func _height(run: Run, d: float) -> float:

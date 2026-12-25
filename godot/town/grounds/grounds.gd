@@ -56,7 +56,10 @@ func setup(app: Node, lots: Array) -> void:
 		_glass = Batch.new()
 		match lot.id:
 			"school": _playground()
-			"plant": _works(lot.outlet.x)
+			"plant":
+				# The drawing and the guard booth colliders move as one.
+				_solid.position.z = lot.entry.z - 156.0
+				_works(lot.outlet.x)
 			"mansion": _estate(lot.outlet.x)
 		_mesh.bake(_solid, "Grounds", app.landscape.outdoors, 150)
 		_glass.bake(_solid, "Booth glass", app.shells.lights.glazing, 150)
@@ -397,7 +400,8 @@ func _booth(x: float, z: float, trim: Color, wall: Color, label: String) -> void
 	_box(x,2.92,z,3.32,.094,2.79,wall)
 	_box(x,1.07,z-1.39,.84,2.14,.074,trim)
 	_box(x-.27,1.05,z-1.46,.15,.055,.081,GOLD)
-	_sign(label,x,.73,z+1.30,2.63,.56,trim,CREAM)
+	if not label.is_empty():
+		_sign(label,x,.73,z+1.30,2.63,.56,trim,CREAM)
 	# The sill doubles as the guard's desk. A radio, logbook and thermos
 	# give a sense of depth even when looking straight through the hut.
 	_mesh.made = MADE_DESK
@@ -658,20 +662,19 @@ func _bench(prop: Solids, x: float, z: float) -> void:
 
 func _works(drain: float) -> void:
 	_mesh.made = MADE_PLANT
-	# Short fence sections on the street side leave the two warehouse drives usable.
+	# Short fence sections on the street side leave the two service drives usable.
 	_wire(144.55,104,144.55,164.22)
 	_wire(209.48,104,209.48,164.22)
-	_wire(144.55,104,155.28,104)
-	_wire(176.68,104,178.27,104)
-	_wire(181.05,104,186.71,104)
-	_wire(207.0,104,209.48,104)
+	_wire(144.55,104,153,104)
+	_wire(153,104,161,104)
+	_trefoil(Vector3(153.+8./3.,1.53,104.072))
+	_wire(161,104,209.48,104)
 	_wire(154.72,164.22,drain-.94,164.22)
 	_wire(drain+.94,164.22,173.36,164.22)
 	_wire(180.64,164.22,182.13,164.22)
 	_wire(185.87,164.22,196.43,164.22)
 	_wire(206.32,164.22,209.48,164.22)
-	_booth(184,162.60,BLUE,STEEL,"SECURITY   /   7G")
-	_sign("EMPLOYEES ONLY",168.14,1.69,164.33,4.83,.82,IRON,GOLD)
+	_booth(184,162.60,BLUE,STEEL,"")
 	for x: float in [173.36,180.64]:
 		_box(x,1.46,164.22,.52,2.92,.54,IRON,true)
 		for i in 7:
@@ -681,7 +684,7 @@ func _works(drain: float) -> void:
 		_box(x,.48,162.79,.68,.96,.75,STEEL,true)
 		_box(x,.99,162.79,.45,.14,.44,IRON)
 		for i in 10:
-			_box(x,1.23+i*.32,162.79,.116,.32,.155,RED if i%2 else CREAM)
+			_box(x,1.23+i*.32,162.79,.116,.32,.155,IRON if i%2 else GOLD)
 		_block(Vector3(x,2.67,162.79),Vector3(.116,3.23,.155))
 		_box(x,1.38,164.56,.32,.42,.155,STEEL)
 		_box(x,1.45,164.65,.235,.088,.022,SLATE)
@@ -708,6 +711,21 @@ func _works(drain: float) -> void:
 			_box(x,.24,z,.63,.48,.62,STEEL,true)
 			_mesh.made = MADE_PLANT
 		_box(150.59,2.94,z,4.93,.18,.26,IRON,true)
+
+
+# A small enamel diamond fastened to one of the rear fence posts.
+func _trefoil(at: Vector3) -> void:
+	_mesh.frame = Transform3D(Basis(Vector3.BACK, PI/4.), at)
+	_mesh.box(Vector3.ZERO,Vector3(.66,.66,.04),IRON)
+	_mesh.panel(0.,0.,.021,.60,.60,Color("ffce30"))
+	_mesh.frame = Transform3D(Basis.IDENTITY, at + Vector3.BACK * .024)
+	for i in 36:
+		var a := Vector3.RIGHT.rotated(Vector3.BACK,TAU*i/36.)
+		var b := Vector3.RIGHT.rotated(Vector3.BACK,TAU*(i+1)/36.)
+		_mesh.face(Vector3.ZERO,a*.044,b*.044,IRON)
+		if i%12 < 6:
+			_mesh.face(a*.067,a*.243,b*.243,IRON,b*.067)
+	_mesh.frame = Transform3D.IDENTITY
 
 
 func _wire(x: float, z: float, ex: float, ez: float) -> void:

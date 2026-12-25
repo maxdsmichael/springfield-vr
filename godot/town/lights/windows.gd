@@ -162,7 +162,7 @@ func shut(frame: Transform3D, x: float, y: float, w: float, h: float, z: float) 
 # The reveal flares out behind the sill so both eyes can look past the frame. `spread`: how far, at most. Windows that
 # stand side by side without a wall between them pass 0, or the back walls of two neighbours lie in one plane and flicker.
 func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float,
-		depth: float, showcase := false, bakery := false, spread := .21) -> void:
+		depth: float, showcase := false, bakery := false, spread := .21, mullion := 0.) -> void:
 	clear(frame, x, y, w, h, z)
 	var placement := frame.translated_local(Vector3(x, y, z))
 	_lining.frame = placement
@@ -177,20 +177,26 @@ func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float
 	var wall := Color("67506a").lerp(tint, .13 + .08 * (key % 4))
 	if showcase:
 		wall = Color("f5c688")
+	# A row of adjoining offices shares each post. Start the reveal behind
+	# the post and stop just short of its centre, even on the night layer.
+	var flare := minf(spread, depth * .25)
+	var side_flare := flare
+	if mullion > 0.:
+		w -= .75 * mullion
+		side_flare = minf(flare, .25 * mullion)
 	var a := Vector3(-.5 * w, -.5 * h, 0)
 	var b := Vector3(-a.x, a.y, 0)
 	var c := Vector3(-a.x, -a.y, 0)
 	var d := Vector3(a.x, -a.y, 0)
-	var flare := minf(spread, depth * .25)
-	var left := Vector3(-flare, 0, -depth)
-	var right := Vector3(flare, 0, -depth)
+	var left := Vector3(-side_flare, 0, -depth)
+	var right := Vector3(side_flare, 0, -depth)
 	var low := Vector3.DOWN * flare
 	var high := Vector3.UP * flare
 	_lining.face(a, b, b + right + low, wall.darkened(.51), a + left + low)
 	_lining.face(b, c, c + right + high, wall.darkened(.32), b + right + low)
 	_lining.face(c, d, d + left + high, wall.lightened(.18), c + right + high)
 	_lining.face(d, a, a + left + low, wall.darkened(.22), d + left + high)
-	_lining.panel(0, 0, -depth, w + 2 * flare, h + 2 * flare, wall)
+	_lining.panel(0, 0, -depth, w + 2 * side_flare, h + 2 * flare, wall)
 	if showcase:
 		_showcase(w, h, depth, key, bakery)
 		return
@@ -201,7 +207,7 @@ func recess(frame: Transform3D, x: float, y: float, w: float, h: float, z: float
 		if before.distance_to(here) > 3.4:
 			spills.append([here, _id, w, 4 + posmod(_seed, 10)])
 	if lit:
-		_batch.panel(0, 0, -depth + .025, w + 2 * flare, h + 2 * flare, _open(tint) if shop else _own(tint, key))
+		_batch.panel(0, 0, -depth + .025, w + 2 * side_flare, h + 2 * flare, _open(tint) if shop else _own(tint, key))
 	if w < .54 or h < .6 or depth < .38:
 		return
 	if home and key & 4:

@@ -7,6 +7,7 @@ const Grammar = preload("res://town/exteriors/grammar.gd")
 const Drains = preload("res://town/runoff/drains.gd")
 const Ironwork = preload("res://town/runoff/ironwork.gd")
 const Terrain = preload("res://town/terrain/terrain.gd")
+const Site = preload("res://town/works/site.gd")
 const Home = preload("res://town/home/home.gd")
 const G: float = -0.34
 
@@ -125,8 +126,6 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 				Vector3(roof.size.x, roads.roof_depth, roof.size.y))
 	for fc: Rect2 in _forecourts:
 		_grass_holes.append(fc)
-	_grass_holes.append(Rect2(162.13, 156.0, 10.44, 7.93))
-	_grass_holes.append(Rect2(183.93, 156.0, 7.74, 5.07))
 	_grass_holes.append(Rect2(81.84, 5.965, 5.36, 2.61))
 	_grass_holes.append(Rect2(76.08, -40.99, 8.34, 5.65))
 	# The pedestrian lane aligns the two shop windows with the school gates.
@@ -279,6 +278,7 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 	# The market path meets the pavement along the three booth windows.
 	_grass_holes.append(Rect2(-5.99, 70.0, 8.12, 15.0))
 	_paving(-5.99, 2.13, 70.0, 85.0, [])
+	_works_apron(lots)
 	_build_disjoint_grass(xs, zs)
 	if home_built:
 		Home.grounds(self, app.house, _marks)
@@ -286,16 +286,8 @@ func setup(app: Node, roads: Dictionary, plan: Array) -> void:
 	# Fill the shoulders on either side of the narrower restroom wing.
 	for x_wing: float in [2.75, 9.25]:
 		_block(Vector3(x_wing, G + 1.4, 72.81), Vector3(1.1, 2.8, 5.18))
-	for x_tow: float in [166.0, 197.0]:
-		var tower: CylinderShape3D = CylinderShape3D.new()
-		tower.radius = 8.45
-		tower.height = 36.6
-		_shape(tower, Vector3(x_tow, G + tower.height * 0.5, 105.0))
 	app.terrain.lift_children(_solid)
-	for x_lim: float in [-254.0, 314.0]:
-		_block(Vector3(x_lim, 4.0, 89.0), Vector3(0.3, 15.0, 506.0))
-	for z_lim: float in [-164.0, 342.0]:
-		_block(Vector3(30.0, 4.0, z_lim), Vector3(568.0, 15.0, 0.3))
+	_perimeter()
 
 	# The two ground surfaces span the town. Receive shadows without
 	# drawing the entire street grid into every indoor light's shadow map.
@@ -1254,6 +1246,40 @@ func _water_valve_lid(cx: float, cz: float) -> void:
 	_slab(_marks, cx - cap_in, cz - cap_in, cx + cap_in, cz + cap_in, 0.0120, 0.0165, Color("#49637a"), INK, 15)
 
 
+func _perimeter() -> void:
+	for x_lim: float in [-254.0, 314.0]:
+		_block(Vector3(x_lim, 4.0, 89.0), Vector3(0.3, 15.0, 506.0))
+	_block(Vector3(30.0, 4.0, 342.0), Vector3(568.0, 15.0, 0.3))
+	# The north boundary returns along the two sides of the fenced yard.
+	var west := Site.YARD.position.x
+	var east := Site.YARD.end.x
+	var north := Site.YARD.end.y
+	_block(Vector3((west-254)*.5,4,north), Vector3(west+254,15,.3))
+	_block(Vector3((east+314)*.5,4,north), Vector3(314-east,15,.3))
+	for side: float in [west, east]:
+		_block(Vector3(side,4,Site.YARD.get_center().y), Vector3(.3,15,Site.YARD.size.y))
+	_block(Vector3(Site.ENTRY.x,4,Site.YARD.position.y), Vector3(Site.YARD.size.x,15,.3))
+
+
+# The valley north of the street is normally scenery. Continue the slab
+# to the works fence, including the seam between 7G and the office.
+func _works_apron(lots: Array) -> void:
+	var yard := Site.YARD
+	var centre := yard.get_center()
+	_block(Vector3(centre.x,G-.5,centre.y), Vector3(yard.size.x,1, yard.size.y))
+	yard.end.y = Site.ROAD - 5.90
+	var gaps: Array[Rect2] = [
+		Rect2(162.13, Site.ENTRY.z, 10.44, 7.93), Rect2(183.73, Site.ENTRY.z, 8.14, 5.07),
+		Rect2(Site.ENTRY.x-1.4, Site.ENTRY.z+.065, 2.8, yard.end.y-Site.ENTRY.z-.065)]
+	for lot: Dictionary in lots:
+		if lot.id in Site.ROOMS:
+			gaps.append(lot.rect)
+	for slab: Rect2 in _cut_rects(yard, gaps):
+		_quad_up(_marks, slab.position.x, slab.position.y, slab.end.x, slab.end.y, .003, ASPHALT)
+	# The maintenance road continues through the locked gate to the turbines.
+	_quad_up(_marks, 153, -232, 161, yard.position.y, .003, ASPHALT)
+
+
 func _build_disjoint_grass(xs: PackedFloat32Array, zs: PackedFloat32Array) -> void:
 	var x_min: float = xs[0] - 5.90
 	var x_max: float = xs[xs.size() - 1] + 5.90
@@ -1261,7 +1287,8 @@ func _build_disjoint_grass(xs: PackedFloat32Array, zs: PackedFloat32Array) -> vo
 	var z_max: float = zs[zs.size() - 1] + 5.90
 
 	# Outer 4.10 m perimeter verge between the outer boulevard sidewalks and the river valley at LIMITS.
-	_quad_up(_marks, -254.0, -164.0, 314.0, z_min, GRASS_RISE, GRASS)
+	_quad_up(_marks, -254.0, -164.0, Site.YARD.position.x, z_min, GRASS_RISE, GRASS)
+	_quad_up(_marks, Site.YARD.end.x, -164.0, 314.0, z_min, GRASS_RISE, GRASS)
 	_quad_up(_marks, -254.0, z_max, 314.0, 342.0, GRASS_RISE, GRASS)
 	_quad_up(_marks, -254.0, z_min, x_min, z_max, GRASS_RISE, GRASS)
 	_quad_up(_marks, x_max, z_min, 314.0, z_max, GRASS_RISE, GRASS)

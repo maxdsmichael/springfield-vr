@@ -423,6 +423,10 @@ func _bank() -> ArrayMesh:
 
 
 func _icicles(lots: Array) -> void:
+	for lot: Dictionary in lots:
+		if lot.id == "plant":
+			_tower_ice(lot)
+			break
 	var bunch := _bunch()
 	var blocks := hangs(lots)
 	for block: String in blocks:
@@ -454,6 +458,39 @@ static func hangs(lots: Array) -> Dictionary:
 			blocks[lot.block][0].append(Transform3D(turn, Vector3(x, high, rect.get_center().y + side * out)))
 			blocks[lot.block][1].append(Color(0, 0, 0))
 	return blocks
+
+
+# Scallops over the concrete lips. The same shader that grows the icicles
+# scales them from rim height as snow settles or melts. Leave the mouths open.
+func _tower_ice(lot: Dictionary) -> void:
+	const Station := preload("res://town/exteriors/power_station.gd")
+	const STEPS := 96
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2(1, 0))
+	for i in STEPS:
+		var a := TAU * i / STEPS
+		var arm := Vector3(cos(a), 0, sin(a))
+		var wave := .5 + .5 * sin(12.*a + 1.2*sin(5.*a))
+		var drop := 1.12 + .42*cos(7.*a) + 1.96*wave*wave
+		var swell := .09 * sin(9.*a)
+		# Inside edge, crest, rounded shoulder and a lip turned back into the wall.
+		for p: Vector2 in [Vector2(-1.,-.12), Vector2(-.75,.36+swell), Vector2(.08,.38+swell),
+				Vector2(.39,.04), Vector2(.23,-drop), Vector2(-1.,-drop+.28)]:
+			st.add_vertex(arm * (Station.RIM+p.x) + Vector3.UP * p.y)
+		for j in 5:
+			var left := i*6+j
+			var right := (i+1)%STEPS*6+j
+			for k: int in [left, right+1, right, left, left+1, right+1]:
+				st.add_index(k)
+	st.generate_normals()
+	var spots: Array[Transform3D] = []
+	var shades: Array[Color] = []
+	for centre: Vector2 in Station.TOWERS:
+		var at := Station.origin(lot) + Vector3(centre.x, Station.HEIGHT+.012, centre.y)
+		spots.append(Transform3D(Basis(Vector3.UP, .017*centre.x), at))
+		shades.append(Color.BLACK)
+	_scatter("Tower rims", st.commit(), spots, shades, 0.)
 
 
 # Five-sided cones, thick and thin, hanging from y = 0. UV2.x marks them as ice.

@@ -437,16 +437,17 @@ func _plant() -> void:
 	_parking(10.8, 3, 2.58, 5.07, GOLD)
 	var station := preload("res://town/fronts/station.gd").new()
 	station.gateway(_mesh, _fine)
-	# Narrow columns follow the arched plate for thrown objects overhead.
-	for i in 12:
-		var base := station.arch((i-5.5)*.6)
-		_solid(base + Vector3(0, .87, -.08), Vector3(.6, 1.68, .16))
+	# The booth walls are in Grounds. Give the pitched cap its own slope.
+	var roof := ConvexPolygonShape3D.new()
+	roof.points = PackedVector3Array([Vector3(5.04,2.86,4.85), Vector3(8.96,2.86,4.85),
+			Vector3(8.96,2.86,8.35),Vector3(5.04,2.86,8.35),Vector3(7,4.14,6.6)])
+	var cap := CollisionShape3D.new()
+	cap.shape = roof
+	_body.add_child(cap)
 	var rail := Solids.new()
 	var fixings := Solids.new()
 	_handrail(rail, fixings)
 	for side in [-1, 1]:
-		# The lower striped posts and both raised barriers belong to Grounds.
-		_solid(Vector3(side * 3.64, 4.56, 8.04), Vector3(.18, 3.28, .18))
 		var at := Transform3D(Basis.IDENTITY, Vector3(side * 2.14, 0, 0))
 		rail.stamp(_mesh, at)
 		fixings.stamp(_fine, at)
