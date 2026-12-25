@@ -46,7 +46,8 @@ const GATHERS := 0.02        # metres: how close together its rings bunch up
 const RUBS := 5.0            # how quickly a curtain comes to rest with all its rings bunched up, as "settles" in Matter.KINDS: its
                              # folds rub on each other. Much more, and it falls asleep before its folds hang straight
 const HELD := 8.0            # the same while a hand holds it still. Not while its rings slide: the hem would trail far behind the hand
-const STANDS := 0.0005       # metres a step: a ring slower than this stands still
+const STANDS := 0.036        # metres a second: a ring slower than this stands still
+const LEFT := 5.0            # seconds after the last hand has left a curtain that it is put to sleep (_doze)
 const GIVES := 0.04          # metres: how far the bit of cloth in a hand slips there, to hang in its own fold (_in_its_fold)
 const BACKSTOP := 0.4        # metres: how thick the block behind a curtain is. Thick, so no point swings through in one step
 const HANGS_OFF := 0.05      # metres: how far a curtain hangs in front of what is behind it: its room to be knocked back
@@ -95,6 +96,9 @@ var _rings: Array[float] = []   # how far along the rail each of a curtain's pin
 var _slid := false           # a ring has moved this step
 var _went := 0.0             # and how far a hand slid one, metres
 var _settles := 0.0          # RUBS, HELD, or 0 while its rings slide: what its damping was last set for (_rub)
+var _still := 0.0            # seconds since a hand or a draft last moved a curtain, or -INF: it was put to sleep since
+var _foot_was: Vector3       # where its foot was when that was last looked at
+var _spared: Array[Pusher] = []   # the balls of a hand that has a curtain, or has just let go of it: it does not feel them (_spare)
 var _folds := PackedFloat32Array()   # metres: how far to the room (+) or to the wall (-) each ring's fold stands out
 var _rehang := Vector3.INF    # a coat can be returned by putting its collar over the peg
 var _shirt := false
@@ -336,6 +340,7 @@ func _hang() -> void:
 	if soft:
 		soft.queue_free()
 	_point = -1
+	_spared.clear()
 	loose = false
 	_dirty = false
 	_loose_age = 0.0
@@ -625,6 +630,8 @@ func _on_taken(c: XRController3D) -> void:
 		_come_off()
 		if is_instance_valid(soft):
 			soft.collision_mask &= ~Layers.PUSHERS
+	else:
+		_spare(Hands.collision_hand(c))
 	_point = _nearest(c.global_position)
 	if not rag and _point < 2 * _columns:   # the rings hold that row (_hang_by_rings): a hand gets the cloth under it
 		_point += _columns
@@ -758,6 +765,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	if _draft and soft.can_process():
 		_billow(_dt)
+		_still = 0.0
 	if _point >= 0 and holder:   # the held point goes where the hand goes; the rest of the cloth follows it
 		_hand_at = holder.global_transform * _in_hand
 		PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _point, _hand_at if rag else _in_its_fold(_hand_at))
@@ -796,6 +804,7 @@ func _physics_process(_dt: float) -> void:
 				PhysicsServer3D.soft_body_move_point(soft.get_physics_rid(), _pins[i], _on.global_transform * _on_part[i])
 	if not rag:
 		_keep_off()
+		_doze(_dt)
 	if _point >= 0 and not rag and _on == null:
 		_follow()
 	if _slid:
@@ -804,9 +813,9 @@ func _physics_process(_dt: float) -> void:
 		drawn.emit()
 		_back()
 		_hang_by_rings()
-		_rub()
+		_rub(_dt)
 	elif not rag and _settles != (HELD if _point >= 0 else RUBS):   # its rings stand now, or a hand took it or let go
-		_rub()
+		_rub(_dt)
 	if rag and not loose and (_on == null or _swung > SWINGS):
 		var active_check := _point >= 0 or (_on != null and _swung <= SWINGS + 0.5) or _any_pusher_near(0.08)
 		if (active_check or ((Engine.get_physics_frames() + get_instance_id()) & 15) == 0) and out_of_place() > KNOCKED:
@@ -822,12 +831,21 @@ func _keep_off() -> void:
 	if holder == null and _point < 0 and not _any_pusher_near(0.08):
 		if not _pushed.is_empty():
 			_pushed.clear()
+		if not _spared.is_empty():
+			_feel(_spared.duplicate())
 		return
+	_still = 0.0
 	var holding: Node3D = Hands.collision_hand(holder) if holder else null
 	var along := _across.normalized()
 	for ball: Pusher in get_tree().get_nodes_in_group(Hands.PUSHERS):
 		var id := ball.get_instance_id()
 		var now := ball.global_position
+		var holds := holding != null and holding.is_ancestor_of(ball.spot)
+		if not holds and ball in _spared:   # it let go: is it out of the folds, as they hang now?
+			var at := (now - _corner).dot(along)
+			var clear := Hands.PUSH + 0.03
+			if _off_sheet(now) > NEAR or (now - _corner).dot(_out) > clear or at < _rings[0] - clear or at > _rings[-1] + clear:
+				_feel([ball])
 		if _off_sheet(now) > NEAR:
 			_pushed.erase(id)
 			continue
@@ -838,7 +856,7 @@ func _keep_off() -> void:
 		var from: Vector3 = _pushed.get(id, now)
 		_pushed[id] = now
 		var moved := (now - from).dot(along)
-		if _on or (holding and holding.is_ancestor_of(ball.spot)) or (now - _corner).dot(_out) > Hands.PUSH + 0.03:   # the hand that holds it draws it by _follow
+		if _on or holds or (now - _corner).dot(_out) > Hands.PUSH + 0.03:   # the hand that holds it draws it by _follow
 			continue
 		if absf(moved) > BRUSHES and absf(moved) < NEAR and absf(moved) > absf((now - from).dot(_out)):
 			var middle := (now - _corner).dot(along)
@@ -876,15 +894,45 @@ func _hang_by_rings() -> void:
 
 # How soon a curtain comes to rest. While its rings slide it swings as freely as ever. Bunched up and standing still, its folds
 # rub on each other, and a hand that holds it stops the folds round it sooner still.
-func _rub() -> void:
-	var settles := 0.0 if _went > STANDS else HELD if _point >= 0 else RUBS
+func _rub(dt: float) -> void:
+	_settles = 0.0 if _went > STANDS * dt else HELD if _point >= 0 else RUBS
 	_went = 0.0
-	if settles == _settles:
-		return
-	_settles = settles
 	var full := _across.length()
 	var bunched := clampf((full - _rings[-1] + _rings[0]) / (full - GATHERS * (_columns - 1)), 0.0, 1.0)
-	soft.damping_coefficient = lerpf(Matter.KINDS.cloth.settles, settles, bunched) if settles else Matter.KINDS.cloth.settles
+	soft.damping_coefficient = lerpf(Matter.KINDS.cloth.settles, _settles, bunched) if _settles else Matter.KINDS.cloth.settles
+
+
+# A curtain falls asleep by itself soon after a hand has left it. But at the step rates of PC VR a wide one can go on for ever by a
+# millimetre a step. So once its foot hangs still, it is put to sleep.
+func _doze(dt: float) -> void:
+	_still += dt
+	if _still < LEFT:
+		return
+	var foot := soft.get_point_transform(_foot)
+	if foot.distance_to(_foot_was) < 0.005:
+		PhysicsServer3D.soft_body_set_state(soft.get_physics_rid(), PhysicsServer3D.BODY_STATE_SLEEPING, true)
+		_still = -INF
+	else:
+		_still = LEFT - 0.5   # it still swings: look again in half a second
+	_foot_was = foot
+
+
+# The hand that holds a curtain has one point of it, and the hand's balls squeezed the cloth between that point and the rings:
+# it jumped to and fro there for as long as the hand stayed. So a curtain does not feel the balls of the hand that has it.
+func _spare(hand: Node3D) -> void:
+	if hand:
+		for ball: Pusher in get_tree().get_nodes_in_group(Hands.PUSHERS):
+			if hand.is_ancestor_of(ball.spot) and not ball in _spared:
+				soft.add_collision_exception_with(ball)
+				_spared.append(ball)
+
+
+# And feels them again, once they are out of its folds: sooner, and they would knock it away as the hand opens.
+func _feel(balls: Array) -> void:
+	for ball in balls:
+		_spared.erase(ball)
+		if is_instance_valid(ball):
+			soft.remove_collision_exception_with(ball)
 
 
 # Where the bit of cloth that a hand holds goes: where the hand has it, or, as the rings beside it come close, up to GIVES from

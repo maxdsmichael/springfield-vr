@@ -487,7 +487,7 @@ Check these in the headset after changing anything about grabbing. They describe
 **Homer and Marge's bathroom**
 - In PC mode, run a hot shower. Hold a mug under one side of the spray. Wipe the mirror with your palm, then try a dry towel. Let the steam fill the patch again. Stop the tap and watch the glass slowly clear as the bath cools.
 - Take the coral or lilac towel by the grip. Dip an end in the tub and lift it clear. The cloth darkens, gets heavier and drips. Squeeze the trigger over the tub to wring it out. Try wiping a large spill with a soaked towel, then wring it out and wipe again. A wet towel leaves more mist on the mirror than a dry one.
-- Draw the shower curtain along its rail by its hem, or brush it aside: its rings rattle and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
+- Draw the shower curtain along its rail by its hem, or brush it aside: you hear each ring from its own place, and it gathers at the wall. A hand by the duck on the rim takes the duck, not the curtain.
 - Turn a mirrored bath tap (hot on the left counter-clockwise, cold on the right clockwise): water runs into the tub (or out of the overhead shower head when the spout's diverter pin is pulled up), which fills in under half a minute, settles just under the brim and keeps its water. Turn the drain lever on the tub's end: a clunk, a gurgle, and it empties.
 - Turn either tap under the mirror. Water runs into the oval sink and drains away. Lift either toothbrush out of its hole. Open the cupboard below and take out the washcloths.
 - Pull the mirror cabinet open above the sink. Take the hairspray, shaving cream, pills or toothpaste off the shelves. Swing it back until it clicks shut.

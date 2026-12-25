@@ -15,6 +15,7 @@ func run(t: Node) -> void:
 				panel and not panel.rag and panel._paint.get_shader_parameter("picture") == preload("res://textures/corn.svg"))
 		if panel and side == "west":
 			_curtain_soot(t, panel)
+			await _curtain_held(t, panel)
 	for chair in ["chair south", "chair west", "chair east", "chair north"]:
 		await t._movable_chair(chair, "kitchen", 4.5, 7.0)   # a wooden kitchen chair
 	await t._movable_chair("high chair", "kitchen", 5.0, 8.0)   # a wooden high chair
@@ -1370,6 +1371,58 @@ func _curtain_soot(t: Node, panel: Cloth) -> void:
 			and panel._burns[0].z > 0.15 and panel._paint.get_shader_parameter("picture") == preload("res://textures/corn.svg"))
 	Fire.clear_marks()
 	t.check("tidy also clears the cloth", panel._burns.is_empty() and panel._paint.get_shader_parameter("cloth_size") == Vector2.ZERO)
+
+
+# Held, above all close under its rail, the cloth round a hand jumped to and fro for as long as the hand stayed: the hand's own balls
+# squeezed it there.
+func _curtain_held(t: Node, panel: Cloth) -> void:
+	var along := panel._across.normalized()
+	t.left.global_basis = Basis(-panel._out, Vector3.DOWN.cross(-panel._out), Vector3.DOWN)
+	for drop: float in [0.12, 0.6]:
+		panel.tidy()
+		var spot: Vector3 = panel._corner + along * panel._rings[-1] + Vector3.DOWN * drop + panel._out * 0.04
+		await t._go(t.left, spot + panel._out * 0.3, 20)
+		await t._go(t.left, spot, 20)
+		await t._grip(t.left, true)
+		t.check("a hand takes the sink curtain %.2f m under its rail" % drop, panel.holder == t.left)
+		await t._go(t.left, spot - along * (panel._across.length() - Cloth.GATHERS * (panel._columns - 1)), 30)
+		await t._frames(108)
+		var from: Vector3 = t.left.global_position
+		var was := panel._points().duplicate()
+		var moved := 0.0
+		for i in 72:   # no hand is quite still
+			t.left.global_position = from + Vector3(sin(i * 0.5), sin(i * 0.6), sin(i * 0.4)) * 0.001
+			await t._frames(1)
+			var now := panel._points()
+			for k in now.size():
+				moved = maxf(moved, now[k].distance_to(was[k]))
+			was = now.duplicate()
+		t.check("held still, the gathered curtain does not jump about in the hand (a point moved %.1f mm in a step)" % (moved * 1000.0), moved < 0.004)
+		await t._grip(t.left, false)
+		moved = 0.0
+		was = panel._points().duplicate()
+		for i in 20:
+			await t._frames(1)
+			var now := panel._points()
+			for k in now.size():
+				moved = maxf(moved, now[k].distance_to(was[k]))
+			was = now.duplicate()
+		t.check("nor is it knocked away as the hand opens (%.1f mm in a step)" % (moved * 1000.0), moved < 0.006)
+		await t._go(t.left, t.left.global_position + along * 0.35, 25)
+		t.check("beside its folds, it feels that hand again", panel._spared.is_empty())
+		await t._go(t.left, t.left.global_position + panel._out * 0.4, 20)
+		await t._frames(72)
+	var was := panel._points().duplicate()
+	var middle: Vector3 = panel._corner + along * (panel._rings[0] + panel._rings[-1]) / 2.0 + Vector3.DOWN * 0.6
+	await t._go(t.left, middle + panel._out * 0.3, 20)
+	await t._go(t.left, middle, 30)
+	var moved := 0.0
+	for k in was.size():
+		moved = maxf(moved, panel._pt(k).distance_to(was[k]))
+	t.check("and the same hand can push it again (it gives %.0f mm)" % (moved * 1000.0), moved > 0.03)
+	await t._go(t.left, middle + panel._out * 0.4, 20)
+	t.left.global_basis = Basis.IDENTITY
+	panel.tidy()
 
 
 func _burner_soot(t: Node, stove: Node, pan: Carried, washer: Node) -> void:
