@@ -269,7 +269,7 @@ Open questions:
 
 - [ ] **Door.** Take the inside knob and swing it into the room; it latches shut with a click. Turn the thumb-turn a quarter and the shut door won't open
 - [ ] **Tub taps.** Turn the hot or cold handle on the west wall over the tub: water runs from the spout into the tub, more the further you turn, and the tub fills, rising a good way in a few seconds and nearly full in about 45 
-- [ ] **Shower curtain.** It hangs across the tub just inside its front wall, the hem below the rim, facing into the room. Take it by its hem and pull, or push it with a hand: it slides along the rod and gathers there, and its rings rattle as they go.
+- [ ] **Shower curtain.** It hangs across the tub just inside its front wall, the hem below the rim, facing into the room. Take it by its hem and pull, or push it with a hand: it slides along the rod and gathers there, and you hear each ring from its own place.
 - [ ] **Toilet.** Lift the lid and then the seat. Listen for each to clack as you lower it. Push the handle down and watch the bowl flush and refill.
 - [ ] **Red switch.** During the flush, flick the lever down to Australia and up to USA. The swirl should reverse each time. Try gripping the tip to move it. A straight push should leave it alone.
 - [ ] **Sink taps.** Turn the hot or cold handle: water runs into the oval basin, which drains when you shut it

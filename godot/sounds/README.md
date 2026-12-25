@@ -45,7 +45,7 @@ See the [credits](CREDITS.md#the-town-and-the-teddy-bear).
 
 ## The car and the board
 
-The board plays its sounds, `town/vehicle/engine_voice.gd` plays the engine, and `town/vehicle/family_car.gd` most of the others. `drive_gravel`, the turn signal, the parking brake, the window cranks and `car_key_in` still wait for their code. Only some of them have been listened to. The third column says how each one is meant to play. See the [credits](CREDITS.md#the-car-and-the-board) and the [listening audit](../../docs/sound-audit.md#the-car-and-the-board).
+The board plays its sounds, `town/vehicle/engine_voice.gd` plays the engine, `town/vehicle/cabin_toys.gd` the turn signal and the window cranks, and `town/vehicle/family_car.gd` most of the others. `drive_gravel`, the parking brake and `car_key_in` still wait for their code. Only some of them have been listened to. The third column says how each one is meant to play. See the [credits](CREDITS.md#the-car-and-the-board) and the [listening audit](../../docs/sound-audit.md#the-car-and-the-board).
 
 Sounds that start with `drive_` belong to the moving car. Sounds that start with `car_` also fit a parked one.
 

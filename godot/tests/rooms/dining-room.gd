@@ -397,6 +397,19 @@ func _chandelier(t: Node) -> void:
 	t.check("let go it swings without a sound (%s)" % [heard], heard.is_empty())
 	t.check("and it does no work each frame when it hangs still", body.sleeping and not lamp.is_physics_processing())
 
+	# Swung against a hand that keeps still: as loud as the lamp turns, though the hand has no speed.
+	await t._go(t.right, middle + Vector3(0.6, 0, 0), 20)
+	await t._go(t.right, middle + Vector3(0.37, 0, 0), 40)
+	await t._frames(72 * 5)
+	heard.clear()
+	body.sleeping = false
+	body.angular_velocity = Vector3(0, 0, 7.0)   # its foot goes east, toward the hand
+	lamp.set_physics_process(true)
+	await t._frames(24)
+	t.check("swung against a hand that keeps still, it knocks loudly (%s)" % [heard], not heard.is_empty() and heard[0][2] > -12.0)
+	await t._go(t.right, middle + Vector3(0.6, -0.57, 0.6), 30)
+	await t._frames(72 * 8)
+
 	# A candlestick thrown at it from the south-west, between two arms, strikes it and sets it swinging.
 	var stick: Carried = t._holdable("Loose dining candlestick north", ROOM)
 	t.check("the table has a second candlestick", stick != null)
