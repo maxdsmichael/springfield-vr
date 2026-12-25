@@ -81,7 +81,7 @@ func _trail(was: String) -> void:
 	_gone = was
 	var level: int = Settings.SNOW_LEVELS.get(was, 0)
 	_leaving = _drops(was)
-	_fall.speed = Fall.FALL_SPEEDS[level]
+	_fall.speed = _fall.fall_speed(level)
 	_fall.air.set_shader_parameter("snow", level > 0)
 	_fall.air.set_shader_parameter("whiteout", was == "blizzard")
 	for pane in _fall.panes:
@@ -132,7 +132,8 @@ func ground_changed(ground: RefCounted) -> void:
 	if full > 0.0:
 		_thick = ground.rain / full
 	elif _wet:
-		_thick = minf(1.0, 3.0 * ground.snow / ground.SNOW[_mode])
+		# Snow that lies as deep as it has fallen takes minutes to gather. The flakes in the air do not.
+		_thick = ground.flakes if ground.cover and not ground.held else minf(1.0, 3.0 * ground.snow / ground.SNOW[_mode])
 	_aim.snow_air = SNOW_HAZE[Settings.SNOW_LEVELS.get(_mode, 0)] * _thick
 	_sky.set_shader_parameter("showers", ground.rain)
 	if _wet and _mode != "hurricane":    # that one brings its rain in bands (precipitation.gd)

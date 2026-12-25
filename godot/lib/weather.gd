@@ -10,6 +10,9 @@ signal supply_changed(on: bool)     # a strike cuts the power, for everybody
 const Cover := preload("res://lib/rain_cover.gd")
 const Fall := preload("res://lib/precipitation.gd")
 const Ambience := preload("res://lib/weather_sounds.gd")
+const Climate := preload("res://lib/climate/climate.gd")
+const HouseAir := preload("res://lib/climate/house_air.gd")
+const GroundCover := preload("res://lib/climate/ground_cover.gd")
 const OVERCAST := {"clear": 0.0, "cloudy": 0.53, "rain": 0.78, "storm": 1.0, "hurricane": 1.0,
 		"flurries": 0.40, "snow": 0.72, "blizzard": 0.96, "snowed_in": 0.91}
 const CLOSE_STRIKE := 560.0   # metres
@@ -20,6 +23,10 @@ var mode := ""
 var season := "summer"
 var cover := Cover.new()
 var fall := Fall.new()
+# What the weather means in degrees and damp, for the rooms, the cars and all glass (lib/climate/).
+var climate := Climate.new()
+# The snow, the water and the ice that it leaves on the ground (lib/climate/ground_cover.gd).
+var ground := GroundCover.new()
 var snow_play := preload("res://lib/snow_play.gd").new()
 var loose_ice: Node
 var sound := Ambience.new()
@@ -64,6 +71,14 @@ func setup(app: Node) -> void:
 	cover.bake(_house)
 	add_child(fall)
 	fall.setup(_house, cover)
+	add_child(climate)
+	climate.setup(_house, self)
+	HouseAir.new().setup(_house, climate, fall)
+	ground.fit(climate)
+	fall.drive.weathered = true
+	ground.deepened.connect(fall.drive.fall)
+	# The flakes in the air are the kind that this air makes: fine powder in hard frost, big wet ones near zero.
+	ground.changed.connect(func() -> void: fall.set_kind(ground.kind))
 	add_child(snow_play)
 	snow_play.setup(app)
 	add_child(sound)

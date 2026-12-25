@@ -10,7 +10,12 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_p
 uniform vec2 wind;
 uniform float gust;
 uniform float light = 1.0;
-uniform float frost = 0.0;
+uniform bool wet = false;   // rain is falling: beads on the outside
+// What the room behind each window has left on the inside of its glass, each 0 to 1: mist in the middle,
+// mist at the rim, frost in the middle, frost at the rim (lib/climate/house_air.gd). One texel a window.
+// A sheet says which window it is on in the red of its corners (lib/precipitation.gd).
+uniform sampler2D films : filter_nearest, repeat_disable, hint_default_transparent;
+varying flat vec4 film;
 uniform bool detailed = false;
 uniform sampler2D crystals : filter_linear_mipmap, repeat_enable;
 varying vec2 metres;
@@ -20,6 +25,7 @@ varying float across;
 varying float detail;
 
 void vertex() {
+	film = texture(films, vec2((floor(COLOR.r * 255.0 + .5) + .5) / float(textureSize(films, 0).x), .5));
 	vec3 n = MODEL_MATRIX[2].xyz;
 	detail = 1.0 - smoothstep(8.0, 14.0, distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz));
 	across = dot(wind, MODEL_MATRIX[0].xz);
@@ -37,21 +43,9 @@ void vertex() {
 }
 
 void fragment() {
-	if (frost > 0.0) {
-		// Distance in metres keeps the frost the same size on a narrow
-		// pane and a picture window. Moisture pools over the sill.
-		vec2 d = (1.0 - abs(UV * 2.0 - 1.0)) * half_size;
-		float edge = min(d.x, d.y * (UV.y > .5 ? .67 : 1.0));
-		float cloud = texture(crystals, metres * .88).r;
-		float grain = texture(crystals, metres * vec2(6.3, 4.9)).r;
-		float front = frost * (.035 + .18 * cloud + .058 * grain);
-		float fog = 1.0 - smoothstep(0.0, front * 1.9, edge);
-		float ice = 1.0 - smoothstep(front * .45, front, edge);
-		float ridge = 1.0 - smoothstep(.012, .08, abs(grain - .5));
-		float alpha = detail * (fog * .22 + ice * (.27 + .21 * ridge));
-		ALBEDO = vec3(.76, .90, 1.0) * light * alpha;
-		ALPHA = alpha;
-	} else {
+	ALBEDO = vec3(0.0);
+	ALPHA = 0.0;
+	if (wet) {
 		vec2 cell = metres * vec2(11.0, 4.4);
 		vec2 tile = floor(cell);
 		float h = fract(52.982 * fract(dot(tile, vec2(0.06711, 0.00584))));
@@ -93,5 +87,29 @@ void fragment() {
 		cover *= detail;
 		ALBEDO = own * cover;
 		ALPHA = cover * mix(0.45, 0.25, shine);
+	}
+	if (film != vec4(0.0)) {
+		// Distance in metres keeps the film the same size on a narrow pane and a picture window. Cold
+		// air lies against the foot of the glass, so the rim reaches further up from the sill.
+		vec2 d = (1.0 - abs(UV * 2.0 - 1.0)) * half_size;
+		float edge = min(d.x, d.y * (UV.y > .5 ? .67 : 1.0));
+		float cloud = texture(crystals, metres * .88).r;
+		float grain = texture(crystals, metres * vec2(6.3, 4.9)).r;
+		float rim = 1.0 - smoothstep(.02, .09 + .16 * cloud, edge);
+		vec2 here = mix(film.xz, film.yw, rim);   // mist, frost
+		// Mist is an even veil. Frost grows as crystals out of the grain of the glass until they meet.
+		// The film values are already how much of the view each hides.
+		float fog = here.x * (.72 + .16 * cloud);
+		float grown = smoothstep(1.0 - 1.25 * here.y, 1.22 - 1.25 * here.y, .6 * cloud + .4 * grain);
+		float ridge = 1.0 - smoothstep(.012, .08, abs(grain - .5));
+		float ice = here.y * .12 + grown * (.62 + .22 * ridge) * min(1.0, here.y * 4.0);
+		// Unlike the beads, a frosted window shows from across the street.
+		float veil = clamp(fog + ice * (1.0 - fog), 0.0, .92);
+		// Frost and mist scatter light more than they stop it. So they take less from what is behind
+		// than they add of their own, and at night they are never black against a lit room.
+		float lit = max(light, .4);
+		// Over the beads: they are on the far side of the glass.
+		ALBEDO = ALBEDO * (1.0 - veil) + vec3(.80, .91, 1.0) * lit * veil;
+		ALPHA += .85 * veil * (1.0 - ALPHA);
 	}
 }

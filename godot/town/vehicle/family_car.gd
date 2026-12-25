@@ -631,7 +631,7 @@ func _stand(pose: Transform3D, stands: Transform3D) -> void:
 func _look_up() -> void:
 	_since_look = 0.0
 	open = not _one.app.weather.cover.under_roof(to_global(center))
-	var slippery: bool = open and (_marks.snow_at(global_position) > .02 or _marks._damp() > .05)
+	var slippery: bool = open and (_marks.snow_at(global_position) > .02 or _marks._damp() > .05 or _marks.iced() > .1)
 	if slippery != _slippery:
 		_slippery = slippery
 		use(_row)
@@ -896,6 +896,8 @@ func begin() -> void:
 	_walk.collision_layer = 0
 	level_eye(true)
 	driven = true
+	if _one.cabin:
+		_one.cabin.wake()                # you warm it, breathe in it and bring the snow in on your boots
 	_one._apply_lights()
 	_one.washer_tank.visible = _one.washer_tank._hood.angle() > .01        # nobody in the seat sees it under the shut hood
 

@@ -277,7 +277,9 @@ func _snow_cover(t: Node, drive: Node) -> void:
 		p.y = drive.ground_at(p)
 		drive.clear_at(p, .19)
 		across = across and drive.depth(p) < .001
-	drive.advance(5)
+	# A cut fills again as fast as snow falls (lib/climate): about 1.3 cm in an hour of the air's time.
+	t.app.weather.climate.advance(2.0 * 3600.0)
+	drive.advance(.2)
 	t.check("one unbroken cut across concrete and grass refills on both sides",
 			across and drive.depth(lip) > .001 and drive.depth(lower) > .005
 			and is_equal_approx(drive.depth(lower), drive.depth(grass))
@@ -308,7 +310,7 @@ func _snow(t: Node, camera: Camera3D) -> void:
 			and weather.fall.drops.multimesh.visible_instance_count == snow_count
 			and weather.fall.drive.visible and is_equal_approx(weather.fall.drive.spacing, .075 if Settings.pc_detail else .15)
 			and weather.exposed(Vector3(4, 1.4, 10)) and not weather.exposed(Vector3(6, 1.4, -3.6))
-			and weather.fall.glass.get_shader_parameter("frost") > 0 and weather.sound.players.wind_winter.playing and weather._rate() == 0.0)
+			and not weather.fall.glass.get_shader_parameter("wet") and weather.sound.players.wind_winter.playing and weather._rate() == 0.0)
 	var fall: Node = weather.fall
 	var pane: Node3D = fall.panes[0]
 	var drive: Node = fall.drive
@@ -358,12 +360,16 @@ func _snow(t: Node, camera: Camera3D) -> void:
 	for i in 50:
 		fall.nearby(pane.global_position, Vector2.ZERO, .5)
 		drive.advance(.2)
+	# Nothing tells the glass that it is a blizzard. The cold comes in, and four hours of it
+	# (lib/climate) frost the windows of the heated rooms right over.
+	weather.climate.advance(4.0 * 3600.0)
 	t.check("a blizzard builds frost, drives more flakes and fills tracks", weather.mode == "blizzard"
 			and fall.drops.multimesh.visible_instance_count > snow_count and pane.visible
 			and fall.frost > .9 and drive.depth(on_slope) > .04 and drive.depth(on_slope) < drive.depth(beside))
 	app.panel.changed.emit("weather", 1)
 	for i in 50:
 		fall.nearby(pane.global_position, Vector2.ZERO, .5)
+	weather.climate.advance(3.0 * 3600.0)
 	t.check("the tracks know that the snow is lower now", is_equal_approx(t.app.house.wheel_marks._track_paint.get_shader_parameter("fallen"), minf(drive.total, drive.DEPTH[drive.level])))
 	t.check("flurries thin the frost and soften the wind", weather.mode == "flurries"
 			and fall.drops.multimesh.visible_instance_count < snow_count and fall.wind_scale < .18 and fall.frost < .45)
@@ -469,7 +475,9 @@ func _snow_play(t: Node, camera: Camera3D) -> void:
 	drive.clear_at(door, .3)
 	drive.advance(.2)
 	t.check("a second cut reaches the porch", drive.depth(door) < .01)
-	drive.advance(95)
+	# Snow fills it again as fast as it falls: 2 cm an hour, so most of a day. The test lets that much fall at once.
+	drive.fall(drive.DEPTH[drive.level])
+	drive.advance(.2)
 	t.check("the drift can fill back in", drive.depth(door) > 1.3)
 	var c := XRController3D.new()
 	t.add_child(c)

@@ -34,6 +34,8 @@ class Coat:
 	var bytes: PackedByteArray         # that picture's RG8 data, painted here and copied to the texture to upload
 	var texture: ImageTexture
 	var materials: Array[ShaderMaterial] = []
+	var glass: Array[ShaderMaterial] = []   # those of them that are its windows
+	var inside := {}                   # what the cabin's air has left on them: uniform name -> value (inside())
 	var surface_mask: PackedByteArray
 	var shell: PackedInt32Array        # every cell the paint shader can read, by flat_index, in order
 	var surface_total := 0
@@ -77,8 +79,8 @@ var _weather := Vector2.ZERO
 var _wash_water := 0.0
 var _swept := 0.0
 var _windshield: Array[ShaderMaterial] = []
-var _frost := 0.0
-var _frost_goal := 0.0
+var _cold := .08          # how much of the snow that lands on the screen lies there, and does not melt (screen_cold())
+var _measured := false    # the car's own weather says what lies on the screen (screen_film())
 var _fall := 0.0
 var _winter := Vector2.ZERO    # powder on the outside, water still draining off
 var _winter_goal := Vector2.ZERO
@@ -159,6 +161,7 @@ func apply_panel_materials(mesh: MeshInstance3D) -> void:
 	if mesh == _car:
 		_windshield.clear()
 	coat.materials.clear()
+	coat.glass.clear()
 	for surface in mesh.mesh.get_surface_count():
 		var current := mesh.get_active_material(surface)
 		var is_glass := bool(mesh.get_meta("glass_surfaces", []).has(surface))
@@ -186,14 +189,15 @@ func _washable(coat: Coat, shader: Shader) -> ShaderMaterial:
 	paint.set_shader_parameter("roams", roams)
 	if shader == GLASS_PAINT or shader == Stuff.version(GLASS_PAINT):
 		paint.render_priority = 1
+		coat.glass.append(paint)
+		for parameter: StringName in coat.inside:
+			paint.set_shader_parameter(parameter, coat.inside[parameter])
 		if coat.mesh == _car:
 			_windshield.append(paint)
 			paint.set_shader_parameter("blades", BLADES)
 			paint.set_shader_parameter("arc", ARC)
 			paint.set_shader_parameter("stroke_clock", _timing)
 			paint.set_shader_parameter("winter", _winter.snapped(WINTER_STEP))
-			if _frost > 0.0:
-				paint.set_shader_parameter("inside_frost", snappedf(_frost, FROST_STEP))
 	coat.materials.append(paint)
 	return paint
 
@@ -741,17 +745,42 @@ func _glass(parameter: StringName, value: Variant) -> void:
 		paint.set_shader_parameter(parameter, value)
 
 
-# The blue end of HEAT blows cold air. Dry weather clears the inside at once.
-func demister(snow: bool, heat: float) -> void:
-	_frost_goal = 1.0 - smoothstep(.18, .90, heat) if snow else 0.0
-	_thaw()
-	if _frost == _frost_goal:
+# What the cabin's own air has left on the inside of one part's windows: mist and frost, as the car's
+# climate works them out (lib/climate/cabin.gd). Nothing here decides it. The values are kept, so paint
+# that is made later, for a body drawn again, wears them too.
+func inside(mesh: MeshInstance3D, parameter: StringName, value: Variant) -> void:
+	var coat: Coat = _coats.get(mesh)
+	if coat == null:
 		return
-	if snow:
+	coat.inside[parameter] = value
+	for paint in coat.glass:
+		paint.set_shader_parameter(parameter, value)
+
+
+## Each mesh of the car, with its place in the car's own frame when every lid is shut.
+func panels() -> Dictionary:
+	var places := {}
+	for mesh: MeshInstance3D in _coats:
+		places[mesh] = (_coats[mesh] as Coat).rest
+	return places
+
+
+## What lies on the outside of the windscreen now: loose snow and water, each 0 to 1. The car's own
+## weather works them out (lib/climate/car_shell.gd). The blades draw their marks in them. From the
+## first call on, snowfall() and screen_cold() below decide nothing.
+func screen_film(powder: float, water: float) -> void:
+	_measured = true
+	_winter_goal = Vector2(powder, water)
+	if _winter != _winter_goal:
 		set_process(true)
-	else:
-		_frost = 0.0
-		_glass(&"inside_frost", 0.0)
+
+
+# For a car with no weather of its own (a test stand). How cold the windscreen is to the snow that
+# lands on it: 1 lets all of it lie, 0 melts all of it.
+func screen_cold(share: float) -> void:
+	if share != _cold:
+		_cold = share
+		_thaw()
 
 
 # Driven by the sky and the garage roof. Snow settles on cold glass. On
@@ -762,8 +791,9 @@ func snowfall(amount: float) -> void:
 
 
 func _thaw() -> void:
-	var cold := .08 + .92 * _frost_goal
-	_winter_goal = Vector2(_fall * cold, _fall * (1.0 - cold))
+	if _measured:
+		return
+	_winter_goal = Vector2(_fall * _cold, _fall * (1.0 - _cold))
 	if _winter != _winter_goal:
 		set_process(true)
 
@@ -905,14 +935,6 @@ func _process(dt: float) -> void:
 		keep_awake = not WorkerThreadPool.is_task_completed(_masks_task)
 		if not keep_awake:
 			_masks_ready()   # done: this only frees the task
-	if _frost != _frost_goal:
-		# Four seconds to clear, twelve to cool again. Only send visible changes.
-		var old_step := snappedf(_frost, FROST_STEP)
-		_frost = move_toward(_frost, _frost_goal, dt / (4.0 if _frost > _frost_goal else 12.0))
-		var new_step := snappedf(_frost, FROST_STEP)
-		if new_step != old_step:
-			_glass(&"inside_frost", new_step)
-		keep_awake = keep_awake or _frost != _frost_goal
 	if _winter != _winter_goal:
 		var old := _winter
 		_winter.x = move_toward(old.x, _winter_goal.x, dt * (.25 if old.x > _winter_goal.x else .14))

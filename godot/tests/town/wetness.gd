@@ -139,11 +139,20 @@ func run(town: Node) -> void:
 	_check(land._clock.is_stopped(), "the clock stops when nothing changes")
 	_check(land._glazing.next_pass == null, "no beads on dry windows")
 
+	# Snow lies as fast as it falls (lib/climate): a centimetre in an hour of the air's time, which is
+	# three minutes here. It stays when the sky clears in frost, and thaws when mild air comes.
+	# Snow on soil that is still warm from summer loses a little from below, even in frost.
 	town.seasons.forecast("winter", "snow")
 	land.pass_time(10.0)
-	_check(ground.snow > .1 and ground.snow < .5, "snow gathers")
+	_check(ground.snow == 0.0 and ground.flakes == 1.0, "the first flakes do not whiten the town")
+	land.pass_time(530.0)      # three hours of the air's time. The ground was summer's, and melts the first of it.
+	_check(ground.snow > .1 and ground.snow < .5, "snow gathers: %.2f" % ground.snow)
+	var lay: float = ground.snow
 	town.seasons.forecast("winter", "clear")
-	land.pass_time(5.0)
+	land.pass_time(60.0)
+	_check(ground.snow > lay * .7, "it stays when the sky clears in frost: %.2f of %.2f" % [ground.snow, lay])
+	town.seasons.forecast("spring", "clear")
+	land.pass_time(30.0)
 	_check(ground.slush > 0.0 and ground.wet > 0.0, "thawing snow is slush on wet ground")
 
 	# The sky is told of the new weather before the ground reports to it.
@@ -174,8 +183,9 @@ func run(town: Node) -> void:
 
 	# Melting snow runs off through the gutters. Every litre of it is in the ledger.
 	town.seasons.choose("winter")
-	town.seasons.forecast("winter", "clear")
-	_check(town.weather.melt > 0.0, "the snow melts")
+	town.seasons.forecast("spring", "clear")
+	land.pass_time(30.0)
+	_check(town.weather.melt > 0.0, "the snow melts in mild air")
 	var gauges: Array = town.house.behaviours.filter(func(b: Object) -> bool: return b.get_script().resource_path.ends_with("storm_gauge.gd"))
 	for gauge: Node3D in gauges:
 		gauge._sample()
@@ -183,8 +193,8 @@ func run(town: Node) -> void:
 			"the rain gauges stay at zero under a clear sky")
 	town.grid.advance(60.0)
 	_check(town.grid.flowing() and town.grid.summary().street_gutter_litres > 100.0, "meltwater in the gutters")
-	land.pass_time(300.0)
-	_check(town.weather.melt == 0.0, "until it is all gone")
+	land.pass_time(900.0)
+	_check(town.weather.melt == 0.0 and ground.snow == 0.0, "until it is all gone")
 	town.grid.drain()
 	var s: Dictionary = town.grid.summary()
 	var came: float = s.street_rain_litres + s.street_spout_litres

@@ -20,6 +20,7 @@ static var _hull_mesh: Mesh      # and what its ink line goes round
 static var _pc_puff: GDScript    # the PC's own puff, kept here so that it is read once, at load
 static var _flame_mesh: PrismMesh
 static var hood_suction_at := Vector3.INF   # set by range_hood.gd while its exhaust fan runs
+static var watchers: Array[Callable] = []   # told by changed()
 static var marks := []          # the scorch marks (MeshInstance3D), oldest first. One may have gone with what it was on
 static var _marks_made := 0
 static var _singed_cloth := []
@@ -247,8 +248,20 @@ static func light_soaked_beds(tree: SceneTree, flames: Array[AABB]) -> void:
 
 
 # Something lit, went out, or was soaked: the next question asks every source again (see _gather).
+# The rooms' air hears of it too, so a fire warms its room without anything having to watch it.
 static func changed() -> void:
 	_seen_physics = -1
+	for heard: Callable in watchers:
+		if heard.is_valid():
+			heard.call()
+
+
+# Asks to be told by changed(). Whoever asked before and is gone now is dropped from the list.
+static func watch(heard: Callable) -> void:
+	for i in range(watchers.size() - 1, -1, -1):
+		if not watchers[i].is_valid():
+			watchers.remove_at(i)
+	watchers.append(heard)
 
 
 # Asks every source in GROUP for its flames, unless that was done this frame and nothing has changed since.

@@ -134,6 +134,19 @@ func panel(x: float, y: float, z: float, w: float, h: float, tint: Color) -> voi
 		_piece(_points.size() - 4, Vector3.RIGHT if w >= h else Vector3.UP, true)
 
 
+# The panel just drawn is a window pane. Each corner says where in the pane it is and how big the pane
+# is, in metres from its middle, so the glass can draw what the air indoors leaves round its rim
+# (town/lights/glazing.gdshader). A batch that does this is not also painted by `made`.
+func window_pane(w: float, h: float) -> void:
+	var first := (_points.size() - 4) * 4
+	_own.resize(_points.size() * 4)
+	for corner in 4:
+		_own[first + corner * 4] = w * (-.5 if corner == 0 or corner == 3 else .5)
+		_own[first + corner * 4 + 1] = h * (-.5 if corner < 2 else .5)
+		_own[first + corner * 4 + 2] = w * .5
+		_own[first + corner * 4 + 3] = h * .5
+
+
 # The wall and its trim can have different extents. Clip each independently
 # against the same openings, including cuts that straddle a seam.
 func pierced(x: float, y: float, z: float, w: float, h: float, tint: Color, holes: Array) -> void:

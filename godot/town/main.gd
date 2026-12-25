@@ -14,6 +14,7 @@ var streets: Node3D
 var storefronts := preload("res://town/lots/lots.gd").new()
 var accents := preload("res://town/lights/fixtures.gd").new()
 var shells := preload("res://town/exteriors/exteriors.gd").new()
+var indoors: RefCounted    # the air inside the town’s buildings
 var _cells := {}
 var travel := preload("res://town/travel/travel.gd").new()
 var organ := preload("res://town/organ/organ.gd").new()
@@ -284,6 +285,9 @@ func _build_city() -> void:
 		_attach(mirrors, "Car mirrors")
 		mirrors.setup(self, family[0]._one.DRIVER_EYE_LOCAL)
 	# cars end
+	# Air of its own for every building with windows, and what it leaves on them (lib/climate/town_air.gd).
+	indoors = preload("res://lib/climate/town_air.gd").new()
+	indoors.setup(self, weather.climate)
 	print("TOWN READY | ",lots.size()," buildings | ", destinations.size()," arrivals | ",Time.get_ticks_msec()-now," ms, hills ",terrain.spent," ms")
 
 

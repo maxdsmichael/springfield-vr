@@ -44,6 +44,10 @@ So is the bump when the sedan hits something: you feel it in both hands. We
 still need recordings of a car on packed snow, a car passing on a wet street
 and a slow bump against a car's body.
 
+The snowbrush is silent. You feel it in the hand that holds it. We still need
+recordings of bristles pushing snow off a car's paint and glass, and of a
+plastic scraper on an iced windscreen.
+
 ## The car and the board
 
 These sounds were chosen by measuring them and looking at pictures of them. Only some of them have been heard. The board plays its own, `godot/town/vehicle/engine_voice.gd` plays the engine, `godot/town/vehicle/cabin_toys.gd` the turn signal and the window cranks, and `godot/town/vehicle/family_car.gd` most of the others. `drive_gravel`, the parking brake and `car_key_in` still wait for their code.

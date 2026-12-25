@@ -479,7 +479,7 @@ func _warm_extras(known: Dictionary) -> Array[Material]:
 		out.append_array(load("res://lib/pc_shapes/fires.gd").warm())
 	# Shaders loaded from a file are shared by everyone who loads that file while one is alive: keep them.
 	for path: String in ["res://shaders/fireball.gdshader", "res://shaders/glow.gdshader", "res://shaders/tv_screen.gdshader",
-			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/cloth.gdshader",
+			"res://shaders/car_dirt.gdshader", "res://shaders/car_glass_dirt.gdshader", "res://shaders/car_snow.gdshader", "res://shaders/cloth.gdshader",
 			"res://shaders/concrete_slab.gdshader", "res://shaders/fireplace_brick.gdshader",
 			"res://shaders/pc_hand.gdshader" if Settings.pc_detail else "res://shaders/hand_skin.gdshader",
 			"res://shaders/car_lamp.gdshader" if Settings.pc_detail else "", "res://shaders/car_beam.gdshader" if Settings.pc_detail else "",

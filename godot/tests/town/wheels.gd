@@ -142,12 +142,17 @@ func _thaw(town: Node, marks: Node, drive: Callable) -> void:
 	var laid: int = marks.laid
 	town.seasons.forecast("winter", "blizzard")
 	_check(marks.laid == laid, "thicker snow keeps the tracks it falls on")
+	# Snow stays when the sky clears in frost. It goes when mild air comes (lib/climate).
 	town.seasons.forecast("winter", "clear")
+	town.landscape.pass_time(20.0)
+	marks._process(0.0)
+	_check(marks.laid == laid and marks._tracks.visible and town.landscape.ground.snow > .5, "a clear sky in frost leaves the snow and its tracks")
+	town.seasons.forecast("spring", "clear")
 	town.landscape.pass_time(20.0)
 	marks._process(0.0)
 	_check(marks.laid == laid and marks._tracks.visible, "a thaw leaves them while there is snow")
 	_check(is_equal_approx(marks._track_paint.get_shader_parameter("snow"), town.landscape.ground.snow), "and they thin out with it")
-	town.landscape.pass_time(200.0)
+	town.landscape.pass_time(900.0)
 	marks._process(0.0)
 	var began := Time.get_ticks_msec()   # the last powder is still in the air
 	while marks._spray.visible and Time.get_ticks_msec() - began < 4000:
@@ -160,18 +165,21 @@ func _thaw(town: Node, marks: Node, drive: Callable) -> void:
 func _deep(town: Node, marks: Node, drawn: bool) -> void:
 	town.weather.configure("snowed_in", "winter")
 	var fall: Node = marks._drive
-	var best := 0
-	for i in fall.lift.size():
-		if fall.lift[i] > fall.lift[best] and fall.lift[i] <= 1.0:
-			best = i
-	var at := Vector3(fall._xs[best % fall._xs.size()], 0, fall._zs[best / fall._xs.size()])
+	# Roll across open lawn at 742. The first full-depth vertex in the
+	# blanket is below the house, where wheels correctly leave no tracks.
+	var at := Vector3(8.4, 0, 6.7)
 	at.y = fall.ground_at(at)
+	var before: int = marks.laid
 	for i in 8:
 		marks.roll(8, at + Vector3(i * .12, 0, 0), .07, 1.0)
+	_check(marks.laid > before, "rolling over the drift leaves a track")
+	if marks.laid <= before:
+		return
 	var made: Transform3D = marks._tracks.multimesh.get_instance_transform(marks._top - marks.laid)
 	_check(not drawn or made.origin.y > at.y + fall.heap(at) * .8 and fall.heap(at) > .15, "a track lies on the drift (%.3f of %.3f)" % [made.origin.y - at.y, fall.heap(at)])
 	var born := made.basis.x.y
-	fall.advance(3.0)
+	fall.fall(.01)      # a centimetre more comes down
+	fall.advance(.1)
 	var lifted: float = marks._track_paint.get_shader_parameter("fallen")
 	_check(lifted > 0 and is_equal_approx(lifted, minf(fall.total, fall.DEPTH[fall.level])), "falling snow lifts the tracks at home")
 	_check(not drawn or born >= 0 and floorf(born) * .001 < lifted and absf(fposmod(born, 1) * 4 - fall.share(made.origin)) < .02,

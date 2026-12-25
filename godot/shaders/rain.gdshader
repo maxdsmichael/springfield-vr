@@ -10,6 +10,7 @@ uniform float light = 1.0;
 uniform bool snow = false;
 uniform bool detailed = false;
 uniform bool whiteout = false;
+uniform float flake_size = 1.0;     // how big this kind of snow's flakes are, against plain snow (lib/precipitation.gd)
 // Static roofs are in the height field. The moving cars have sloped
 // windows, so test their cabins in the same local axes as the coachwork.
 uniform int cabins = 0;
@@ -73,7 +74,7 @@ void vertex() {
 	vec3 axis = driving || whiteout ? upstream : vec3(0., 1., 0.);
 	vec3 across = normalize(cross(axis, offset) + vec3(0.0001, 0.0, 0.0));
 	if (snow) {
-		float size = 0.019 + 0.022 * seed.w + dist * 0.003;
+		float size = (0.019 + 0.022 * seed.w) * flake_size + dist * 0.003;
 		if (detailed) {
 			size *= (0.34 + 0.52 * seed.x) * (0.88 + 0.12 * sin(spin));
 		}

@@ -32,8 +32,26 @@ uniform float swept = 0.0;
 // The standard profile keeps its broad spray.
 uniform vec4 washer_motion = vec4(-1.0, 0.0, 0.0, 0.0);
 uniform float previous_clean = 0.0;
-uniform float inside_frost = 0.0;
+// What the cabin's own air has left on the inside of the glass, each 0 to 1 (lib/climate/cabin.gd).
+// A pane's rim sits in cold steel: mist and frost start there and last there.
+uniform vec4 inside_film = vec4(0.0);   // this part's pane: mist in the middle, mist at the rim, frost in the middle, frost at the rim
+uniform vec2 inside_low = vec2(0.0);    // the windscreen's lower part, where the defrost slots blow: mist, frost
+uniform vec4 inside_rear = vec4(0.0);   // the body's fixed glass behind the seats, as inside_film
+// A pane's box in the car's frame, to find its rim: low corner, high corner. Along the car and up for
+// glass in the sides, across and up for glass that faces back.
+uniform vec4 own_pane = vec4(0.0);
+uniform vec4 rear_pane = vec4(0.0);
 uniform vec2 winter = vec2(0.0);  // powder, meltwater
+// Hard ice and hoar frost on the outside, 0 to 1 (lib/climate/car_shell.gd): the lower screen, the rest of
+// the screen, the body's glass behind the seats, and a door's own pane. A scraper clears a patch by writing
+// down how much ice had formed by then (lib/car_snow.gd): `patches` holds that in G, for the glass that faces up.
+uniform vec4 outside_ice = vec4(0.0);
+uniform vec4 ice_formed = vec4(0.0);
+// A brush clears a patch of snow the same way: `patches` holds in R how much snow had come down by then.
+uniform vec4 snow_fell = vec4(0.0);       // m of snow come down in all: the lower screen, the rest of it, the back glass
+uniform sampler2D patches : filter_nearest, repeat_disable;
+uniform vec4 patch_frame = vec4(0.0);     // the corner of that picture on the car, then one over its size
+const float SLOTS_END = -0.80;            // m along the car: where the lower screen ends (lib/car_snow.gd, `ends`)
 uniform vec4 blades;              // two pivots, rubber heel and tip
 uniform vec2 arc;                 // parked angle, travel
 uniform vec4 stroke_clock;        // period, count, pause since prior pass, prior period
@@ -148,6 +166,11 @@ void fragment() {
 			}
 			water = max(water, spray);
 		}
+		if (snow > 0.0 && patch_frame.z > 0.0) {
+			// Nothing where a brush or a glove has cleared it since the last snow fell on it.
+			float fell = car_point.z < SLOTS_END ? snow_fell.x : snow_fell.y;
+			snow *= 1.0 - step(0.0005, fell) * step(fell - 0.0001, texture(patches, (car_point.xz - patch_frame.xy) * patch_frame.zw).r);
+		}
 		if (snow > 0.0) {
 			float edge = 1.0 - smoothstep(0.0, 0.16, min(up, 0.80 - 0.208 * up - abs(car_point.x)));
 			float specks = smoothstep(0.49, 0.74, fine.g * 0.65 + marks.r * 0.35);
@@ -170,20 +193,67 @@ void fragment() {
 		drops = water * (1.0 - smoothstep(0.09, 0.2, length(bead))) * step(0.25, phase);
 	}
 	float frost = powder + sky.y * (1.0 - clear) * residual * smoothstep(.22,.63, marks.r + (1.0-car_point.y));
-	// The wipers cannot reach the inside. Follow the sloping pillars and lower seal
-	// of both windscreens, never more than 9 cm into the glass.
-	if (inside_frost > 0.0 && screen) {
-		float side = 0.800 - 0.316 * (car_point.y - 0.846) - abs(car_point.x);
-		float edge = min(side, car_point.y - 0.864);
-		float width = inside_frost * (0.050 + 0.027 * marks.r + 0.012 * fine.g);
-		frost += (1.0 - smoothstep(width * 0.25, width, edge)) * (0.18 + 0.20 * fine.g) * inside_frost;
+	// The wipers cannot reach the inside. All glass above the doors' sills is the cabin's.
+	float veil = 0.0;
+	if (car_point.y > 0.83) {
+		vec4 film = inside_film;
+		float gap;                 // metres to this pane's nearest edge
+		if (screen) {
+			// The sloping pillars and the roof. The lower part is the defrost slots' own, below.
+			float side = 0.800 - 0.316 * (car_point.y - 0.846) - abs(car_point.x);
+			gap = min(side, 1.276 - car_point.y);
+		} else {
+			vec4 box = own_pane;
+			if (bodywork) {
+				film = inside_rear;
+				box = rear_pane;
+			}
+			vec2 at = n.z > n.x ? car_point.xy : car_point.zy;
+			vec2 near = min(at - box.xy, box.zw - at);
+			gap = min(near.x, near.y);
+		}
+		float rim = 1.0 - smoothstep(0.015, 0.10 + 0.06 * marks.r, gap);
+		vec2 here = mix(film.xz, film.yw, rim);      // mist, frost
+		if (screen) {
+			// Warm air comes up from the slots, so the screen clears from the bottom.
+			float rise = dot(car_point.yz - vec2(0.846, -1.009), vec2(0.657, 0.754));
+			here = mix(inside_low, here, smoothstep(0.17, 0.33, rise + 0.05 * (fine.g - 0.5)));
+		}
+		if (here.x + here.y > 0.0) {
+			// Mist is an even veil of drops too fine to see one by one.
+			veil = here.x * (0.50 + 0.14 * fine.g);
+			// Frost grows as crystals out of the grain of the glass: a few at first, until they meet.
+			float seed = 0.55 * marks.r + 0.45 * fine.g;
+			float grown = smoothstep(1.0 - 1.25 * here.y, 1.22 - 1.25 * here.y, seed);
+			frost += here.y * 0.20 + grown * (0.40 + 0.38 * fine.b) * min(1.0, here.y * 4.0);
+		}
+		// Ice and hoar frost on the outside. No wiper moves them: only warm glass, or a scraper.
+		float ice = outside_ice.w;
+		float formed = 0.0;
+		if (screen) {
+			float low = 1.0 - smoothstep(0.17, 0.33, dot(car_point.yz - vec2(0.846, -1.009), vec2(0.657, 0.754)));
+			ice = mix(outside_ice.y, outside_ice.x, low);
+			formed = car_point.z < SLOTS_END ? ice_formed.x : ice_formed.y;
+		} else if (bodywork) {
+			ice = outside_ice.z;
+			formed = ice_formed.z;
+		}
+		if (ice > 0.0) {
+			if (formed > 0.0 && patch_frame.z > 0.0
+					&& texture(patches, (car_point.xz - patch_frame.xy) * patch_frame.zw).g >= formed - 0.0005) {
+				ice = 0.0;       // scraped here since the last of it formed
+			}
+			float crystal = 0.5 * marks.g + 0.5 * fine.r;
+			float set = smoothstep(1.0 - 1.3 * ice, 1.25 - 1.3 * ice, crystal);
+			frost += ice * 0.25 + set * (0.42 + 0.30 * fine.b) * min(1.0, ice * 4.0);
+		}
 	}
 	float stripe = 1.0 - smoothstep(.014, .019, abs(fract(panel.x - panel.y * .63) - .53));
 #ifdef STUFF
 	stripe = 0.0;                // it mirrors the real sky here, and needs no painted sign for glass
 	drops = 0.0;                 // and its drops are real ones, below
 #endif
-	float white = clamp(frontier*.65 + drops*.92 + shine + frost + stripe*.34 + crest, 0.0, 1.0);
+	float white = clamp(frontier*.65 + drops*.92 + shine + frost + stripe*.34 + crest + veil, 0.0, 1.0);
 	col = mix(col, vec3(0.96, 0.99, 1.0), white);
 
 	ALBEDO = col * tint;

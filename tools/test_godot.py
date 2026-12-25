@@ -47,6 +47,8 @@ SLICE_NEEDS = {
     'sink-stop': {'half-bath', 'bathroom', 'parents-bathroom'},
     'plumbing': {'half-bath', 'bathroom', 'parents-bathroom', 'kitchen'},
     'weather': {'front-hall', 'front-porch', 'back-yard', 'kitchen', 'rumpus-room', 'basement', 'barts-room'},
+    'climate': {'front-hall', 'front-porch', 'back-yard', 'living-room', 'tv-room', 'kitchen', 'kitchen-hallway', 'garage',
+                'basement', 'upstairs-hall', 'bathroom'},
     'hurricane': {'front-porch', 'back-yard', 'garage', 'kitchen', 'living-room', 'tv-room', 'front-hall'},
     'puddle-wakes': {'kitchen', 'basement'},
     'flood': {'front-porch', 'back-yard', 'garage', 'basement'},

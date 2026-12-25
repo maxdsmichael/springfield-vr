@@ -33,11 +33,16 @@ func run(app: Node) -> void:
 	await _frames(5)
 	_check(not app.squalls.is_processing(), "a dry town needs no wind tick")
 	var unsheltered := PackedStringArray()
+	var clipped := PackedStringArray()
+	var field := Rect2(_weather.cover.origin, Vector2.ONE * _weather.cover.span_m)
 	for lot: Dictionary in app.lots:
+		if not field.encloses(lot.rect):
+			clipped.append(lot.id)
 		var c: Vector2 = lot.rect.get_center()
 		if not _weather.cover.under_roof(Vector3(c.x, 1.25, c.y)):
 			unsheltered.append(lot.id)
 	_check(unsheltered.is_empty(), "building centres outside the rain map %s" % [unsheltered])
+	_check(clipped.is_empty(), "building edges outside the rain map %s" % [clipped])
 	_check(not _weather.cover.under_roof(Vector3(-128, 1.2, 14.8)), "the road outside school is open to rain")
 	app.seasons.choose("winter")
 	await _frames(6)

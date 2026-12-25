@@ -16,6 +16,15 @@ const PORCH := Vector4(5.3, .16, 18.2, .2)
 const SHOP := Vector4(5.2, .1, 18.0, .1)
 
 var glazing := ShaderMaterial.new()
+# The buildings that have window glass: lot id -> [its block, its number among that block's]. The glass of a
+# block is one mesh, so each pane carries that number, and the air indoors is looked up by it
+# (lib/climate/town_air.gd, glazing.gdshader).
+var glazed := {}
+var rows := {}        # block -> its row in that table
+var _slots := {}      # block -> how many of its buildings have glass so far
+var _slot := -1
+var _site := ""
+var _block := ""
 var _panes := Node3D.new()
 var _blocks := {}
 var _lining: Batch
@@ -46,9 +55,13 @@ func setup() -> void:
 
 func lot(site: Dictionary) -> void:
 	_batch = null
+	_slot = -1
+	_site = ""
 	if site.id == "home":
 		return
 	var block: String = site.block
+	_site = site.id
+	_block = block
 	if not _batches.has(block):
 		_batches[block] = Batch.new()
 		_blocks[block] = [Batch.new(), Batch.new(), Batch.new()]
@@ -129,9 +142,23 @@ func burn(block: String) -> float:
 
 # Fixed glass lives next to the light switch, never under it. The back
 # walls of unbuilt rooms can light up without painting over the window.
-func clear(frame: Transform3D, x: float, y: float, w: float, h: float, z: float) -> void:
+# weathered: it stands between the building's air and the street, so it can mist and frost. Glass that
+# does not (a chiller's door, a bus) says no.
+func clear(frame: Transform3D, x: float, y: float, w: float, h: float, z: float, weathered := true) -> void:
 	_glass.frame = frame
-	_glass.panel(x, y, z, w, h, CLEAR)
+	if not weathered or _site == "":
+		_glass.panel(x, y, z, w, h, CLEAR)
+		return
+	if _slot < 0:
+		_slot = _slots.get(_block, 0)
+		_slots[_block] = _slot + 1
+		if not rows.has(_block):
+			rows[_block] = rows.size()
+		glazed[_site] = [_block, _slot]
+	# Clear glass takes its colour from the sky, not from this. So two bytes of it are free: red for the
+	# building's number in its block, green for the block's row.
+	_glass.panel(x, y, z, w, h, Color(_slot / 255.0, rows[_block] / 255.0, CLEAR.b, CLEAR.a))
+	_glass.window_pane(w, h)
 
 
 func facet(frame: Transform3D, a: Vector3, b: Vector3, c: Vector3, tint: Color,

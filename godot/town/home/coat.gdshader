@@ -12,6 +12,10 @@ render_mode blend_mix, depth_draw_never, cull_back;
 
 uniform bool car = false;     // the marks stay on the panels when it drives off
 uniform bool snow_only = false;   // the paint under it shows its own rain: a car as the PC draws it
+// A family car's snow is its own weather's work, and a brush clears it (lib/climate/car_shell.gd). This film draws none.
+uniform bool own_snow = false;
+uniform mat4 closed_pose = mat4(1.0);  // panel coordinates in the car with the lids closed
+uniform int glass_kind = -1;
 uniform float belt = -10.0;   // nothing on a car lies open below this: wheel arches, sills, bumpers
 uniform float heaped = 1.0;   // how high snow blows up against it. A wall stops a drift, a barbecue's leg does not
 uniform vec4 cabin = vec4(0.0);    // and nothing in here: half its width, its front, its back, the roof lining
@@ -23,9 +27,14 @@ varying vec3 marks;           // where the patterns are looked up
 varying float tall;
 
 void vertex() {
+	// The washer already draws frost and droplets on the glazing. Collapse
+	// that entire surface in this pass, including both sloping windscreens.
+	if (glass_kind >= 0 && int(CUSTOM0.w) == glass_kind) {
+		VERTEX = vec3(0.0);
+	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	marks = car ? VERTEX : world;
+	marks = car ? (closed_pose * vec4(VERTEX, 1.0)).xyz : world;
 	tall = world.y - ground_under(world.xz) + 0.34;
 }
 
@@ -72,7 +81,7 @@ void fragment() {
 	}
 	float cover = 0.0;
 	vec3 powder = vec3(1.0);
-	if (snow > 0.0 && open > 0.0) {
+	if (snow > 0.0 && open > 0.0 && !own_snow) {
 		float drift = texture(drifts, marks.xz * vec2(0.057, 0.081)).r;
 		float detail = texture(drifts, marks.xz * vec2(0.25, 0.48)).r;
 		float grain = drift * 0.78 + detail * 0.22;

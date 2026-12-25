@@ -56,7 +56,7 @@ func remember() -> void:
 			"flash": house._sky_flash, "leaves": weather.leaves.art._season,
 			"weather": weather.visible, "gutters": _town.channels.visible,
 			"drops": fall.drops.multimesh.visible_instance_count, "drip": fall._drip.visible,
-			"frost": fall.frost, "drive": drive.visible, "ceiling": drive.paint.get_shader_parameter("ceiling"),
+			"drive": drive.visible, "ceiling": drive.paint.get_shader_parameter("ceiling"),
 			"fallen": drive.paint.get_shader_parameter("fallen"), "deep": drive.paint.get_shader_parameter("snowed_in")}
 	for tree in weather.snow_play.trees.trees:
 		for part: MeshInstance3D in tree.coat:
@@ -79,8 +79,6 @@ func undress() -> void:
 	var fall: Node3D = weather.fall
 	fall.set_picture(weather.mode, weather.cover.driving)
 	fall.drops.multimesh.visible_instance_count = _was.drops
-	fall.frost = _was.frost
-	fall.glass.set_shader_parameter("frost", _was.frost)
 	fall._drip.visible = _was.drip
 	fall.drive.visible = _was.drive
 	fall.drive.paint.set_shader_parameter("ceiling", _was.ceiling)

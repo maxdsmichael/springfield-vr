@@ -164,6 +164,8 @@ func _scene(time: String, season: String, weather: String) -> void:
 	_select("weather", weather)
 	_apply()
 	_town.landscape.finish()
+	# A picked scene has had this weather for hours: rooms, cars and glass are where it leaves them.
+	_town.weather.climate.finish()
 
 
 func _set_event(id: String) -> void:

@@ -354,7 +354,7 @@ func _chillers() -> void:
 				for i in range(from,to+1):
 					_goods.chilled(bay,sort,h,Transform3D(Basis.IDENTITY,Vector3(x+.282*(i-3.5),y+.02,.255+.004*sin(i*3.3+row))))
 				_box(middle,y+.02+h*.42,-.13,.24+.282*(to-from),h*.84,.1,(STOCK[sort] as Color).darkened(.35))
-		_lights.clear(_b.frame,x,1.072,2.336,1.7,.376)
+		_lights.clear(_b.frame,x,1.072,2.336,1.7,.376,false)
 
 
 # What runs from one end to the other, with the posts between the bays.

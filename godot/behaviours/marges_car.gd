@@ -6,6 +6,9 @@ extends Node3D
 const Trim := preload("res://lib/car_trim.gd")
 const Dashboard := preload("res://lib/car_dashboard.gd")
 const CarWash := preload("res://lib/car_wash.gd")
+const Cabin := preload("res://lib/climate/cabin.gd")
+const Shell := preload("res://lib/climate/car_shell.gd")
+const SnowBrush := preload("res://lib/snow_brush.gd")
 const Radio := preload("res://lib/car_radio.gd")
 const Shade := preload("res://lib/car_shade.gd")
 
@@ -44,6 +47,10 @@ var _gate: Hinge
 var wash := CarWash.new()
 var radio := Radio.new()
 var dashboard: Dashboard
+var cabin: Cabin            # its air and what that leaves on the glass. Only where it can be driven and has its heater
+var climate: Node           # the clock that air runs by (lib/climate/climate.gd)
+var shell: Shell            # its outside: the snow, the water and the ice that the weather leaves on it
+var brush: SnowBrush        # and the tool that lies on its back seat to clear them
 var frame: Node3D
 var car: Node3D             # what drives it. None in the house app
 var _horn: AudioStreamPlayer3D     # only there. In the town that one has it
@@ -83,6 +90,7 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	if "weather" in app:
 		_weather = app.weather
 		_weather.climate_changed.connect(look_out)
+		climate = _weather.climate
 	else:
 		var args := OS.get_cmdline_user_args()
 		var i := args.find("--weather")
@@ -97,6 +105,12 @@ func setup(the_prop: Node3D, main: Node) -> void:
 	_apply_lights()
 	radio.setup(frame, sedan, dashboard)
 	_build_washers()
+	if climate:
+		shell = Shell.new()
+		shell.fit(self, climate.sky)
+		brush = SnowBrush.new()
+		add_child(brush)
+		brush.fit(self)
 	if app.has_meta("town"):
 		car = load("res://town/vehicle/family_car.gd").new()   # the house app has no such file
 		add_child(car)
@@ -116,6 +130,8 @@ func setup(the_prop: Node3D, main: Node) -> void:
 		_horn.unit_size = Sounds.REACH
 		frame.add_child(_horn)
 		horn_button.let_up.connect(_end_honk)
+	if shell and cabin == null:
+		shell.enrol(climate)
 	set_physics_process(false)
 
 
@@ -627,23 +643,20 @@ func _screen(x: float, up: float) -> Vector3:
 # The weather, the roof over the car or the ignition changed. A parked car never has to ask.
 func look_out() -> void:
 	_meet_weather()
-	if car and dashboard:
-		_demist()
+	if cabin:
+		cabin.wake()
 	set_process(_busy())
 
 
 func _connect_heater() -> void:
 	car.wheel.others.append(dashboard.mode.part)
 	dashboard.mode.taken.connect(dashboard.hold_heat.bind(app.grabber))
-	dashboard.mode.turned.connect(_demist.unbind(1))
-	dashboard.heat.turned.connect(_demist.unbind(1))
-	_demist()
-
-
-func _demist() -> void:
-	var mode: String = _weather.mode if _weather else _mode
-	var warm: float = dashboard.heat.share() * dashboard.screen_share() if car.state == car.READY else 0.0
-	wash.demister(mode in Settings.SNOW_LEVELS, warm)
+	# The two dials are all the heater knows. What they do to the glass is the cabin's air to work out.
+	if climate:
+		cabin = Cabin.new()
+		cabin.fit(self, climate)
+		dashboard.mode.turned.connect(cabin.wake.unbind(1))
+		dashboard.heat.turned.connect(cabin.wake.unbind(1))
 
 
 # What takes longer than one look: the wipers move, the car gets wet or dries, the garage
@@ -697,8 +710,8 @@ func _meet_weather() -> void:
 		_wet = float(car.open)
 	# Only the tail of the wagon catches windblown rain under the raised shutter.
 	var gap := float(_opener.opening) if _opener else 0.0
-	# In the town every car carries the same snow, and gets it from town/seasons/landscape.gd.
-	wash.weather("" if app.has_meta("town") and mode in Settings.SNOW_LEVELS else mode, _wet if car else 1.0 if sedan else gap, \
+	# Snow is not painted on by the forecast. What lies on the car is its own weather's doing (shell).
+	wash.weather("" if (shell or app.has_meta("town")) and mode in Settings.SNOW_LEVELS else mode, _wet if car else 1.0 if sedan else gap, \
 			2.0 if (car.open if car else sedan) else gap)
 	if _wipers:
 		_wipers.weather(mode)
@@ -901,4 +914,8 @@ func tidy() -> void:
 		_horn.stop()                             # a finger may still be on it
 	if wash != null:
 		wash.reset()
+	if cabin:
+		cabin.reset()
+	if shell:
+		shell.settle()       # as the scene found it: under the snow of the days before, if it stands outside
 	look_out()

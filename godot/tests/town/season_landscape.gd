@@ -73,6 +73,7 @@ func run(town: Node) -> void:
 		previous = cover
 	if Settings.pc_detail:
 		for thing: String in ["front-porch/roof", "front-porch/porch roof", "back-yard/house back roof", "front-porch/homers car",
+				"front-porch/homers car/moving car hood", "front-porch/homers car/moving car trunk",
 				"garage/marges car", "garage/marges car/moving car hood", "garage/marges car/moving car liftgate",
 				"back-yard/treehouse deck", "garage/garage door opener/moving garage door section 1"]:
 			var film: ShaderMaterial = town.house.get_node(thing).material_overlay
@@ -89,6 +90,14 @@ func run(town: Node) -> void:
 				_check(under and under.render_priority < glass.render_priority and under.get_shader_parameter("snow") == previous
 						and "cull_front" in under.shader.code, "and from inside it is seen through the glass: " + title)
 				_check(car.material_overlay.render_priority < glass.render_priority, "the snow on its paint lies behind its windows: " + title)
+		if Stuff.on():
+			for car in town.family:
+				for panel: MeshInstance3D in car._one.wash._coats:
+					if panel in scene._coated:
+						var film: ShaderMaterial = scene._coated[panel]
+						var closed: Transform3D = film.get_shader_parameter("closed_pose")
+						_check(film.get_shader_parameter("glass_kind") == int(Stuff.kind("glass")), "skip glass when coating " + panel.name)
+						_check(closed.is_equal_approx(car._one.wash._coats[panel].rest), "snow and wash share coordinates on " + panel.name)
 	town.weather.configure("clear", "autumn")
 	_check(maple.visible and not bulbs.visible, "autumn litter on dry ground")
 	town.weather.configure("clear", "spring")

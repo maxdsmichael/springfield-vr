@@ -229,7 +229,7 @@ func _bus_side(s: int) -> void:
 		if i==6:
 			break
 		var cx := x+step*.5*s
-		_lights.clear(_b.frame,cx,2.263,step-.091,.923,1.012)
+		_lights.clear(_b.frame,cx,2.263,step-.091,.923,1.012,false)
 		_box(cx,2.508,1.044,step-.091,.022,.022,BROWN)
 		for edge: int in [-1,1]:
 			_box(cx+edge*(step-.117)*.5,2.263,1.063,.026,.923,.021,SEAM)
@@ -291,7 +291,7 @@ func _bus_end(side: int) -> void:
 	_box(0,1.481,z,2.031,.62,.069,YELLOW)
 	_box(0,2.258,z,.051,.958,.07,SEAM)
 	for s: int in [-1,1]:
-		_lights.clear(_b.frame,s*.502,2.263,.949,.939,z)
+		_lights.clear(_b.frame,s*.502,2.263,.949,.939,z,false)
 		_box(s*.903,2.855,z+.066,.157,.107,.072,SEAM)
 		_axial(Vector3(s*.903,2.855,z+.103),.047,.019,REAR)
 	if forward:

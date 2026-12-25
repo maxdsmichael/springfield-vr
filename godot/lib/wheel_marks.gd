@@ -265,6 +265,11 @@ func snow_at(p: Vector3) -> float:
 	return most
 
 
+## 0 to 1: how much of the road hard ice covers. A wet road that froze over (lib/climate/ground_cover.gd).
+func iced() -> float:
+	return _town.ground.ice if _town else 0.0
+
+
 # How wet the ground is, from dry to a downpour. In town it stays wet for a while after the rain.
 func _damp() -> float:
 	return maxf(_town.ground.rain, _town.ground.wet * .5) if _town else RAIN.get(mode, 0.0)

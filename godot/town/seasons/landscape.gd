@@ -50,12 +50,20 @@ var roofs := ShaderMaterial.new()
 var asphalt := ShaderMaterial.new()
 var understory := UNDERSTORY.new()
 var ground := GroundState.new()
+var _jump := false      # time is being jumped ahead: the paints hear of the ground once, at the end
+var _lying: Array = []  # what lay on the ground and on the cars when the film began (hold)
 var winter := Winter.new()
 var air := Air.new()
 var _bare := true       # nothing wears its film
 var _snowed := false    # and those that only carry snow do not wear theirs, either
 var garden := Garden.new()    # 742's own trees and hedges
-var easing := false     # calendar.gd sets this around a change that should take its time
+# calendar.gd sets this around a change that should take its time. The air is told too: snow that
+# lies when the season changes stays, and thaws (lib/climate/climate.gd).
+var easing := false:
+	set(on):
+		easing = on
+		if _town:
+			_town.weather.climate.eased = on
 var props := {}         # each plain paint that was replaced -> its weatherproof twin
 var _coated := {}       # what stands at 742 with a paint of its own -> the film of weather for it
 var _on_glass := {}     # the paint of a car's windows -> the snow that lies on them
@@ -136,15 +144,11 @@ func setup(town: Node) -> void:
 		_coated[grill].set_shader_parameter("heaped", .2)
 		_coated[grill].set_shader_parameter("bowl", Vector2(.42, .50))
 	# The two family cars carry their weather with them. A door has nothing on it for snow to lie on.
-	var lid := _film(-10.0)
 	for look: Array in [["front-porch/homers car", 1.05], ["garage/marges car", 2.05]]:      # and how far back its cabin goes
-		var parked: Node = town.house.get_node_or_null(look[0])
+		var parked := town.house.get_node_or_null(look[0]) as MeshInstance3D
 		if parked == null:
 			continue
-		_coated[parked] = _film(.70, Vector4(.80, -.95, look[1], 1.30))
-		for part: String in ["moving car hood", "moving car trunk", "moving car liftgate"]:
-			if parked.has_node(part):
-				_coated[parked.get_node(part)] = lid
+		_coat_car(parked, look[1])
 		for part: MeshInstance3D in parked.find_children("moving car *", "MeshInstance3D", false, false) + [parked]:
 			for pane: int in part.get_meta("glass_surfaces", []) if part in _coated else []:
 				_on_glass[part.get_active_material(pane)] = _over_glass(_coated[part])
@@ -197,6 +201,9 @@ func setup(town: Node) -> void:
 	_clock.wait_time = TICK
 	_clock.timeout.connect(_tick)
 	add_child(_clock)
+	# The snow on the ground is as deep as the weather has made it (lib/climate/ground_cover.gd).
+	ground.cover = town.weather.ground
+	ground.cover.changed.connect(_cover_changed)
 	_sockets.wait_time = .1
 	_sockets.one_shot = true
 	_sockets.timeout.connect(_bake_lamps)
@@ -204,7 +211,25 @@ func setup(town: Node) -> void:
 	town.weather.lightning_changed.connect(_flash)
 
 
-func _film(belt := INF, cabin := Vector4.ZERO) -> ShaderMaterial:
+# The car is shut at setup. Save each panel's place now so that the snow
+# crosses the seams and the same patch travels with a lid when lifted.
+func _coat_car(body: MeshInstance3D, back: float) -> void:
+	var cabin := Vector4(.80, -.95, back, 1.30)
+	if not Stuff.on():
+		# The plain model has no material codes. Its glass is inside this box.
+		cabin = Vector4(.85, -1.02, maxf(back, 1.57), 1.30)
+	_coated[body] = _film(.70, cabin)
+	for part: String in ["moving car hood", "moving car trunk", "moving car liftgate"]:
+		var panel := body.get_node_or_null(part) as MeshInstance3D
+		if panel:
+			_coated[panel] = _film(.70, cabin, panel.transform)
+	# Rain wets these two as it wets the town. Their snow is their own (lib/climate/car_shell.gd).
+	for panel: MeshInstance3D in [body, body.get_node_or_null("moving car hood"), body.get_node_or_null("moving car trunk"), body.get_node_or_null("moving car liftgate")]:
+		if panel:
+			(_coated[panel] as ShaderMaterial).set_shader_parameter("own_snow", true)
+
+
+func _film(belt := INF, cabin := Vector4.ZERO, closed := Transform3D.IDENTITY) -> ShaderMaterial:
 	var film := ShaderMaterial.new()
 	film.shader = COAT
 	film.render_priority = 1
@@ -212,6 +237,9 @@ func _film(belt := INF, cabin := Vector4.ZERO) -> ShaderMaterial:
 		film.render_priority = -1   # what lies on the paint of a car is behind its windows. See _over_glass for those
 		film.set_shader_parameter("car", true)
 		film.set_shader_parameter("snow_only", Stuff.on())
+		film.set_shader_parameter("closed_pose", closed)
+		if Stuff.on():
+			film.set_shader_parameter("glass_kind", int(Stuff.kind("glass")))
 		film.set_shader_parameter("belt", belt)
 		film.set_shader_parameter("cabin", cabin)
 	return film
@@ -535,9 +563,29 @@ func finish() -> void:
 		_town.grid.drain()
 
 
-# Jump `seconds` ahead, for tests and pictures of a drying street.
+# Jump `seconds` ahead, for tests and pictures of a drying street. The air and all that it leaves on
+# the ground, the houses and the cars go that far ahead too, at their own pace.
 func pass_time(seconds: float) -> void:
 	ground.advance(seconds, _wind)
+	_jump = true
+	var climate: Node = _town.weather.climate
+	climate.advance(seconds * climate.PACE)
+	_jump = false
+	_apply()
+
+
+# The family cars that keep their own snow and ice (lib/climate/car_shell.gd). Asked only as a film begins and ends.
+func _weathered_cars() -> Array:
+	return _town.house.behaviours.filter(func(b: Object) -> bool: return b.get("shell") != null)
+
+
+# The true ground shows more snow or less, begins to thaw or stops, or its road has iced over.
+func _cover_changed() -> void:
+	ground.lie(ground.cover.look, ground.cover.thaw, ground.cover.ice)
+	if _jump or ground.held:
+		return
+	if not ground.settled():
+		_clock.start()      # a thaw wets the streets and fills the hollows
 	_apply()
 
 
@@ -720,10 +768,22 @@ func lamps_near(eye: Vector3) -> void:
 func hold(on: bool) -> void:
 	if on:
 		_kept = ground.keep()
+		# The film shows its own weather on the ground and on the cars, and gives back what lay there.
+		_lying = [ground.cover.keep()]
+		for car: Node in _weathered_cars():
+			_lying.append(car.shell.keep())
+		ground.held = true
 		ground.settle()
 	elif not _kept.is_empty():
 		ground.restore(_kept)
 		_kept = []
+		ground.held = false
+		ground.cover.restore(_lying[0])
+		var cars := _weathered_cars()
+		for i in mini(cars.size(), _lying.size() - 1):
+			cars[i].shell.restore(_lying[i + 1])
+		_lying = []
+		ground.lie(ground.cover.look, ground.cover.thaw, ground.cover.ice)
 		if not ground.settled():
 			_clock.start()
 	_lamps_at = Vector3.INF

@@ -23,6 +23,7 @@ Some tests cover the whole house or a shared interaction. Run each with its own 
 - `--room lamps` with `--pc-detail` checks the lights that the lamps cast on a PC.
 - `--room menu` checks the panel fits its screen and exercises the “Doors: All open” setting.
 - `--room audio` checks how walls, doors and floors muffle sounds and measures the cost per frame.
+- `--room climate` checks the air in the rooms and what it leaves on the windows: a grey day, a blizzard, a power cut, a thaw, a shower, an open window and summer rain. Nothing in it sets a film on glass. It prints `CLIMATE room test ran to its end` when it has run through.
 - `--room plumbing` with `--pc-detail` tests the toilet supply, cover, float, manual filling, paper, blockage, overflow and cleanup.
 - `--room sink-stop` with `--pc-detail` checks both ways of working a stopper, runoff through the upper opening, hand washing and towel soaking. Both tests also check the standard fixtures when run without the PC option.
 

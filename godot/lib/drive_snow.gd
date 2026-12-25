@@ -12,6 +12,11 @@ var spacing := SPACING * .5 if Settings.pc_detail else SPACING
 const DEEP := 4
 const DEPTH := [0.0, .024, .062, .115, .42]
 const RATE := [0.0, .00035, .0015, .005, .0045]
+# With weather (lib/weather.gd) the blanket deepens by what the snow on open ground deepens by
+# (lib/climate/ground_cover.gd), on the clock that the air keeps. The rates above are then not used:
+# they are for a blanket with no weather, in a test.
+var weathered := false
+var _told := 0.0       # the depth that the paint and the tracks were last told
 var _verges := preload("res://lib/drive_verges.gd").new()
 var paint := ShaderMaterial.new()
 var bounds := AABB()
@@ -281,7 +286,7 @@ func advance(dt: float) -> void:
 	if level == 0:
 		return
 	_last_upload += dt
-	if total < _last_cut + DEPTH[level]:
+	if not weathered and total < _last_cut + DEPTH[level]:
 		total = minf(_last_cut + DEPTH[level], total + dt * RATE[level])
 		_deepen()
 		_check_drift = level == DEEP
@@ -295,7 +300,19 @@ func advance(dt: float) -> void:
 		_dirty = false
 
 
+## The snow on open ground is this many metres deeper. A cut fills again as fast as snow truly falls.
+func fall(metres: float) -> void:
+	if level == 0 or total >= _last_cut + DEPTH[level]:
+		return
+	total = minf(_last_cut + DEPTH[level], total + metres)
+	# True snowfall takes minutes to fill it. The paint and the tracks hear of each half millimetre.
+	if total - _told >= .0005 or total == _last_cut + DEPTH[level]:
+		_deepen()
+	_check_drift = level == DEEP
+
+
 func _deepen() -> void:
+	_told = total
 	paint.set_shader_parameter("fallen", total)
 	fell.emit(minf(total, DEPTH[level]))
 
