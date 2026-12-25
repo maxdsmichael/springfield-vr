@@ -4,8 +4,8 @@
  "basement door": "painted_metal",
  "basement door jamb *": "painted_wood/y",
  "stairwell skirting": "painted_wood",
- "floor": "oak",
- "threshold *": "oak",
+ "floor": "carpet",
+ "threshold *": "carpet",
  "broom": {"#E2C25A": "straw/y", "#D9443F": "painted_metal", "*": "pine"},
  "mop": {"#E8E4D8": "linen", "#9AA3A8": "steel", "*": "pine"},
  "ceiling lamp": {"#C9A43A": "brass", "*": "china"}

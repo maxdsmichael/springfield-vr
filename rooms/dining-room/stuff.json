@@ -2,8 +2,8 @@
  "table": {"#994F00": "mahogany", "*": "linen"},
  "dining chair *": {"#8A2E38": "velvet", "*": "mahogany"},
  "rug": "carpet",
- "floor": "oak",
- "threshold *": "oak",
+ "floor": "carpet",
+ "threshold *": "carpet",
  "napkin *": "linen",
 
  "hutch pull *": "brass",

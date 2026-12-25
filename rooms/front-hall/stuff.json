@@ -1,6 +1,6 @@
 {
- "floor": "oak",
- "threshold *": "oak",
+ "floor": "carpet",
+ "threshold *": "carpet",
  "stairs": {"shell floor": "carpet"},
  "hall runner": "carpet",
 

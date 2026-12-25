@@ -1080,6 +1080,14 @@ class Stuffs(unittest.TestCase):
                     self.assertIn(stuff, base['stuffs'], part)
                     self.assertIn(axis, ('', 'x', 'y', 'z'), part)
 
+    def test_a_carpet_floor_is_drawn_as_carpet(self):
+        for file in self.stuff.ROOMS.glob('*/spec.json'):
+            if json.loads(file.read_text(encoding='utf-8')).get('floor_surface') == 'carpet':
+                for part in ('floor', 'threshold somewhere'):
+                    rule = self.stuff.pick(self.stuff.table(file.parent.name), part)
+                    if not isinstance(rule, dict):   # that one goes by paint
+                        self.assertIn(rule, ('carpet', None), f'{file.parent.name}: {part}')
+
     def test_patterns_repeat_and_keep_the_colour(self):
         for name, sheet in self.sheets.items():
             with self.subTest(name):
